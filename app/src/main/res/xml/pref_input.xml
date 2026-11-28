@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <PreferenceCategory
+        android:title="@string/controllers"
+        app:iconSpaceReserved="false">
+
+        <Preference
+            android:key="input_key_mapping"
+            android:title="@string/key_mapping"
+            android:summary="@string/key_mapping_summary"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="input_gamepad_tester"
+            android:title="@string/gamepad_tester_title"
+            android:summary="@string/gamepad_tester_summary"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="input_layouts"
+            android:title="@string/layouts"
+            android:summary="@string/layouts_summary"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:title="@string/on_screen_controls"
+        app:iconSpaceReserved="false">
+
+        <Preference
+            android:key="button_color_theme_picker"
+            android:title="@string/button_color_theme_title"
+            android:summary="@string/button_color_theme_summary"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreference
+            android:key="saturn_3d_analog_overlay"
+            android:title="@string/saturn_analog_pad_overlay_title"
+            android:summary="@string/saturn_analog_pad_overlay_summary"
+            app:iconSpaceReserved="false"
+            android:defaultValue="false" />
+
+        <Preference
+            android:key="input_combo_1_config"
+            android:title="@string/input_combo_1"
+            android:summary="@string/saturn_combo_1_summary"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="input_combo_2_config"
+            android:title="@string/input_combo_2"
+            android:summary="@string/saturn_combo_2_summary"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreference
+            android:key="input_touch_haptic_feedback"
+            android:title="@string/haptic_feedback"
+            android:summary="@string/haptic_feedback_summary"
+            app:iconSpaceReserved="false"
+            android:defaultValue="true" />
+    </PreferenceCategory>
+</PreferenceScreen>

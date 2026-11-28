@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="button_color_theme_options">
+        <item>STORM Cyber Neon (Cyan and Dark)</item>
+        <item>Sega Saturn Model 2 JP (White and Multicolor)</item>
+        <item>Sega Saturn Model 1 Gray (Metallic Grey and Blue)</item>
+        <item>Sega Saturn US/EU (Obsidian Black)</item>
+        <item>Sega Saturn Skeleton (Smoked Translucent)</item>
+        <item>V-Saturn Victor (Teal and Slate)</item>
+        <item>Hi-Saturn Hitachi (Gold and Charcoal)</item>
+        <item>Sakura Taisen Edition (Cherry Rose)</item>
+        <item>NiGHTS into dreams (Violet Dream)</item>
+        <item>Panzer Dragoon (Azure Sky)</item>
+        <item>Radiant Silvergun (Titanium Silver)</item>
+        <item>Castlevania Nocturne (Crimson Blood)</item>
+        <item>Sega Rally Championship (Rally Gold)</item>
+        <item>Astro City Arcade (Candy Lime)</item>
+        <item>Classic White (Pure White)</item>
+        <item>Classic Grey (Slate Grey)</item>
+        <item>STORM Gothic Crimson (Ruby Red and Carbon)</item>
+        <item>STORM Midnight Amethyst (Deep Purple)</item>
+        <item>STORM Royal Gold (Gold and Obsidian)</item>
+        <item>STORM Matrix Emerald (Neon Green)</item>
+        <item>STORM Arcade Retro (4-Color Arcade)</item>
+        <item>STORM Aurora Spectrum (Pastel Spectrum)</item>
+        <item>STORM Cyberpunk 2077 (Neon Multi-Color)</item>
+        <item>STORM Frost Glacier (Ice Gradient)</item>
+        <item>STORM Sakura Blossom (Cherry Blossom)</item>
+        <item>STORM Solar Fusion (Solar Spectrum)</item>
+        <item>Galaxy Nebula (Deep Violet and Magenta)</item>
+        <item>Virtua Fighter Carbon (Carbon and Red)</item>
+        <item>Daytona USA Racing (Cobalt and Red)</item>
+        <item>Shining Force III (Amber and Indigo)</item>
+        <item>Guardian Heroes (Blaze Orange and Navy)</item>
+        <item>Dragon Force (Royal Amethyst)</item>
+        <item>Burning Rangers (Inferno Orange)</item>
+        <item>Crystal Prism 3D (Smoked Shell and Ice Glow)</item>
+    </string-array>
+    <string-array name="external_display_mode_options">
+        <item>镜像显示</item>
+        <item>STORM SATURN</item>
+    </string-array>
+    <string-array name="translator_local_voice_model_options">
+        <item>🎭 24 种语音（根据语境与角色自动神经网络分配）</item>
+        <item>🎙️ 德米特里（神经男中音）</item>
+        <item>🎙️ 叶莲娜（神经女高音）</item>
+        <item>🗡️ 少年勇者（清亮男高音）</item>
+        <item>🦇 黑暗骑士 / 蝙蝠侠（沙哑男低音）</item>
+        <item>👹 Boss / 暴君 / 库巴（沉重男低音）</item>
+        <item>🃏 小丑 / 诡术师（癫狂男高音）</item>
+        <item>💀 深渊恶魔 / 德古拉（极深男低音）</item>
+        <item>📜 睿智长者 / 教授（苍老沙哑）</item>
+        <item>👦 少年 / 伙伴 / 路克（清澈）</item>
+        <item>👧 少女 / 绫里春美（柔和稚嫩）</item>
+        <item>👑 公主 / 塞尔达女王（高贵威严）</item>
+        <item>💰 商人 / 狸克（热情开朗）</item>
+        <item>🛡️ 卫兵 / 队长（威严冷峻）</item>
+        <item>🤖 机器人 / 改造人 / 宝可梦图鉴（电子合成）</item>
+        <item>📖 旁白 / 编年史官（温润磁性）</item>
+        <item>🎀 傲娇 / 狩魔冥（傲慢女高音）</item>
+        <item>🤫 神秘低语 / 暗影（幽秘）</item>
+        <item>✨ 活泼妖精 / 娜薇（俏皮高女中音）</item>
+        <item>🏴‍☠️ 海盗船长（粗犷咆哮男低音）</item>
+        <item>🔬 疯狂科学家 / 威利博士（古怪）</item>
+        <item>🎩 绅士 / 雷顿 / 成步堂龙一（儒雅沉稳）</item>
+        <item>👻 幽灵 / 幻影（空灵回响）</item>
+        <item>⚔️ 高洁骑士 / 魅塔骑士（坚定男中音）</item>
+        <item>🕊️ 女神 / 天使帕露蒂娜（神圣清澈）</item>
+    </string-array>
+    <string-array name="jit_perf_mode_options">
+        <item>精确模式 (安全)</item>
+        <item>快速模式 (推荐)</item>
+        <item>极速模式 (适合老旧/低配设备)</item>
+        <item>自适应 (根据设备与电量)</item>
+    </string-array>
+    <string-array name="audio_emulation_3ds_options">
+        <item>HLE (快速 / 推荐)</item>
+        <item>LLE (单核精确)</item>
+        <item>LLE 多线程</item>
+    </string-array>
+</resources>

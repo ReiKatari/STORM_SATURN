@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen
+        xmlns:android="http://schemas.android.com/apk/res/android"
+        xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <PreferenceCategory
+            android:title="@string/pref_cat_audio_output"
+            app:iconSpaceReserved="false">
+
+        <SwitchPreference
+                android:key="sound_enabled"
+                android:title="@string/enable_sound"
+                android:summary="@string/pref_sound_enabled_summary"
+                app:iconSpaceReserved="false"
+                android:defaultValue="true" />
+
+        <SwitchPreference
+                android:key="audio_mute_on_fast_forward"
+                android:title="@string/audio_mute_on_fast_forward_title"
+                android:summary="@string/audio_mute_on_fast_forward_summary"
+                android:dependency="sound_enabled"
+                app:iconSpaceReserved="false"
+                android:defaultValue="true" />
+
+        <SeekBarPreference
+                android:key="audio_volume"
+                android:title="@string/volume"
+                android:dependency="sound_enabled"
+                app:iconSpaceReserved="false"
+                app:updatesContinuously="true"
+                android:defaultValue="100"
+                app:min="0"
+                android:max="100" />
+
+        <ListPreference
+                android:key="audio_interpolation"
+                android:title="@string/audio_interpolation"
+                android:dependency="sound_enabled"
+                android:summary="%s"
+                app:iconSpaceReserved="false"
+                android:entries="@array/audio_interpolation_options"
+                android:entryValues="@array/audio_interpolation_values"
+                android:defaultValue="linear" />
+
+        <ListPreference
+                android:key="audio_latency"
+                android:title="@string/audio_latency"
+                android:dependency="sound_enabled"
+                android:summary="%s"
+                app:iconSpaceReserved="false"
+                app:isPreferenceVisible="@bool/settings_audio_latency_enabled"
+                android:entries="@array/audio_latency_options"
+                android:entryValues="@array/audio_latency_values"
+                android:defaultValue="medium" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+            android:key="pref_cat_dsp_effects"
+            android:title="@string/pref_cat_dsp_effects"
+            app:isPreferenceVisible="false"
+            app:iconSpaceReserved="false">
+
+        <SwitchPreference
+                android:key="audio_soft_limiter_enabled"
+                android:title="@string/audio_soft_limiter_title"
+                android:summary="@string/audio_soft_limiter_summary"
+                android:dependency="sound_enabled"
+                app:iconSpaceReserved="false"
+                android:defaultValue="true" />
+    </PreferenceCategory>
+</PreferenceScreen>

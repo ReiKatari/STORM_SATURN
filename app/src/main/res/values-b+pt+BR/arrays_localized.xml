@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="button_color_theme_options">
+        <item>STORM Cyber Neon (Cyan and Dark)</item>
+        <item>Sega Saturn Model 2 JP (White and Multicolor)</item>
+        <item>Sega Saturn Model 1 Gray (Metallic Grey and Blue)</item>
+        <item>Sega Saturn US/EU (Obsidian Black)</item>
+        <item>Sega Saturn Skeleton (Smoked Translucent)</item>
+        <item>V-Saturn Victor (Teal and Slate)</item>
+        <item>Hi-Saturn Hitachi (Gold and Charcoal)</item>
+        <item>Sakura Taisen Edition (Cherry Rose)</item>
+        <item>NiGHTS into dreams (Violet Dream)</item>
+        <item>Panzer Dragoon (Azure Sky)</item>
+        <item>Radiant Silvergun (Titanium Silver)</item>
+        <item>Castlevania Nocturne (Crimson Blood)</item>
+        <item>Sega Rally Championship (Rally Gold)</item>
+        <item>Astro City Arcade (Candy Lime)</item>
+        <item>Classic White (Pure White)</item>
+        <item>Classic Grey (Slate Grey)</item>
+        <item>STORM Gothic Crimson (Ruby Red and Carbon)</item>
+        <item>STORM Midnight Amethyst (Deep Purple)</item>
+        <item>STORM Royal Gold (Gold and Obsidian)</item>
+        <item>STORM Matrix Emerald (Neon Green)</item>
+        <item>STORM Arcade Retro (4-Color Arcade)</item>
+        <item>STORM Aurora Spectrum (Pastel Spectrum)</item>
+        <item>STORM Cyberpunk 2077 (Neon Multi-Color)</item>
+        <item>STORM Frost Glacier (Ice Gradient)</item>
+        <item>STORM Sakura Blossom (Cherry Blossom)</item>
+        <item>STORM Solar Fusion (Solar Spectrum)</item>
+        <item>Galaxy Nebula (Deep Violet and Magenta)</item>
+        <item>Virtua Fighter Carbon (Carbon and Red)</item>
+        <item>Daytona USA Racing (Cobalt and Red)</item>
+        <item>Shining Force III (Amber and Indigo)</item>
+        <item>Guardian Heroes (Blaze Orange and Navy)</item>
+        <item>Dragon Force (Royal Amethyst)</item>
+        <item>Burning Rangers (Inferno Orange)</item>
+        <item>Crystal Prism 3D (Smoked Shell and Ice Glow)</item>
+    </string-array>
+    <string-array name="dsi_camera_source_options">
+        <item>Tela preta</item>
+        <item>Câmeras físicas</item>
+        <item>Imagem estática</item>
+    </string-array>
+    <string-array name="external_display_mode_options">
+        <item>Espelhar</item>
+        <item>STORM SATURN</item>
+    </string-array>
+    <string-array name="frame_limit_speed_multiplier_options">
+        <item>1.0x</item>
+        <item>0.75x</item>
+        <item>0.5x</item>
+        <item>0.25x</item>
+    </string-array>
+    <string-array name="gba_slot_options">
+        <item>Nenhum</item>
+        <item>ROM de Cartridge Slot</item>
+        <item>Rumble Pak</item>
+        <item>Expansão de memória</item>
+        <item>Entrada analógica</item>
+    </string-array>
+    <string-array name="rom_input_mode_options">
+        <item>@string/use_global_preference</item>
+        <item>Personalizado</item>
+    </string-array>
+    <string-array name="soft_input_behaviour_descriptions">
+        <item>Os botões virtuais ficam sempre visíveis, conforme definido no layout de entrada atual.</item>
+        <item>Quando um controle estiver conectado, os botões do console (A B X Y, D-Pad, L, R, Start e Select) são ocultados. Os demais botões do layout atual permanecem visíveis.</item>
+        <item>Quando um controle estiver conectado, todas as entradas atribuídas a ele são ocultadas. Outras entradas presentes no layout atual que não estejam atribuídas aos controles conectados permanecem visíveis.</item>
+        <item>Os botões virtuais ficam sempre invisíveis, independentemente dos botões presentes no layout de entrada atual.</item>
+    </string-array>
+    <string-array name="soft_input_behaviour_options">
+        <item>Sempre visível</item>
+        <item>Ocultar botões do console ao conectar controle</item>
+        <item>Ocultar entradas atribuídas ao conectar controle</item>
+        <item>Sempre invisível</item>
+    </string-array>
+    <string-array name="theme_options">
+        <item>STORM NIGHT (Escuro OLED)</item>
+        <item>STORM DAY (Claro)</item>
+        <item>STORM MIDNIGHT (Violeta Profundo)</item>
+        <item>STORM CYBERPUNK (Cyberpunk 2077)</item>
+        <item>STORM GOTHIC (Preto e Vermelho)</item>
+        <item>STORM MATRIX (Código Cyber Esmeralda)</item>
+        <item>STORM SOLAR (Ouro Plasma Radiante)</item>
+        <item>STORM SAKURA (Flor de Cerejeira Claro)</item>
+    </string-array>
+    <string-array name="translator_local_voice_model_options">
+        <item>🎭 24 vozes (Distribuição neural automática por contexto e personagem)</item>
+        <item>🎙️ Dmitry (Barítono Neural)</item>
+        <item>🎙️ Elena (Soprano Neural)</item>
+        <item>🗡️ Jovem Herói (Tenor Brilhante)</item>
+        <item>🦇 Cavaleiro das Trevas / Batman (Baixo Grave)</item>
+        <item>👹 Chefe / Tirano / Bowser (Baixo Pesado)</item>
+        <item>🃏 Coringa / Trapaceiro (Tenor Maníaco)</item>
+        <item>💀 Demônio do Abismo / Drácula (Baixo Profundo)</item>
+        <item>📜 Ancião Sábio / Professor (Rouco)</item>
+        <item>👦 Garoto / Companheiro / Luke Triton (Claro)</item>
+        <item>👧 Garota / Pearl Fey (Suave e Jovem)</item>
+        <item>👑 Princesa / Rainha Zelda (Majestoso)</item>
+        <item>💰 Mercador / Tom Nook (Empolgado e Alegre)</item>
+        <item>🛡️ Guarda / Capitão (Severo e Autoritário)</item>
+        <item>🤖 Robô / Ciborgue / Pokédex (Sintético)</item>
+        <item>📖 Narrador / Cronista (Aveludado)</item>
+        <item>🎀 Tsundere / Franziska (Soprano Arrogante)</item>
+        <item>🤫 Sussurro Misterioso / Sombra (Místico)</item>
+        <item>✨ Fada Alegre / Navi (Contralto Agudo Brincalhão)</item>
+        <item>🏴‍☠️ Capitão Pirata (Baixo Rouco e Rosnado)</item>
+        <item>🔬 Cientista Louco / Dr. Wily (Excêntrico)</item>
+        <item>🎩 Cavalheiro / Layton / Wright (Refinado)</item>
+        <item>👻 Fantasma / Espectro (Eco Etéreo)</item>
+        <item>⚔️ Cavaleiro Nobre / Meta Knight (Barítono Firme)</item>
+        <item>🕊️ Deusa / Anjo Palutena (Cristalino Sagrado)</item>
+    </string-array>
+    <string-array name="video_renderer_options">
+        <item>Software</item>
+        <item>OpenGL</item>
+        <item>Vulkan</item>
+        <item>Compute</item>
+    </string-array>
+    <string-array name="jit_perf_mode_options">
+        <item>Preciso (seguro)</item>
+        <item>Rápido (recomendado)</item>
+        <item>Turbo (aparelhos fracos/antigos)</item>
+        <item>Auto-adaptativo (por dispositivo e bateria)</item>
+    </string-array>
+    <string-array name="audio_emulation_3ds_options">
+        <item>HLE (Rápido / Recomendado)</item>
+        <item>LLE (Preciso 1 núcleo)</item>
+        <item>LLE multithread</item>
+    </string-array>
+</resources>

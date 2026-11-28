@@ -1,0 +1,100 @@
+package com.stormsaturn.emulator.impl.dtos.rom
+
+import com.google.gson.annotations.SerializedName
+import com.stormsaturn.emulator.domain.model.*
+import com.stormsaturn.emulator.domain.model.rom.config.RomConfig
+import com.stormsaturn.emulator.domain.model.rom.config.RomInputMode
+import com.stormsaturn.emulator.impl.dtos.input.ControllerConfigurationDto
+import java.util.UUID
+
+data class RomConfigDto(
+    @SerializedName("layoutId") val layoutId: String? = null,
+    @SerializedName("customName") val customName: String? = null,
+    @SerializedName("inputMode") val inputMode: Int = RomInputMode.GLOBAL.ordinal,
+    @SerializedName("customControllerConfiguration") val customControllerConfiguration: ControllerConfigurationDto? = null,
+    @SerializedName("coreEngine") val coreEngine: String? = null,
+    @SerializedName("cartridge") val cartridge: Int? = null,
+    @SerializedName("region") val region: Int? = null,
+    @SerializedName("padTypeP1") val padTypeP1: Int? = null,
+    @SerializedName("hleBiosFallback") val hleBiosFallback: Boolean? = null,
+    @SerializedName("sh2Cache") val sh2Cache: Boolean? = null,
+    @SerializedName("threadedVdp") val threadedVdp: Boolean? = null,
+    @SerializedName("videoRenderer") val videoRenderer: String? = null,
+    @SerializedName("internalResolutionScaling") val internalResolutionScaling: Int? = null,
+    @SerializedName("videoFiltering") val videoFiltering: String? = null,
+    @SerializedName("deinterlace") val deinterlace: Boolean? = null,
+    @SerializedName("transparentMesh") val transparentMesh: Boolean? = null,
+    @SerializedName("widescreen169") val widescreen169: Boolean? = null,
+    @SerializedName("aspectRatio") val aspectRatio: String? = null,
+    @SerializedName("overscanCrop") val overscanCrop: Int? = null,
+    @SerializedName("retroArchShaderPresetPath") val retroArchShaderPresetPath: String? = null,
+    @SerializedName("retroArchShaderParameters") val retroArchShaderParameters: String? = null,
+    @SerializedName("retroAchievementsEnabled") val retroAchievementsEnabled: Boolean? = null,
+    @SerializedName("depth3dMode") val depth3dMode: Int? = null,
+    @SerializedName("depth3dStrength") val depth3dStrength: Int? = null,
+    @SerializedName("translatorSourceLang") val translatorSourceLang: String? = null,
+    @SerializedName("fastForwardSpeedMultiplier") val fastForwardSpeedMultiplier: Float? = null,
+    @SerializedName("customVulkanDriverName") val customVulkanDriverName: String? = null,
+) {
+    fun toModel(): RomConfig = RomConfig(
+        layoutId = layoutId?.let { runCatching { UUID.fromString(it) }.getOrNull() },
+        customName = customName,
+        inputMode = RomInputMode.entries.getOrElse(inputMode) { RomInputMode.GLOBAL },
+        customControllerConfiguration = customControllerConfiguration?.toModel(),
+        coreEngine = coreEngine?.let { SaturnCoreEngine.fromPreference(it) },
+        cartridge = cartridge?.let { SaturnCartridge.fromNativeId(it) },
+        region = region?.let { SaturnRegion.fromNativeId(it) },
+        padTypeP1 = padTypeP1?.let { SaturnPadType.fromNativeId(it) },
+        hleBiosFallback = hleBiosFallback,
+        sh2Cache = sh2Cache,
+        threadedVdp = threadedVdp,
+        videoRenderer = videoRenderer?.let { name -> VideoRenderer.entries.firstOrNull { it.name.equals(name, true) } },
+        internalResolutionScaling = internalResolutionScaling,
+        videoFiltering = videoFiltering?.let { name -> VideoFiltering.entries.firstOrNull { it.name.equals(name, true) } },
+        deinterlace = deinterlace,
+        transparentMesh = transparentMesh,
+        widescreen169 = widescreen169,
+        aspectRatio = aspectRatio?.let { SaturnAspectRatio.fromPreference(it) },
+        overscanCrop = overscanCrop,
+        retroArchShaderPresetPath = retroArchShaderPresetPath,
+        retroArchShaderParameters = retroArchShaderParameters,
+        retroAchievementsEnabled = retroAchievementsEnabled,
+        depth3dMode = depth3dMode?.let { SaturnDepth3dMode.fromNativeId(it) },
+        depth3dStrength = depth3dStrength,
+        translatorSourceLang = translatorSourceLang,
+        fastForwardSpeedMultiplier = fastForwardSpeedMultiplier,
+        customVulkanDriverName = customVulkanDriverName,
+    )
+
+    companion object {
+        fun fromModel(config: RomConfig): RomConfigDto = RomConfigDto(
+            layoutId = config.layoutId?.toString(),
+            customName = config.customName,
+            inputMode = config.inputMode.ordinal,
+            customControllerConfiguration = config.customControllerConfiguration?.let { ControllerConfigurationDto.fromModel(it) },
+            coreEngine = config.coreEngine?.preferenceValue,
+            cartridge = config.cartridge?.nativeId,
+            region = config.region?.nativeId,
+            padTypeP1 = config.padTypeP1?.nativeId,
+            hleBiosFallback = config.hleBiosFallback,
+            sh2Cache = config.sh2Cache,
+            threadedVdp = config.threadedVdp,
+            videoRenderer = config.videoRenderer?.name,
+            internalResolutionScaling = config.internalResolutionScaling,
+            videoFiltering = config.videoFiltering?.name,
+            deinterlace = config.deinterlace,
+            transparentMesh = config.transparentMesh,
+            widescreen169 = config.widescreen169,
+            aspectRatio = config.aspectRatio?.prefValue,
+            overscanCrop = config.overscanCrop,
+            retroArchShaderPresetPath = config.retroArchShaderPresetPath,
+            retroArchShaderParameters = config.retroArchShaderParameters,
+            retroAchievementsEnabled = config.retroAchievementsEnabled,
+            depth3dMode = config.depth3dMode?.nativeId,
+            depth3dStrength = config.depth3dStrength,
+            translatorSourceLang = config.translatorSourceLang,
+            fastForwardSpeedMultiplier = config.fastForwardSpeedMultiplier,
+            customVulkanDriverName = config.customVulkanDriverName,
+        )
+    }
+}

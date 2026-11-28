@@ -1,0 +1,458 @@
+// Copyright (c) 2026 STORM TEAM. All rights reserved.
+// Licensed under the Mozilla Public License, Version 2.0 (MPL-2.0).
+
+using System.IO.Compression;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using StormSaturn.Core.Configuration;
+using StormSaturn.Core.Native;
+using StormSaturn.Core.Paths;
+
+namespace StormSaturn.Core.Library;
+
+public enum SaturnLibraryFilter
+{
+    All = 0,
+    Favorites = 1,
+    Recent = 2,
+    MultiDisc = 3,
+    RetroAchievements = 4,
+    RussianTranslations = 5,
+}
+
+public enum SaturnSortMode
+{
+    Title = 0,
+    Recent = 1,
+    PlayTime = 2,
+    Region = 3,
+}
+
+/// <summary>
+/// Scans Sega Saturn disc images (.chd, .cue, .ccd, .iso, .mds, .m3u, .zip, .7z),
+/// inspects IP.BIN headers via storm_saturn_inspect_disc, fetches Libretro box art,
+/// and manages favorites, playtime, multi-disc groups, and per-game core overrides.
+/// </summary>
+public sealed class SaturnLibraryService
+{
+    private static readonly string[] s_supportedExts = [".m3u", ".chd", ".cue", ".ccd", ".iso", ".mds", ".zip", ".7z"];
+    private static readonly HttpClient s_coverHttp = new() { Timeout = TimeSpan.FromSeconds(15) };
+    private static readonly Regex s_discNumberRegex = new(@"\(\s*Disc\s*(\d+)(?:\s*of\s*(\d+))?\s*\)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private readonly List<SaturnGameRecord> _games = [];
+    private readonly object _lock = new();
+    private readonly SemaphoreSlim _coverSemaphore = new(4, 4);
+
+    public IReadOnlyList<SaturnGameRecord> AllGames { get { lock (_lock) return _games.ToList(); } }
+    public event Action? LibraryChanged;
+
+    public void PopulateVerifyUiSamples(IEnumerable<SaturnGameRecord> samples)
+    {
+        lock (_lock)
+        {
+            if (_games.Count > 0) return;
+            _games.AddRange(samples);
+        }
+        LibraryChanged?.Invoke();
+    }
+
+    public SaturnLibraryService()
+    {
+        LoadCache();
+    }
+
+    public static bool IsSupportedDiscExtension(string path)
+    {
+        string ext = Path.GetExtension(path);
+        return s_supportedExts.Any(e => string.Equals(e, ext, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public async Task ScanDirectoriesAsync(IEnumerable<string> configuredDirs, CancellationToken ct = default)
+    {
+        var dirs = new List<string>();
+        foreach (string d in SaturnPaths.DiscoverGameDirectories().Concat(configuredDirs ?? []))
+        {
+            if (!string.IsNullOrWhiteSpace(d) && Directory.Exists(d) && !dirs.Contains(d, StringComparer.OrdinalIgnoreCase))
+            {
+                dirs.Add(d);
+            }
+        }
+
+        await Task.Run(() =>
+        {
+            var foundPaths = new List<string>();
+            var m3uReferencedDiscs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (string dir in dirs)
+            {
+                if (ct.IsCancellationRequested) break;
+                try
+                {
+                    foreach (string file in Directory.EnumerateFiles(dir, "*.*", SearchOption.AllDirectories))
+                    {
+                        if (ct.IsCancellationRequested) break;
+                        if (!IsSupportedDiscExtension(file)) continue;
+                        foundPaths.Add(file);
+
+                        if (string.Equals(Path.GetExtension(file), ".m3u", StringComparison.OrdinalIgnoreCase))
+                        {
+                            try
+                            {
+                                string baseDir = Path.GetDirectoryName(file) ?? dir;
+                                foreach (string line in File.ReadLines(file))
+                                {
+                                    string t = line.Trim();
+                                    if (string.IsNullOrWhiteSpace(t) || t.StartsWith('#')) continue;
+                                    string target = Path.GetFullPath(Path.Combine(baseDir, t));
+                                    m3uReferencedDiscs.Add(target);
+                                }
+                            }
+                            catch { }
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            // Hide individual discs referenced inside an .m3u playlist so multi-disc games appear cleanly as one entry
+            var filteredPaths = foundPaths
+                .Where(p => !m3uReferencedDiscs.Contains(Path.GetFullPath(p)))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            var inspected = new List<SaturnGameRecord>(filteredPaths.Count);
+            var existingMap = AllGames.ToDictionary(g => g.FilePath, StringComparer.OrdinalIgnoreCase);
+
+            foreach (string path in filteredPaths)
+            {
+                if (ct.IsCancellationRequested) break;
+                if (existingMap.TryGetValue(path, out var prev) && File.Exists(path) && !string.IsNullOrWhiteSpace(prev.ProductId))
+                {
+                    inspected.Add(prev);
+                    continue;
+                }
+                var rec = InspectDiscFile(path);
+                if (rec != null)
+                {
+                    if (prev != null)
+                    {
+                        rec.IsFavorite = prev.IsFavorite;
+                        rec.PlayCount = prev.PlayCount;
+                        rec.PlayTimeSeconds = prev.PlayTimeSeconds;
+                        rec.LastPlayedUtc = prev.LastPlayedUtc;
+                        rec.CoverLocalPath = prev.CoverLocalPath;
+                    }
+                    inspected.Add(rec);
+                }
+            }
+
+            lock (_lock)
+            {
+                _games.Clear();
+                _games.AddRange(inspected);
+            }
+            SaveCache();
+        }, ct).ConfigureAwait(false);
+
+        LibraryChanged?.Invoke();
+    }
+
+    public SaturnGameRecord? ImportSingleFile(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path) || !IsSupportedDiscExtension(path)) return null;
+        var rec = InspectDiscFile(path);
+        if (rec == null) return null;
+
+        lock (_lock)
+        {
+            int idx = _games.FindIndex(g => string.Equals(g.FilePath, rec.FilePath, StringComparison.OrdinalIgnoreCase));
+            if (idx >= 0)
+            {
+                rec.IsFavorite = _games[idx].IsFavorite;
+                rec.PlayCount = _games[idx].PlayCount;
+                rec.PlayTimeSeconds = _games[idx].PlayTimeSeconds;
+                rec.LastPlayedUtc = _games[idx].LastPlayedUtc;
+                rec.CoverLocalPath = _games[idx].CoverLocalPath;
+                _games[idx] = rec;
+            }
+            else
+            {
+                _games.Add(rec);
+            }
+        }
+        SaveCache();
+        LibraryChanged?.Invoke();
+        return rec;
+    }
+
+    public unsafe SaturnGameRecord? InspectDiscFile(string path)
+    {
+        if (!File.Exists(path)) return null;
+
+        var rec = new SaturnGameRecord
+        {
+            FilePath = Path.GetFullPath(path),
+            FileName = Path.GetFileName(path),
+            Format = Path.GetExtension(path).TrimStart('.').ToUpperInvariant(),
+            FileSizeBytes = (ulong)new FileInfo(path).Length,
+            DiscNumber = 1,
+            DiscTotal = 1
+        };
+
+        if (NativeSaturnInterop.IsAvailable)
+        {
+            try
+            {
+                StormSaturnDiscInfo info = default;
+                if (NativeSaturnInterop.storm_saturn_inspect_disc(rec.FilePath, &info) == 0)
+                {
+                    string nativeTitle = info.GetTitle();
+                    if (!string.IsNullOrWhiteSpace(nativeTitle)) rec.Title = nativeTitle;
+                    rec.ProductId = info.GetProductId();
+                    rec.Version = info.GetVersion();
+                    rec.ReleaseDate = info.GetReleaseDate();
+                    rec.Region = string.IsNullOrWhiteSpace(info.GetRegion()) ? "World" : info.GetRegion();
+                    rec.Maker = info.GetMaker();
+                    if (!string.IsNullOrWhiteSpace(info.GetFormat())) rec.Format = info.GetFormat();
+                    rec.DiscNumber = Math.Max(1, info.disc_number);
+                    rec.DiscTotal = Math.Max(1, info.disc_total);
+                    rec.RaHash = info.GetRaHash();
+                    rec.RecommendedCart = info.recommended_cart;
+                    rec.Supports3DPad = info.supports_3d_pad != 0;
+                    if (info.file_size_bytes > 0) rec.FileSizeBytes = info.file_size_bytes;
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        // Managed enrichment / fallback for M3U, filenames, RUS tags, and ISO/BIN IP.BIN inspection
+        if (string.Equals(Path.GetExtension(path), ".m3u", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var lines = File.ReadLines(path)
+                    .Select(l => l.Trim())
+                    .Where(l => !string.IsNullOrWhiteSpace(l) && !l.StartsWith('#'))
+                    .ToList();
+                if (lines.Count > 0) rec.DiscTotal = Math.Max(rec.DiscTotal, lines.Count);
+            }
+            catch { }
+        }
+
+        var dm = s_discNumberRegex.Match(rec.FileName);
+        if (dm.Success)
+        {
+            if (int.TryParse(dm.Groups[1].Value, out int dn)) rec.DiscNumber = Math.Max(1, dn);
+            if (dm.Groups[2].Success && int.TryParse(dm.Groups[2].Value, out int dt)) rec.DiscTotal = Math.Max(rec.DiscTotal, dt);
+        }
+
+        if (string.IsNullOrWhiteSpace(rec.Title))
+        {
+            rec.Title = Path.GetFileNameWithoutExtension(rec.FileName);
+        }
+        if (rec.Region == "World")
+        {
+            if (rec.FileName.Contains("(USA)", StringComparison.OrdinalIgnoreCase) || rec.FileName.Contains("(U)", StringComparison.OrdinalIgnoreCase)) rec.Region = "USA";
+            else if (rec.FileName.Contains("(Europe)", StringComparison.OrdinalIgnoreCase) || rec.FileName.Contains("(E)", StringComparison.OrdinalIgnoreCase)) rec.Region = "Europe";
+            else if (rec.FileName.Contains("(Japan)", StringComparison.OrdinalIgnoreCase) || rec.FileName.Contains("(J)", StringComparison.OrdinalIgnoreCase)) rec.Region = "Japan";
+        }
+        if (rec.FileName.Contains("RUS", StringComparison.OrdinalIgnoreCase) ||
+            rec.FileName.Contains("[RUS]", StringComparison.OrdinalIgnoreCase) ||
+            rec.Title.Contains("RUS", StringComparison.OrdinalIgnoreCase))
+        {
+            rec.IsRussianTranslation = true;
+        }
+
+        string cachedCover = FindCachedCover(rec);
+        if (!string.IsNullOrEmpty(cachedCover)) rec.CoverLocalPath = cachedCover;
+        return rec;
+    }
+
+    public void SyncFromSettings(SaturnSettings settings)
+    {
+        var favSet = new HashSet<string>(settings.FavoriteGames, StringComparer.OrdinalIgnoreCase);
+        lock (_lock)
+        {
+            foreach (var g in _games)
+            {
+                g.IsFavorite = favSet.Contains(g.FilePath);
+                if (settings.PlayTimeSeconds.TryGetValue(g.FilePath, out long secs))
+                {
+                    g.PlayTimeSeconds = secs;
+                }
+            }
+        }
+    }
+
+    public void ToggleFavorite(SaturnGameRecord game, SaturnSettings settings)
+    {
+        game.IsFavorite = !game.IsFavorite;
+        settings.FavoriteGames.RemoveAll(p => string.Equals(p, game.FilePath, StringComparison.OrdinalIgnoreCase));
+        if (game.IsFavorite) settings.FavoriteGames.Add(game.FilePath);
+        SaveCache();
+        LibraryChanged?.Invoke();
+    }
+
+    public void RecordPlayStart(SaturnGameRecord game, SaturnSettings settings)
+    {
+        game.PlayCount++;
+        game.LastPlayedUtc = DateTime.UtcNow;
+        settings.RecentGames.RemoveAll(p => string.Equals(p, game.FilePath, StringComparison.OrdinalIgnoreCase));
+        settings.RecentGames.Insert(0, game.FilePath);
+        if (settings.RecentGames.Count > 30) settings.RecentGames.RemoveRange(30, settings.RecentGames.Count - 30);
+        SaveCache();
+    }
+
+    public void AddPlayTime(SaturnGameRecord game, long deltaSeconds, SaturnSettings settings)
+    {
+        if (deltaSeconds <= 0) return;
+        game.PlayTimeSeconds += deltaSeconds;
+        settings.PlayTimeSeconds[game.FilePath] = game.PlayTimeSeconds;
+        SaveCache();
+    }
+
+    public IReadOnlyList<SaturnGameRecord> Query(string searchQuery, SaturnLibraryFilter filter, SaturnSortMode sort)
+    {
+        List<SaturnGameRecord> snap;
+        lock (_lock) snap = _games.ToList();
+
+        IEnumerable<SaturnGameRecord> q = snap;
+        if (!string.IsNullOrWhiteSpace(searchQuery))
+        {
+            string s = searchQuery.Trim();
+            q = q.Where(g =>
+                g.Title.Contains(s, StringComparison.OrdinalIgnoreCase) ||
+                g.FileName.Contains(s, StringComparison.OrdinalIgnoreCase) ||
+                g.ProductId.Contains(s, StringComparison.OrdinalIgnoreCase));
+        }
+
+        q = filter switch
+        {
+            SaturnLibraryFilter.Favorites => q.Where(g => g.IsFavorite),
+            SaturnLibraryFilter.Recent => q.Where(g => g.PlayCount > 0 || g.LastPlayedUtc != null),
+            SaturnLibraryFilter.MultiDisc => q.Where(g => g.IsMultiDisc),
+            SaturnLibraryFilter.RetroAchievements => q.Where(g => !string.IsNullOrWhiteSpace(g.RaHash) || g.RaGameId > 0),
+            SaturnLibraryFilter.RussianTranslations => q.Where(g => g.IsRussianTranslation),
+            _ => q,
+        };
+
+        q = sort switch
+        {
+            SaturnSortMode.Recent => q.OrderByDescending(g => g.LastPlayedUtc ?? DateTime.MinValue).ThenBy(g => g.GetDisplayTitle(), StringComparer.OrdinalIgnoreCase),
+            SaturnSortMode.PlayTime => q.OrderByDescending(g => g.PlayTimeSeconds).ThenBy(g => g.GetDisplayTitle(), StringComparer.OrdinalIgnoreCase),
+            SaturnSortMode.Region => q.OrderBy(g => g.RegionBadgeCode).ThenBy(g => g.GetDisplayTitle(), StringComparer.OrdinalIgnoreCase),
+            _ => q.OrderBy(g => g.GetDisplayTitle(), StringComparer.OrdinalIgnoreCase),
+        };
+
+        return q.ToList();
+    }
+
+    public async Task PreloadAllMissingCoversAsync(CancellationToken ct = default)
+    {
+        var missing = AllGames.Where(g => string.IsNullOrWhiteSpace(g.CoverLocalPath) || !File.Exists(g.CoverLocalPath)).ToList();
+        if (missing.Count == 0) return;
+
+        bool anyFetched = false;
+        foreach (var g in missing)
+        {
+            if (ct.IsCancellationRequested) break;
+            string? path = await EnsureCoverArtAsync(g, ct).ConfigureAwait(false);
+            if (!string.IsNullOrEmpty(path)) anyFetched = true;
+        }
+        if (anyFetched)
+        {
+            SaveCache();
+            LibraryChanged?.Invoke();
+        }
+    }
+
+    public async Task<string?> EnsureCoverArtAsync(SaturnGameRecord game, CancellationToken ct = default)
+    {
+        string existing = FindCachedCover(game);
+        if (!string.IsNullOrEmpty(existing))
+        {
+            game.CoverLocalPath = existing;
+            return existing;
+        }
+
+        await _coverSemaphore.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            string cleanName = Uri.EscapeDataString(game.GetCleanTitle());
+            string rawName = Uri.EscapeDataString(Path.GetFileNameWithoutExtension(game.FileName));
+            string[] candidates =
+            [
+                $"https://thumbnails.libretro.com/Sega%20-%20Saturn/Named_Boxarts/{rawName}.png",
+                $"https://thumbnails.libretro.com/Sega%20-%20Saturn/Named_Boxarts/{cleanName}%20(USA).png",
+                $"https://thumbnails.libretro.com/Sega%20-%20Saturn/Named_Boxarts/{cleanName}%20(Europe).png",
+                $"https://thumbnails.libretro.com/Sega%20-%20Saturn/Named_Boxarts/{cleanName}%20(Japan).png",
+                $"https://thumbnails.libretro.com/Sega%20-%20Saturn/Named_Snaps/{cleanName}%20(USA).png",
+            ];
+
+            Directory.CreateDirectory(SaturnPaths.CoversDirectory);
+            string key = SaturnPaths.SanitizeFileKey(!string.IsNullOrWhiteSpace(game.ProductId) ? game.ProductId : game.GetCleanTitle());
+            string dest = Path.Combine(SaturnPaths.CoversDirectory, $"{key}.png");
+
+            foreach (string url in candidates)
+            {
+                try
+                {
+                    using var resp = await s_coverHttp.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+                    if (!resp.IsSuccessStatusCode) continue;
+                    byte[] bytes = await resp.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+                    if (bytes.Length < 512) continue;
+                    await File.WriteAllBytesAsync(dest, bytes, ct).ConfigureAwait(false);
+                    game.CoverLocalPath = dest;
+                    return dest;
+                }
+                catch { }
+            }
+            return null;
+        }
+        finally
+        {
+            _coverSemaphore.Release();
+        }
+    }
+
+    private static string FindCachedCover(SaturnGameRecord game)
+    {
+        string key = SaturnPaths.SanitizeFileKey(!string.IsNullOrWhiteSpace(game.ProductId) ? game.ProductId : game.GetCleanTitle());
+        string p = Path.Combine(SaturnPaths.CoversDirectory, $"{key}.png");
+        return File.Exists(p) ? p : string.Empty;
+    }
+
+    private void LoadCache()
+    {
+        if (!File.Exists(SaturnPaths.LibraryCachePath)) return;
+        try
+        {
+            string json = File.ReadAllText(SaturnPaths.LibraryCachePath, Encoding.UTF8);
+            var list = JsonSerializer.Deserialize(json, SaturnJsonContext.Default.ListSaturnGameRecord);
+            if (list != null)
+            {
+                lock (_lock)
+                {
+                    _games.Clear();
+                    _games.AddRange(list.Where(g => File.Exists(g.FilePath)));
+                }
+            }
+        }
+        catch { }
+    }
+
+    public void SaveCache()
+    {
+        try
+        {
+            SaturnPaths.EnsureDirectories();
+            List<SaturnGameRecord> snap;
+            lock (_lock) snap = _games.ToList();
+            File.WriteAllText(SaturnPaths.LibraryCachePath, JsonSerializer.Serialize(snap, SaturnJsonContext.Default.ListSaturnGameRecord), Encoding.UTF8);
+        }
+        catch { }
+    }
+}

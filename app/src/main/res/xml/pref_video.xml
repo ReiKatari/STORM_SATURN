@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <PreferenceCategory
+        android:title="@string/renderer"
+        app:iconSpaceReserved="false">
+
+        <com.stormsaturn.emulator.ui.settings.preferences.InGameLockedListPreference
+            android:key="video_renderer"
+            android:title="@string/video_renderer"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false"
+            android:entries="@array/saturn_video_renderer_options"
+            android:entryValues="@array/saturn_video_renderer_values"
+            android:defaultValue="vulkan" />
+
+        <com.stormsaturn.emulator.ui.settings.preferences.InGameLockedListPreference
+            android:key="video_internal_resolution"
+            android:title="@string/internal_resolution"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false"
+            android:entries="@array/saturn_resolution_options"
+            android:entryValues="@array/saturn_resolution_values"
+            android:defaultValue="2" />
+
+        <ListPreference
+            android:key="video_filtering"
+            android:title="@string/video_filtering"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false"
+            android:entries="@array/saturn_video_filtering_options"
+            android:entryValues="@array/saturn_video_filtering_values"
+            android:defaultValue="linear" />
+
+        <SwitchPreference
+            android:key="saturn_deinterlace"
+            android:title="@string/saturn_deinterlace_title"
+            android:summary="@string/saturn_deinterlace_summary"
+            app:iconSpaceReserved="false"
+            android:defaultValue="true" />
+
+        <SwitchPreference
+            android:key="saturn_transparent_mesh"
+            android:title="@string/saturn_mesh_smoothing_title"
+            android:summary="@string/saturn_mesh_smoothing_summary"
+            app:iconSpaceReserved="false"
+            android:defaultValue="true" />
+
+        <SwitchPreference
+            android:key="saturn_widescreen_16_9"
+            android:title="@string/saturn_widescreen_title"
+            android:summary="@string/saturn_widescreen_summary"
+            app:iconSpaceReserved="false"
+            android:defaultValue="false" />
+
+        <ListPreference
+            android:key="saturn_aspect_ratio"
+            android:title="@string/saturn_aspect_ratio_title"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false"
+            android:entries="@array/saturn_aspect_ratio_options"
+            android:entryValues="@array/saturn_aspect_ratio_values"
+            android:defaultValue="4_3" />
+
+        <SeekBarPreference
+            android:key="saturn_overscan_crop"
+            android:title="@string/saturn_overscan_crop_title"
+            android:summary="@string/saturn_overscan_crop_summary"
+            app:iconSpaceReserved="false"
+            app:showSeekBarValue="true"
+            android:min="0"
+            android:max="40"
+            android:defaultValue="0" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:title="@string/saturn_postprocess_cat"
+        app:iconSpaceReserved="false">
+
+        <ListPreference
+            android:key="saturn_shader_preset"
+            android:title="@string/saturn_shader_preset_title"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false"
+            android:entries="@array/saturn_shader_preset_options"
+            android:entryValues="@array/saturn_shader_preset_values"
+            android:defaultValue="" />
+
+        <Preference
+            android:key="video_retroarch_shader_settings"
+            android:title="@string/retroarch_shader_pack_title"
+            android:summary="@string/retroarch_shader_pack_summary"
+            app:iconSpaceReserved="false" />
+
+        <ListPreference
+            android:key="video_fsr_mode"
+            android:title="@string/saturn_fsr_mode_title"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false"
+            android:entries="@array/saturn_fsr_mode_options"
+            android:entryValues="@array/saturn_fsr_mode_values"
+            android:defaultValue="0" />
+
+        <SwitchPreference
+            android:key="video_frame_gen"
+            android:title="@string/saturn_frame_gen_title"
+            android:summary="@string/saturn_frame_gen_summary"
+            app:iconSpaceReserved="false"
+            android:defaultValue="false" />
+
+        <ListPreference
+            android:key="video_depth_3d_mode"
+            android:title="@string/saturn_depth_3d_title"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false"
+            android:entries="@array/saturn_depth_3d_options"
+            android:entryValues="@array/saturn_depth_3d_values"
+            android:defaultValue="0" />
+
+        <SeekBarPreference
+            android:key="video_depth_3d_strength"
+            android:title="@string/saturn_depth_3d_strength_title"
+            app:iconSpaceReserved="false"
+            app:showSeekBarValue="true"
+            android:min="0"
+            android:max="100"
+            android:defaultValue="35" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:title="@string/video_vulkan_driver_cat"
+        app:iconSpaceReserved="false">
+
+        <Preference
+            android:key="video_vulkan_driver_manager"
+            android:title="@string/video_vulkan_driver_manager_title"
+            android:summary="@string/video_vulkan_driver_manager_summary"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreference
+            android:key="video_vulkan_adreno_turbo"
+            android:title="@string/saturn_adreno_turbo_title"
+            android:summary="@string/saturn_adreno_turbo_summary"
+            app:iconSpaceReserved="false"
+            android:defaultValue="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:title="@string/saturn_hud_skin_cat"
+        app:iconSpaceReserved="false">
+
+        <Preference
+            android:key="console_skin_picker"
+            android:title="@string/saturn_console_skin_title"
+            android:summary="@string/saturn_console_skin_summary"
+            app:iconSpaceReserved="false" />
+
+        <ListPreference
+            android:key="fps_counter_position"
+            android:title="@string/fps_counter_position"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false"
+            android:entries="@array/fps_counter_position_options"
+            android:entryValues="@array/fps_counter_position_values"
+            android:defaultValue="hidden" />
+    </PreferenceCategory>
+</PreferenceScreen>

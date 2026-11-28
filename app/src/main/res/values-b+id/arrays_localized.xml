@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="button_color_theme_options">
+        <item>STORM Cyber Neon (Cyan and Dark)</item>
+        <item>Sega Saturn Model 2 JP (White and Multicolor)</item>
+        <item>Sega Saturn Model 1 Gray (Metallic Grey and Blue)</item>
+        <item>Sega Saturn US/EU (Obsidian Black)</item>
+        <item>Sega Saturn Skeleton (Smoked Translucent)</item>
+        <item>V-Saturn Victor (Teal and Slate)</item>
+        <item>Hi-Saturn Hitachi (Gold and Charcoal)</item>
+        <item>Sakura Taisen Edition (Cherry Rose)</item>
+        <item>NiGHTS into dreams (Violet Dream)</item>
+        <item>Panzer Dragoon (Azure Sky)</item>
+        <item>Radiant Silvergun (Titanium Silver)</item>
+        <item>Castlevania Nocturne (Crimson Blood)</item>
+        <item>Sega Rally Championship (Rally Gold)</item>
+        <item>Astro City Arcade (Candy Lime)</item>
+        <item>Classic White (Pure White)</item>
+        <item>Classic Grey (Slate Grey)</item>
+        <item>STORM Gothic Crimson (Ruby Red and Carbon)</item>
+        <item>STORM Midnight Amethyst (Deep Purple)</item>
+        <item>STORM Royal Gold (Gold and Obsidian)</item>
+        <item>STORM Matrix Emerald (Neon Green)</item>
+        <item>STORM Arcade Retro (4-Color Arcade)</item>
+        <item>STORM Aurora Spectrum (Pastel Spectrum)</item>
+        <item>STORM Cyberpunk 2077 (Neon Multi-Color)</item>
+        <item>STORM Frost Glacier (Ice Gradient)</item>
+        <item>STORM Sakura Blossom (Cherry Blossom)</item>
+        <item>STORM Solar Fusion (Solar Spectrum)</item>
+        <item>Galaxy Nebula (Deep Violet and Magenta)</item>
+        <item>Virtua Fighter Carbon (Carbon and Red)</item>
+        <item>Daytona USA Racing (Cobalt and Red)</item>
+        <item>Shining Force III (Amber and Indigo)</item>
+        <item>Guardian Heroes (Blaze Orange and Navy)</item>
+        <item>Dragon Force (Royal Amethyst)</item>
+        <item>Burning Rangers (Inferno Orange)</item>
+        <item>Crystal Prism 3D (Smoked Shell and Ice Glow)</item>
+    </string-array>
+    <string-array name="external_display_mode_options">
+        <item>Cerminkan</item>
+        <item>STORM SATURN</item>
+    </string-array>
+    <string-array name="frame_limit_speed_multiplier_options">
+        <item>1.0x</item>
+        <item>0.75x</item>
+        <item>0.5x</item>
+        <item>0.25x</item>
+    </string-array>
+    <string-array name="rom_input_mode_options">
+        <item>@string/use_global_preference</item>
+        <item>Kustom</item>
+    </string-array>
+    <string-array name="theme_options">
+        <item>STORM NIGHT (Gelap OLED)</item>
+        <item>STORM DAY (Terang)</item>
+        <item>STORM MIDNIGHT (Ungu Pekat)</item>
+        <item>STORM CYBERPUNK (Cyberpunk 2077)</item>
+        <item>STORM GOTHIC (Hitam dan Merah)</item>
+        <item>STORM MATRIX (Kode Siber Zamrud)</item>
+        <item>STORM SOLAR (Emas Plasma Bercahaya)</item>
+        <item>STORM SAKURA (Bunga Sakura Terang)</item>
+    </string-array>
+    <string-array name="translator_local_voice_model_options">
+        <item>🎭 24 suara (Distribusi neural otomatis sesuai konteks dan karakter)</item>
+        <item>🎙️ Dmitry (Bariton Neural)</item>
+        <item>🎙️ Elena (Sopran Neural)</item>
+        <item>🗡️ Pahlawan Muda (Tenor Cerah)</item>
+        <item>🦇 Ksatria Kegelapan / Batman (Bas Berat Serak)</item>
+        <item>👹 Bos / Tiran / Bowser (Bas Berat)</item>
+        <item>🃏 Joker / Penipu (Tenor Maniak)</item>
+        <item>💀 Iblis Jurang / Dracula (Bas Dalam)</item>
+        <item>📜 Tetua Bijak / Profesor (Parau)</item>
+        <item>👦 Anak Laki-laki / Rekan / Luke Triton (Jernih)</item>
+        <item>👧 Gadis Muda / Pearl Fey (Lembut Muda)</item>
+        <item>👑 Putri / Ratu Zelda (Agung)</item>
+        <item>💰 Pedagang / Tom Nook (Antusias dan Ceria)</item>
+        <item>🛡️ Penjaga / Kapten (Tegas dan Berwibawa)</item>
+        <item>🤖 Robot / Siborg / Pokédex (Sintetis)</item>
+        <item>📖 Narator / Penulis Tawarikh (Lembut Berwibawa)</item>
+        <item>🎀 Tsundere / Franziska (Sopran Angkuh)</item>
+        <item>🤫 Bisikan Misterius / Bayangan (Mistis)</item>
+        <item>✨ Peri Ceria / Navi (Alto Tinggi Ceria)</item>
+        <item>🏴‍☠️ Kapten Bajak Laut (Bas Kasar Menggeram)</item>
+        <item>🔬 Ilmuwan Gila / Dr. Wily (Eksentrik)</item>
+        <item>🎩 Pria Terhormat / Layton / Wright (Berwibawa Halus)</item>
+        <item>👻 Hantu / Arwah (Gema Eteris)</item>
+        <item>⚔️ Ksatria Mulia / Meta Knight (Bariton Mantap)</item>
+        <item>🕊️ Dewi / Malaikat Palutena (Kristal Suci)</item>
+    </string-array>
+    <string-array name="jit_perf_mode_options">
+        <item>Akurat (Aman)</item>
+        <item>Cepat (Disarankan)</item>
+        <item>Turbo (Perangkat Lama/Lemah)</item>
+        <item>Auto-Adaptif (sesuai perangkat dan baterai)</item>
+    </string-array>
+    <string-array name="audio_emulation_3ds_options">
+        <item>HLE (Cepat / Disarankan)</item>
+        <item>LLE (Akurat 1-core)</item>
+        <item>LLE Multithread</item>
+    </string-array>
+</resources>

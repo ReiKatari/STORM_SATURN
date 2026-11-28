@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>preview</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>STORM_SATURN</AssemblyName>
+    <RootNamespace>StormSaturn.Desktop</RootNamespace>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <Company>STORM TEAM</Company>
+    <Product>STORM SATURN</Product>
+    <ApplicationIcon>..\..\..\app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.999-cibuild0100943-alpha" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.999-cibuild0100943-alpha" />
+    <PackageReference Include="Avalonia.Skia" Version="12.2.999-cibuild0100943-alpha" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.999-cibuild0100943-alpha" />
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Storm.AuroraFluid.Kit\Storm.AuroraFluid.Kit.csproj" />
+    <ProjectReference Include="..\StormSaturn.Core\StormSaturn.Core.csproj" />
+    <ProjectReference Include="..\StormSaturn.UI\StormSaturn.UI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\..\core\build_win\storm_saturn_core.dll" Link="storm_saturn_core.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\..\core\build_win\storm_saturn_core.dll')" />
+    <None Include="..\..\..\third_party\librashader_win64\librashader_capi.dll" Link="librashader_capi.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\..\third_party\librashader_win64\librashader_capi.dll')" />
+    <None Include="..\..\..\third_party\cores\win64\*.dll" Link="cores\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\..\third_party\cores\win64')" />
+    <None Include="..\..\..\third_party\cores\ymir_standalone\**\*.*" Link="cores\ymir\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\..\third_party\cores\ymir_standalone')" />
+    <None Include="..\..\..\app.ico" Link="assets\AppIcon.ico" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\..\app.ico')" />
+    <None Include="..\..\..\logo.png" Link="assets\logo.png" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\..\logo.png')" />
+    <None Include="..\..\assets\shaders\**\*.*" Link="shaders\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\assets\shaders')" />
+  </ItemGroup>
+
+</Project>

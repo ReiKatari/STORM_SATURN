@@ -1,0 +1,68 @@
+{
+  "version": 2,
+  "profiles": [
+    {
+      "id": "luigi_mansion_dark_moon",
+      "title": "Luigi's Mansion: Dark Moon / Luigi's Mansion 2",
+      "gameCodes": ["AGGE", "AGGP", "AGGJ", "B4ME", "B4MP", "B4MJ"],
+      "titleKeywords": ["luigi's mansion", "luigis mansion"],
+      "compositorMode": "precise",
+      "thickEdges": false,
+      "notes": "Preserves strobe flash, poltergust alpha beams, and accurate shader multiply lighting"
+    },
+    {
+      "id": "pokemon_gen6_gen7",
+      "title": "Pokemon X, Y, Omega Ruby, Alpha Sapphire, Sun, Moon, Ultra Sun, Ultra Moon",
+      "gameCodes": ["EKJA", "EK2A", "ECLA", "EC2A", "BNDA", "BNEA", "A2AA", "A2BA"],
+      "titleKeywords": ["pokemon x", "pokemon y", "omega ruby", "alpha sapphire", "pokemon sun", "pokemon moon", "ultra sun", "ultra moon"],
+      "compositorMode": "precise",
+      "thickEdges": true,
+      "notes": "Preserves cel-shaded battle outlines and shadow/water framebuffer copies"
+    },
+    {
+      "id": "zelda_oot_mm_3d",
+      "title": "The Legend of Zelda: Ocarina of Time 3D & Majora's Mask 3D",
+      "gameCodes": ["AQEE", "AQEP", "AQEJ", "AJRE", "AJRP", "AJRJ"],
+      "titleKeywords": ["ocarina of time 3d", "majora's mask 3d", "a link between worlds"],
+      "compositorMode": "precise",
+      "thickEdges": false,
+      "notes": "Preserves depth-of-field, lens flare, and stereoscopic 3D alignment"
+    },
+    {
+      "id": "monster_hunter_3ds",
+      "title": "Monster Hunter 4 Ultimate / Generations / XX",
+      "gameCodes": ["BFGE", "BFGP", "BFGJ", "AHXE", "AHXP", "AHXJ"],
+      "titleKeywords": ["monster hunter 4", "monster hunter generations", "monster hunter xx"],
+      "compositorMode": "precise",
+      "thickEdges": false,
+      "notes": "Stabilizes depth buffer resolve and prevents particle trails under Vulkan"
+    },
+    {
+      "id": "fire_emblem_3ds",
+      "title": "Fire Emblem Awakening / Fates / Echoes",
+      "gameCodes": ["AFEE", "AFEP", "AFEJ", "BFXE", "BFXP", "AJJE", "AJJP"],
+      "titleKeywords": ["fire emblem awakening", "fire emblem fates", "fire emblem echoes"],
+      "compositorMode": "precise",
+      "thickEdges": false,
+      "notes": "Protects tile-map transition effects and battle cutscene transitions"
+    },
+    {
+      "id": "kid_icarus_uprising",
+      "title": "Kid Icarus: Uprising",
+      "gameCodes": ["AKDE", "AKDP", "AKDJ"],
+      "titleKeywords": ["kid icarus"],
+      "compositorMode": "precise",
+      "thickEdges": false,
+      "notes": "Maintains aerial HUD overlays and volumetric skyboxes"
+    },
+    {
+      "id": "xenoblade_chronicles_3d",
+      "title": "Xenoblade Chronicles 3D (New 3DS)",
+      "gameCodes": ["CAFJ", "CAFE", "CAFP"],
+      "titleKeywords": ["xenoblade chronicles"],
+      "compositorMode": "precise",
+      "thickEdges": false,
+      "notes": "Ensures New 3DS clock stability and clean foliage alpha testing"
+    }
+  ]
+}

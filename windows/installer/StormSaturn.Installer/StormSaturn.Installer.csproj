@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <ApplicationIcon>..\..\..\app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyName>StormInstaller</AssemblyName>
+    <AssemblyTitle>STORM SATURN</AssemblyTitle>
+    <Title>STORM SATURN</Title>
+    <RootNamespace>StormSaturn.Installer</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <Product>STORM SATURN</Product>
+    <Company>STORM TEAM</Company>
+    <Copyright>Copyright © 2026 STORM TEAM. All rights reserved.</Copyright>
+    <Description>STORM SATURN</Description>
+    <NoWarn>$(NoWarn);WFO1000;SYSLIB0057</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Payload\Payload.zip" LogicalName="Payload.zip" Condition="Exists('Payload\Payload.zip')" />
+    <EmbeddedResource Include="..\..\..\app.ico" LogicalName="app.ico" Condition="Exists('..\..\..\app.ico')" />
+    <EmbeddedResource Include="..\..\..\logo.png" LogicalName="app_icon.png" Condition="Exists('..\..\..\logo.png')" />
+    <EmbeddedResource Include="STORM_Certificate.cer" LogicalName="STORM_CERTIFICATE.cer" Condition="Exists('STORM_Certificate.cer')" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,58 @@
+# Build outputs
+build/
+app/build/
+common/build/
+masterswitch/build/
+rcheevos-api/build/
+core/build*/
+core/build_win/
+.gradle/
+.kotlin/
+.cxx/
+app/.cxx/
+windows/src/**/bin/
+windows/src/**/obj/
+windows/installer/**/bin/
+windows/installer/**/obj/
+windows/publish/
+windows/Output/
+installer/Output/
+
+# Local IDE / SDK config
+local.properties
+.idea/
+*.iml
+.vs/
+*.user
+
+# Releases & large local artifacts
+releases/
+Files/
+*.apk
+*.aab
+*.exe
+*.zip
+*.7z
+*.chd
+*.bin
+*.cue
+*.iso
+*.mds
+*.ccd
+
+# Duplicate staging dirs (already packaged in app/src/main/jniLibs/)
+third_party/cores/android_arm64/
+third_party/cores/android_x86_64/
+
+# Keep bundled shaders, vulkan compat, and native libraries explicitly tracked when needed
+!third_party/cores/info/*.info
+!app/src/main/assets/**
+
+# Secrets & certificates
+*.jks
+*.keystore
+*.pfx
+*.p12
+*.cer
+storm_signing.properties
+storm_git_token.env

@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Storm.AuroraFluid.Kit/Storm.AuroraFluid.Kit.csproj" />
+    <Project Path="src/StormSaturn.Core/StormSaturn.Core.csproj" />
+    <Project Path="src/StormSaturn.UI/StormSaturn.UI.csproj" />
+    <Project Path="src/StormSaturn.Desktop/StormSaturn.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/installer/">
+    <Project Path="installer/StormSaturn.Installer/StormSaturn.Installer.csproj" />
+  </Folder>
+</Solution>

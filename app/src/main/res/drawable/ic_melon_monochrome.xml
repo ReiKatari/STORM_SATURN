@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Sega Saturn Upper Display Frame -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M24,25 L84,25 A5,5 0 0 1 89,30 L89,48 A3,3 0 0 1 86,51 L22,51 A3,3 0 0 1 19,48 L19,30 A5,5 0 0 1 24,25 Z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M29,30 L79,30 L79,46 L29,46 Z" />
+
+    <!-- Cartridge Bridge -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M21,52.5 L87,52.5 L87,55.5 L21,55.5 Z" />
+
+    <!-- 3D Control Pad + Sega Saturn Deck -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M28,63 A5,5 0 1 0 28,73 A5,5 0 1 0 28,63 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M37,58 L77,58 A4,4 0 0 1 81,62 L81,79 A4,4 0 0 1 77,83 L37,83 A4,4 0 0 1 33,79 L33,62 A4,4 0 0 1 37,58 Z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M59,62 L51,71 L56,71 L53,80 L63,69 L58,69 Z" />
+</vector>

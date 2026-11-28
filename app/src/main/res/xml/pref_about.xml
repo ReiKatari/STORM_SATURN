@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <PreferenceCategory android:title="@string/about_app_title" app:iconSpaceReserved="false">
+        <Preference
+            android:key="about_version"
+            android:title="@string/version"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="manual_check_updates"
+            android:title="@string/v800_check_updates_title"
+            android:summary="@string/v800_check_updates_summary"
+            app:icon="@drawable/ic_refresh"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="about_copy_diagnostics"
+            android:title="@string/v780_about_copy_diagnostics_title"
+            android:summary="@string/v780_about_copy_diagnostics_summary"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="about_github"
+            android:title="@string/about_github_title"
+            android:summary="@string/saturn_about_github_summary"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/about_credits_title" app:iconSpaceReserved="false">
+        <Preference
+            android:key="credits_ymir"
+            android:title="@string/saturn_credits_ymir_title"
+            android:summary="@string/saturn_credits_ymir_summary"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="credits_beetle"
+            android:title="@string/saturn_credits_beetle_title"
+            android:summary="@string/saturn_credits_beetle_summary"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="credits_yabasanshiro"
+            android:title="@string/saturn_credits_yabasanshiro_title"
+            android:summary="@string/saturn_credits_yabasanshiro_summary"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="credits_yabause"
+            android:title="@string/saturn_credits_yabause_title"
+            android:summary="@string/saturn_credits_yabause_summary"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="credits_libraries"
+            android:title="@string/about_credits_libraries_title"
+            android:summary="@string/saturn_credits_libraries_summary"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+</PreferenceScreen>

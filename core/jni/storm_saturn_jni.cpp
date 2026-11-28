@@ -1,0 +1,846 @@
+#ifdef ANDROID
+
+#include <jni.h>
+#include <android/native_window_jni.h>
+#include "storm_saturn_core.h"
+#include "storm_internal.hpp"
+#include "storm_postprocess.hpp"
+
+#include <algorithm>
+#include <atomic>
+#include <cstdio>
+#include <cstring>
+#include <mutex>
+#include <string>
+#include <vector>
+
+namespace storm {
+bool android_audio_start(StormSaturnContext* ctx);
+void android_audio_stop();
+void android_audio_pause(bool paused);
+
+bool gles_init();
+void gles_resize(int w, int h);
+void gles_render(const uint32_t* rgba, int w, int h, int vp_x, int vp_y, int vp_w, int vp_h, int filter_mode);
+void gles_destroy();
+
+bool librashader_is_available();
+void librashader_set_preset(const std::string& path);
+
+bool vk_probe_info(std::string& out_device_name, std::string& out_device_api_ver, std::string& out_instance_api_ver);
+bool vk_probe_support(std::string& device_name);
+bool vk_supports_custom_driver();
+void vk_set_adreno_turbo(bool enabled);
+bool vk_init(ANativeWindow* window, const std::string& custom_driver_path,
+             const std::string& native_lib_dir, const std::string& tmp_dir);
+void vk_resize(int w, int h);
+void vk_render(const uint32_t* rgba, int w, int h, int vp_x, int vp_y, int vp_w, int vp_h, bool linear_filter);
+void vk_destroy();
+} // namespace storm
+
+namespace {
+
+static std::mutex g_vk_surf_mu;
+static int g_vk_surface_w = 0;
+static int g_vk_surface_h = 0;
+
+static std::mutex g_gl_surf_mu;
+static int g_gl_surface_w = 0;
+static int g_gl_surface_h = 0;
+
+static std::mutex g_vk_frame_mu;
+static std::vector<uint32_t> g_vk_frame_staging;
+
+static std::mutex g_gl_frame_mu;
+static std::vector<uint32_t> g_gl_frame_staging;
+
+static bool snapshot_frame_rgba(StormSaturnContext* ctx,
+                                std::vector<uint32_t>& staging,
+                                int& out_w, int& out_h,
+                                float& out_fps, float& out_aspect) {
+    if (!ctx) return false;
+    std::lock_guard<std::recursive_mutex> core_lock(storm::core_mutex_from_ctx(ctx));
+    int fw = 0, fh = 0;
+    float fps = 59.826f, aspect = 4.0f / 3.0f;
+    if (storm_saturn_get_video_info(ctx, &fw, &fh, &fps, &aspect) != STORM_OK || fw <= 0 || fh <= 0) {
+        return false;
+    }
+    staging.resize(static_cast<size_t>(fw) * static_cast<size_t>(fh));
+    if (storm_saturn_copy_frame(ctx, staging.data(), fw, STORM_PIXEL_FORMAT_RGBA8888) != STORM_OK) {
+        return false;
+    }
+    out_w = fw;
+    out_h = fh;
+    out_fps = fps;
+    out_aspect = aspect;
+    return true;
+}
+
+static jstring safe_new_string_utf(JNIEnv* env, const char* src) {
+    if (!src) return env->NewStringUTF("");
+    std::string clean;
+    const unsigned char* s = reinterpret_cast<const unsigned char*>(src);
+    clean.reserve(std::strlen(src));
+    while (*s) {
+        unsigned char c = *s;
+        if (c < 0x80u) {
+            clean.push_back(static_cast<char>(c));
+            ++s;
+        } else if ((c & 0xE0u) == 0xC0u) {
+            if (c >= 0xC2u && c <= 0xDFu && (s[1] & 0xC0u) == 0x80u) {
+                clean.push_back(static_cast<char>(s[0]));
+                clean.push_back(static_cast<char>(s[1]));
+                s += 2;
+            } else {
+                clean.push_back('?');
+                ++s;
+            }
+        } else if ((c & 0xF0u) == 0xE0u) {
+            bool ok = (s[1] & 0xC0u) == 0x80u && (s[2] & 0xC0u) == 0x80u;
+            if (ok && c == 0xE0u && s[1] < 0xA0u) ok = false;
+            if (ok && c == 0xEDu && s[1] > 0x9Fu) ok = false;
+            if (ok) {
+                clean.push_back(static_cast<char>(s[0]));
+                clean.push_back(static_cast<char>(s[1]));
+                clean.push_back(static_cast<char>(s[2]));
+                s += 3;
+            } else {
+                clean.push_back('?');
+                ++s;
+            }
+        } else if ((c & 0xF8u) == 0xF0u) {
+            bool ok = (c <= 0xF4u) &&
+                      (s[1] & 0xC0u) == 0x80u &&
+                      (s[2] & 0xC0u) == 0x80u &&
+                      (s[3] & 0xC0u) == 0x80u;
+            if (ok && c == 0xF0u && s[1] < 0x90u) ok = false;
+            if (ok && c == 0xF4u && s[1] > 0x8Fu) ok = false;
+            if (ok) {
+                clean.push_back(static_cast<char>(s[0]));
+                clean.push_back(static_cast<char>(s[1]));
+                clean.push_back(static_cast<char>(s[2]));
+                clean.push_back(static_cast<char>(s[3]));
+                s += 4;
+            } else {
+                clean.push_back('?');
+                ++s;
+            }
+        } else {
+            clean.push_back('?');
+            ++s;
+        }
+    }
+    return env->NewStringUTF(clean.c_str());
+}
+
+static std::string jstr_to_std(JNIEnv* env, jstring s) {
+    if (!s) return {};
+    const char* c = env->GetStringUTFChars(s, nullptr);
+    if (!c) return {};
+    std::string out(c);
+    env->ReleaseStringUTFChars(s, c);
+    return out;
+}
+
+static jobjectArray make_string_array(JNIEnv* env, const std::vector<std::string>& items) {
+    jclass cls = env->FindClass("java/lang/String");
+    if (!cls) return nullptr;
+    jobjectArray arr = env->NewObjectArray(static_cast<jsize>(items.size()), cls, nullptr);
+    if (!arr) return nullptr;
+    for (size_t i = 0; i < items.size(); ++i) {
+        jstring js = safe_new_string_utf(env, items[i].c_str());
+        env->SetObjectArrayElement(arr, static_cast<jsize>(i), js);
+        if (js) env->DeleteLocalRef(js);
+    }
+    return arr;
+}
+
+static void compute_viewport(int surf_w, int surf_h, int frame_w, int frame_h, float frame_aspect, int aspect_mode,
+                             int& out_x, int& out_y, int& out_w, int& out_h) {
+    if (surf_w <= 0 || surf_h <= 0) {
+        out_x = out_y = 0;
+        out_w = out_h = 1;
+        return;
+    }
+    if (aspect_mode == 1) { // Stretch full
+        out_x = 0; out_y = 0; out_w = surf_w; out_h = surf_h;
+        return;
+    }
+    float target_aspect = (aspect_mode == 2) ? (16.0f / 9.0f)
+                        : ((frame_aspect > 0.1f) ? frame_aspect : (static_cast<float>(frame_w) / std::max(1.0f, static_cast<float>(frame_h))));
+    float surf_aspect = static_cast<float>(surf_w) / static_cast<float>(surf_h);
+    if (surf_aspect > target_aspect) {
+        out_h = surf_h;
+        out_w = std::max(1, static_cast<int>(static_cast<float>(surf_h) * target_aspect + 0.5f));
+        out_x = (surf_w - out_w) / 2;
+        out_y = 0;
+    } else {
+        out_w = surf_w;
+        out_h = std::max(1, static_cast<int>(static_cast<float>(surf_w) / target_aspect + 0.5f));
+        out_x = 0;
+        out_y = (surf_h - out_h) / 2;
+    }
+}
+
+} // namespace
+
+extern "C" {
+
+JNIEXPORT jstring JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVersion(JNIEnv* env, jobject) {
+    return safe_new_string_utf(env, storm_saturn_version());
+}
+
+JNIEXPORT jlong JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeCreate(JNIEnv*, jobject) {
+    return reinterpret_cast<jlong>(storm_saturn_create());
+}
+
+JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeDestroy(JNIEnv*, jobject, jlong handle) {
+    storm::android_audio_stop();
+    storm_saturn_destroy(reinterpret_cast<StormSaturnContext*>(handle));
+}
+
+JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeReset(JNIEnv*, jobject, jlong handle) {
+    storm_saturn_reset(reinterpret_cast<StormSaturnContext*>(handle));
+}
+
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeConfigure(
+    JNIEnv* env, jobject, jlong handle,
+    jint coreId, jint resolutionScale, jint region, jint cartridge, jint padTypeP1,
+    jboolean hleBiosFallback, jboolean deinterlace, jboolean transparentMesh, jboolean sh2Cache, jboolean threadedVdp,
+    jint overscanCrop, jint firstScanline, jint lastScanline, jboolean widescreen169,
+    jint frameSkip, jint videoFilter, jint depth3dMode, jint depth3dStrength,
+    jfloat masterVolume, jint audioInterpMode, jboolean rewindEnabled, jint rewindBufferMb,
+    jstring coresDir, jstring systemDir, jstring saveDir
+) {
+    auto* ctx = reinterpret_cast<StormSaturnContext*>(handle);
+    if (!ctx) return STORM_ERR_INVALID_ARG;
+
+    StormSaturnConfig cfg{};
+    storm_saturn_get_default_config(&cfg);
+    cfg.core_id = coreId;
+    cfg.resolution_scale = resolutionScale;
+    cfg.region = region;
+    cfg.cartridge = cartridge;
+    cfg.pad_type_p1 = padTypeP1;
+    cfg.pad_type_p2 = STORM_SATURN_PAD_STANDARD_6BTN;
+    cfg.hle_bios_fallback = hleBiosFallback ? 1 : 0;
+    cfg.deinterlace = deinterlace ? 1 : 0;
+    cfg.transparent_mesh = transparentMesh ? 1 : 0;
+    cfg.sh2_cache_emulation = sh2Cache ? 1 : 0;
+    cfg.threaded_vdp = threadedVdp ? 1 : 0;
+    cfg.overscan_crop = overscanCrop;
+    cfg.first_scanline = firstScanline;
+    cfg.last_scanline = lastScanline;
+    cfg.widescreen_16_9 = widescreen169 ? 1 : 0;
+    cfg.frame_skip = frameSkip;
+    cfg.video_filter = videoFilter;
+    cfg.depth_3d_mode = depth3dMode;
+    cfg.depth_3d_strength = depth3dStrength;
+    cfg.master_volume = masterVolume;
+    cfg.audio_interp_mode = audioInterpMode;
+    cfg.rewind_enabled = rewindEnabled ? 1 : 0;
+    cfg.rewind_buffer_mb = rewindBufferMb;
+
+    std::string cdir = jstr_to_std(env, coresDir);
+    std::string sdir = jstr_to_std(env, systemDir);
+    std::string svdir = jstr_to_std(env, saveDir);
+    std::snprintf(cfg.cores_dir, sizeof(cfg.cores_dir), "%s", cdir.c_str());
+    std::snprintf(cfg.system_dir, sizeof(cfg.system_dir), "%s", sdir.c_str());
+    std::snprintf(cfg.save_dir, sizeof(cfg.save_dir), "%s", svdir.c_str());
+
+    return storm_saturn_set_config(ctx, &cfg);
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeIsCoreAvailable(JNIEnv* env, jobject, jstring coresDir, jint coreId) {
+    std::string cdir = jstr_to_std(env, coresDir);
+    return storm_saturn_is_core_available(cdir.c_str(), coreId) != 0 ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jobjectArray JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeGetCoreInfo(JNIEnv* env, jobject, jstring coresDir, jint coreId) {
+    std::string cdir = jstr_to_std(env, coresDir);
+    char name[128]{};
+    char ver[64]{};
+    int hw = 0;
+    storm_saturn_get_core_info(cdir.c_str(), coreId, name, sizeof(name), ver, sizeof(ver), &hw);
+    return make_string_array(env, { name, ver, hw ? "1" : "0" });
+}
+
+JNIEXPORT jintArray JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeInspectBios(JNIEnv* env, jobject, jstring systemDir) {
+    std::string sdir = jstr_to_std(env, systemDir);
+    StormSaturnBiosStatus st{};
+    storm_saturn_inspect_bios(sdir.c_str(), &st);
+    jint vals[8] = {
+        st.has_jp_bios, st.jp_md5_valid, st.has_us_eu_bios, st.us_eu_md5_valid,
+        st.has_generic_bios, st.has_kof95_rom, st.has_ultraman_rom, st.has_stv_bios
+    };
+    jintArray arr = env->NewIntArray(8);
+    if (arr) env->SetIntArrayRegion(arr, 0, 8, vals);
+    return arr;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeSyncBiosAliases(JNIEnv* env, jobject, jstring systemDir) {
+    std::string sdir = jstr_to_std(env, systemDir);
+    return storm_saturn_sync_bios_aliases(sdir.c_str());
+}
+
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeLoadGame(JNIEnv* env, jobject, jlong handle, jstring discPath) {
+    auto* ctx = reinterpret_cast<StormSaturnContext*>(handle);
+    if (!ctx || !discPath) return STORM_ERR_INVALID_ARG;
+    std::string p = jstr_to_std(env, discPath);
+    return storm_saturn_load_game(ctx, p.c_str());
+}
+
+JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeUnloadGame(JNIEnv*, jobject, jlong handle) {
+    storm::android_audio_stop();
+    storm_saturn_unload_game(reinterpret_cast<StormSaturnContext*>(handle));
+}
+
+JNIEXPORT jobjectArray JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeInspectDisc(JNIEnv* env, jobject, jstring discPath) {
+    std::string p = jstr_to_std(env, discPath);
+    StormSaturnDiscInfo info{};
+    storm_saturn_inspect_disc(p.c_str(), &info);
+    return make_string_array(env, {
+        info.title,
+        info.product_id,
+        info.version,
+        info.release_date,
+        info.region,
+        info.maker,
+        info.format,
+        std::to_string(info.disc_number),
+        std::to_string(info.disc_total),
+        info.ra_hash,
+        std::to_string(info.recommended_cart),
+        std::to_string(info.supports_3d_pad)
+    });
+}
+
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeDiscGetCount(JNIEnv*, jobject, jlong handle) {
+    return storm_saturn_disc_get_count(reinterpret_cast<StormSaturnContext*>(handle));
+}
+
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeDiscGetIndex(JNIEnv*, jobject, jlong handle) {
+    return storm_saturn_disc_get_index(reinterpret_cast<StormSaturnContext*>(handle));
+}
+
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeDiscSwap(JNIEnv*, jobject, jlong handle, jint newIndex) {
+    return storm_saturn_disc_swap(reinterpret_cast<StormSaturnContext*>(handle), newIndex);
+}
+
+JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeSetKeys(JNIEnv*, jobject, jlong handle, jint port, jint mask) {
+    storm_saturn_set_keys(reinterpret_cast<StormSaturnContext*>(handle), port, static_cast<uint32_t>(mask));
+}
+
+JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeSetAnalog(JNIEnv*, jobject, jlong handle, jint port, jint lx, jint ly, jint lTrig, jint rTrig) {
+    storm_saturn_set_analog(reinterpret_cast<StormSaturnContext*>(handle), port,
+                            static_cast<int16_t>(lx), static_cast<int16_t>(ly),
+                            static_cast<uint16_t>(lTrig), static_cast<uint16_t>(rTrig));
+}
+
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeRunFrame(JNIEnv*, jobject, jlong handle) {
+    return storm_saturn_run_frame(reinterpret_cast<StormSaturnContext*>(handle));
+}
+
+JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeSetFastForward(JNIEnv*, jobject, jlong handle, jfloat mult) {
+    storm_saturn_set_fast_forward(reinterpret_cast<StormSaturnContext*>(handle), mult);
+}
+
+JNIEXPORT jfloatArray JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeGetVideoInfo(JNIEnv* env, jobject, jlong handle) {
+    int w = 0, h = 0;
+    float fps = 59.826f, aspect = 4.0f / 3.0f;
+    storm_saturn_get_video_info(reinterpret_cast<StormSaturnContext*>(handle), &w, &h, &fps, &aspect);
+    jfloat vals[4] = { static_cast<float>(w), static_cast<float>(h), fps, aspect };
+    jfloatArray arr = env->NewFloatArray(4);
+    if (arr) env->SetFloatArrayRegion(arr, 0, 4, vals);
+    return arr;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeCopyFrameRgba(JNIEnv* env, jobject, jlong handle, jintArray dstPixels, jint dstStride) {
+    auto* ctx = reinterpret_cast<StormSaturnContext*>(handle);
+    if (!ctx || !dstPixels) return STORM_ERR_INVALID_ARG;
+    jsize len = env->GetArrayLength(dstPixels);
+    int w = 0, h = 0;
+    storm_saturn_get_video_info(ctx, &w, &h, nullptr, nullptr);
+    int stride = (dstStride > 0) ? dstStride : w;
+    if (w <= 0 || h <= 0 || stride < w || static_cast<int64_t>(stride) * h > len) {
+        return STORM_ERR_INVALID_ARG;
+    }
+    jint* ptr = env->GetIntArrayElements(dstPixels, nullptr);
+    if (!ptr) return STORM_ERR_GENERIC;
+    int rc = storm_saturn_copy_frame(ctx, reinterpret_cast<uint32_t*>(ptr), stride, STORM_PIXEL_FORMAT_RGBA8888);
+    env->ReleaseIntArrayElements(dstPixels, ptr, 0);
+    return rc;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeAudioStart(JNIEnv*, jobject, jlong handle) {
+    auto* ctx = reinterpret_cast<StormSaturnContext*>(handle);
+    if (!ctx) return JNI_FALSE;
+    return storm::android_audio_start(ctx) ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeAudioStop(JNIEnv*, jobject) {
+    storm::android_audio_stop();
+}
+
+JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeAudioPause(JNIEnv*, jobject, jboolean paused) {
+    storm::android_audio_pause(paused == JNI_TRUE);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeSaveStateFile(JNIEnv* env, jobject, jlong handle, jstring path) {
+    std::string p = jstr_to_std(env, path);
+    return storm_saturn_save_state_file(reinterpret_cast<StormSaturnContext*>(handle), p.c_str());
+}
+
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeLoadStateFile(JNIEnv* env, jobject, jlong handle, jstring path) {
+    std::string p = jstr_to_std(env, path);
+    return storm_saturn_load_state_file(reinterpret_cast<StormSaturnContext*>(handle), p.c_str());
+}
+
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeSaveBackupRam(JNIEnv* env, jobject, jlong handle, jstring path) {
+    std::string p = jstr_to_std(env, path);
+    return storm_saturn_save_backup_ram(reinterpret_cast<StormSaturnContext*>(handle), p.c_str());
+}
+
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeLoadBackupRam(JNIEnv* env, jobject, jlong handle, jstring path) {
+    std::string p = jstr_to_std(env, path);
+    return storm_saturn_load_backup_ram(reinterpret_cast<StormSaturnContext*>(handle), p.c_str());
+}
+
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeRewindStep(JNIEnv*, jobject, jlong handle) {
+    return storm_saturn_rewind_step(reinterpret_cast<StormSaturnContext*>(handle));
+}
+
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeRewindAvailableFrames(JNIEnv*, jobject, jlong handle) {
+    return storm_saturn_rewind_available_frames(reinterpret_cast<StormSaturnContext*>(handle));
+}
+
+JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeCheatsClear(JNIEnv*, jobject, jlong handle) {
+    storm_saturn_cheats_clear(reinterpret_cast<StormSaturnContext*>(handle));
+}
+
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeCheatAdd(JNIEnv* env, jobject, jlong handle, jstring name, jstring code, jboolean enabled) {
+    std::string nm = jstr_to_std(env, name);
+    std::string cd = jstr_to_std(env, code);
+    return storm_saturn_cheat_add(reinterpret_cast<StormSaturnContext*>(handle), nm.c_str(), cd.c_str(), enabled ? 1 : 0);
+}
+
+JNIEXPORT jbyteArray JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeReadMemory(JNIEnv* env, jobject, jlong handle, jint region, jint addr, jint len) {
+    if (len <= 0 || len > 2 * 1024 * 1024) return nullptr;
+    std::vector<uint8_t> buf(static_cast<size_t>(len));
+    size_t got = storm_saturn_read_memory(reinterpret_cast<StormSaturnContext*>(handle), region,
+                                          static_cast<uint32_t>(addr), buf.data(), buf.size());
+    if (got == 0) return nullptr;
+    jbyteArray out = env->NewByteArray(static_cast<jsize>(got));
+    if (out) env->SetByteArrayRegion(out, 0, static_cast<jsize>(got), reinterpret_cast<const jbyte*>(buf.data()));
+    return out;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeWriteMemory(JNIEnv* env, jobject, jlong handle, jint region, jint addr, jbyteArray data) {
+    if (!data) return STORM_ERR_INVALID_ARG;
+    jsize len = env->GetArrayLength(data);
+    if (len <= 0) return STORM_ERR_INVALID_ARG;
+    jbyte* bytes = env->GetByteArrayElements(data, nullptr);
+    if (!bytes) return STORM_ERR_GENERIC;
+    int rc = storm_saturn_write_memory(reinterpret_cast<StormSaturnContext*>(handle), region,
+                                       static_cast<uint32_t>(addr), reinterpret_cast<const uint8_t*>(bytes),
+                                       static_cast<size_t>(len));
+    env->ReleaseByteArrayElements(data, bytes, JNI_ABORT);
+    return rc;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeMemSearchReset(JNIEnv*, jobject, jlong handle, jint region, jint valueSizeBytes) {
+    return storm_saturn_mem_search_reset(reinterpret_cast<StormSaturnContext*>(handle), region, valueSizeBytes);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeMemSearchFilter(JNIEnv*, jobject, jlong handle, jint cmpOp, jint targetValue) {
+    return storm_saturn_mem_search_filter(reinterpret_cast<StormSaturnContext*>(handle), cmpOp, static_cast<uint32_t>(targetValue));
+}
+
+JNIEXPORT jintArray JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeMemSearchGetResults(JNIEnv* env, jobject, jlong handle, jint maxCount) {
+    if (maxCount <= 0) return env->NewIntArray(0);
+    int cap = std::min<int>(maxCount, 4096);
+    std::vector<uint32_t> addrs(cap);
+    std::vector<uint32_t> vals(cap);
+    int n = storm_saturn_mem_search_get_results(reinterpret_cast<StormSaturnContext*>(handle), addrs.data(), vals.data(), cap);
+    std::vector<jint> interleaved(static_cast<size_t>(n) * 2u);
+    for (int i = 0; i < n; ++i) {
+        interleaved[static_cast<size_t>(i) * 2u + 0] = static_cast<jint>(addrs[i]);
+        interleaved[static_cast<size_t>(i) * 2u + 1] = static_cast<jint>(vals[i]);
+    }
+    jintArray out = env->NewIntArray(n * 2);
+    if (out && n > 0) env->SetIntArrayRegion(out, 0, n * 2, interleaved.data());
+    return out;
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeComputeRaHash(JNIEnv* env, jobject, jstring discPath) {
+    std::string p = jstr_to_std(env, discPath);
+    char hash[33]{};
+    storm_saturn_compute_ra_hash(p.c_str(), hash);
+    return safe_new_string_utf(env, hash);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeGetLoadedRaHash(JNIEnv* env, jobject, jlong handle) {
+    char hash[33]{};
+    storm_saturn_get_loaded_ra_hash(reinterpret_cast<StormSaturnContext*>(handle), hash);
+    return safe_new_string_utf(env, hash);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeSetHardcoreMode(JNIEnv*, jobject, jlong handle, jboolean enabled) {
+    return storm_saturn_set_hardcore_mode(reinterpret_cast<StormSaturnContext*>(handle), enabled ? 1 : 0);
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeGetHardcoreMode(JNIEnv*, jobject, jlong handle) {
+    return storm_saturn_get_hardcore_mode(reinterpret_cast<StormSaturnContext*>(handle)) != 0 ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeRaReset(JNIEnv*, jobject, jlong handle) {
+    storm_saturn_ra_reset(reinterpret_cast<StormSaturnContext*>(handle));
+}
+
+JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeRaClearAll(JNIEnv*, jobject, jlong handle) {
+    storm_saturn_ra_clear_all(reinterpret_cast<StormSaturnContext*>(handle));
+}
+
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeRaActivateAchievement(JNIEnv* env, jobject, jlong handle, jint id, jstring memaddr) {
+    std::string m = jstr_to_std(env, memaddr);
+    return storm_saturn_ra_activate_achievement(reinterpret_cast<StormSaturnContext*>(handle), static_cast<uint32_t>(id), m.c_str());
+}
+
+JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeRaDeactivateAchievement(JNIEnv*, jobject, jlong handle, jint id) {
+    storm_saturn_ra_deactivate_achievement(reinterpret_cast<StormSaturnContext*>(handle), static_cast<uint32_t>(id));
+}
+
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeRaActivateLeaderboard(JNIEnv* env, jobject, jlong handle, jint id, jstring memaddr, jstring format) {
+    std::string m = jstr_to_std(env, memaddr);
+    std::string f = jstr_to_std(env, format);
+    return storm_saturn_ra_activate_leaderboard(reinterpret_cast<StormSaturnContext*>(handle), static_cast<uint32_t>(id), m.c_str(), f.c_str());
+}
+
+JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeRaDeactivateLeaderboard(JNIEnv*, jobject, jlong handle, jint id) {
+    storm_saturn_ra_deactivate_leaderboard(reinterpret_cast<StormSaturnContext*>(handle), static_cast<uint32_t>(id));
+}
+
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeRaActivateRichPresence(JNIEnv* env, jobject, jlong handle, jstring script) {
+    std::string s = jstr_to_std(env, script);
+    return storm_saturn_ra_activate_rich_presence(reinterpret_cast<StormSaturnContext*>(handle), s.c_str());
+}
+
+JNIEXPORT jobjectArray JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeRaPollEvent(JNIEnv* env, jobject, jlong handle) {
+    StormSaturnRaEvent ev{};
+    if (!storm_saturn_ra_poll_event(reinterpret_cast<StormSaturnContext*>(handle), &ev)) {
+        return nullptr;
+    }
+    return make_string_array(env, {
+        std::to_string(ev.type),
+        std::to_string(ev.id),
+        std::to_string(ev.value),
+        std::to_string(ev.target),
+        ev.formatted
+    });
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeRaGetRichPresence(JNIEnv* env, jobject, jlong handle) {
+    char buf[512]{};
+    storm_saturn_ra_get_rich_presence(reinterpret_cast<StormSaturnContext*>(handle), buf, sizeof(buf));
+    return safe_new_string_utf(env, buf);
+}
+
+JNIEXPORT jintArray JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeRaGetAchievementMeasured(JNIEnv* env, jobject, jlong handle, jint id) {
+    uint32_t val = 0, target = 0;
+    storm_saturn_ra_get_achievement_measured(reinterpret_cast<StormSaturnContext*>(handle), static_cast<uint32_t>(id), &val, &target);
+    jint arr_vals[2] = { static_cast<jint>(val), static_cast<jint>(target) };
+    jintArray out = env->NewIntArray(2);
+    if (out) env->SetIntArrayRegion(out, 0, 2, arr_vals);
+    return out;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeRaGetAchievementState(JNIEnv*, jobject, jlong handle, jint id) {
+    return storm_saturn_ra_get_achievement_state(reinterpret_cast<StormSaturnContext*>(handle), static_cast<uint32_t>(id));
+}
+
+JNIEXPORT jbyteArray JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeRaSerializeProgress(JNIEnv* env, jobject, jlong handle) {
+    auto* ctx = reinterpret_cast<StormSaturnContext*>(handle);
+    int needed = storm_saturn_ra_serialize_progress(ctx, nullptr, 0);
+    if (needed <= 0) return nullptr;
+    std::vector<uint8_t> buf(static_cast<size_t>(needed));
+    int wrote = storm_saturn_ra_serialize_progress(ctx, buf.data(), needed);
+    if (wrote <= 0) return nullptr;
+    jbyteArray out = env->NewByteArray(wrote);
+    if (out) env->SetByteArrayRegion(out, 0, wrote, reinterpret_cast<const jbyte*>(buf.data()));
+    return out;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeRaDeserializeProgress(JNIEnv* env, jobject, jlong handle, jbyteArray data) {
+    if (!data) return STORM_ERR_INVALID_ARG;
+    jsize len = env->GetArrayLength(data);
+    if (len <= 0) return STORM_ERR_INVALID_ARG;
+    jbyte* bytes = env->GetByteArrayElements(data, nullptr);
+    if (!bytes) return STORM_ERR_GENERIC;
+    int rc = storm_saturn_ra_deserialize_progress(reinterpret_cast<StormSaturnContext*>(handle),
+                                                  reinterpret_cast<const uint8_t*>(bytes), len);
+    env->ReleaseByteArrayElements(data, bytes, JNI_ABORT);
+    return rc;
+}
+
+JNIEXPORT jobjectArray JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeRaBuildLoginRequest(JNIEnv* env, jobject, jstring username, jstring password, jstring apiToken) {
+    std::string u = jstr_to_std(env, username);
+    std::string p = jstr_to_std(env, password);
+    std::string t = jstr_to_std(env, apiToken);
+    char url[512]{}, post[1024]{};
+    int rc = storm_saturn_ra_build_login_request(u.c_str(), p.c_str(), t.c_str(), url, sizeof(url), post, sizeof(post));
+    return make_string_array(env, { std::to_string(rc), url, post });
+}
+
+JNIEXPORT jobjectArray JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeRaBuildStartSessionRequest(JNIEnv* env, jobject, jstring username, jstring apiToken, jint gameId, jstring gameHash, jboolean hardcore) {
+    std::string u = jstr_to_std(env, username);
+    std::string t = jstr_to_std(env, apiToken);
+    std::string h = jstr_to_std(env, gameHash);
+    char url[512]{}, post[1024]{};
+    int rc = storm_saturn_ra_build_start_session_request(u.c_str(), t.c_str(), static_cast<uint32_t>(gameId), h.c_str(), hardcore ? 1 : 0, url, sizeof(url), post, sizeof(post));
+    return make_string_array(env, { std::to_string(rc), url, post });
+}
+
+JNIEXPORT jobjectArray JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeRaBuildAwardRequest(JNIEnv* env, jobject, jstring username, jstring apiToken, jint achievementId, jboolean hardcore, jstring gameHash) {
+    std::string u = jstr_to_std(env, username);
+    std::string t = jstr_to_std(env, apiToken);
+    std::string h = jstr_to_std(env, gameHash);
+    char url[512]{}, post[1024]{};
+    int rc = storm_saturn_ra_build_award_request(u.c_str(), t.c_str(), static_cast<uint32_t>(achievementId), hardcore ? 1 : 0, h.c_str(), url, sizeof(url), post, sizeof(post));
+    return make_string_array(env, { std::to_string(rc), url, post });
+}
+
+JNIEXPORT jobjectArray JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeRaBuildLboardRequest(JNIEnv* env, jobject, jstring username, jstring apiToken, jint lboardId, jint score, jstring gameHash) {
+    std::string u = jstr_to_std(env, username);
+    std::string t = jstr_to_std(env, apiToken);
+    std::string h = jstr_to_std(env, gameHash);
+    char url[512]{}, post[1024]{};
+    int rc = storm_saturn_ra_build_lboard_request(u.c_str(), t.c_str(), static_cast<uint32_t>(lboardId), score, h.c_str(), url, sizeof(url), post, sizeof(post));
+    return make_string_array(env, { std::to_string(rc), url, post });
+}
+
+JNIEXPORT jobjectArray JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeRaBuildPingRequest(JNIEnv* env, jobject, jstring username, jstring apiToken, jint gameId, jstring richPresence, jstring gameHash, jboolean hardcore) {
+    std::string u = jstr_to_std(env, username);
+    std::string t = jstr_to_std(env, apiToken);
+    std::string rp = jstr_to_std(env, richPresence);
+    std::string h = jstr_to_std(env, gameHash);
+    char url[512]{}, post[1024]{};
+    int rc = storm_saturn_ra_build_ping_request(u.c_str(), t.c_str(), static_cast<uint32_t>(gameId), rp.c_str(), h.c_str(), hardcore ? 1 : 0, url, sizeof(url), post, sizeof(post));
+    return make_string_array(env, { std::to_string(rc), url, post });
+}
+
+JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeSetPostProcess(
+    JNIEnv*, jobject, jint fsrMode, jfloat rcasSharpness, jint fsrQuality,
+    jboolean frameGenEnabled, jfloat frameGenAlpha, jint depth3dMode, jfloat depth3dFactor
+) {
+    auto& pp = storm::post_process_state();
+    pp.fsr_mode.store(std::clamp<int>(fsrMode, 0, 2), std::memory_order_relaxed);
+    pp.rcas_sharpness.store(std::clamp<float>(rcasSharpness, 0.0f, 1.0f), std::memory_order_relaxed);
+    pp.fsr_quality.store(std::clamp<int>(fsrQuality, 0, 3), std::memory_order_relaxed);
+    pp.frame_gen_enabled.store(frameGenEnabled == JNI_TRUE, std::memory_order_relaxed);
+    pp.frame_gen_alpha.store(std::clamp<float>(frameGenAlpha, 0.0f, 1.0f), std::memory_order_relaxed);
+    pp.depth_3d_mode.store(std::clamp<int>(depth3dMode, 0, 6), std::memory_order_relaxed);
+    pp.depth_3d_factor.store(std::clamp<float>(depth3dFactor, 0.0f, 1.0f), std::memory_order_relaxed);
+}
+
+JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeSetGyroTilt(JNIEnv*, jobject, jfloat tiltX, jfloat tiltY) {
+    auto& pp = storm::post_process_state();
+    pp.gyro_tilt_x.store(std::clamp<float>(tiltX, -1.0f, 1.0f), std::memory_order_relaxed);
+    pp.gyro_tilt_y.store(std::clamp<float>(tiltY, -1.0f, 1.0f), std::memory_order_relaxed);
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeSetRetroArchShader(JNIEnv* env, jobject, jstring presetPath) {
+    std::string p = jstr_to_std(env, presetPath);
+    storm::librashader_set_preset(p);
+    return storm::librashader_is_available() ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeIsLibrashaderAvailable(JNIEnv*, jobject) {
+    return storm::librashader_is_available() ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVkProbeSupport(JNIEnv*, jobject) {
+    std::string dev;
+    return storm::vk_probe_support(dev) ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVkProbeInfo(JNIEnv* env, jobject) {
+    std::string dev, dev_ver, inst_ver;
+    if (!storm::vk_probe_info(dev, dev_ver, inst_ver)) {
+        return safe_new_string_utf(env, "Vulkan unavailable");
+    }
+    std::string info = dev + " (Vulkan " + dev_ver + " / Instance " + inst_ver + ")";
+    return safe_new_string_utf(env, info.c_str());
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVkSupportsCustomDriver(JNIEnv*, jobject) {
+    return storm::vk_supports_custom_driver() ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVkSetAdrenoTurbo(JNIEnv*, jobject, jboolean enabled) {
+    storm::vk_set_adreno_turbo(enabled == JNI_TRUE);
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVkInit(JNIEnv* env, jobject, jobject surface, jstring customDriverPath, jstring nativeLibDir, jstring tmpDir) {
+    if (!surface) return JNI_FALSE;
+    ANativeWindow* win = ANativeWindow_fromSurface(env, surface);
+    if (!win) return JNI_FALSE;
+    {
+        std::lock_guard<std::mutex> lock(g_vk_surf_mu);
+        g_vk_surface_w = ANativeWindow_getWidth(win);
+        g_vk_surface_h = ANativeWindow_getHeight(win);
+    }
+    std::string drv = jstr_to_std(env, customDriverPath);
+    std::string libdir = jstr_to_std(env, nativeLibDir);
+    std::string tmp = jstr_to_std(env, tmpDir);
+    bool ok = storm::vk_init(win, drv, libdir, tmp);
+    ANativeWindow_release(win);
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVkResize(JNIEnv*, jobject, jint width, jint height) {
+    {
+        std::lock_guard<std::mutex> lock(g_vk_surf_mu);
+        g_vk_surface_w = width;
+        g_vk_surface_h = height;
+    }
+    storm::vk_resize(width, height);
+}
+
+JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVkRender(JNIEnv*, jobject, jlong handle, jint filterMode, jint aspectMode) {
+    auto* ctx = reinterpret_cast<StormSaturnContext*>(handle);
+    if (!ctx) return;
+    std::lock_guard<std::mutex> frame_lock(g_vk_frame_mu);
+    int fw = 0, fh = 0;
+    float fps = 59.826f, aspect = 4.0f / 3.0f;
+    if (!snapshot_frame_rgba(ctx, g_vk_frame_staging, fw, fh, fps, aspect)) return;
+
+    int sw = 0, sh = 0;
+    {
+        std::lock_guard<std::mutex> lock(g_vk_surf_mu);
+        sw = g_vk_surface_w;
+        sh = g_vk_surface_h;
+    }
+    int vx = 0, vy = 0, vw = sw, vh = sh;
+    compute_viewport(sw, sh, fw, fh, aspect, aspectMode, vx, vy, vw, vh);
+    bool linear = (filterMode != STORM_VIDEO_FILTER_NEAREST);
+    storm::vk_render(g_vk_frame_staging.data(), fw, fh, vx, vy, vw, vh, linear);
+}
+
+JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVkDestroy(JNIEnv*, jobject) {
+    storm::vk_destroy();
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeGlesInit(JNIEnv*, jobject) {
+    return storm::gles_init() ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeGlesResize(JNIEnv*, jobject, jint width, jint height) {
+    {
+        std::lock_guard<std::mutex> lock(g_gl_surf_mu);
+        g_gl_surface_w = width;
+        g_gl_surface_h = height;
+    }
+    storm::gles_resize(width, height);
+}
+
+JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeGlesRender(JNIEnv*, jobject, jlong handle, jint filterMode, jint aspectMode) {
+    auto* ctx = reinterpret_cast<StormSaturnContext*>(handle);
+    if (!ctx) return;
+    std::lock_guard<std::mutex> frame_lock(g_gl_frame_mu);
+    int fw = 0, fh = 0;
+    float fps = 59.826f, aspect = 4.0f / 3.0f;
+    if (!snapshot_frame_rgba(ctx, g_gl_frame_staging, fw, fh, fps, aspect)) return;
+
+    int sw = 0, sh = 0;
+    {
+        std::lock_guard<std::mutex> lock(g_gl_surf_mu);
+        sw = g_gl_surface_w;
+        sh = g_gl_surface_h;
+    }
+    int vx = 0, vy = 0, vw = sw, vh = sh;
+    compute_viewport(sw, sh, fw, fh, aspect, aspectMode, vx, vy, vw, vh);
+    storm::gles_render(g_gl_frame_staging.data(), fw, fh, vx, vy, vw, vh, filterMode);
+}
+
+JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeGlesDestroy(JNIEnv*, jobject) {
+    storm::gles_destroy();
+}
+
+} // extern "C"
+
+#endif // ANDROID

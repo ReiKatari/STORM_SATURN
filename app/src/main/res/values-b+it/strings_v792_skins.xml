@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="console_skin_entries_v792">
+        <item>STORM AURORA FLUID (Adattivo al tema)</item>
+        <item>STORM AURORA FLUID (Midnight Cyan-Violet)</item>
+        <item>STORM AURORA FLUID (Cyber Neon)</item>
+        <item>STORM AURORA FLUID (Oro Imperiale)</item>
+        <item>Sega Saturn (Blu Acqua)</item>
+        <item>Sega Saturn (Nero Cosmo)</item>
+        <item>Sega Saturn (Rosso Fuoco)</item>
+        <item>Sega Saturn (Rosa Perla)</item>
+        <item>Sega Saturn (Bianco Ghiaccio)</item>
+        <item>Sega Saturn (Viola Mezzanotte)</item>
+        <item>Sega Saturn XL (Rosso e Nero)</item>
+        <item>Sega Saturn XL (Blu e Nero)</item>
+        <item>Sega Saturn XL (Argento Mario)</item>
+        <item>Sega Saturn XL (Edizione NES Retro)</item>
+        <item>Sega Saturn (Nero Opaco)</item>
+        <item>Sega Saturn (Bianco Perla)</item>
+        <item>Sega Saturn XL (Nero Metallico)</item>
+        <item>Sega Saturn XL (Blu Metallico)</item>
+        <item>Sega Saturn XL (Stile Galassia)</item>
+        <item>Sega Saturn XL (Edizione SNES)</item>
+        <item>Sega Saturn XL (Oro di Hyrule)</item>
+        <item>Sega Saturn XL (Majora\'s Mask)</item>
+        <item>Sega Saturn XL (Samus Metroid)</item>
+        <item>Sega Saturn XL (Giallo Pikachu)</item>
+        <item>Sega Saturn (Rosso Cremisi)</item>
+        <item>Sega Saturn (Nero e Turchese)</item>
+        <item>Sega Saturn (Bianco e Arancione)</item>
+        <item>Sega Saturn (Edizione Pokeball)</item>
+        <item>Sega Saturn (Scudo Hylia)</item>
+        <item>STORM SATURN (Obsidian Pro Carbon)</item>
+    </string-array>
+    <string-array name="console_skin_values_v792">
+        <item>aurora_auto_theme</item>
+        <item>aurora_midnight</item>
+        <item>aurora_cyberpunk</item>
+        <item>aurora_imperial_gold</item>
+        <item>classic_3ds_aqua_blue</item>
+        <item>classic_3ds_cosmo_black</item>
+        <item>classic_3ds_flare_red</item>
+        <item>classic_3ds_pearl_pink</item>
+        <item>classic_3ds_ice_white</item>
+        <item>classic_3ds_midnight_purple</item>
+        <item>threeds_xl_red_black</item>
+        <item>threeds_xl_blue_black</item>
+        <item>threeds_xl_silver_mario</item>
+        <item>threeds_xl_nes_retro</item>
+        <item>new_3ds_matte_black</item>
+        <item>new_3ds_pearl_white</item>
+        <item>new_3ds_xl_metallic_black</item>
+        <item>new_3ds_xl_metallic_blue</item>
+        <item>new_3ds_xl_galaxy</item>
+        <item>new_3ds_xl_snes</item>
+        <item>new_3ds_xl_hyrule_gold</item>
+        <item>new_3ds_xl_majoras_mask</item>
+        <item>new_3ds_xl_samus_metroid</item>
+        <item>new_3ds_xl_pikachu</item>
+        <item>twods_slab_crimson</item>
+        <item>saturn_jp_white_blue</item>
+        <item>saturn_derby_stallion</item>
+        <item>saturn_nights_purple</item>
+        <item>saturn_skeleton_cool</item>
+        <item>storm_saturn_obsidian_pro</item>
+    </string-array>
+</resources>

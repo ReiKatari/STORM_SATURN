@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="button_color_theme_options">
+        <item>STORM Cyber Neon (Cyan and Dark)</item>
+        <item>Sega Saturn Model 2 JP (White and Multicolor)</item>
+        <item>Sega Saturn Model 1 Gray (Metallic Grey and Blue)</item>
+        <item>Sega Saturn US/EU (Obsidian Black)</item>
+        <item>Sega Saturn Skeleton (Smoked Translucent)</item>
+        <item>V-Saturn Victor (Teal and Slate)</item>
+        <item>Hi-Saturn Hitachi (Gold and Charcoal)</item>
+        <item>Sakura Taisen Edition (Cherry Rose)</item>
+        <item>NiGHTS into dreams (Violet Dream)</item>
+        <item>Panzer Dragoon (Azure Sky)</item>
+        <item>Radiant Silvergun (Titanium Silver)</item>
+        <item>Castlevania Nocturne (Crimson Blood)</item>
+        <item>Sega Rally Championship (Rally Gold)</item>
+        <item>Astro City Arcade (Candy Lime)</item>
+        <item>Classic White (Pure White)</item>
+        <item>Classic Grey (Slate Grey)</item>
+        <item>STORM Gothic Crimson (Ruby Red and Carbon)</item>
+        <item>STORM Midnight Amethyst (Deep Purple)</item>
+        <item>STORM Royal Gold (Gold and Obsidian)</item>
+        <item>STORM Matrix Emerald (Neon Green)</item>
+        <item>STORM Arcade Retro (4-Color Arcade)</item>
+        <item>STORM Aurora Spectrum (Pastel Spectrum)</item>
+        <item>STORM Cyberpunk 2077 (Neon Multi-Color)</item>
+        <item>STORM Frost Glacier (Ice Gradient)</item>
+        <item>STORM Sakura Blossom (Cherry Blossom)</item>
+        <item>STORM Solar Fusion (Solar Spectrum)</item>
+        <item>Galaxy Nebula (Deep Violet and Magenta)</item>
+        <item>Virtua Fighter Carbon (Carbon and Red)</item>
+        <item>Daytona USA Racing (Cobalt and Red)</item>
+        <item>Shining Force III (Amber and Indigo)</item>
+        <item>Guardian Heroes (Blaze Orange and Navy)</item>
+        <item>Dragon Force (Royal Amethyst)</item>
+        <item>Burning Rangers (Inferno Orange)</item>
+        <item>Crystal Prism 3D (Smoked Shell and Ice Glow)</item>
+    </string-array>
+    <string-array name="external_display_mode_options">
+        <item>Miroir</item>
+        <item>STORM SATURN</item>
+    </string-array>
+    <string-array name="frame_limit_speed_multiplier_options">
+        <item>1.0x</item>
+        <item>0.75x</item>
+        <item>0.5x</item>
+        <item>0.25x</item>
+    </string-array>
+    <string-array name="gba_slot_options">
+        <item>Aucun</item>
+        <item>ROM Cartridge Slot</item>
+        <item>Rumble Pak</item>
+        <item>Extension mémoire</item>
+        <item>Entrée analogique</item>
+    </string-array>
+    <string-array name="rom_input_mode_options">
+        <item>@string/use_global_preference</item>
+        <item>Personnalisé</item>
+    </string-array>
+    <string-array name="soft_input_behaviour_descriptions">
+        <item>Les commandes tactiles sont toujours visibles, selon la disposition d\'entrée actuelle.</item>
+        <item>Lorsqu\'une manette est connectée, les boutons de la console (A B X Y, Croix, L, R, Start et Select) sont masqués. Les autres boutons de la disposition actuelle restent visibles.</item>
+        <item>Lorsqu\'une manette est connectée, toutes les entrées assignées à cette manette sont masquées. Les autres entrées présentes dans la disposition actuelle qui ne sont pas assignées aux manettes connectées restent visibles.</item>
+        <item>Les commandes tactiles sont toujours masquées, quels que soient les boutons présents dans la disposition d\'entrée actuelle.</item>
+    </string-array>
+    <string-array name="soft_input_behaviour_options">
+        <item>Toujours visibles</item>
+        <item>Masquer les boutons de la console si une manette est connectée</item>
+        <item>Masquer les entrées assignées si une manette est connectée</item>
+        <item>Toujours masqués</item>
+    </string-array>
+    <string-array name="translator_local_voice_model_options">
+        <item>🎭 24 voix (Attribution neuronale automatique selon le contexte et le personnage)</item>
+        <item>🎙️ Dmitry (Baryton neuronal)</item>
+        <item>🎙️ Elena (Soprano neuronal)</item>
+        <item>🗡️ Jeune héros (Ténor clair)</item>
+        <item>🦇 Chevalier Noir / Batman (Basse grave)</item>
+        <item>👹 Boss / Tyran / Bowser (Basse puissante)</item>
+        <item>🃏 Joker / Farceur (Ténor maniaque)</item>
+        <item>💀 Démon des abysses / Dracula (Basse profonde)</item>
+        <item>📜 Sage ancien / Professeur (Éraillé)</item>
+        <item>👦 Jeune garçon / Compagnon / Luke Triton (Clair)</item>
+        <item>👧 Jeune fille / Pearl Fey (Doux et juvénile)</item>
+        <item>👑 Princesse / Reine Zelda (Royal)</item>
+        <item>💰 Marchand / Tom Nook (Enthousiaste et jovial)</item>
+        <item>🛡️ Garde / Capitaine (Sévère et autoritaire)</item>
+        <item>🤖 Robot / Cyborg / Pokedex (Synthétique)</item>
+        <item>📖 Narrateur / Chroniqueur (Velouté)</item>
+        <item>🎀 Tsundere / Franziska (Soprano hautaine)</item>
+        <item>🤫 Murmure mystérieux / Ombre (Mystique)</item>
+        <item>✨ Fée joyeuse / Navi (Alto aigu espiègle)</item>
+        <item>🏴‍☠️ Capitaine pirate (Basse rauque et grondante)</item>
+        <item>🔬 Savant fou / Dr. Wily (Excentrique)</item>
+        <item>🎩 Gentleman / Layton / Wright (Raffiné)</item>
+        <item>👻 Fantôme / Spectre (Écho éthéré)</item>
+        <item>⚔️ Noble chevalier / Meta Knight (Baryton ferme)</item>
+        <item>🕊️ Déesse / Ange Palutena (Cristallin sacré)</item>
+    </string-array>
+    <string-array name="video_renderer_options">
+        <item>Logiciel</item>
+        <item>OpenGL</item>
+        <item>Vulkan</item>
+        <item>Calcul</item>
+    </string-array>
+    <string-array name="jit_perf_mode_options">
+        <item>Précis (sûr)</item>
+        <item>Rapide (recommandé)</item>
+        <item>Turbo (appareils modestes/anciens)</item>
+        <item>Auto-adaptatif (selon appareil et batterie)</item>
+    </string-array>
+    <string-array name="audio_emulation_3ds_options">
+        <item>HLE (Rapide / Recommandé)</item>
+        <item>LLE (Précis 1 cœur)</item>
+        <item>LLE multithread</item>
+    </string-array>
+</resources>

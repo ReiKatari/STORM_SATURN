@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="button_color_theme_options">
+        <item>STORM Cyber Neon (Cyan and Dark)</item>
+        <item>Sega Saturn Model 2 JP (White and Multicolor)</item>
+        <item>Sega Saturn Model 1 Gray (Metallic Grey and Blue)</item>
+        <item>Sega Saturn US/EU (Obsidian Black)</item>
+        <item>Sega Saturn Skeleton (Smoked Translucent)</item>
+        <item>V-Saturn Victor (Teal and Slate)</item>
+        <item>Hi-Saturn Hitachi (Gold and Charcoal)</item>
+        <item>Sakura Taisen Edition (Cherry Rose)</item>
+        <item>NiGHTS into dreams (Violet Dream)</item>
+        <item>Panzer Dragoon (Azure Sky)</item>
+        <item>Radiant Silvergun (Titanium Silver)</item>
+        <item>Castlevania Nocturne (Crimson Blood)</item>
+        <item>Sega Rally Championship (Rally Gold)</item>
+        <item>Astro City Arcade (Candy Lime)</item>
+        <item>Classic White (Pure White)</item>
+        <item>Classic Grey (Slate Grey)</item>
+        <item>STORM Gothic Crimson (Ruby Red and Carbon)</item>
+        <item>STORM Midnight Amethyst (Deep Purple)</item>
+        <item>STORM Royal Gold (Gold and Obsidian)</item>
+        <item>STORM Matrix Emerald (Neon Green)</item>
+        <item>STORM Arcade Retro (4-Color Arcade)</item>
+        <item>STORM Aurora Spectrum (Pastel Spectrum)</item>
+        <item>STORM Cyberpunk 2077 (Neon Multi-Color)</item>
+        <item>STORM Frost Glacier (Ice Gradient)</item>
+        <item>STORM Sakura Blossom (Cherry Blossom)</item>
+        <item>STORM Solar Fusion (Solar Spectrum)</item>
+        <item>Galaxy Nebula (Deep Violet and Magenta)</item>
+        <item>Virtua Fighter Carbon (Carbon and Red)</item>
+        <item>Daytona USA Racing (Cobalt and Red)</item>
+        <item>Shining Force III (Amber and Indigo)</item>
+        <item>Guardian Heroes (Blaze Orange and Navy)</item>
+        <item>Dragon Force (Royal Amethyst)</item>
+        <item>Burning Rangers (Inferno Orange)</item>
+        <item>Crystal Prism 3D (Smoked Shell and Ice Glow)</item>
+    </string-array>
+    <string-array name="external_display_mode_options">
+        <item>Duplicar pantalla</item>
+        <item>STORM SATURN</item>
+    </string-array>
+    <string-array name="gba_slot_options">
+        <item>Ninguno</item>
+        <item>ROM de Cartridge Slot</item>
+        <item>Rumble Pak</item>
+        <item>Expansión de memoria</item>
+        <item>Entrada analógica</item>
+    </string-array>
+    <string-array name="rom_input_mode_options">
+        <item>@string/use_global_preference</item>
+        <item>Personalizado</item>
+    </string-array>
+    <string-array name="soft_input_behaviour_descriptions">
+        <item>Los controles táctiles siempre están visibles, según la disposición de entrada actual.</item>
+        <item>Al conectar un mando, se ocultan los botones de la consola (A B X Y, Cruceta, L, R, Start y Select). El resto de botones de la disposición actual permanecen visibles.</item>
+        <item>Al conectar un mando, se ocultan todas las entradas asignadas a ese mando. El resto de entradas de la disposición actual no asignadas a los mandos conectados permanecen visibles.</item>
+        <item>Los controles táctiles permanecen siempre ocultos, sin importar los botones de la disposición de entrada actual.</item>
+    </string-array>
+    <string-array name="soft_input_behaviour_options">
+        <item>Siempre visibles</item>
+        <item>Ocultar botones de consola al conectar un mando</item>
+        <item>Ocultar entradas asignadas al conectar un mando</item>
+        <item>Siempre ocultos</item>
+    </string-array>
+    <string-array name="theme_options">
+        <item>STORM NIGHT (OLED oscuro)</item>
+        <item>STORM DAY (Claro)</item>
+        <item>STORM MIDNIGHT (Violeta profundo)</item>
+        <item>STORM CYBERPUNK (Cyberpunk 2077)</item>
+        <item>STORM GOTHIC (Negro y rojo)</item>
+        <item>STORM MATRIX (Código cibernético esmeralda)</item>
+        <item>STORM SOLAR (Oro plasma radiante)</item>
+        <item>STORM SAKURA (Flor de cerezo claro)</item>
+    </string-array>
+    <string-array name="translator_local_voice_model_options">
+        <item>🎭 24 voces (Distribución neuronal automática según contexto y personaje)</item>
+        <item>🎙️ Dmitry (Barítono neuronal)</item>
+        <item>🎙️ Elena (Soprano neuronal)</item>
+        <item>🗡️ Joven héroe (Tenor brillante)</item>
+        <item>🦇 Caballero Oscuro / Batman (Bajo grave)</item>
+        <item>👹 Jefe / Tirano / Bowser (Bajo pesado)</item>
+        <item>🃏 Joker / Embaucador (Tenor maníaco)</item>
+        <item>💀 Demonio del abismo / Drácula (Bajo profundo)</item>
+        <item>📜 Sabio anciano / Profesor (Áspero)</item>
+        <item>👦 Chico joven / Compañero / Luke Triton (Claro)</item>
+        <item>👧 Chica joven / Pearl Fey (Suave juvenil)</item>
+        <item>👑 Princesa / Reina Zelda (Regio)</item>
+        <item>💰 Mercader / Tom Nook (Entusiasta y alegre)</item>
+        <item>🛡️ Guardia / Capitán (Severo y autoritario)</item>
+        <item>🤖 Robot / Cíborg / Pokedex (Sintético)</item>
+        <item>📖 Narrador / Cronista (Aterciopelado)</item>
+        <item>🎀 Tsundere / Franziska (Soprano altiva)</item>
+        <item>🤫 Susurro misterioso / Sombra (Místico)</item>
+        <item>✨ Hada alegre / Navi (Contralto agudo juguetón)</item>
+        <item>🏴‍☠️ Capitán pirata (Bajo ronco y gruñón)</item>
+        <item>🔬 Científico loco / Dr. Wily (Excéntrico)</item>
+        <item>🎩 Caballero / Layton / Wright (Refinado)</item>
+        <item>👻 Fantasma / Espectro (Eco etéreo)</item>
+        <item>⚔️ Caballero noble / Meta Knight (Barítono firme)</item>
+        <item>🕊️ Diosa / Ángel Palutena (Cristalino sagrado)</item>
+    </string-array>
+    <string-array name="video_renderer_options">
+        <item>Por software</item>
+        <item>OpenGL</item>
+        <item>Vulkan</item>
+        <item>Cómputo</item>
+    </string-array>
+    <string-array name="jit_perf_mode_options">
+        <item>Preciso (seguro)</item>
+        <item>Rápido (recomendado)</item>
+        <item>Turbo (equipos básicos/antiguos)</item>
+        <item>Auto-adaptativo (según dispositivo y batería)</item>
+    </string-array>
+    <string-array name="audio_emulation_3ds_options">
+        <item>HLE (Rápido / Recomendado)</item>
+        <item>LLE (Preciso, 1 hilo)</item>
+        <item>LLE multihilo</item>
+    </string-array>
+</resources>

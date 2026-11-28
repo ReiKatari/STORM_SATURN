@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000"
+    tools:context=".ui.emulator.EmulatorActivity">
+
+    <!-- Main Sega Saturn Vulkan Surface -->
+    <com.stormsaturn.emulator.ui.emulator.EmulatorSurfaceView
+        android:id="@+id/surface_main"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- OpenGL ES 3.2 fallback surface -->
+    <android.opengl.GLSurfaceView
+        android:id="@+id/gl_surface_main"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
+    <!-- Procedural 3D Sega Saturn Console Skin + Touch Overlay + Boot Animation + Modals -->
+    <androidx.compose.ui.platform.ComposeView
+        android:id="@+id/compose_emulator_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- AI Screen Translator Overlay -->
+    <com.stormsaturn.emulator.translator.ui.GameTranslationOverlayView
+        android:id="@+id/view_translation_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
+    <!-- HUD (FPS & Resolution) -->
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/layout_hud_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clickable="false"
+        android:focusable="false">
+
+        <TextView
+            android:id="@+id/textFps"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:alpha="0.85"
+            android:background="@drawable/bg_resolution_hud"
+            android:textColor="#10B981"
+            android:fontFamily="monospace"
+            android:textSize="11sp"
+            android:visibility="gone"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            tools:text="FPS: 60" />
+
+        <TextView
+            android:id="@+id/textResolution"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:alpha="0.85"
+            android:background="@drawable/bg_resolution_hud"
+            android:textColor="#38BDF8"
+            android:fontFamily="monospace"
+            android:textSize="11sp"
+            android:visibility="gone"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            tools:text="Vulkan | 640x480 (2x)" />
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <!-- Pause / RetroAchievements / Save States / Cheats / Rewind / Disc Swap Compose Layer -->
+    <androidx.compose.ui.platform.ComposeView
+        android:id="@+id/layout_pause_menu"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+</FrameLayout>
