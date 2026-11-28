@@ -13,17 +13,24 @@ object SgwGameUpdateChecker {
         if (roms.isEmpty() || storeItems.isEmpty()) return emptyMap()
 
         val byGameId = storeItems.filter { it.gameId > 0 }.associateBy { it.gameId }
+        val bySerialId = storeItems
+            .mapNotNull { item ->
+                normalizeSerial(item.serialId).takeIf { it.length >= 5 }?.let { it to item }
+            }
+            .toMap()
         val result = LinkedHashMap<String, SgwGameUpdateInfo>()
 
         for (rom in roms) {
-            if (false) continue
             val uriStr = rom.uri.toString()
             val tracked = SgwInstalledIndexStore.findForRom(context, uriStr, rom.fileName)
+            val normGameCode = normalizeSerial(rom.productId.ifBlank { rom.gameCode })
 
             val matchedItem = (tracked?.gameId?.takeIf { it > 0 }?.let { byGameId[it] })
+                ?: normGameCode.takeIf { it.length >= 5 }?.let { bySerialId[it] }
                 ?: storeItems.firstOrNull { item ->
                     val altTitles = buildList {
                         add(item.rawTitle)
+                        item.catalogGame?.correctTitle?.let { add(it) }
                         item.catalogGame?.correctTitle2?.let { add(it) }
                         item.catalogGame?.title?.let { add(it) }
                         item.translations.forEach { tr ->
@@ -45,7 +52,7 @@ object SgwGameUpdateChecker {
         item: SgwStoreItem,
         tracked: SgwInstalledRecord?,
     ): SgwGameUpdateInfo? {
-        val localIsRus = tracked?.isRussian ?: SgwVersionComparator.hasRussianHint(rom.fileName, rom.name)
+        val localIsRus = tracked?.isRussian ?: (rom.isTranslatedRus || SgwVersionComparator.hasRussianHint(rom.fileName, rom.name))
         val localVer = SgwVersionComparator.cleanVersionString(tracked?.installedVersion)
             .ifEmpty { SgwVersionComparator.extractVersionFromFileName(rom.fileName) }
         val localBuild = tracked?.installedTranslationBuild
@@ -53,19 +60,23 @@ object SgwGameUpdateChecker {
 
         val latestTr = item.latestTranslation
         val catalogVer = SgwVersionComparator.cleanVersionString(item.version)
+        val remoteTrVer = SgwVersionComparator.cleanVersionString(item.effectiveTranslationVersion)
 
         val choices = buildDownloadChoices(item)
         if (choices.isEmpty()) return null
 
         // Case 1: Latest translation update exists for a Russian ROM or tracked translation
-        if (latestTr != null && (localIsRus || tracked?.translationReleaseId != null && tracked.translationReleaseId > 0)) {
-            val trVer = SgwVersionComparator.cleanVersionString(latestTr.version)
-            val newerByBuild = latestTr.internalBuild > 0 && localBuild > 0 && latestTr.internalBuild > localBuild
-            val newerByVer = trVer.isNotEmpty() && localVer.isNotEmpty() && SgwVersionComparator.compareVersions(trVer, localVer) > 0
-            val newerByReleaseId = tracked?.translationReleaseId != null &&
+        if ((latestTr != null || remoteTrVer.isNotEmpty()) &&
+            (localIsRus || (tracked?.translationReleaseId != null && tracked.translationReleaseId > 0))
+        ) {
+            val newerByBuild = latestTr != null && latestTr.internalBuild > 0 && localBuild > 0 && latestTr.internalBuild > localBuild
+            val newerByVer = remoteTrVer.isNotEmpty() && localVer.isNotEmpty() &&
+                SgwVersionComparator.compareVersions(remoteTrVer, localVer) > 0
+            val newerByReleaseId = latestTr != null &&
+                tracked?.translationReleaseId != null &&
                 tracked.translationReleaseId > 0 &&
                 latestTr.id > tracked.translationReleaseId &&
-                (newerByBuild || newerByVer || (trVer.isNotEmpty() && !trVer.equals(localVer, ignoreCase = true)))
+                (newerByBuild || newerByVer || (remoteTrVer.isNotEmpty() && !remoteTrVer.equals(localVer, ignoreCase = true)))
 
             if (newerByBuild || newerByVer || newerByReleaseId) {
                 return SgwGameUpdateInfo(
@@ -73,9 +84,9 @@ object SgwGameUpdateChecker {
                     romName = rom.name,
                     storeItem = item,
                     currentVersion = localVer.ifEmpty { if (localBuild > 0) "build $localBuild" else "RUS" },
-                    latestVersion = trVer.ifEmpty { "build ${latestTr.internalBuild}" },
+                    latestVersion = remoteTrVer.ifEmpty { "build ${latestTr?.internalBuild ?: 1}" },
                     updateKind = SgwUpdateKind.TRANSLATION_UPDATE,
-                    changelog = latestTr.changelog.takeIf { it.isNotBlank() }.orEmpty(),
+                    changelog = item.translationNotes.ifBlank { latestTr?.changelog.orEmpty() },
                     downloadChoices = choices,
                 )
             }
@@ -92,22 +103,22 @@ object SgwGameUpdateChecker {
                 currentVersion = localVer,
                 latestVersion = catalogVer,
                 updateKind = SgwUpdateKind.CATALOG_VERSION,
-                changelog = latestTr?.changelog.orEmpty(),
+                changelog = item.translationNotes.ifBlank { latestTr?.changelog.orEmpty() },
                 downloadChoices = choices,
             )
         }
 
-        // Case 3: Local game is NOT marked Russian yet, and STORM GAMES WORLD /translations has a Russian version!
-        if (!localIsRus && latestTr != null && latestTr.fileUrl.isNotBlank()) {
-            val trVer = SgwVersionComparator.cleanVersionString(latestTr.version).ifEmpty { "RUS" }
+        // Case 3: Local game is NOT marked Russian yet, and STORM GAMES WORLD /translations has a Russian version
+        if (!localIsRus && latestTr != null && (latestTr.fileUrl.isNotBlank() || latestTr.id > 0)) {
+            val trVer = remoteTrVer.ifEmpty { "RUS" }
             return SgwGameUpdateInfo(
                 romUri = rom.uri.toString(),
                 romName = rom.name,
                 storeItem = item,
                 currentVersion = localVer.ifEmpty { "ENG" },
-                latestVersion = "RUS $trVer".trim(),
+                latestVersion = if (trVer.equals("RUS", ignoreCase = true)) "RUS" else "RUS $trVer",
                 updateKind = SgwUpdateKind.TRANSLATION_AVAILABLE,
-                changelog = latestTr.changelog.takeIf { it.isNotBlank() }.orEmpty(),
+                changelog = item.translationNotes.ifBlank { latestTr.changelog },
                 downloadChoices = choices,
             )
         }
@@ -118,7 +129,7 @@ object SgwGameUpdateChecker {
     fun buildDownloadChoices(item: SgwStoreItem): List<SgwDownloadSourceChoice> {
         val list = mutableListOf<SgwDownloadSourceChoice>()
         val tr = item.latestTranslation
-        if (tr != null && tr.fileUrl.isNotBlank()) {
+        if (tr != null && (tr.fileUrl.isNotBlank() || tr.id > 0)) {
             val ver = SgwVersionComparator.cleanVersionString(tr.version).ifEmpty {
                 SgwVersionComparator.cleanVersionString(tr.gameVersion)
             }
@@ -127,7 +138,7 @@ object SgwGameUpdateChecker {
                     id = "tr_${tr.id}",
                     label = buildString {
                         append("STORM GAMES WORLD - ")
-                        append(if (tr.translationType.isNotBlank()) tr.translationType else "RUS")
+                        append(if (tr.author.isNotBlank()) tr.author else if (tr.translationType.isNotBlank()) tr.translationType else "RUS")
                         if (ver.isNotBlank()) append(" (").append(ver).append(")")
                     },
                     version = ver,
@@ -156,5 +167,15 @@ object SgwGameUpdateChecker {
             )
         }
         return list
+    }
+
+    fun normalizeSerial(raw: String?): String {
+        return raw.orEmpty()
+            .trim()
+            .removePrefix("0x")
+            .removePrefix("0X")
+            .replace("-", "")
+            .replace(" ", "")
+            .uppercase()
     }
 }

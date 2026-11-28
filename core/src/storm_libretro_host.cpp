@@ -17,6 +17,7 @@
 #include <GL/gl.h>
 #else
 #include <dlfcn.h>
+#include <sys/resource.h>
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 #include <GLES3/gl3.h>
@@ -698,14 +699,20 @@ static void apply_config_to_core_vars(StormSaturnContext* ctx) {
     }
 
     // Explicit known keys across Ymir (Emir), Beetle Saturn, YabaSanshiro, Kronos, Yabause
-    ctx->core_vars["ymir_threaded_vdp1"] = cfg.threaded_vdp ? "enabled" : "disabled";
-    ctx->core_vars["ymir_threaded_vdp2"] = cfg.threaded_vdp ? "enabled" : "disabled";
+    const bool sc_perf = ctx->storm_compiler_enabled && (ctx->perf_mode == STORM_PERF_PERFORMANCE || ctx->perf_mode == STORM_PERF_AUTO);
+    const bool sc_battery = ctx->perf_mode == STORM_PERF_BATTERY;
+    const bool eff_threaded_vdp = cfg.threaded_vdp || (ctx->storm_compiler_enabled && !sc_battery);
+    const int eff_overclock = ctx->hardcore_mode ? 100 : std::clamp(ctx->sh2_overclock_pct, 50, 200);
+    const bool eff_sh2_cache = cfg.sh2_cache_emulation && !(ctx->storm_compiler_enabled && ctx->perf_mode == STORM_PERF_PERFORMANCE);
+
+    ctx->core_vars["ymir_threaded_vdp1"] = eff_threaded_vdp ? "enabled" : "disabled";
+    ctx->core_vars["ymir_threaded_vdp2"] = eff_threaded_vdp ? "enabled" : "disabled";
     ctx->core_vars["ymir_transparent_meshes"] = cfg.transparent_mesh ? "enabled" : "disabled";
     ctx->core_vars["ymir_region"] = ymir_region_str;
-    ctx->core_vars["ymir_sh2_cache"] = cfg.sh2_cache_emulation ? "enabled" : "disabled";
+    ctx->core_vars["ymir_sh2_cache"] = eff_sh2_cache ? "enabled" : "disabled";
     ctx->core_vars["ymir_deinterlace"] = cfg.deinterlace ? "enabled" : "disabled";
     ctx->core_vars["ymir_video_deinterlace"] = cfg.deinterlace ? "enabled" : "disabled";
-    ctx->core_vars["ymir_threaded_deinterlacer"] = (cfg.threaded_vdp && cfg.deinterlace) ? "enabled" : "disabled";
+    ctx->core_vars["ymir_threaded_deinterlacer"] = (eff_threaded_vdp && cfg.deinterlace) ? "enabled" : "disabled";
 
     ctx->core_vars["beetle_saturn_region"] = beetle_region_str;
     ctx->core_vars["beetle_saturn_initial_scanline"] = std::to_string(std::clamp(cfg.first_scanline, 0, 40));
@@ -713,22 +720,27 @@ static void apply_config_to_core_vars(StormSaturnContext* ctx) {
     ctx->core_vars["beetle_saturn_horizontal_overscan"] = (cfg.overscan_crop > 0) ? "60" : "0";
     ctx->core_vars["beetle_saturn_deinterlacer"] = cfg.deinterlace ? "bob" : "weave";
     ctx->core_vars["beetle_saturn_mesh_transparency"] = cfg.transparent_mesh ? "enabled" : "disabled";
-    ctx->core_vars["beetle_saturn_cpucache_emumode"] = cfg.sh2_cache_emulation ? "full" : "auto";
+    ctx->core_vars["beetle_saturn_cpucache_emumode"] = eff_sh2_cache ? "full" : "auto";
 
     ctx->core_vars["yabasanshiro_force_hle_bios"] = cfg.hle_bios_fallback ? "enabled" : "disabled";
     ctx->core_vars["yabasanshiro_polygon_mode"] = cfg.transparent_mesh ? "gpu_tesselation" : "perspective_correction";
     ctx->core_vars["yabasanshiro_resolution_mode"] = res_mode_yab;
     ctx->core_vars["yabasanshiro_frameskip"] = cfg.frame_skip > 0 ? "enabled" : "disabled";
+    ctx->core_vars["yabasanshiro_sh2coretype"] = ctx->storm_compiler_enabled ? "dynarec" : "interpreter";
+    ctx->core_vars["yabasanshiro_multithread"] = eff_threaded_vdp ? "enabled" : "disabled";
+    ctx->core_vars["yabasanshiro_sh2_clock"] = std::to_string(eff_overclock);
 
     ctx->core_vars["kronos_resolution_mode"] = res_mode_kronos;
     ctx->core_vars["kronos_meshmode"] = cfg.transparent_mesh ? "enabled" : "disabled";
     ctx->core_vars["kronos_force_hle_bios"] = cfg.hle_bios_fallback ? "enabled" : "disabled";
     ctx->core_vars["kronos_skipframe"] = std::to_string(std::clamp(cfg.frame_skip, 0, 5));
-    ctx->core_vars["kronos_usecache"] = cfg.sh2_cache_emulation ? "enabled" : "disabled";
+    ctx->core_vars["kronos_usecache"] = eff_sh2_cache ? "enabled" : "disabled";
+    ctx->core_vars["kronos_multithread"] = eff_threaded_vdp ? "enabled" : "disabled";
+    ctx->core_vars["kronos_sh2coretype"] = ctx->storm_compiler_enabled ? "kronos" : "interpreter";
 
     ctx->core_vars["yabause_force_hle_bios"] = cfg.hle_bios_fallback ? "enabled" : "disabled";
     ctx->core_vars["yabause_frameskip"] = cfg.frame_skip > 0 ? "enabled" : "disabled";
-    ctx->core_vars["yabause_numthreads"] = cfg.threaded_vdp ? "4" : "1";
+    ctx->core_vars["yabause_numthreads"] = eff_threaded_vdp ? (sc_perf ? "4" : "2") : "1";
 
     auto map_cart_str = [&](const char* none_v, const char* bkr_v, const char* ram1_v,
                             const char* ram4_v, const char* kof_v, const char* ult_v, const char* auto_v) -> const char* {
@@ -794,7 +806,7 @@ static void apply_config_to_core_vars(StormSaturnContext* ctx) {
             ctx->core_vars[k] = pick_best_advertised_value(vals, {cfg.hle_bios_fallback ? "enabled" : "disabled",
                                                                   cfg.hle_bios_fallback ? "on" : "off"}, nullptr);
         } else if (kl == "ymir_threaded_deinterlacer") {
-            ctx->core_vars[k] = pick_best_advertised_value(vals, {(cfg.threaded_vdp && cfg.deinterlace) ? "enabled" : "disabled"}, nullptr);
+            ctx->core_vars[k] = pick_best_advertised_value(vals, {(eff_threaded_vdp && cfg.deinterlace) ? "enabled" : "disabled"}, nullptr);
         } else if (kl.find("deinterlace") != std::string::npos) {
             ctx->core_vars[k] = pick_best_advertised_value(vals, {cfg.deinterlace ? "enabled" : "disabled",
                                                                   cfg.deinterlace ? "bob" : "weave"}, nullptr);
@@ -804,13 +816,17 @@ static void apply_config_to_core_vars(StormSaturnContext* ctx) {
         } else if (kl == "yabasanshiro_polygon_mode") {
             ctx->core_vars[k] = pick_best_advertised_value(vals, {cfg.transparent_mesh ? "gpu_tesselation" : "perspective_correction"}, nullptr);
         } else if ((kl.find("sh2") != std::string::npos && kl.find("cache") != std::string::npos) || kl == "kronos_usecache") {
-            ctx->core_vars[k] = pick_best_advertised_value(vals, {cfg.sh2_cache_emulation ? "enabled" : "disabled"}, nullptr);
+            ctx->core_vars[k] = pick_best_advertised_value(vals, {eff_sh2_cache ? "enabled" : "disabled"}, nullptr);
         } else if (kl.find("cpucache") != std::string::npos) {
-            ctx->core_vars[k] = pick_best_advertised_value(vals, {cfg.sh2_cache_emulation ? "full" : "auto"}, nullptr);
+            ctx->core_vars[k] = pick_best_advertised_value(vals, {eff_sh2_cache ? "full" : "auto"}, nullptr);
         } else if (kl == "ymir_threaded_vdp1" || kl == "ymir_threaded_vdp2") {
-            ctx->core_vars[k] = pick_best_advertised_value(vals, {cfg.threaded_vdp ? "enabled" : "disabled"}, nullptr);
+            ctx->core_vars[k] = pick_best_advertised_value(vals, {eff_threaded_vdp ? "enabled" : "disabled"}, nullptr);
+        } else if (kl == "yabasanshiro_multithread" || kl == "kronos_multithread") {
+            ctx->core_vars[k] = pick_best_advertised_value(vals, {eff_threaded_vdp ? "enabled" : "disabled"}, nullptr);
+        } else if (kl == "yabasanshiro_sh2coretype") {
+            ctx->core_vars[k] = pick_best_advertised_value(vals, {ctx->storm_compiler_enabled ? "dynarec" : "interpreter", "dynarec"}, nullptr);
         } else if (kl == "yabause_numthreads") {
-            ctx->core_vars[k] = pick_best_advertised_value(vals, {cfg.threaded_vdp ? "4" : "1"}, nullptr);
+            ctx->core_vars[k] = pick_best_advertised_value(vals, {eff_threaded_vdp ? (sc_perf ? "4" : "2") : "1"}, nullptr);
         } else if (kl == "beetle_saturn_initial_scanline") {
             std::string sl = std::to_string(std::clamp(cfg.first_scanline, 0, 40));
             ctx->core_vars[k] = pick_best_advertised_value(vals, {sl.c_str()}, nullptr);
@@ -1575,7 +1591,7 @@ STORM_SATURN_API int storm_saturn_set_config(StormSaturnContext* ctx, const Stor
     ctx->cfg = *cfg;
     ctx->cfg.resolution_scale = std::clamp(ctx->cfg.resolution_scale, 1, 8);
     ctx->cfg.master_volume = std::clamp(ctx->cfg.master_volume, 0.0f, 2.0f);
-    ctx->cfg.depth_3d_mode = std::clamp(ctx->cfg.depth_3d_mode, 0, 6);
+    ctx->cfg.depth_3d_mode = std::clamp(ctx->cfg.depth_3d_mode, 0, 7);
     ctx->cfg.depth_3d_strength = std::clamp(ctx->cfg.depth_3d_strength, 0, 100);
     ctx->cfg.rewind_buffer_mb = std::clamp(ctx->cfg.rewind_buffer_mb, 16, 256);
     if (ctx->cfg.rewind_interval <= 0) ctx->cfg.rewind_interval = 4;
@@ -1597,6 +1613,39 @@ STORM_SATURN_API int storm_saturn_set_config(StormSaturnContext* ctx, const Stor
     if (ctx->game_loaded && pad_changed) {
         storm::update_controller_ports_locked(ctx);
     }
+    return STORM_OK;
+}
+
+STORM_SATURN_API int storm_saturn_set_compiler_options(StormSaturnContext* ctx,
+                                                       int storm_compiler_enabled,
+                                                       int perf_mode,
+                                                       int sh2_overclock_pct) {
+    if (!ctx) return STORM_ERR_INVALID_ARG;
+    std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
+
+    const int clamped_oc = std::clamp(sh2_overclock_pct, 50, 200);
+    if (ctx->hardcore_mode && clamped_oc != 100) {
+        return STORM_ERR_HARDCORE_BLOCKED;
+    }
+
+    ctx->storm_compiler_enabled = (storm_compiler_enabled != 0);
+    ctx->perf_mode = std::clamp<int>(perf_mode, STORM_PERF_AUTO, STORM_PERF_PERFORMANCE);
+    ctx->sh2_overclock_pct = ctx->hardcore_mode ? 100 : clamped_oc;
+
+    auto& pp = storm::post_process_state();
+    pp.storm_compiler_enabled.store(ctx->storm_compiler_enabled, std::memory_order_relaxed);
+
+#ifdef ANDROID
+    if (ctx->storm_compiler_enabled && ctx->perf_mode == STORM_PERF_PERFORMANCE) {
+        setpriority(PRIO_PROCESS, 0, -4);
+    } else if (ctx->perf_mode == STORM_PERF_BATTERY) {
+        setpriority(PRIO_PROCESS, 0, 2);
+    } else {
+        setpriority(PRIO_PROCESS, 0, 0);
+    }
+#endif
+
+    storm::apply_config_to_core_vars(ctx);
     return STORM_OK;
 }
 
@@ -2147,7 +2196,9 @@ STORM_SATURN_API int storm_saturn_set_hardcore_mode(StormSaturnContext* ctx, int
     bool want = (enabled != 0);
     if (want && !ctx->hardcore_mode) {
         ctx->hardcore_mode = true;
+        ctx->sh2_overclock_pct = 100;
         ctx->fast_forward_mult = std::max(1.0f, ctx->fast_forward_mult);
+        storm::apply_config_to_core_vars(ctx);
         ctx->cheats.clear();
         if (ctx->game_loaded && ctx->api.retro_cheat_reset) {
             storm::TlsCtxGuard guard(ctx);

@@ -43,7 +43,7 @@ class RomsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
     @Inject lateinit var directoryAccessValidator: DirectoryAccessValidator
     @Inject lateinit var settingsBackupManager: SettingsBackupManager
 
-    private lateinit var clearRomCachePreference: Preference
+    private var clearRomCachePreference: Preference? = null
     private var romSearchDirsPref: StoragePickerPreference? = null
     private var gameTdbMasterPref: SwitchPreference? = null
     private var gameTdb2dCoversPref: SwitchPreference? = null
@@ -54,8 +54,8 @@ class RomsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.pref_roms, rootKey)
-        val cacheSizePreference = findPreference<SeekBarPreference>("rom_cache_max_size")!!
-        clearRomCachePreference = findPreference<Preference>("rom_cache_clear") ?: findPreference("clear_rom_cache")!!
+        val cacheSizePreference = findPreference<SeekBarPreference>("rom_cache_max_size")
+        clearRomCachePreference = findPreference<Preference>("rom_cache_clear") ?: findPreference("clear_rom_cache")
 
         romSearchDirsPref = findPreference<StoragePickerPreference>("rom_search_dirs")
         romSearchDirsPref?.let { dirsPref ->
@@ -69,11 +69,14 @@ class RomsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
             updateRomSearchDirsSummary()
         }
 
-        updateMaxCacheSizePreferenceSummary(cacheSizePreference, cacheSizePreference.value)
-
-        cacheSizePreference.setOnPreferenceChangeListener { preference, newValue ->
-            updateMaxCacheSizePreferenceSummary(preference as SeekBarPreference, newValue as Int)
-            true
+        cacheSizePreference?.let { pref ->
+            updateMaxCacheSizePreferenceSummary(pref, pref.value)
+            pref.setOnPreferenceChangeListener { preference, newValue ->
+                (preference as? SeekBarPreference)?.let { seekPref ->
+                    updateMaxCacheSizePreferenceSummary(seekPref, (newValue as? Int) ?: seekPref.value)
+                }
+                true
+            }
         }
 
         gameTdbMasterPref = findPreference("rom_gametdb_covers_enabled")
@@ -85,7 +88,7 @@ class RomsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
         syncCoverPreferencesState()
         updateRaCoversSummary()
 
-        clearRomCachePreference.setOnPreferenceClickListener {
+        clearRomCachePreference?.setOnPreferenceClickListener {
             AlertDialog.Builder(requireContext())
                 .setTitle(R.string.v780_clear_rom_cache_confirm_title)
                 .setMessage(R.string.v780_clear_rom_cache_confirm_message)
@@ -241,7 +244,7 @@ class RomsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
                 viewModel.romCacheSize.collect {
                     val cacheSizeRepresentation = SizeUtils.getBestSizeStringRepresentation(requireContext(), it)
                     val summaryStr = getString(R.string.cache_size, cacheSizeRepresentation)
-                    clearRomCachePreference.summary = summaryStr
+                    clearRomCachePreference?.summary = summaryStr
                     findPreference<Preference>("clear_rom_cache")?.summary = summaryStr
                 }
             }

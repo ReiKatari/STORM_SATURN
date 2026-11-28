@@ -3,11 +3,10 @@ package com.stormsaturn.emulator.ui.settings.fragments
 import android.content.Intent
 import android.os.Bundle
 import android.view.InputDevice
+import androidx.preference.ListPreference
 import androidx.preference.Preference
-import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SeekBarPreference
 import androidx.preference.SwitchPreference
-import dagger.hilt.android.AndroidEntryPoint
 import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.common.vibration.TouchVibrator
 import com.stormsaturn.emulator.ui.inputsetup.InputSetupActivity
@@ -15,6 +14,7 @@ import com.stormsaturn.emulator.ui.layouts.LayoutListActivity
 import com.stormsaturn.emulator.ui.settings.PreferenceFragmentTitleProvider
 import com.stormsaturn.emulator.ui.settings.SettingsActivity
 import com.stormsaturn.emulator.ui.settings.preferences.InGameLockedPreference
+import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -22,24 +22,28 @@ class InputPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
 
     @Inject lateinit var vibrator: TouchVibrator
 
-    private lateinit var softInputBehaviourPreference: androidx.preference.ListPreference
+    private var softInputBehaviourPreference: ListPreference? = null
 
     override fun getTitle() = getString(R.string.input)
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.pref_input, rootKey)
-        softInputBehaviourPreference = findPreference("soft_input_behaviour")!!
-        val touchVibratePreference = findPreference<SwitchPreference>("input_touch_haptic_feedback_enabled")!!
-        val vibrationStrengthPreference = findPreference<SeekBarPreference>("input_touch_haptic_feedback_strength")!!
-        val keyMappingPreference = findPreference<InGameLockedPreference>("input_key_mapping")!!
-        val layoutsPreference = findPreference<InGameLockedPreference>("input_layouts")!!
-        keyMappingPreference.isInGameLocked = requireActivity().intent.getBooleanExtra(SettingsActivity.KEY_LOCK_INPUT_MAPPING, false)
-        keyMappingPreference.inGameLockedMessageRes = R.string.cannot_change_use_rom_settings
-        layoutsPreference.isInGameLocked = requireActivity().intent.getBooleanExtra(SettingsActivity.KEY_LOCK_INPUT_LAYOUT, false)
-        layoutsPreference.inGameLockedMessageRes = R.string.cannot_change_use_rom_settings
+        softInputBehaviourPreference = findPreference("soft_input_behaviour")
+        val touchVibratePreference = findPreference<SwitchPreference>("input_touch_haptic_feedback_enabled")
+        val vibrationStrengthPreference = findPreference<SeekBarPreference>("input_touch_haptic_feedback_strength")
+        val keyMappingPreference = findPreference<Preference>("input_key_mapping")
+        val layoutsPreference = findPreference<Preference>("input_layouts")
 
-        val opacityPreference = findPreference<SeekBarPreference>("input_opacity")
-        opacityPreference?.let { opPref ->
+        (keyMappingPreference as? InGameLockedPreference)?.apply {
+            isInGameLocked = requireActivity().intent.getBooleanExtra(SettingsActivity.KEY_LOCK_INPUT_MAPPING, false)
+            inGameLockedMessageRes = R.string.cannot_change_use_rom_settings
+        }
+        (layoutsPreference as? InGameLockedPreference)?.apply {
+            isInGameLocked = requireActivity().intent.getBooleanExtra(SettingsActivity.KEY_LOCK_INPUT_LAYOUT, false)
+            inGameLockedMessageRes = R.string.cannot_change_use_rom_settings
+        }
+
+        findPreference<SeekBarPreference>("input_opacity")?.let { opPref ->
             opPref.summary = "${opPref.value}%"
             opPref.setOnPreferenceChangeListener { _, newValue ->
                 val v = newValue as? Int ?: opPref.value
@@ -50,35 +54,45 @@ class InputPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
 
         val supportsVibe = vibrator.supportsVibration()
         if (!supportsVibe) {
-            touchVibratePreference.isVisible = false
-            vibrationStrengthPreference.isVisible = false
+            touchVibratePreference?.isVisible = false
+            vibrationStrengthPreference?.isVisible = false
         } else {
-            vibrationStrengthPreference.isVisible = touchVibratePreference.isChecked
-            vibrationStrengthPreference.summary = "${vibrationStrengthPreference.value}%"
-            touchVibratePreference.setOnPreferenceChangeListener { _, newValue ->
-                vibrationStrengthPreference.isVisible = (newValue as? Boolean) == true
+            vibrationStrengthPreference?.isVisible = touchVibratePreference?.isChecked ?: true
+            vibrationStrengthPreference?.summary = "${vibrationStrengthPreference?.value ?: 30}%"
+            touchVibratePreference?.setOnPreferenceChangeListener { _, newValue ->
+                vibrationStrengthPreference?.isVisible = (newValue as? Boolean) == true
                 true
             }
         }
 
-        vibrationStrengthPreference.setOnPreferenceChangeListener { _, newValue ->
-            val strength = newValue as Int
+        vibrationStrengthPreference?.setOnPreferenceChangeListener { _, newValue ->
+            val strength = newValue as? Int ?: vibrationStrengthPreference.value
             vibrationStrengthPreference.summary = "$strength%"
             vibrator.performTouchHapticFeedback(strength)
             true
         }
-        keyMappingPreference.setOnPreferenceClickListener {
+
+        keyMappingPreference?.setOnPreferenceClickListener {
             val intent = InputSetupActivity.getGlobalIntent(requireContext())
             startActivity(intent)
             true
         }
-        layoutsPreference.setOnPreferenceClickListener {
+        layoutsPreference?.setOnPreferenceClickListener {
             val intent = Intent(requireContext(), LayoutListActivity::class.java)
             startActivity(intent)
             true
         }
 
-        findPreference<androidx.preference.ListPreference>("pref_motion_gyro_mode")?.apply {
+        findPreference<Preference>("input_combo_1_config")?.setOnPreferenceClickListener {
+            startActivity(InputSetupActivity.getGlobalIntent(requireContext()))
+            true
+        }
+        findPreference<Preference>("input_combo_2_config")?.setOnPreferenceClickListener {
+            startActivity(InputSetupActivity.getGlobalIntent(requireContext()))
+            true
+        }
+
+        findPreference<ListPreference>("pref_motion_gyro_mode")?.apply {
             val lang = resources.configuration.locales.get(0)?.language?.lowercase().orEmpty()
             title = when (lang) {
                 "ru" -> "Режим работы гироскопа"
@@ -95,32 +109,31 @@ class InputPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             entries = when (lang) {
                 "ru" -> arrayOf(
                     "Прицеливание по экрану (Шутеры)",
-                    "Наклон руля D-Pad / 3D-стик (Гонки)"
+                    "Наклон руля D-Pad / 3D-стик (Гонки)",
                 )
                 "de" -> arrayOf(
                     "Touchscreen-Zielen (Shooter)",
-                    "D-Pad / 3D-Stick-Lenkung (Rennen)"
+                    "D-Pad / 3D-Stick-Lenkung (Rennen)",
                 )
                 "fr" -> arrayOf(
                     "Visée tactile (Tir)",
-                    "Direction D-Pad / Stick 3D (Course)"
+                    "Direction D-Pad / Stick 3D (Course)",
                 )
                 "zh" -> arrayOf(
                     "触屏瞄准 (射击)",
-                    "十字键 / 3D 摇杆倾斜转向 (赛车)"
+                    "十字键 / 3D 摇杆倾斜转向 (赛车)",
                 )
                 "ja" -> arrayOf(
                     "タッチスクリーン照準 (シューティング)",
-                    "十字キー / 3Dパッド傾き操作"
+                    "十字キー / 3Dパッド傾き操作",
                 )
                 else -> arrayOf(
                     "Touchscreen aiming (Shooters)",
-                    "D-Pad / 3D Control Pad tilt steering (Racing)"
+                    "D-Pad / 3D Control Pad tilt steering (Racing)",
                 )
             }
             entryValues = arrayOf("touch_aim", "dpad_steer")
-            if (value == "slot2_analog") value = "touch_aim"
-            if (value == null) {
+            if (value == "slot2_analog" || value.isNullOrBlank()) {
                 value = "touch_aim"
             }
         }
@@ -173,7 +186,7 @@ class InputPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
     }
 
     override fun onDisplayPreferenceDialog(preference: Preference) {
-        if (preference.key == "button_color_theme" && preference is androidx.preference.ListPreference) {
+        if (preference.key == "button_color_theme" && preference is ListPreference) {
             val ctx = context ?: return
             com.stormsaturn.emulator.ui.settings.dialogs.showButtonColorThemePickerDialog(
                 context = ctx,
@@ -190,8 +203,8 @@ class InputPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
 
     override fun onResume() {
         super.onResume()
-        if (::softInputBehaviourPreference.isInitialized) {
-            softInputBehaviourPreference.value = softInputBehaviourPreference.sharedPreferences?.getString(softInputBehaviourPreference.key, "hide_system_buttons_when_controller_connected")
+        softInputBehaviourPreference?.let { pref ->
+            pref.value = pref.sharedPreferences?.getString(pref.key, "hide_system_buttons_when_controller_connected")
         }
         updateKeyMappingSummary()
     }
@@ -215,7 +228,7 @@ class InputPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         }
         val defaultSummary = getString(R.string.key_mapping_summary)
         if (controllerNames.isNotEmpty()) {
-            keyMappingPreference.summary = "$defaultSummary\n🎮 ${getString(R.string.v780_connected_controllers_format, controllerNames.joinToString(", "))}"
+            keyMappingPreference.summary = "$defaultSummary\n${getString(R.string.v780_connected_controllers_format, controllerNames.joinToString(", "))}"
         } else {
             keyMappingPreference.summary = defaultSummary
         }

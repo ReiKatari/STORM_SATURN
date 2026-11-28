@@ -452,8 +452,8 @@ void main() {
 }
 )GLSL";
 
-// Real 3D Depth & Stereoscopic GLSL ES 3.00 fragment pass (<= 6 taps/px total)
-// Modes: 1=Gyro Parallax, 2=Anaglyph, 3=SBS XR, 4=SBS Full, 5=Interlaced, 6=Cardboard VR
+// Real Halo-Free 3D Depth & Stereoscopic GLSL ES 3.00 fragment pass (<= 7 taps/px total)
+// Modes: 1=Gyro Parallax, 2=Anaglyph, 3=SBS XR, 4=SBS Full, 5=Interlaced, 6=Cardboard VR, 7=Reverse Interlaced
 static const char* kDepth3dFragmentShader = R"GLSL(#version 300 es
 precision highp float;
 uniform sampler2D u_tex;
@@ -461,6 +461,7 @@ uniform vec2 u_inv_tex_size;
 uniform int u_mode;
 uniform float u_strength;
 uniform vec2 u_tilt;
+uniform float u_convergence;
 in vec2 v_uv;
 out vec4 frag_color;
 
@@ -476,6 +477,16 @@ float estimate_depth(vec2 uv) {
     return clamp(l * 0.45 + edge * 0.30 + persp * 0.35 - 0.5, -0.5, 0.5);
 }
 
+// Halo-free occlusion guard (prevents foreground 2D HUD bleed into shifted background)
+vec2 halo_free_uv(vec2 base_uv, vec2 shift_vec, float base_d) {
+    vec2 mid_uv = clamp(base_uv + shift_vec * 0.55, vec2(0.0), vec2(1.0));
+    vec3 mid_c = texture(u_tex, mid_uv).rgb;
+    float mid_l = dot(mid_c, vec3(0.299, 0.587, 0.114));
+    float mid_d = mid_l * 0.45 + clamp(mid_uv.y * 0.55 + 0.20, 0.0, 1.0) * 0.35 - 0.40;
+    float damp = (mid_d > base_d + 0.18) ? 0.35 : 1.0;
+    return clamp(base_uv + shift_vec * damp, vec2(0.0), vec2(1.0));
+}
+
 vec2 barrel_uv(vec2 uv) {
     vec2 p = uv * 2.0 - 1.0;
     float r2 = dot(p, p);
@@ -485,30 +496,34 @@ vec2 barrel_uv(vec2 uv) {
 
 void main() {
     float disp_scale = clamp(u_strength, 0.0, 1.0) * 0.018;
+    float conv = clamp(u_convergence, -0.5, 0.5) * 0.5;
 
     if (u_mode == 1) {
-        // Gyro Parallax
-        float d = estimate_depth(v_uv);
-        vec2 shifted = clamp(v_uv + u_tilt * d * disp_scale * 2.2, vec2(0.0), vec2(1.0));
+        // Halo-Free Gyro Parallax
+        float base_d = estimate_depth(v_uv);
+        float d = clamp(base_d + conv, -0.6, 0.6);
+        vec2 shifted = halo_free_uv(v_uv, u_tilt * d * disp_scale * 2.2, base_d);
         frag_color = vec4(texture(u_tex, shifted).rgb, 1.0);
         return;
     }
 
     if (u_mode == 2) {
         // Anaglyph Red-Cyan
-        float d = estimate_depth(v_uv);
-        float shift = d * disp_scale;
-        vec3 left_c  = texture(u_tex, clamp(v_uv - vec2(shift, 0.0), vec2(0.0), vec2(1.0))).rgb;
-        vec3 right_c = texture(u_tex, clamp(v_uv + vec2(shift, 0.0), vec2(0.0), vec2(1.0))).rgb;
+        float base_d = estimate_depth(v_uv);
+        float shift = clamp(base_d + conv, -0.6, 0.6) * disp_scale;
+        vec3 left_c  = texture(u_tex, halo_free_uv(v_uv, vec2(-shift, 0.0), base_d)).rgb;
+        vec3 right_c = texture(u_tex, halo_free_uv(v_uv, vec2(shift, 0.0), base_d)).rgb;
         frag_color = vec4(left_c.r, right_c.g, right_c.b, 1.0);
         return;
     }
 
-    if (u_mode == 5) {
-        // Row-Interlaced 3D
-        float eye = (mod(floor(gl_FragCoord.y), 2.0) < 0.5) ? -1.0 : 1.0;
-        float d = estimate_depth(v_uv);
-        vec2 suv = clamp(v_uv + vec2(eye * d * disp_scale, 0.0), vec2(0.0), vec2(1.0));
+    if (u_mode == 5 || u_mode == 7) {
+        // Row-Interlaced / Reverse Interlaced 3D
+        bool even_row = (mod(floor(gl_FragCoord.y), 2.0) < 0.5);
+        float eye = (u_mode == 7) ? (even_row ? 1.0 : -1.0) : (even_row ? -1.0 : 1.0);
+        float base_d = estimate_depth(v_uv);
+        float d = clamp(base_d + conv, -0.6, 0.6);
+        vec2 suv = halo_free_uv(v_uv, vec2(eye * d * disp_scale, 0.0), base_d);
         frag_color = vec4(texture(u_tex, suv).rgb, 1.0);
         return;
     }
@@ -530,8 +545,9 @@ void main() {
         }
     }
     float eye_sign = is_right ? 1.0 : -1.0;
-    float d = estimate_depth(eye_uv);
-    vec2 suv = clamp(eye_uv + vec2(eye_sign * d * disp_scale, 0.0), vec2(0.0), vec2(1.0));
+    float base_d = estimate_depth(eye_uv);
+    float d = clamp(base_d + conv, -0.6, 0.6);
+    vec2 suv = halo_free_uv(eye_uv, vec2(eye_sign * d * disp_scale, 0.0), base_d);
     frag_color = vec4(texture(u_tex, suv).rgb, 1.0);
 }
 )GLSL";
@@ -880,6 +896,7 @@ private:
             d3d_loc_mode_ = glGetUniformLocation(prog_3d_, "u_mode");
             d3d_loc_strength_ = glGetUniformLocation(prog_3d_, "u_strength");
             d3d_loc_tilt_ = glGetUniformLocation(prog_3d_, "u_tilt");
+            d3d_loc_convergence_ = glGetUniformLocation(prog_3d_, "u_convergence");
         }
     }
 
@@ -969,7 +986,12 @@ private:
         if (d3d_loc_inv_tex_ >= 0) glUniform2f(d3d_loc_inv_tex_, 1.0f / static_cast<float>(std::max(1, d3d_w_)), 1.0f / static_cast<float>(std::max(1, d3d_h_)));
         if (d3d_loc_mode_ >= 0) glUniform1i(d3d_loc_mode_, post.depth_3d_mode);
         if (d3d_loc_strength_ >= 0) glUniform1f(d3d_loc_strength_, post.depth_3d_factor);
-        if (d3d_loc_tilt_ >= 0) glUniform2f(d3d_loc_tilt_, post.gyro_tilt_x, post.gyro_tilt_y);
+        if (d3d_loc_tilt_ >= 0) {
+            glUniform2f(d3d_loc_tilt_,
+                        post.gyro_tilt_x * post.gyro_3d_sensitivity,
+                        post.gyro_tilt_y * post.gyro_3d_sensitivity);
+        }
+        if (d3d_loc_convergence_ >= 0) glUniform1f(d3d_loc_convergence_, post.depth_3d_convergence);
         glBindVertexArray(vao_);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }
@@ -1025,7 +1047,7 @@ private:
     GLint temp_loc_tex_ = -1, temp_loc_prev_ = -1, temp_loc_history_ = -1;
     GLint temp_loc_src_size_ = -1, temp_loc_inv_src_ = -1, temp_loc_jitter_ = -1, temp_loc_reset_ = -1;
     GLint rcas_loc_tex_ = -1, rcas_loc_inv_tex_ = -1, rcas_loc_sharp_ = -1;
-    GLint d3d_loc_tex_ = -1, d3d_loc_inv_tex_ = -1, d3d_loc_mode_ = -1, d3d_loc_strength_ = -1, d3d_loc_tilt_ = -1;
+    GLint d3d_loc_tex_ = -1, d3d_loc_inv_tex_ = -1, d3d_loc_mode_ = -1, d3d_loc_strength_ = -1, d3d_loc_tilt_ = -1, d3d_loc_convergence_ = -1;
 };
 
 static Gles3Renderer g_gles3;

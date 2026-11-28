@@ -91,13 +91,22 @@ public enum SaturnFsrQuality : int
 
 public enum Saturn3DMode : int
 {
-    Off          = 0,
-    GyroParallax = 1,
-    Anaglyph     = 2,
-    SbsXr        = 3,
-    SbsFull      = 4,
-    Interlaced   = 5,
-    CardboardVr  = 6,
+    Off               = 0,
+    GyroParallax      = 1,
+    Anaglyph          = 2,
+    SbsXr             = 3,
+    SbsFull           = 4,
+    Interlaced        = 5,
+    CardboardVr       = 6,
+    ReverseInterlaced = 7,
+}
+
+public enum SaturnPerfMode : int
+{
+    Auto        = 0,
+    Battery     = 1,
+    Balanced    = 2,
+    Performance = 3,
 }
 
 public enum SaturnMemoryRegion : int
@@ -345,6 +354,10 @@ public static unsafe partial class NativeSaturnInterop
     [LibraryImport(DllName)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial int storm_saturn_set_config(nint ctx, StormSaturnConfig* cfg);
+
+    [LibraryImport(DllName)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int storm_saturn_set_compiler_options(nint ctx, int storm_compiler_enabled, int perf_mode, int sh2_overclock_pct);
 
     [LibraryImport(DllName, StringMarshalling = StringMarshalling.Utf8)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]

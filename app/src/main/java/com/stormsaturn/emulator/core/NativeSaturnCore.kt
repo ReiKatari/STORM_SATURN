@@ -53,6 +53,13 @@ object NativeSaturnCore {
     const val DEPTH_3D_SBS_FULL = 4
     const val DEPTH_3D_INTERLACED = 5
     const val DEPTH_3D_CARDBOARD_VR = 6
+    const val DEPTH_3D_REVERSE_INTERLACED = 7
+
+    // STORM Compiler Performance Modes
+    const val PERF_AUTO = 0
+    const val PERF_BATTERY = 1
+    const val PERF_BALANCED = 2
+    const val PERF_PERFORMANCE = 3
 
     const val ERR_HARDCORE_BLOCKED = -10
 
@@ -169,6 +176,8 @@ object NativeSaturnCore {
         depth3dMode: Int,
         depth3dFactor: Float
     )
+    external fun nativeSetDepth3dAdvanced(convergence: Float, gyroSensitivity: Float)
+    external fun nativeSetCompilerOptions(handle: Long, enabled: Boolean, perfMode: Int, sh2OverclockPct: Int): Int
     external fun nativeSetGyroTilt(tiltX: Float, tiltY: Float)
     external fun nativeSetRetroArchShader(presetPath: String): Boolean
     external fun nativeIsLibrashaderAvailable(): Boolean

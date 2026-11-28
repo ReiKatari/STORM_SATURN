@@ -3,7 +3,6 @@ package com.stormsaturn.emulator.sgw
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.AlertDialog
@@ -42,10 +41,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SystemUpdateAlt
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +58,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -87,294 +86,329 @@ fun SgwStoreScreen(
     var pendingItemDialog by remember { mutableStateOf<Pair<SgwStoreItem, Rom?>?>(null) }
 
     Surface(color = colors.bg, modifier = Modifier.fillMaxSize()) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
         ) {
-            // Top bar matching WatermelonLibraryHeader
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-                    .padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.close),
-                        tint = colors.text,
-                    )
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Header matching STORM 3DS / STORM DS
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.close),
+                            tint = colors.text,
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f).padding(start = 4.dp)) {
+                        Text(
+                            text = stringResource(R.string.sgw_store_title),
+                            color = colors.text,
+                            fontFamily = SpaceGrotesk,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = stringResource(R.string.sgw_store_subtitle),
+                            color = colors.text2,
+                            fontFamily = Manrope,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    IconButton(onClick = onRefresh, enabled = !state.isLoading, modifier = Modifier.size(40.dp)) {
+                        Icon(
+                            imageVector = Icons.Filled.Refresh,
+                            contentDescription = stringResource(R.string.action_refresh_rom_list),
+                            tint = colors.green,
+                        )
+                    }
                 }
-                Column(modifier = Modifier.weight(1f).padding(start = 4.dp)) {
-                    Text(
-                        text = stringResource(R.string.sgw_store_title),
-                        color = colors.text,
-                        fontFamily = SpaceGrotesk,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = stringResource(R.string.sgw_store_subtitle),
-                        color = colors.text3,
-                        fontFamily = Manrope,
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                IconButton(onClick = onRefresh, modifier = Modifier.size(40.dp)) {
-                    Icon(
-                        imageVector = Icons.Filled.Refresh,
-                        contentDescription = stringResource(R.string.action_refresh_rom_list),
-                        tint = colors.green,
-                    )
-                }
-            }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
 
-            // Search box
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(colors.surface)
-                    .border(1.dp, colors.line, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Search,
-                    contentDescription = null,
-                    tint = colors.text3,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                BasicTextField(
-                    value = state.searchQuery,
-                    onValueChange = onSearchQueryChanged,
-                    singleLine = true,
-                    textStyle = TextStyle(color = colors.text, fontSize = 14.sp, fontFamily = Manrope),
-                    cursorBrush = SolidColor(colors.green),
-                    decorationBox = { inner ->
-                        Box(Modifier.fillMaxWidth()) {
-                            if (state.searchQuery.isEmpty()) {
-                                Text(
-                                    text = stringResource(R.string.sgw_store_search_hint),
-                                    color = colors.text3,
-                                    fontSize = 14.sp,
-                                    fontFamily = Manrope,
-                                )
-                            }
-                            inner()
-                        }
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                if (state.searchQuery.isNotEmpty()) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = stringResource(R.string.close),
-                        tint = colors.text3,
-                        modifier = Modifier
-                            .size(18.dp)
-                            .clickable { onSearchQueryChanged("") },
-                    )
-                }
-            }
-
-            // Filter pills
-            val updatesCount = state.updatesByItemKey.size
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 14.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                SgwFilterChip(
-                    label = stringResource(R.string.sgw_filter_all),
-                    selected = state.filter == SgwCatalogFilter.ALL,
-                    onClick = { onFilterChanged(SgwCatalogFilter.ALL) },
-                )
-                SgwFilterChip(
-                    label = stringResource(R.string.sgw_filter_saturn),
-                    selected = state.filter == SgwCatalogFilter.SATURN,
-                    onClick = { onFilterChanged(SgwCatalogFilter.SATURN) },
-                )
-                SgwFilterChip(
-                    label = stringResource(R.string.sgw_filter_ra),
-                    selected = state.filter == SgwCatalogFilter.RETROACHIEVEMENTS,
-                    onClick = { onFilterChanged(SgwCatalogFilter.RETROACHIEVEMENTS) },
-                )
-                SgwFilterChip(
-                    label = stringResource(R.string.sgw_filter_rus),
-                    selected = state.filter == SgwCatalogFilter.RUSSIAN,
-                    onClick = { onFilterChanged(SgwCatalogFilter.RUSSIAN) },
-                )
-                SgwFilterChip(
-                    label = if (updatesCount > 0) {
-                        stringResource(R.string.sgw_filter_updates_count, updatesCount)
-                    } else {
-                        stringResource(R.string.sgw_filter_updates)
-                    },
-                    selected = state.filter == SgwCatalogFilter.UPDATES,
-                    highlight = updatesCount > 0,
-                    onClick = { onFilterChanged(SgwCatalogFilter.UPDATES) },
-                )
-            }
-
-            // Active download bar
-            val dl = state.activeDownload
-            if (dl != null) {
-                Column(
+                // Search bar
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 14.dp, vertical = 8.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(colors.surface2)
-                        .border(1.dp, colors.green.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
-                        .padding(12.dp),
+                        .background(colors.surface)
+                        .border(1.dp, colors.line, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "${dl.stageLabel}: ${dl.title}",
-                                color = colors.text,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            val sizeText = if (dl.totalBytes > 0L) {
-                                "${formatBytes(dl.bytesDownloaded)} / ${formatBytes(dl.totalBytes)} (${dl.percent}%)"
-                            } else {
-                                formatBytes(dl.bytesDownloaded)
+                    Icon(
+                        imageVector = Icons.Filled.Search,
+                        contentDescription = null,
+                        tint = colors.text3,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    BasicTextField(
+                        value = state.searchQuery,
+                        onValueChange = onSearchQueryChanged,
+                        singleLine = true,
+                        textStyle = TextStyle(color = colors.text, fontSize = 14.sp, fontFamily = Manrope),
+                        cursorBrush = SolidColor(colors.green),
+                        decorationBox = { inner ->
+                            Box(Modifier.fillMaxWidth()) {
+                                if (state.searchQuery.isEmpty()) {
+                                    Text(
+                                        text = stringResource(R.string.sgw_store_search_hint),
+                                        color = colors.text3,
+                                        fontSize = 14.sp,
+                                        fontFamily = Manrope,
+                                    )
+                                }
+                                inner()
                             }
-                            Text(
-                                text = sizeText,
-                                color = colors.text3,
-                                fontFamily = WatermelonMono,
-                                fontSize = 11.sp,
-                            )
-                        }
-                        TextButton(onClick = onCancelDownload) {
-                            Text(text = stringResource(R.string.cancel), color = colors.red)
-                        }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    if (dl.percent >= 0) {
-                        LinearProgressIndicator(
-                            progress = dl.percent / 100f,
-                            color = colors.green,
-                            backgroundColor = colors.surface3,
-                            modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
-                        )
-                    } else {
-                        LinearProgressIndicator(
-                            color = colors.green,
-                            backgroundColor = colors.surface3,
-                            modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (state.searchQuery.isNotEmpty()) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = stringResource(R.string.close),
+                            tint = colors.text3,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clickable { onSearchQueryChanged("") },
                         )
                     }
                 }
-            }
 
-            // Status message banner
-            val statusMsg = state.lastStatusMessage
-            if (!statusMsg.isNullOrBlank()) {
-                val accent = if (state.lastStatusIsError) colors.red else colors.green
+                // 3-tab bar matching STORM 3DS / STORM DS: Sega Saturn | Переводы | Обновления (N)
+                val tabs = listOf(
+                    SgwCatalogFilter.SATURN to stringResource(R.string.sgw_filter_saturn),
+                    SgwCatalogFilter.TRANSLATIONS to stringResource(R.string.sgw_tab_translations),
+                    SgwCatalogFilter.UPDATES to stringResource(R.string.sgw_tab_updates, state.updatesCount),
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 4.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(accent.copy(alpha = 0.14f))
-                        .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .padding(horizontal = 14.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text(
-                        text = statusMsg,
-                        color = colors.text,
-                        fontSize = 12.5.sp,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = stringResource(R.string.close),
-                        tint = colors.text2,
-                        modifier = Modifier.size(16.dp).clickable { onDismissStatus() },
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(4.dp))
-
-            when {
-                state.isLoading && state.items.isEmpty() -> {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator(color = colors.green)
-                            Spacer(Modifier.height(10.dp))
+                    tabs.forEach { (tabFilter, label) ->
+                        val selected = state.filter == tabFilter
+                        val highlightUpdates = tabFilter == SgwCatalogFilter.UPDATES && state.updatesCount > 0
+                        val bg = when {
+                            selected && highlightUpdates -> colors.green
+                            selected -> colors.red
+                            else -> colors.surface
+                        }
+                        val border = when {
+                            selected && highlightUpdates -> colors.green
+                            selected -> colors.red
+                            highlightUpdates -> colors.green.copy(alpha = 0.6f)
+                            else -> colors.line
+                        }
+                        val fg = when {
+                            selected && highlightUpdates -> Color(0xFF071018)
+                            selected -> Color.White
+                            highlightUpdates -> colors.green
+                            else -> colors.text2
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(bg)
+                                .border(1.dp, border, RoundedCornerShape(8.dp))
+                                .clickable { onFilterChanged(tabFilter) }
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
                             Text(
-                                text = stringResource(R.string.sgw_loading_catalog),
-                                color = colors.text2,
-                                fontSize = 13.sp,
+                                text = label,
+                                color = fg,
+                                fontSize = 11.sp,
+                                fontWeight = if (selected || highlightUpdates) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
                 }
-                state.errorMessage != null && state.items.isEmpty() -> {
-                    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = state.errorMessage,
-                                color = colors.red,
-                                fontSize = 14.sp,
+
+                // Active download progress card
+                val dl = state.activeDownload
+                if (dl != null) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(colors.surface2)
+                            .border(1.dp, colors.green, RoundedCornerShape(10.dp))
+                            .padding(12.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${dl.stageLabel}: ${dl.title}",
+                                    color = colors.text,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                val sizeText = if (dl.totalBytes > 0L) {
+                                    "${formatBytes(dl.bytesDownloaded)} / ${formatBytes(dl.totalBytes)} (${dl.percent}%)"
+                                } else {
+                                    formatBytes(dl.bytesDownloaded)
+                                }
+                                Text(
+                                    text = sizeText,
+                                    color = colors.text2,
+                                    fontFamily = WatermelonMono,
+                                    fontSize = 11.sp,
+                                )
+                            }
+                            TextButton(onClick = onCancelDownload) {
+                                Text(
+                                    text = stringResource(R.string.cancel),
+                                    color = colors.red,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        if (dl.percent >= 0) {
+                            LinearProgressIndicator(
+                                progress = dl.percent / 100f,
+                                color = colors.green,
+                                backgroundColor = colors.surface3,
+                                modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
                             )
-                            Spacer(Modifier.height(12.dp))
-                            Button(
-                                onClick = onRefresh,
-                                colors = ButtonDefaults.buttonColors(backgroundColor = colors.green),
-                            ) {
-                                Text(stringResource(R.string.retry), color = Color.Black)
+                        } else {
+                            LinearProgressIndicator(
+                                color = colors.green,
+                                backgroundColor = colors.surface3,
+                                modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
+                            )
+                        }
+                    }
+                }
+
+                // Status / error feedback banner
+                val statusMsg = state.lastStatusMessage
+                if (!statusMsg.isNullOrBlank()) {
+                    val accent = if (state.lastStatusIsError) colors.red else colors.green
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 4.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (state.lastStatusIsError) colors.surface2 else colors.greenDim)
+                            .border(1.dp, accent, RoundedCornerShape(10.dp))
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = statusMsg,
+                            color = colors.text,
+                            fontSize = 12.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = stringResource(R.string.close),
+                            tint = colors.text2,
+                            modifier = Modifier.size(18.dp).clickable { onDismissStatus() },
+                        )
+                    }
+                }
+
+                // Body
+                when {
+                    state.isLoading && state.items.isEmpty() -> {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                CircularProgressIndicator(color = colors.red)
+                                Spacer(Modifier.height(10.dp))
+                                Text(
+                                    text = stringResource(R.string.sgw_loading_catalog),
+                                    color = colors.text2,
+                                    fontSize = 13.sp,
+                                )
+                            }
+                        }
+                    }
+                    state.errorMessage != null && state.items.isEmpty() -> {
+                        SgwEmptyState(
+                            message = state.errorMessage,
+                            showRetry = true,
+                            isLoading = state.isLoading,
+                            onRetry = onRefresh,
+                        )
+                    }
+                    state.items.isEmpty() -> {
+                        SgwEmptyState(
+                            message = stringResource(R.string.sgw_empty_results),
+                            showRetry = state.searchQuery.isBlank(),
+                            isLoading = state.isLoading,
+                            onRetry = onRefresh,
+                        )
+                    }
+                    else -> {
+                        LazyColumn(
+                            contentPadding = PaddingValues(start = 14.dp, top = 8.dp, end = 14.dp, bottom = 76.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            items(state.items, key = { it.key }) { item ->
+                                val matchedRom = state.matchedLocalRomByItemKey[item.key]
+                                val updateInfo = state.updatesByItemKey[item.key]
+                                SgwCatalogCard(
+                                    item = item,
+                                    matchedRom = matchedRom,
+                                    updateInfo = updateInfo,
+                                    busy = state.activeDownload != null,
+                                    onActionClick = {
+                                        val choices = SgwGameUpdateChecker.buildDownloadChoices(item)
+                                        if (matchedRom == null && choices.size == 1) {
+                                            onInstallOrUpdate(item, choices.first(), null)
+                                        } else {
+                                            pendingItemDialog = Pair(item, matchedRom)
+                                        }
+                                    },
+                                )
                             }
                         }
                     }
                 }
-                state.items.isEmpty() -> {
-                    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = stringResource(R.string.sgw_empty_results),
-                            color = colors.text3,
-                            fontSize = 14.sp,
-                        )
-                    }
-                }
-                else -> {
-                    LazyColumn(
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        items(state.items, key = { it.key }) { item ->
-                            val matchedRom = state.matchedLocalRomByItemKey[item.key]
-                            val updateInfo = state.updatesByItemKey[item.key]
-                            SgwCatalogCard(
-                                item = item,
-                                matchedRom = matchedRom,
-                                updateInfo = updateInfo,
-                                isDownloadingAnything = state.activeDownload != null,
-                                onActionClick = { pendingItemDialog = Pair(item, matchedRom) },
-                            )
-                        }
-                    }
-                }
+            }
+
+            // Bottom circular Back button matching STORM 3DS / STORM DS visual standard
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 16.dp, bottom = 16.dp)
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(colors.surface2)
+                    .border(1.dp, colors.line, CircleShape)
+                    .clickable(onClick = onBack),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.close),
+                    tint = colors.text,
+                    modifier = Modifier.size(20.dp),
+                )
             }
         }
     }
@@ -394,43 +428,44 @@ fun SgwStoreScreen(
 }
 
 @Composable
-private fun SgwFilterChip(
-    label: String,
-    selected: Boolean,
-    highlight: Boolean = false,
-    onClick: () -> Unit,
+private fun SgwEmptyState(
+    message: String,
+    showRetry: Boolean,
+    isLoading: Boolean,
+    onRetry: () -> Unit,
 ) {
     val colors = watermelon
-    val bg = when {
-        selected -> colors.green
-        highlight -> colors.red.copy(alpha = 0.16f)
-        else -> colors.surface
-    }
-    val border = when {
-        selected -> colors.green
-        highlight -> colors.red.copy(alpha = 0.6f)
-        else -> colors.line
-    }
-    val fg = when {
-        selected -> Color(0xFF071018)
-        highlight -> colors.red
-        else -> colors.text2
-    }
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(bg)
-            .border(1.dp, border, RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .fillMaxSize()
+            .padding(24.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = label,
-            color = fg,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = message,
+                color = colors.text2,
+                fontSize = 14.sp,
+                textAlign = TextAlign.Center,
+            )
+            if (showRetry) {
+                Spacer(Modifier.height(14.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (isLoading) colors.surface3 else colors.red)
+                        .clickable(enabled = !isLoading, onClick = onRetry)
+                        .padding(horizontal = 18.dp, vertical = 9.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.sgw_retry_action),
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -439,28 +474,30 @@ private fun SgwCatalogCard(
     item: SgwStoreItem,
     matchedRom: Rom?,
     updateInfo: SgwGameUpdateInfo?,
-    isDownloadingAnything: Boolean,
+    busy: Boolean,
     onActionClick: () -> Unit,
 ) {
     val colors = watermelon
     val shape = RoundedCornerShape(12.dp)
+    val isUpdate = updateInfo != null
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(colors.surface)
             .border(
-                width = if (updateInfo != null) 1.5.dp else 1.dp,
-                color = if (updateInfo != null) colors.green else colors.line,
+                width = if (isUpdate) 1.5.dp else 1.dp,
+                color = if (isUpdate) colors.green else colors.line,
                 shape = shape,
             )
-            .clickable(enabled = !isDownloadingAnything && item.canDownload, onClick = onActionClick)
-            .padding(10.dp),
+            .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Cover / Icon box
         Box(
             modifier = Modifier
-                .width(58.dp)
+                .width(54.dp)
                 .aspectRatio(0.85f)
                 .clip(RoundedCornerShape(8.dp))
                 .background(colors.surface2),
@@ -474,19 +511,19 @@ private fun SgwCatalogCard(
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
-                Text(
-                    text = item.title.take(2).uppercase(),
-                    color = colors.green,
-                    fontFamily = SpaceGrotesk,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
+                Icon(
+                    imageVector = if (item.hasRussian) Icons.Filled.Translate else Icons.Filled.CloudDownload,
+                    contentDescription = null,
+                    tint = if (item.hasRussian) colors.green else colors.red,
+                    modifier = Modifier.size(24.dp),
                 )
             }
         }
 
         Spacer(Modifier.width(12.dp))
 
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            // 1. Game title from site's "title" field (НАЗВАНИЕ ИГРЫ)
             Text(
                 text = item.title,
                 color = colors.text,
@@ -496,34 +533,20 @@ private fun SgwCatalogCard(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(4.dp))
+
+            // Badges row
             Row(
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
             ) {
                 SmallBadge(
-                    text = "SATURN",
+                    text = item.platform.label,
                     bg = colors.surface3,
                     fg = colors.text,
                 )
-                if (item.isMultiDisc) {
-                    SmallBadge(
-                        text = "${item.discCount.coerceIn(2, 4)}D",
-                        bg = Color(0xFF0E7490).copy(alpha = 0.85f),
-                        fg = Color(0xFFE0F2FE),
-                    )
-                }
-                if (item.ramBadge.isNotBlank()) {
-                    SmallBadge(
-                        text = item.ramBadge,
-                        bg = Color(0xFF3B0764).copy(alpha = 0.85f),
-                        fg = Color(0xFFF3E8FF),
-                    )
-                }
                 if (item.hasRussian) {
                     SmallBadge(
-                        text = "RUS",
+                        text = if (item.isStormTeam) "STORM TEAM" else "RUS",
                         bg = colors.greenDim,
                         fg = colors.green,
                     )
@@ -535,33 +558,81 @@ private fun SgwCatalogCard(
                         fg = WatermelonColors.gold,
                     )
                 }
-                if (item.effectiveVersion.isNotBlank()) {
-                    Text(
-                        text = item.effectiveVersion,
-                        color = colors.text3,
-                        fontFamily = WatermelonMono,
-                        fontSize = 10.sp,
-                    )
-                }
             }
-            Spacer(Modifier.height(3.dp))
-            val metaLine = buildList {
-                if (item.sizeLabel.isNotBlank()) add(item.sizeLabel)
-                if (item.regions.isNotEmpty()) add(item.regions.joinToString("/"))
-                item.latestTranslation?.author?.takeIf { it.isNotBlank() }?.let { add(it) }
+
+            // 2. Region | Game Version | Size
+            val regionsText = item.regions.joinToString(", ")
+            val sizeText = item.sizeLabel.ifBlank {
+                if (item.fileSizeBytes > 0L) formatBytes(item.fileSizeBytes) else ""
+            }
+            val primaryMeta = buildList {
+                if (regionsText.isNotBlank()) add(stringResource(R.string.sgw_field_region, regionsText))
+                if (item.version.isNotBlank()) add(stringResource(R.string.sgw_field_version, item.version))
+                if (sizeText.isNotBlank()) add(stringResource(R.string.sgw_field_size, sizeText))
             }.joinToString(" | ")
-            if (metaLine.isNotEmpty()) {
+            if (primaryMeta.isNotEmpty()) {
                 Text(
-                    text = metaLine,
-                    color = colors.text3,
+                    text = primaryMeta,
+                    color = colors.text2,
                     fontFamily = Manrope,
                     fontSize = 11.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            // 3. Code Name (when present) and Title ID (when present)
+            val idsLine = buildList {
+                if (item.codeName.isNotBlank()) add(stringResource(R.string.sgw_field_codename, item.codeName))
+                if (item.serialId.isNotBlank()) add(stringResource(R.string.sgw_field_title_id, item.serialId))
+            }.joinToString(" | ")
+            if (idsLine.isNotEmpty()) {
+                Text(
+                    text = idsLine,
+                    color = colors.text3,
+                    fontFamily = WatermelonMono,
+                    fontSize = 10.5.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            // 4. Translator and Translation Version (from mods or /translations for STORM TEAM)
+            val translatorText = item.effectiveTranslator
+            val transVersionText = item.effectiveTranslationVersion
+            val translationLine = buildList {
+                if (translatorText.isNotBlank()) add(stringResource(R.string.sgw_field_translator, translatorText))
+                if (transVersionText.isNotBlank()) add(stringResource(R.string.sgw_field_translation_version, transVersionText))
+            }.joinToString(" | ")
+            if (translationLine.isNotEmpty()) {
+                Text(
+                    text = translationLine,
+                    color = colors.green,
+                    fontFamily = Manrope,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 11.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            // Extra STORM TEAM /translations details (type, progress) when available
+            val extraTrInfo = buildList {
+                if (item.translationType.isNotBlank()) add(item.translationType)
+                if (item.translationProgress.isNotBlank()) add(item.translationProgress)
+            }.joinToString(" | ")
+            if (item.isStormTeam && extraTrInfo.isNotEmpty()) {
+                Text(
+                    text = extraTrInfo,
+                    color = colors.text2,
+                    fontFamily = Manrope,
+                    fontSize = 10.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+
             if (updateInfo != null) {
-                Spacer(Modifier.height(3.dp))
                 Text(
                     text = "${updateInfo.currentVersion} -> ${updateInfo.latestVersion}",
                     color = colors.green,
@@ -570,7 +641,6 @@ private fun SgwCatalogCard(
                     fontSize = 11.sp,
                 )
             } else if (matchedRom != null) {
-                Spacer(Modifier.height(3.dp))
                 Text(
                     text = stringResource(R.string.sgw_installed_badge),
                     color = colors.text2,
@@ -582,14 +652,32 @@ private fun SgwCatalogCard(
 
         Spacer(Modifier.width(8.dp))
 
-        IconButton(
-            onClick = onActionClick,
-            enabled = !isDownloadingAnything && item.canDownload,
+        // Action button matching STORM 3DS / STORM DS
+        val actionEnabled = !busy && item.canDownload
+        val btnBg = when {
+            !actionEnabled -> colors.surface3
+            isUpdate -> colors.green
+            else -> colors.red
+        }
+        val btnFg = if (isUpdate && actionEnabled) Color(0xFF071018) else Color.White
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(btnBg)
+                .clickable(enabled = actionEnabled, onClick = onActionClick)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = if (updateInfo != null) Icons.Filled.SystemUpdateAlt else Icons.Filled.CloudDownload,
-                contentDescription = item.title,
-                tint = if (updateInfo != null) colors.green else colors.text2,
+            Text(
+                text = if (isUpdate) {
+                    stringResource(R.string.sgw_update_action)
+                } else {
+                    stringResource(R.string.sgw_download_action)
+                },
+                color = btnFg,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
+                maxLines = 1,
             )
         }
     }
@@ -650,9 +738,10 @@ private fun SgwInstallChoiceDialog(
                         fontSize = 12.5.sp,
                     )
                 }
-                if (updateInfo != null && updateInfo.changelog.isNotBlank()) {
+                val notes = updateInfo?.changelog?.ifBlank { item.translationNotes }.orEmpty()
+                if (notes.isNotBlank()) {
                     Text(
-                        text = updateInfo.changelog,
+                        text = notes,
                         color = colors.text3,
                         fontSize = 12.sp,
                         maxLines = 5,

@@ -57,8 +57,9 @@ object AdrenoVulkanDriverSupport {
         V10_VALHALL("Arm Mali Valhall v10 (G310/G510/G610/G710)"),
         V11_VALHALL("Arm Mali Valhall v11 (G615/G715)"),
         V12_FIFTH_GEN("Arm Mali 5th Gen v12 (G620/G720)"),
+        V13_FIFTH_GEN("Arm Mali 5th Gen v13 (G725/G925 PanVK)"),
         UNSUPPORTED_MIDGARD_OR_V6("Unsupported Mali Midgard / Bifrost v6 (T*/G71/G72)"),
-        UNSUPPORTED_V13_PLUS("Unsupported Mali 5th Gen v13+ (G925)"),
+        UNSUPPORTED_V13_PLUS("Unsupported Mali Legacy / Future"),
         UNKNOWN_MALI("Unknown Arm Mali GPU"),
         NON_MALI("Non-Mali GPU");
 
@@ -69,6 +70,7 @@ object AdrenoVulkanDriverSupport {
                 V10_VALHALL,
                 V11_VALHALL,
                 V12_FIFTH_GEN,
+                V13_FIFTH_GEN,
                 -> true
 
                 UNSUPPORTED_MIDGARD_OR_V6,
@@ -391,8 +393,8 @@ object AdrenoVulkanDriverSupport {
                 "g310", "g510", "g610", "g710" -> return MaliArchFamily.V10_VALHALL
                 "g615", "g715" -> return MaliArchFamily.V11_VALHALL
                 "g620", "g720" -> return MaliArchFamily.V12_FIFTH_GEN
+                "g725", "g925" -> return MaliArchFamily.V13_FIFTH_GEN
                 "g71", "g72" -> return MaliArchFamily.UNSUPPORTED_MIDGARD_OR_V6
-                "g925" -> return MaliArchFamily.UNSUPPORTED_V13_PLUS
             }
             if (token.startsWith("t") && token.drop(1).all { it.isDigit() }) {
                 return MaliArchFamily.UNSUPPORTED_MIDGARD_OR_V6
@@ -423,7 +425,7 @@ object AdrenoVulkanDriverSupport {
         maliArch: MaliArchFamily = getMaliArchFamily(),
         sdkInt: Int = Build.VERSION.SDK_INT,
         is64BitProcess: Boolean = is64BitArmProcess(),
-        hasKbaseKernel: Boolean = hasMaliKbaseKernel(),
+        hasKbaseKernel: Boolean = hasMaliKbaseKernel() || hasPanfrostOrPanthorKernel(),
     ): Boolean {
         return maliArch.isSupportedByMalisx2() &&
             sdkInt >= Build.VERSION_CODES.Q &&

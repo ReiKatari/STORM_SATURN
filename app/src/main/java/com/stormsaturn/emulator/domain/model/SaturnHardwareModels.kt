@@ -134,7 +134,8 @@ enum class SaturnDepth3dMode(val nativeId: Int, val displayName: String) {
     SBS_XR(NativeSaturnCore.DEPTH_3D_SBS_XR, "Side-by-Side XR"),
     SBS_FULL(NativeSaturnCore.DEPTH_3D_SBS_FULL, "Side-by-Side Full"),
     INTERLACED(NativeSaturnCore.DEPTH_3D_INTERLACED, "Interlaced 3D"),
-    CARDBOARD_VR(NativeSaturnCore.DEPTH_3D_CARDBOARD_VR, "Cardboard VR");
+    CARDBOARD_VR(NativeSaturnCore.DEPTH_3D_CARDBOARD_VR, "Cardboard VR"),
+    REVERSE_INTERLACED(NativeSaturnCore.DEPTH_3D_REVERSE_INTERLACED, "Reverse Interlaced 3D");
 
     companion object {
         fun fromNativeId(id: Int?): SaturnDepth3dMode = entries.firstOrNull { it.nativeId == id } ?: OFF

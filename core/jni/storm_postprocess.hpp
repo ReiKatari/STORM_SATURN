@@ -22,10 +22,13 @@ struct PostProcessParams {
     int   fsr_quality = 0;         // 0=Quality, 1=Balanced, 2=Performance, 3=Ultra Performance
     bool  frame_gen_enabled = false;
     float frame_gen_alpha = 0.0f;  // 0.0=real frame, 0.5=midpoint interpolated frame
-    int   depth_3d_mode = 0;       // STORM_3D_MODE_* (0..6)
+    int   depth_3d_mode = 0;       // STORM_3D_MODE_* (0..7)
     float depth_3d_factor = 0.0f;  // 0.0..1.0
+    float depth_3d_convergence = 0.0f; // -0.5..0.5 focal plane offset
+    float gyro_3d_sensitivity = 1.0f;  // 0.5..2.5
     float gyro_tilt_x = 0.0f;      // -1.0..1.0
     float gyro_tilt_y = 0.0f;      // -1.0..1.0
+    bool  storm_compiler_enabled = true;
 };
 
 struct PostProcessState {
@@ -36,8 +39,11 @@ struct PostProcessState {
     std::atomic<float> frame_gen_alpha{0.0f};
     std::atomic<int>   depth_3d_mode{0};
     std::atomic<float> depth_3d_factor{0.0f};
+    std::atomic<float> depth_3d_convergence{0.0f};
+    std::atomic<float> gyro_3d_sensitivity{1.0f};
     std::atomic<float> gyro_tilt_x{0.0f};
     std::atomic<float> gyro_tilt_y{0.0f};
+    std::atomic<bool>  storm_compiler_enabled{true};
 };
 
 inline PostProcessState& post_process_state() {
@@ -53,10 +59,13 @@ inline PostProcessParams get_post_process_params() {
     p.fsr_quality = std::clamp(s.fsr_quality.load(std::memory_order_relaxed), 0, 3);
     p.frame_gen_enabled = s.frame_gen_enabled.load(std::memory_order_relaxed);
     p.frame_gen_alpha = std::clamp(s.frame_gen_alpha.load(std::memory_order_relaxed), 0.0f, 1.0f);
-    p.depth_3d_mode = std::clamp(s.depth_3d_mode.load(std::memory_order_relaxed), 0, 6);
+    p.depth_3d_mode = std::clamp(s.depth_3d_mode.load(std::memory_order_relaxed), 0, 7);
     p.depth_3d_factor = std::clamp(s.depth_3d_factor.load(std::memory_order_relaxed), 0.0f, 1.0f);
+    p.depth_3d_convergence = std::clamp(s.depth_3d_convergence.load(std::memory_order_relaxed), -0.5f, 0.5f);
+    p.gyro_3d_sensitivity = std::clamp(s.gyro_3d_sensitivity.load(std::memory_order_relaxed), 0.5f, 2.5f);
     p.gyro_tilt_x = std::clamp(s.gyro_tilt_x.load(std::memory_order_relaxed), -1.0f, 1.0f);
     p.gyro_tilt_y = std::clamp(s.gyro_tilt_y.load(std::memory_order_relaxed), -1.0f, 1.0f);
+    p.storm_compiler_enabled = s.storm_compiler_enabled.load(std::memory_order_relaxed);
     return p;
 }
 

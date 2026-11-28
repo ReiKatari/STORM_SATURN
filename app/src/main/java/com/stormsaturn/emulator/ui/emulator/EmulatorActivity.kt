@@ -465,7 +465,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                     firstScanline = config.overscanCrop.coerceIn(0, 40),
                     lastScanline = (239 - config.overscanCrop).coerceIn(200, 239),
                     widescreen169 = config.widescreen169,
-                    frameSkip = 0,
+                    frameSkip = config.frameSkip,
                     videoFilter = config.rendererConfiguration.videoFiltering.ordinal,
                     depth3dMode = config.depth3dMode.nativeId,
                     depth3dStrength = config.depth3dStrength,
@@ -476,6 +476,13 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                     coresDir = coresDir,
                     systemDir = biosDir.absolutePath,
                     saveDir = saveDir.absolutePath,
+                )
+
+                NativeSaturnCore.nativeSetCompilerOptions(
+                    handle = handle,
+                    enabled = config.stormCompilerEnabled,
+                    perfMode = config.performanceMode,
+                    sh2OverclockPct = config.sh2OverclockPct,
                 )
 
                 val loadRc = NativeSaturnCore.nativeLoadGame(handle, discPath)
@@ -500,6 +507,10 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                     frameGenAlpha = 0.5f,
                     depth3dMode = config.depth3dMode.nativeId,
                     depth3dFactor = config.depth3dStrength / 100f,
+                )
+                NativeSaturnCore.nativeSetDepth3dAdvanced(
+                    convergence = config.depth3dConvergence,
+                    gyroSensitivity = config.depth3dGyroSensitivity,
                 )
 
                 if (config.soundEnabled) {
@@ -662,8 +673,9 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         if (event == null || viewModel.depth3dMode.value != SaturnDepth3dMode.GYRO_PARALLAX) return
         val values = event.values
         if (values.size >= 2) {
-            val tiltX = (values[1] * 2.2f).coerceIn(-1f, 1f)
-            val tiltY = (values[0] * 2.2f).coerceIn(-1f, 1f)
+            val sign = if (settingsRepository.isDepth3dInvertGyroEnabled()) -1f else 1f
+            val tiltX = (values[1] * 2.2f * sign).coerceIn(-1f, 1f)
+            val tiltY = (values[0] * 2.2f * sign).coerceIn(-1f, 1f)
             NativeSaturnCore.nativeSetGyroTilt(tiltX, tiltY)
         }
     }
@@ -803,6 +815,21 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         translatorManager?.onHostResume()
         if (!settingsRepository.isRetroAchievementsHardcoreEnabled() && viewModel.hardcoreActive.value) {
             viewModel.disableHardcoreMode(nativeHandle)
+        }
+        val h = nativeHandle
+        if (h != 0L) {
+            runCatching {
+                NativeSaturnCore.nativeSetDepth3dAdvanced(
+                    convergence = settingsRepository.getDepth3dConvergence(),
+                    gyroSensitivity = settingsRepository.getDepth3dGyroSensitivity(),
+                )
+                NativeSaturnCore.nativeSetCompilerOptions(
+                    handle = h,
+                    enabled = settingsRepository.isStormCompilerEnabled(),
+                    perfMode = settingsRepository.getPerformanceMode(),
+                    sh2OverclockPct = settingsRepository.getSh2OverclockPct(),
+                )
+            }
         }
     }
 

@@ -321,6 +321,8 @@ class SettingsActivity :
                 R.drawable.ic_translate to getString(R.string.settings_sub_translator)
             is com.stormsaturn.emulator.ui.settings.fragments.SystemPreferencesFragment ->
                 R.drawable.ic_firmware to getString(R.string.settings_sub_firmware)
+            is com.stormsaturn.emulator.ui.settings.fragments.SaturnBiosCartridgeFragment ->
+                R.drawable.ic_firmware to getString(R.string.saturn_bios_manager_summary)
             is com.stormsaturn.emulator.ui.settings.fragments.SaveFilesPreferencesFragment ->
                 R.drawable.ic_file to getString(R.string.settings_sub_save)
             is com.stormsaturn.emulator.ui.settings.fragments.CheatsPreferencesFragment ->

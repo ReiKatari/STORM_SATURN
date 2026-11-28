@@ -698,8 +698,25 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeSetPostProcess(
     pp.fsr_quality.store(std::clamp<int>(fsrQuality, 0, 3), std::memory_order_relaxed);
     pp.frame_gen_enabled.store(frameGenEnabled == JNI_TRUE, std::memory_order_relaxed);
     pp.frame_gen_alpha.store(std::clamp<float>(frameGenAlpha, 0.0f, 1.0f), std::memory_order_relaxed);
-    pp.depth_3d_mode.store(std::clamp<int>(depth3dMode, 0, 6), std::memory_order_relaxed);
+    pp.depth_3d_mode.store(std::clamp<int>(depth3dMode, 0, 7), std::memory_order_relaxed);
     pp.depth_3d_factor.store(std::clamp<float>(depth3dFactor, 0.0f, 1.0f), std::memory_order_relaxed);
+}
+
+JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeSetDepth3dAdvanced(
+    JNIEnv*, jobject, jfloat convergence, jfloat gyroSensitivity
+) {
+    auto& pp = storm::post_process_state();
+    pp.depth_3d_convergence.store(std::clamp<float>(convergence, -0.5f, 0.5f), std::memory_order_relaxed);
+    pp.gyro_3d_sensitivity.store(std::clamp<float>(gyroSensitivity, 0.25f, 3.0f), std::memory_order_relaxed);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeSetCompilerOptions(
+    JNIEnv*, jobject, jlong handle, jboolean enabled, jint perfMode, jint sh2OverclockPct
+) {
+    auto* ctx = reinterpret_cast<StormSaturnContext*>(handle);
+    return storm_saturn_set_compiler_options(ctx, enabled == JNI_TRUE ? 1 : 0, perfMode, sh2OverclockPct);
 }
 
 JNIEXPORT void JNICALL

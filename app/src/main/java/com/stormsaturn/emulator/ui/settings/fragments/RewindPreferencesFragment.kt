@@ -5,20 +5,19 @@ import android.os.Bundle
 import androidx.core.content.getSystemService
 import androidx.preference.Preference
 import androidx.preference.SeekBarPreference
-import com.smp.masterswitchpreference.MasterSwitchPreferenceFragment
 import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.domain.model.SizeUnit
 import com.stormsaturn.emulator.ui.settings.PreferenceFragmentTitleProvider
 import com.stormsaturn.emulator.utils.SizeUtils
 
-class RewindPreferencesFragment : MasterSwitchPreferenceFragment(), PreferenceFragmentTitleProvider {
+class RewindPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitleProvider {
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
-        super.onCreatePreferences(savedInstanceState, rootKey)
+        setPreferencesFromResource(R.xml.pref_rewind, rootKey)
 
-        val rewindPeriodPreference = findPreference<SeekBarPreference>("rewind_period")!!
-        val rewindWindowPreference = findPreference<SeekBarPreference>("rewind_window")!!
-        val rewindInfoPreference = findPreference<Preference>("rewind_info")!!
+        val rewindPeriodPreference = findPreference<SeekBarPreference>("rewind_period")
+        val rewindWindowPreference = findPreference<SeekBarPreference>("rewind_window")
+        val rewindInfoPreference = findPreference<Preference>("rewind_info")
 
         val deviceMemory = requireContext().getSystemService<ActivityManager>()?.let {
             val memoryInfo = ActivityManager.MemoryInfo()
@@ -26,20 +25,24 @@ class RewindPreferencesFragment : MasterSwitchPreferenceFragment(), PreferenceFr
             SizeUnit.Bytes(memoryInfo.totalMem)
         }
 
-        rewindPeriodPreference.setOnPreferenceChangeListener { _, newValue ->
-            updateRewindInfo(rewindInfoPreference, newValue as Int, rewindWindowPreference.value, deviceMemory)
-            updateRewindPeriodPreferenceSummary(rewindPeriodPreference, newValue)
-            true
-        }
-        rewindWindowPreference.setOnPreferenceChangeListener { _, newValue ->
-            updateRewindInfo(rewindInfoPreference, rewindPeriodPreference.value, newValue as Int, deviceMemory)
-            updateRewindWindowPreferenceSummary(rewindWindowPreference, newValue)
-            true
-        }
+        if (rewindPeriodPreference != null && rewindWindowPreference != null && rewindInfoPreference != null) {
+            rewindPeriodPreference.setOnPreferenceChangeListener { _, newValue ->
+                val period = (newValue as? Int) ?: rewindPeriodPreference.value
+                updateRewindInfo(rewindInfoPreference, period, rewindWindowPreference.value, deviceMemory)
+                updateRewindPeriodPreferenceSummary(rewindPeriodPreference, period)
+                true
+            }
+            rewindWindowPreference.setOnPreferenceChangeListener { _, newValue ->
+                val window = (newValue as? Int) ?: rewindWindowPreference.value
+                updateRewindInfo(rewindInfoPreference, rewindPeriodPreference.value, window, deviceMemory)
+                updateRewindWindowPreferenceSummary(rewindWindowPreference, window)
+                true
+            }
 
-        updateRewindPeriodPreferenceSummary(rewindPeriodPreference, rewindPeriodPreference.value)
-        updateRewindWindowPreferenceSummary(rewindWindowPreference, rewindWindowPreference.value)
-        updateRewindInfo(rewindInfoPreference, rewindPeriodPreference.value, rewindWindowPreference.value, deviceMemory)
+            updateRewindPeriodPreferenceSummary(rewindPeriodPreference, rewindPeriodPreference.value)
+            updateRewindWindowPreferenceSummary(rewindWindowPreference, rewindWindowPreference.value)
+            updateRewindInfo(rewindInfoPreference, rewindPeriodPreference.value, rewindWindowPreference.value, deviceMemory)
+        }
     }
 
     private fun updateRewindPeriodPreferenceSummary(rewindPeriodPreference: SeekBarPreference, newValue: Int) {
@@ -52,12 +55,11 @@ class RewindPreferencesFragment : MasterSwitchPreferenceFragment(), PreferenceFr
     }
 
     private fun updateRewindInfo(rewindInfoPreference: Preference, rewindPeriodValue: Int, rewindWindowValue: Int, deviceMemory: SizeUnit?) {
-        val rewindPeriod = rewindPeriodValue
-        val rewindWindow = rewindWindowValue * 10
+        val rewindPeriod = rewindPeriodValue.coerceAtLeast(1)
+        val rewindWindow = rewindWindowValue.coerceAtLeast(1) * 10
         val recommendedMaximumMemoryUsage = deviceMemory?.let { it * 0.2f }
 
-        val maximumRewindStates = rewindWindow / rewindPeriod
-        // Typical compressed snapshot is ~2MB, theoretical uncompressed peak is 20MB
+        val maximumRewindStates = (rewindWindow / rewindPeriod).coerceAtLeast(1)
         val estimatedMemoryUsage = SizeUnit.MB(2) * maximumRewindStates
         val maximumMemoryUsage = SizeUnit.MB(20) * maximumRewindStates
 
@@ -76,5 +78,5 @@ class RewindPreferencesFragment : MasterSwitchPreferenceFragment(), PreferenceFr
         rewindInfoPreference.summary = summaryStringBuilder.toString()
     }
 
-    override fun getTitle() =  getString(R.string.rewind)
+    override fun getTitle() = getString(R.string.rewind)
 }

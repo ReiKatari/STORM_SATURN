@@ -20,7 +20,7 @@ extern "C" {
   #define STORM_SATURN_API __attribute__((visibility("default")))
 #endif
 
-#define STORM_SATURN_VERSION_STRING "1.0.0"
+#define STORM_SATURN_VERSION_STRING "1.1.0"
 
 /* Sega Saturn Controller Buttons Bitmask */
 enum {
@@ -105,13 +105,22 @@ enum {
 
 /* 3D Depth & Stereoscopic Modes */
 enum {
-    STORM_3D_MODE_OFF           = 0,
-    STORM_3D_MODE_GYRO_PARALLAX = 1,
-    STORM_3D_MODE_ANAGLYPH      = 2,
-    STORM_3D_MODE_SBS_XR        = 3,
-    STORM_3D_MODE_SBS_FULL      = 4,
-    STORM_3D_MODE_INTERLACED    = 5,
-    STORM_3D_MODE_CARDBOARD_VR  = 6,
+    STORM_3D_MODE_OFF                = 0,
+    STORM_3D_MODE_GYRO_PARALLAX      = 1,
+    STORM_3D_MODE_ANAGLYPH           = 2,
+    STORM_3D_MODE_SBS_XR             = 3,
+    STORM_3D_MODE_SBS_FULL           = 4,
+    STORM_3D_MODE_INTERLACED         = 5,
+    STORM_3D_MODE_CARDBOARD_VR       = 6,
+    STORM_3D_MODE_REVERSE_INTERLACED = 7,
+};
+
+/* STORM Compiler Performance Modes */
+enum {
+    STORM_PERF_AUTO        = 0,
+    STORM_PERF_BATTERY     = 1,
+    STORM_PERF_BALANCED    = 2,
+    STORM_PERF_PERFORMANCE = 3,
 };
 
 /* Saturn Memory Regions for Cheat Finder & Inspector */
@@ -239,6 +248,7 @@ STORM_SATURN_API void storm_saturn_reset(StormSaturnContext* ctx);
 /* Configuration & Core Availability */
 STORM_SATURN_API void storm_saturn_get_default_config(StormSaturnConfig* out_cfg);
 STORM_SATURN_API int  storm_saturn_set_config(StormSaturnContext* ctx, const StormSaturnConfig* cfg);
+STORM_SATURN_API int  storm_saturn_set_compiler_options(StormSaturnContext* ctx, int storm_compiler_enabled, int perf_mode, int sh2_overclock_pct);
 STORM_SATURN_API int  storm_saturn_is_core_available(const char* cores_dir, int core_id);
 STORM_SATURN_API int  storm_saturn_get_core_info(const char* cores_dir, int core_id,
                                                  char* out_name, int name_cap,

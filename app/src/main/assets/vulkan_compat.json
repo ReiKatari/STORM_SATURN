@@ -1,68 +1,186 @@
 {
-  "version": 2,
+  "version": 3,
+  "platform": "Sega Saturn",
   "profiles": [
     {
-      "id": "luigi_mansion_dark_moon",
-      "title": "Luigi's Mansion: Dark Moon / Luigi's Mansion 2",
-      "gameCodes": ["AGGE", "AGGP", "AGGJ", "B4ME", "B4MP", "B4MJ"],
-      "titleKeywords": ["luigi's mansion", "luigis mansion"],
+      "id": "panzer_dragoon_saga",
+      "title": "Panzer Dragoon Saga (Azel: Panzer Dragoon RPG)",
+      "gameCodes": ["MK-81307", "GS-9169", "T-30602G"],
+      "titleKeywords": ["panzer dragoon saga", "azel"],
       "compositorMode": "precise",
       "thickEdges": false,
-      "notes": "Preserves strobe flash, poltergust alpha beams, and accurate shader multiply lighting"
+      "notes": "Preserves VDP1/VDP2 mesh transparency, dragon flight sky gradients, and multi-disc audio timing"
     },
     {
-      "id": "pokemon_gen6_gen7",
-      "title": "Pokemon X, Y, Omega Ruby, Alpha Sapphire, Sun, Moon, Ultra Sun, Ultra Moon",
-      "gameCodes": ["EKJA", "EK2A", "ECLA", "EC2A", "BNDA", "BNEA", "A2AA", "A2BA"],
-      "titleKeywords": ["pokemon x", "pokemon y", "omega ruby", "alpha sapphire", "pokemon sun", "pokemon moon", "ultra sun", "ultra moon"],
-      "compositorMode": "precise",
-      "thickEdges": true,
-      "notes": "Preserves cel-shaded battle outlines and shadow/water framebuffer copies"
-    },
-    {
-      "id": "zelda_oot_mm_3d",
-      "title": "The Legend of Zelda: Ocarina of Time 3D & Majora's Mask 3D",
-      "gameCodes": ["AQEE", "AQEP", "AQEJ", "AJRE", "AJRP", "AJRJ"],
-      "titleKeywords": ["ocarina of time 3d", "majora's mask 3d", "a link between worlds"],
+      "id": "panzer_dragoon_zwei",
+      "title": "Panzer Dragoon II Zwei",
+      "gameCodes": ["MK-81022", "GS-9049"],
+      "titleKeywords": ["panzer dragoon ii", "panzer dragoon zwei"],
       "compositorMode": "precise",
       "thickEdges": false,
-      "notes": "Preserves depth-of-field, lens flare, and stereoscopic 3D alignment"
+      "notes": "Maintains VDP2 water plane rotation and transparent mesh explosions"
     },
     {
-      "id": "monster_hunter_3ds",
-      "title": "Monster Hunter 4 Ultimate / Generations / XX",
-      "gameCodes": ["BFGE", "BFGP", "BFGJ", "AHXE", "AHXP", "AHXJ"],
-      "titleKeywords": ["monster hunter 4", "monster hunter generations", "monster hunter xx"],
+      "id": "radiant_silvergun",
+      "title": "Radiant Silvergun",
+      "gameCodes": ["T-32902G"],
+      "titleKeywords": ["radiant silvergun"],
       "compositorMode": "precise",
       "thickEdges": false,
-      "notes": "Stabilizes depth buffer resolve and prevents particle trails under Vulkan"
+      "notes": "Preserves VDP1 boss polygon shading, Gouraud beams, and ST-V arcade timing"
     },
     {
-      "id": "fire_emblem_3ds",
-      "title": "Fire Emblem Awakening / Fates / Echoes",
-      "gameCodes": ["AFEE", "AFEP", "AFEJ", "BFXE", "BFXP", "AJJE", "AJJP"],
-      "titleKeywords": ["fire emblem awakening", "fire emblem fates", "fire emblem echoes"],
+      "id": "nights_into_dreams",
+      "title": "NiGHTS into Dreams / Christmas NiGHTS",
+      "gameCodes": ["MK-81020", "GS-9046", "GS-9115"],
+      "titleKeywords": ["nights into dreams", "christmas nights"],
       "compositorMode": "precise",
       "thickEdges": false,
-      "notes": "Protects tile-map transition effects and battle cutscene transitions"
+      "notes": "Recommended 3D Control Pad analog profile; preserves VDP2 horizon curvature and dream gate transparencies"
     },
     {
-      "id": "kid_icarus_uprising",
-      "title": "Kid Icarus: Uprising",
-      "gameCodes": ["AKDE", "AKDP", "AKDJ"],
-      "titleKeywords": ["kid icarus"],
+      "id": "shining_force_iii",
+      "title": "Shining Force III (Scenarios 1, 2, 3 & Premium Disc)",
+      "gameCodes": ["MK-81383", "GS-9175", "GS-9189", "GS-9202"],
+      "titleKeywords": ["shining force iii", "shining force 3"],
       "compositorMode": "precise",
       "thickEdges": false,
-      "notes": "Maintains aerial HUD overlays and volumetric skyboxes"
+      "notes": "Protects battle spell alpha blending, VDP2 terrain tilt, and high-res battle transitions"
     },
     {
-      "id": "xenoblade_chronicles_3d",
-      "title": "Xenoblade Chronicles 3D (New 3DS)",
-      "gameCodes": ["CAFJ", "CAFE", "CAFP"],
-      "titleKeywords": ["xenoblade chronicles"],
+      "id": "burning_rangers",
+      "title": "Burning Rangers",
+      "gameCodes": ["MK-81803", "GS-9174"],
+      "titleKeywords": ["burning rangers"],
       "compositorMode": "precise",
       "thickEdges": false,
-      "notes": "Ensures New 3DS clock stability and clean foliage alpha testing"
+      "notes": "Preserves real-time VDP2 fire transparency effects and 3D Control Pad smooth camera movement"
+    },
+    {
+      "id": "virtua_fighter_2",
+      "title": "Virtua Fighter 2",
+      "gameCodes": ["MK-81014", "GS-9039"],
+      "titleKeywords": ["virtua fighter 2"],
+      "compositorMode": "fast",
+      "thickEdges": false,
+      "notes": "High-resolution 704x480i 60fps deinterlacing profile"
+    },
+    {
+      "id": "sega_rally_championship",
+      "title": "Sega Rally Championship",
+      "gameCodes": ["MK-81009", "GS-9047"],
+      "titleKeywords": ["sega rally"],
+      "compositorMode": "fast",
+      "thickEdges": false,
+      "notes": "Locks VDP1 road texture perspective and dust mesh smoothing"
+    },
+    {
+      "id": "castlevania_sotn_saturn",
+      "title": "Akumajo Dracula X: Nocturne in the Moonlight",
+      "gameCodes": ["T-9527G"],
+      "titleKeywords": ["nocturne in the moonlight", "dracula x", "symphony of the night"],
+      "compositorMode": "precise",
+      "thickEdges": false,
+      "notes": "Smooths Saturn checkerboard mesh transparency for fog, waterfalls, and castle windows"
+    },
+    {
+      "id": "grandia_saturn",
+      "title": "Grandia (Sega Saturn)",
+      "gameCodes": ["T-4507G"],
+      "titleKeywords": ["grandia"],
+      "compositorMode": "precise",
+      "thickEdges": false,
+      "notes": "Preserves 3D town rotation, sprite depth sorting, and dual-disc audio streams"
+    },
+    {
+      "id": "guardian_heroes",
+      "title": "Guardian Heroes",
+      "gameCodes": ["MK-81031", "GS-9031"],
+      "titleKeywords": ["guardian heroes"],
+      "compositorMode": "precise",
+      "thickEdges": false,
+      "notes": "Maintains multi-plane VDP1 sprite scaling and spell transparencies"
+    },
+    {
+      "id": "dragon_force",
+      "title": "Dragon Force / Dragon Force II",
+      "gameCodes": ["T-12705H", "GS-9072", "GS-9184"],
+      "titleKeywords": ["dragon force"],
+      "compositorMode": "fast",
+      "thickEdges": false,
+      "notes": "Optimizes 200-sprite army battle draw calls under Vulkan"
+    },
+    {
+      "id": "xmen_vs_sf",
+      "title": "X-Men vs. Street Fighter (4 MB Extended RAM)",
+      "gameCodes": ["T-1226G"],
+      "titleKeywords": ["x-men vs", "xmen vs"],
+      "compositorMode": "fast",
+      "thickEdges": false,
+      "notes": "Auto-selects 4 MB Extended RAM cartridge and preserves tag-team hyper combo frames"
+    },
+    {
+      "id": "vampire_savior",
+      "title": "Vampire Savior (4 MB Extended RAM)",
+      "gameCodes": ["T-1229G"],
+      "titleKeywords": ["vampire savior"],
+      "compositorMode": "fast",
+      "thickEdges": false,
+      "notes": "Auto-selects 4 MB Extended RAM cartridge with low-latency frame pacing"
+    },
+    {
+      "id": "street_fighter_zero_3",
+      "title": "Street Fighter Zero 3 (4 MB Extended RAM)",
+      "gameCodes": ["T-1245G"],
+      "titleKeywords": ["street fighter zero 3", "street fighter alpha 3"],
+      "compositorMode": "fast",
+      "thickEdges": false,
+      "notes": "Auto-selects 4 MB Extended RAM cartridge for arcade-accurate animation sets"
+    },
+    {
+      "id": "metal_slug_saturn",
+      "title": "Metal Slug (1 MB Extended RAM)",
+      "gameCodes": ["T-3111G"],
+      "titleKeywords": ["metal slug"],
+      "compositorMode": "fast",
+      "thickEdges": false,
+      "notes": "Auto-selects 1 MB Extended RAM cartridge for smooth sprite streaming"
+    },
+    {
+      "id": "albert_odyssey",
+      "title": "Albert Odyssey: Legend of Eldean",
+      "gameCodes": ["T-12706H", "T-1505G"],
+      "titleKeywords": ["albert odyssey"],
+      "compositorMode": "precise",
+      "thickEdges": false,
+      "notes": "Preserves battle spell overlays and crisp 2D pixel scaling"
+    },
+    {
+      "id": "saturn_bomberman",
+      "title": "Saturn Bomberman",
+      "gameCodes": ["T-14302G", "MK-81070"],
+      "titleKeywords": ["saturn bomberman"],
+      "compositorMode": "fast",
+      "thickEdges": false,
+      "notes": "High-resolution widescreen battle mode clarity"
+    },
+    {
+      "id": "sakura_wars",
+      "title": "Sakura Taisen / Sakura Wars 1 & 2",
+      "gameCodes": ["GS-9037", "GS-9168"],
+      "titleKeywords": ["sakura taisen", "sakura wars"],
+      "compositorMode": "precise",
+      "thickEdges": false,
+      "notes": "Maintains Cinepak FMV sync and crisp dialogue text rendering"
+    },
+    {
+      "id": "policenauts_saturn",
+      "title": "Policenauts (Sega Saturn)",
+      "gameCodes": ["T-9510G"],
+      "titleKeywords": ["policenauts"],
+      "compositorMode": "precise",
+      "thickEdges": false,
+      "notes": "Preserves interlaced artwork clarity and 3-disc M3U swapping"
     }
   ]
 }

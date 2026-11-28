@@ -1,11 +1,11 @@
 package com.stormsaturn.emulator.ui.settings.fragments
 
 import android.os.Bundle
-import androidx.preference.Preference
+import androidx.preference.ListPreference
+import androidx.preference.PreferenceManager
 import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.domain.repositories.SettingsRepository
 import com.stormsaturn.emulator.ui.settings.PreferenceFragmentTitleProvider
-import com.stormsaturn.emulator.ui.settings.dialogs.showSaturnBiosCartridgeDialog
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -16,10 +16,23 @@ class SystemPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.pref_system, rootKey)
+        updateHardcoreOverclockState()
+    }
 
-        findPreference<Preference>("saturn_bios_cartridge_manager")?.setOnPreferenceClickListener {
-            showSaturnBiosCartridgeDialog(requireContext(), settingsRepository)
-            true
+    override fun onResume() {
+        super.onResume()
+        updateHardcoreOverclockState()
+    }
+
+    private fun updateHardcoreOverclockState() {
+        val ocPref = findPreference<ListPreference>("saturn_sh2_overclock") ?: return
+        val ctx = context ?: return
+        val hardcore = PreferenceManager.getDefaultSharedPreferences(ctx).getBoolean("ra_hardcore_enabled", false)
+        ocPref.isEnabled = !hardcore
+        if (hardcore) {
+            ocPref.summary = getString(R.string.saturn_sh2_overclock_hardcore_locked)
+        } else {
+            ocPref.summary = "%s"
         }
     }
 

@@ -7,7 +7,7 @@ import java.io.File
 
 object SgwInstalledIndexStore {
 
-    private const val INDEX_FILE_NAME = "sgw_3ds_installed_index.json"
+    private const val INDEX_FILE_NAME = "sgw_saturn_installed_index.json"
     private val json = Json {
         ignoreUnknownKeys = true
         prettyPrint = false

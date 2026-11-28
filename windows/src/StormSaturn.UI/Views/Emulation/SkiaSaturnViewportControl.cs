@@ -59,6 +59,8 @@ public sealed class SkiaSaturnViewportControl : Control
     private bool _frameGeneration;
     private Saturn3DMode _depth3DMode = Saturn3DMode.Off;
     private int _depth3DStrength = 45;
+    private int _depth3DConvergence = 0;
+    private int _depth3DMouseSensitivity = 100;
     private float _mouseParallaxX;
     private float _mouseParallaxY;
     private volatile bool _pendingHistoryReset;
@@ -116,7 +118,9 @@ public sealed class SkiaSaturnViewportControl : Control
         int fsrQualityMode,
         bool frameGeneration,
         Saturn3DMode depth3DMode,
-        int depth3DStrength)
+        int depth3DStrength,
+        int depth3DConvergence = 0,
+        int depth3DMouseSensitivity = 100)
     {
         lock (_stateLock)
         {
@@ -141,6 +145,8 @@ public sealed class SkiaSaturnViewportControl : Control
             _frameGeneration = frameGeneration;
             _depth3DMode = depth3DMode;
             _depth3DStrength = Math.Clamp(depth3DStrength, 0, 100);
+            _depth3DConvergence = Math.Clamp(depth3DConvergence, -50, 50);
+            _depth3DMouseSensitivity = Math.Clamp(depth3DMouseSensitivity, 50, 250);
         }
 
         InvalidateVisual();
@@ -224,7 +230,7 @@ public sealed class SkiaSaturnViewportControl : Control
             _lastGrHandle = grHandle;
         }
 
-        int srcW, srcH, fsrSharpness, fsrQualityMode, depth3DStrength;
+        int srcW, srcH, fsrSharpness, fsrQualityMode, depth3DStrength, depth3DConvergence, depth3DMouseSensitivity;
         long frameSeq;
         uint haltonIndex;
         float fgProgress, mouseX, mouseY;
@@ -254,6 +260,8 @@ public sealed class SkiaSaturnViewportControl : Control
             frameGen = _frameGeneration;
             depth3DMode = _depth3DMode;
             depth3DStrength = _depth3DStrength;
+            depth3DConvergence = _depth3DConvergence;
+            depth3DMouseSensitivity = _depth3DMouseSensitivity;
             mouseX = _mouseParallaxX;
             mouseY = _mouseParallaxY;
 
@@ -330,7 +338,7 @@ public sealed class SkiaSaturnViewportControl : Control
                 {
                     DrawFilterPipeline(midSurf.Canvas, gr, workingImage, prevImage ?? workingImage, srcW, srcH, midW, midH, SKRect.Create(0, 0, midW, midH), filter, haltonIndex, fsrSharpness, fsrQualityMode);
                     filteredSurfaceImg = midSurf.Snapshot();
-                    if (filteredSurfaceImg != null && Draw3DDepthPass(canvas, filteredSurfaceImg, midW, midH, dstRect, depth3DMode, depth3DStrength, mouseX, mouseY))
+                    if (filteredSurfaceImg != null && Draw3DDepthPass(canvas, filteredSurfaceImg, midW, midH, dstRect, depth3DMode, depth3DStrength, depth3DConvergence, mouseX * (depth3DMouseSensitivity / 100f), mouseY * (depth3DMouseSensitivity / 100f)))
                     {
                         return;
                     }
@@ -437,6 +445,7 @@ public sealed class SkiaSaturnViewportControl : Control
         SKRect dstRect,
         Saturn3DMode mode,
         int strength0To100,
+        int convergenceMinus50To50,
         float mouseX,
         float mouseY)
     {
@@ -448,6 +457,7 @@ public sealed class SkiaSaturnViewportControl : Control
             ["uDstSize"] = new SKPoint(dstRect.Width, dstRect.Height),
             ["uMode"] = (float)(int)mode,
             ["uStrength"] = Math.Clamp(strength0To100 / 100f, 0f, 1f),
+            ["uConvergence"] = Math.Clamp(convergenceMinus50To50 / 100f, -0.5f, 0.5f),
             ["uMouse"] = new SKPoint(mouseX, mouseY),
         };
         using var children = new SKRuntimeEffectChildren(s_depth3DEffect) { ["uTex"] = texShader };
@@ -820,6 +830,7 @@ uniform float2 uSrcSize;
 uniform float2 uDstSize;
 uniform float uMode;
 uniform float uStrength;
+uniform float uConvergence;
 uniform float2 uMouse;
 
 float luma(float3 c) { return dot(c, float3(0.299, 0.587, 0.114)); }
@@ -827,30 +838,48 @@ float3 sampleUV(float2 uv) {
     float2 p = clamp(uv * uSrcSize, float2(0.5), uSrcSize - float2(0.5));
     return float3(uTex.eval(p).rgb);
 }
+float estimateDepth(float2 uv, float3 c) {
+    float l = luma(c);
+    float mx = max(c.r, max(c.g, c.b));
+    float mn = min(c.r, min(c.g, c.b));
+    float sat = mx - mn;
+    return clamp(l * 0.55 + sat * 0.20 + (1.0 - uv.y) * 0.25, 0.0, 1.0);
+}
+float3 sampleHaloFree(float2 uv, float2 shift) {
+    float3 baseCol = sampleUV(uv);
+    float baseD = estimateDepth(uv, baseCol);
+    float2 sUv = clamp(uv + shift, float2(0.0), float2(1.0));
+    float3 shifted = sampleUV(sUv);
+    float shiftedD = estimateDepth(sUv, shifted);
+    float occl = smoothstep(0.14, 0.36, abs(shiftedD - baseD));
+    return mix(shifted, baseCol, occl * 0.65);
+}
 
 half4 main(float2 fragCoord) {
     float2 uv = fragCoord / max(uDstSize, float2(1.0));
     float depthShift = 0.016 * uStrength;
+    float zeroPlane = 0.35 + uConvergence * 0.45;
 
-    // 1 = Mouse Parallax 3D
+    // 1 = Mouse Parallax 3D (halo-free occlusion-aware)
     if (uMode < 1.5) {
-        float3 base = sampleUV(uv);
-        float d = luma(base) * 0.65 + (1.0 - uv.y) * 0.35;
-        float2 off = uMouse * depthShift * (d - 0.35);
-        return half4(half3(sampleUV(uv - off)), 1.0);
+        float3 baseCol = sampleUV(uv);
+        float d = estimateDepth(uv, baseCol);
+        float2 off = -uMouse * depthShift * (d - zeroPlane);
+        return half4(half3(sampleHaloFree(uv, off)), 1.0);
     }
 
     // 2 = Anaglyph Red/Cyan
     if (uMode < 2.5) {
-        float d = luma(sampleUV(uv));
-        float disp = depthShift * (d - 0.35);
-        float3 left = sampleUV(uv - float2(disp, 0.0));
-        float3 right = sampleUV(uv + float2(disp, 0.0));
+        float3 baseCol = sampleUV(uv);
+        float d = estimateDepth(uv, baseCol);
+        float disp = depthShift * (d - zeroPlane);
+        float3 left = sampleHaloFree(uv, float2(-disp, 0.0));
+        float3 right = sampleHaloFree(uv, float2(disp, 0.0));
         return half4(half(left.r), half(right.g), half(right.b), 1.0);
     }
 
     // 3 = SBS XR, 4 = SBS Full, 6 = Cardboard VR
-    if (uMode < 4.5 || uMode > 5.5) {
+    if (uMode < 4.5 || (uMode > 5.5 && uMode < 6.5)) {
         bool isLeft = uv.x < 0.5;
         float2 eyeUv = float2(isLeft ? uv.x * 2.0 : (uv.x - 0.5) * 2.0, uv.y);
         if (uMode > 5.5) {
@@ -860,15 +889,18 @@ half4 main(float2 fragCoord) {
             if (eyeUv.x < 0.0 || eyeUv.x > 1.0 || eyeUv.y < 0.0 || eyeUv.y > 1.0)
                 return half4(0.0, 0.0, 0.0, 1.0);
         }
-        float d = luma(sampleUV(eyeUv));
-        float disp = depthShift * (d - 0.35) * (isLeft ? -1.0 : 1.0);
-        return half4(half3(sampleUV(eyeUv + float2(disp, 0.0))), 1.0);
+        float3 baseEye = sampleUV(eyeUv);
+        float d = estimateDepth(eyeUv, baseEye);
+        float disp = depthShift * (d - zeroPlane) * (isLeft ? -1.0 : 1.0);
+        return half4(half3(sampleHaloFree(eyeUv, float2(disp, 0.0))), 1.0);
     }
 
-    // 5 = Interlaced 3D
+    // 5 = Interlaced 3D, 7 = Reverse Interlaced 3D
     bool evenRow = mod(floor(fragCoord.y), 2.0) < 0.5;
-    float dRow = luma(sampleUV(uv));
-    float dispRow = depthShift * (dRow - 0.35) * (evenRow ? -1.0 : 1.0);
-    return half4(half3(sampleUV(uv + float2(dispRow, 0.0))), 1.0);
+    bool leftEye = (uMode > 6.5) ? !evenRow : evenRow;
+    float3 baseRow = sampleUV(uv);
+    float dRow = estimateDepth(uv, baseRow);
+    float dispRow = depthShift * (dRow - zeroPlane) * (leftEye ? -1.0 : 1.0);
+    return half4(half3(sampleHaloFree(uv, float2(dispRow, 0.0))), 1.0);
 }";
 }

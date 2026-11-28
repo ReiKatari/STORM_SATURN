@@ -194,6 +194,11 @@ public sealed class SaturnEmulatorSession : IDisposable
         {
             NativeSaturnInterop.storm_saturn_sync_bios_aliases(biosDir);
             NativeSaturnInterop.storm_saturn_set_config(_ctx, &cfg);
+            NativeSaturnInterop.storm_saturn_set_compiler_options(
+                _ctx,
+                settings.StormCompilerEnabled ? 1 : 0,
+                (int)settings.PerformanceMode,
+                effHardcore ? 100 : Math.Clamp(settings.Sh2OverclockPct, 50, 200));
             RefreshVideoInfoLocked();
         }
     }

@@ -33,6 +33,10 @@ interface SettingsRepository {
     fun setHleBiosFallbackEnabled(enabled: Boolean)
     fun isSh2CacheEnabled(): Boolean
     fun isThreadedVdpEnabled(): Boolean
+    fun isStormCompilerEnabled(): Boolean
+    fun getPerformanceMode(): Int
+    fun getSh2OverclockPct(): Int
+    fun getSaturnFrameSkip(): Int
     fun showBootScreen(): Boolean
     fun getBiosDirectory(): Uri?
     fun setBiosDirectory(directoryUri: Uri)
@@ -105,6 +109,9 @@ interface SettingsRepository {
     fun setDepth3dMode(mode: SaturnDepth3dMode)
     fun getDepth3dStrength(): Int
     fun setDepth3dStrength(strength: Int)
+    fun getDepth3dConvergence(): Float
+    fun getDepth3dGyroSensitivity(): Float
+    fun isDepth3dInvertGyroEnabled(): Boolean
     fun isAdrenoTurboEnabled(): Boolean
     fun setAdrenoTurboEnabled(enabled: Boolean)
     fun getSelectedSkinTheme(): String

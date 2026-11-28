@@ -2,6 +2,25 @@ package com.stormsaturn.emulator.sgw
 
 import kotlinx.serialization.Serializable
 
+enum class SgwPlatform(val platformId: Int, val label: String) {
+    SATURN(246, "Sega Saturn");
+
+    companion object {
+        fun fromPlatformIdOrName(platformId: Int, platformName: String?): SgwPlatform? {
+            if (platformId == 246) return SATURN
+            val norm = platformName?.trim().orEmpty()
+            return if (
+                norm.equals("Sega Saturn", ignoreCase = true) ||
+                (norm.contains("Saturn", ignoreCase = true) && !norm.contains("Android", ignoreCase = true))
+            ) {
+                SATURN
+            } else {
+                null
+            }
+        }
+    }
+}
+
 @Serializable
 data class SgwDownloadVariant(
     val format: String = "",
@@ -17,6 +36,7 @@ data class SgwTranslationGameRef(
     val correctTitle2: String? = null,
     val finalTitle: String? = null,
     val serialId: String? = null,
+    val codeName: String? = null,
     val cover: String? = null,
     val platformId: Int = 0,
     val platformName: String? = null,
@@ -55,12 +75,14 @@ data class SgwCatalogGame(
     val correctTitle2: String? = null,
     val finalTitle: String? = null,
     val version: String? = null,
+    val codeName: String? = null,
     val cover: String? = null,
     val size: String? = null,
+    val fileSizeBytes: Long = 0L,
     val downloads: Int = 0,
     val isRecommended: Boolean = false,
-    val platformId: Int = 0,
-    val platformName: String = "",
+    val platformId: Int = 246,
+    val platformName: String = "Sega Saturn",
     val developer: String? = null,
     val publisher: String? = null,
     val regions: List<String> = emptyList(),
@@ -71,6 +93,9 @@ data class SgwCatalogGame(
     val fileExists: Boolean = false,
     val hasFile: Boolean = false,
     val modNames: List<String> = emptyList(),
+    val translator: String? = null,
+    val translationVersion: String? = null,
+    val isStormTeam: Boolean = false,
 )
 
 data class SgwStoreItem(
@@ -78,39 +103,63 @@ data class SgwStoreItem(
     val gameId: Int,
     val title: String,
     val rawTitle: String,
-    val platformName: String,
-    val isMultiDisc: Boolean,
-    val discCount: Int = 1,
-    val ramBadge: String = "",
-    val version: String,
-    val sizeLabel: String,
-    val coverUrl: String?,
-    val regions: List<String>,
-    val textLangs: List<String>,
-    val hasRetroAchievements: Boolean,
-    val serialId: String,
-    val downloads: Int,
-    val isRecommended: Boolean,
-    val catalogGame: SgwCatalogGame?,
+    val platform: SgwPlatform = SgwPlatform.SATURN,
+    val platformName: String = "Sega Saturn",
+    val version: String = "",
+    val codeName: String = "",
+    val sizeLabel: String = "",
+    val fileSizeBytes: Long = 0L,
+    val coverUrl: String? = null,
+    val regions: List<String> = emptyList(),
+    val textLangs: List<String> = emptyList(),
+    val hasRetroAchievements: Boolean = false,
+    val serialId: String = "",
+    val downloads: Int = 0,
+    val isRecommended: Boolean = false,
+    val catalogGame: SgwCatalogGame? = null,
     val translations: List<SgwTranslationRelease> = emptyList(),
     val isStandaloneTranslation: Boolean = false,
     val isTranslationRus: Boolean = false,
+    val translator: String = "",
+    val translationVersion: String = "",
+    val translationType: String = "",
+    val translationProgress: String = "",
+    val translationNotes: String = "",
+    val isStormTeam: Boolean = false,
+    val downloadUrls: List<String> = emptyList(),
 ) {
     val latestTranslation: SgwTranslationRelease?
         get() = translations.maxWithOrNull(
-            compareBy<SgwTranslationRelease> { it.internalBuild }
-                .thenComparator { a, b -> SgwVersionComparator.compareVersions(a.version, b.version) },
+            compareBy<SgwTranslationRelease> { it.isCurrent }
+                .thenComparator { a, b -> SgwVersionComparator.compareVersions(a.version, b.version) }
+                .thenBy { it.internalBuild }
+                .thenBy { it.id },
         )
 
     val effectiveVersion: String
-        get() = latestTranslation?.version?.takeIf { it.isNotBlank() } ?: version
+        get() = translationVersion.takeIf { it.isNotBlank() }
+            ?: latestTranslation?.version?.takeIf { it.isNotBlank() }?.let { SgwVersionComparator.cleanVersionString(it) }
+            ?: version
+
+    val effectiveTranslationVersion: String
+        get() = translationVersion.takeIf { it.isNotBlank() }
+            ?: latestTranslation?.version?.takeIf { it.isNotBlank() }?.let { SgwVersionComparator.cleanVersionString(it) }
+            ?: ""
+
+    val effectiveTranslator: String
+        get() = translator.takeIf { it.isNotBlank() }
+            ?: latestTranslation?.author?.takeIf { it.isNotBlank() }
+            ?: ""
 
     val hasRussian: Boolean
-        get() = isTranslationRus || translations.isNotEmpty() || textLangs.any { it.equals("RUS", ignoreCase = true) }
+        get() = isTranslationRus || translations.isNotEmpty() || translator.isNotBlank() ||
+            textLangs.any { it.contains("RUS", ignoreCase = true) || it.contains("РУС", ignoreCase = true) }
 
     val canDownload: Boolean
-        get() = (catalogGame?.fileExists == true || catalogGame?.hasFile == true) ||
-            (latestTranslation?.fileUrl?.isNotBlank() == true)
+        get() = downloadUrls.isNotEmpty() ||
+            (catalogGame?.fileExists == true || catalogGame?.hasFile == true) ||
+            (latestTranslation?.fileUrl?.isNotBlank() == true) ||
+            (latestTranslation?.id ?: 0) > 0
 }
 
 @Serializable
@@ -121,7 +170,7 @@ data class SgwInstalledRecord(
     val translationReleaseId: Int = 0,
     val installedVersion: String = "",
     val installedTranslationBuild: Int = 0,
-    val platformName: String = "",
+    val platformName: String = "Sega Saturn",
     val isRussian: Boolean = false,
     val fileSizeBytes: Long = 0L,
     val installedAtEpochMs: Long = 0L,

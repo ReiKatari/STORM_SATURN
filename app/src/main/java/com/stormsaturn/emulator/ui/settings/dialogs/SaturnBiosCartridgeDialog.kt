@@ -50,17 +50,19 @@ fun showSaturnBiosCartridgeDialog(
     settingsRepository: SettingsRepository,
 ) {
     showSettingsComposeDialog(context) { dismiss ->
-        SaturnBiosCartridgeDialogContent(
+        SaturnBiosCartridgeScreenContent(
             settingsRepository = settingsRepository,
+            embeddedInSettings = false,
             onDismiss = dismiss,
         )
     }
 }
 
 @Composable
-private fun SaturnBiosCartridgeDialogContent(
+fun SaturnBiosCartridgeScreenContent(
     settingsRepository: SettingsRepository,
-    onDismiss: () -> Unit,
+    embeddedInSettings: Boolean,
+    onDismiss: (() -> Unit)?,
 ) {
     val context = LocalContext.current
     val colors = watermelon
@@ -113,142 +115,182 @@ private fun SaturnBiosCartridgeDialogContent(
         }
     }
 
-    Column(
-        modifier = Modifier
+    val containerModifier = if (embeddedInSettings) {
+        Modifier
+            .fillMaxSize()
+            .background(colors.bg)
+            .verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 92.dp)
+    } else {
+        Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
             .background(colors.surface)
             .border(1.dp, colors.line, RoundedCornerShape(18.dp))
             .padding(20.dp)
-            .verticalScroll(rememberScrollState()),
-    ) {
-        Text(
-            text = stringResource(R.string.saturn_bios_manager_title),
-            color = colors.text,
-            fontFamily = SpaceGrotesk,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(
-            text = biosDir.absolutePath,
-            color = colors.text3,
-            fontFamily = WatermelonMono,
-            fontSize = 10.sp,
-            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
-        )
+            .verticalScroll(rememberScrollState())
+    }
 
-        BiosRow(stringResource(R.string.saturn_bios_sega_101), biosState.getOrElse(0) { 0 } > 0, biosState.getOrElse(1) { 0 } > 0)
-        BiosRow(stringResource(R.string.saturn_bios_mpr_17933), biosState.getOrElse(2) { 0 } > 0, biosState.getOrElse(3) { 0 } > 0)
-        BiosRow(stringResource(R.string.saturn_bios_generic), biosState.getOrElse(4) { 0 } > 0, true)
-        BiosRow(stringResource(R.string.saturn_bios_kof95), biosState.getOrElse(5) { 0 } > 0, true)
-        BiosRow(stringResource(R.string.saturn_bios_ultraman), biosState.getOrElse(6) { 0 } > 0, true)
-        BiosRow(stringResource(R.string.saturn_bios_stv), biosState.getOrElse(7) { 0 } > 0, true)
+    Column(modifier = containerModifier) {
+        if (!embeddedInSettings) {
+            Text(
+                text = stringResource(R.string.saturn_bios_manager_title),
+                color = colors.text,
+                fontFamily = SpaceGrotesk,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
 
-        Spacer(Modifier.height(10.dp))
-
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(colors.green.copy(alpha = 0.16f))
-                .border(1.dp, colors.green.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
-                .clickable { importLauncher.launch(arrayOf("*/*")) }
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (embeddedInSettings) colors.surface else colors.surface2.copy(alpha = 0.45f))
+                .border(1.dp, colors.line, RoundedCornerShape(14.dp))
+                .padding(14.dp),
         ) {
-            Icon(Icons.Filled.FolderOpen, contentDescription = null, tint = colors.green, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.saturn_bios_import_btn), color = colors.green, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text(
+                text = stringResource(R.string.saturn_bios_folder_label),
+                color = colors.text2,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = biosDir.absolutePath,
+                color = colors.text3,
+                fontFamily = WatermelonMono,
+                fontSize = 10.5.sp,
+                modifier = Modifier.padding(top = 3.dp, bottom = 10.dp),
+            )
+
+            BiosRow(stringResource(R.string.saturn_bios_sega_101), biosState.getOrElse(0) { 0 } > 0, biosState.getOrElse(1) { 0 } > 0)
+            BiosRow(stringResource(R.string.saturn_bios_mpr_17933), biosState.getOrElse(2) { 0 } > 0, biosState.getOrElse(3) { 0 } > 0)
+            BiosRow(stringResource(R.string.saturn_bios_generic), biosState.getOrElse(4) { 0 } > 0, true)
+            BiosRow(stringResource(R.string.saturn_bios_kof95), biosState.getOrElse(5) { 0 } > 0, true)
+            BiosRow(stringResource(R.string.saturn_bios_ultraman), biosState.getOrElse(6) { 0 } > 0, true)
+            BiosRow(stringResource(R.string.saturn_bios_stv), biosState.getOrElse(7) { 0 } > 0, true)
+
+            Spacer(Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(colors.green.copy(alpha = 0.16f))
+                    .border(1.dp, colors.green.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                    .clickable { importLauncher.launch(arrayOf("*/*")) }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Icon(Icons.Filled.FolderOpen, contentDescription = null, tint = colors.green, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.saturn_bios_import_btn), color = colors.green, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            }
         }
 
         Spacer(Modifier.height(14.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.saturn_hle_bios_title), color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Text(stringResource(R.string.saturn_hle_bios_summary), color = colors.text3, fontSize = 11.sp)
-            }
-            Switch(
-                checked = hleFallback,
-                onCheckedChange = {
-                    hleFallback = it
-                    settingsRepository.setHleBiosFallbackEnabled(it)
-                },
-            )
-        }
-
-        Spacer(Modifier.height(10.dp))
-        Text(stringResource(R.string.saturn_cartridge_title), color = colors.text2, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            SaturnCartridge.entries.forEach { cart ->
-                val active = cart == selectedCart
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (active) colors.green.copy(alpha = 0.18f) else colors.surface2)
-                        .border(1.dp, if (active) colors.green else colors.line, RoundedCornerShape(8.dp))
-                        .clickable {
-                            selectedCart = cart
-                            settingsRepository.setSaturnCartridge(cart)
-                        }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                ) {
-                    Text(
-                        text = cart.displayName,
-                        color = if (active) colors.green else colors.text,
-                        fontSize = 12.5.sp,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                    )
-                }
-            }
-        }
-
-        Spacer(Modifier.height(10.dp))
-        Text(stringResource(R.string.saturn_region_title), color = colors.text2, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(6.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            SaturnRegion.entries.forEach { reg ->
-                val active = reg == selectedRegion
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (active) colors.green else colors.surface2)
-                        .clickable {
-                            selectedRegion = reg
-                            settingsRepository.setSaturnRegion(reg)
-                        }
-                        .padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = reg.code,
-                        color = if (active) colors.bg else colors.text2,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-        Box(
+        Column(
             modifier = Modifier
-                .align(Alignment.End)
-                .clip(RoundedCornerShape(10.dp))
-                .background(colors.green)
-                .clickable(onClick = onDismiss)
-                .padding(horizontal = 22.dp, vertical = 10.dp),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (embeddedInSettings) colors.surface else Color.Transparent)
+                .then(
+                    if (embeddedInSettings) Modifier.border(1.dp, colors.line, RoundedCornerShape(14.dp)).padding(14.dp)
+                    else Modifier
+                ),
         ) {
-            Text(stringResource(R.string.ok), color = colors.bg, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.saturn_hle_bios_title), color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text(stringResource(R.string.saturn_hle_bios_summary), color = colors.text3, fontSize = 11.sp)
+                }
+                Switch(
+                    checked = hleFallback,
+                    onCheckedChange = {
+                        hleFallback = it
+                        settingsRepository.setHleBiosFallbackEnabled(it)
+                    },
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.saturn_cartridge_title), color = colors.text2, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                SaturnCartridge.entries.forEach { cart ->
+                    val active = cart == selectedCart
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (active) colors.green.copy(alpha = 0.18f) else colors.surface2)
+                            .border(1.dp, if (active) colors.green else colors.line, RoundedCornerShape(8.dp))
+                            .clickable {
+                                selectedCart = cart
+                                settingsRepository.setSaturnCartridge(cart)
+                            }
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                    ) {
+                        Text(
+                            text = cart.displayName,
+                            color = if (active) colors.green else colors.text,
+                            fontSize = 12.5.sp,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.saturn_region_title), color = colors.text2, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                SaturnRegion.entries.forEach { reg ->
+                    val active = reg == selectedRegion
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (active) colors.green else colors.surface2)
+                            .border(1.dp, if (active) colors.green else colors.line, RoundedCornerShape(8.dp))
+                            .clickable {
+                                selectedRegion = reg
+                                settingsRepository.setSaturnRegion(reg)
+                            }
+                            .padding(vertical = 9.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = reg.code,
+                            color = if (active) colors.bg else colors.text2,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
+        }
+
+        if (!embeddedInSettings && onDismiss != null) {
+            Spacer(Modifier.height(16.dp))
+            Box(
+                modifier = Modifier
+                    .align(Alignment.End)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(colors.green)
+                    .clickable(onClick = onDismiss)
+                    .padding(horizontal = 22.dp, vertical = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(stringResource(R.string.ok), color = colors.bg, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            }
         }
     }
 }

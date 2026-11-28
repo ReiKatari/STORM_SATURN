@@ -157,6 +157,9 @@ public sealed class SaturnSettings
     public bool TransparentMesh { get; set; } = true;
     public bool Sh2CacheEmulation { get; set; } = false;
     public bool ThreadedVdp { get; set; } = true;
+    public bool StormCompilerEnabled { get; set; } = true;
+    public SaturnPerfMode PerformanceMode { get; set; } = SaturnPerfMode.Auto;
+    public int Sh2OverclockPct { get; set; } = 100;
     public string CustomBiosDirectory { get; set; } = string.Empty;
 
     // Video, Shaders & 3D Depth
@@ -174,6 +177,8 @@ public sealed class SaturnSettings
     public bool FrameGeneration { get; set; } = false;
     public Saturn3DMode Depth3DMode { get; set; } = Saturn3DMode.Off;
     public int Depth3DStrength { get; set; } = 45;
+    public int Depth3DConvergence { get; set; } = 0; // -50..+50
+    public int Depth3DMouseSensitivity { get; set; } = 100; // 50..250%
 
     // Audio & Rewind
     public float MasterVolume { get; set; } = 1.0f;

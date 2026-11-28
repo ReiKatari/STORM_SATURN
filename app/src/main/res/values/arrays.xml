@@ -1012,6 +1012,7 @@
         <item>Side-by-Side Full</item>
         <item>Interlaced 3D</item>
         <item>Cardboard VR</item>
+        <item>Reverse Interlaced 3D</item>
     </string-array>
     <string-array name="saturn_depth_3d_values">
         <item>0</item>
@@ -1021,6 +1022,52 @@
         <item>4</item>
         <item>5</item>
         <item>6</item>
+        <item>7</item>
+    </string-array>
+
+    <string-array name="saturn_perf_mode_options">
+        <item>@string/storm_perf_auto</item>
+        <item>@string/storm_perf_battery</item>
+        <item>@string/storm_perf_balanced</item>
+        <item>@string/storm_perf_performance</item>
+    </string-array>
+    <string-array name="saturn_perf_mode_values">
+        <item>auto</item>
+        <item>battery</item>
+        <item>balanced</item>
+        <item>performance</item>
+    </string-array>
+
+    <string-array name="saturn_sh2_overclock_options">
+        <item>50% (Underclock)</item>
+        <item>75% (Battery Saver)</item>
+        <item>100% (Native 28.6 MHz)</item>
+        <item>125% (Smooth Boost)</item>
+        <item>150% (Turbo)</item>
+        <item>175% (High Turbo)</item>
+        <item>200% (Max Overclock)</item>
+    </string-array>
+    <string-array name="saturn_sh2_overclock_values">
+        <item>50</item>
+        <item>75</item>
+        <item>100</item>
+        <item>125</item>
+        <item>150</item>
+        <item>175</item>
+        <item>200</item>
+    </string-array>
+
+    <string-array name="saturn_frame_skip_options">
+        <item>@string/saturn_off</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+    </string-array>
+    <string-array name="saturn_frame_skip_values">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
     </string-array>
 
 </resources>

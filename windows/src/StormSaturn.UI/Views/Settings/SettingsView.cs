@@ -239,6 +239,25 @@ public sealed class SettingsView : Grid
         sp.Children.Add(MakeCheck(LocalizationService.T("ChkThreadedVdp"), s.ThreadedVdp, v => { s.ThreadedVdp = v; SaveNow(); }));
         sp.Children.Add(MakeCheck(LocalizationService.T("ChkRewind"), s.RewindEnabled, v => { s.RewindEnabled = v; SaveNow(); }));
 
+        // STORM Compiler & Performance
+        sp.Children.Add(SectionTitle(LocalizationService.T("SecStormCompilerTitle")));
+        sp.Children.Add(MakeCheck(LocalizationService.T("ChkStormCompiler"), s.StormCompilerEnabled, v => { s.StormCompilerEnabled = v; SaveNow(); }));
+        sp.Children.Add(LabelRow(LocalizationService.T("LblPerfMode"), MakeEnumCombo(
+            [
+                LocalizationService.T("PerfAuto"),
+                LocalizationService.T("PerfBattery"),
+                LocalizationService.T("PerfBalanced"),
+                LocalizationService.T("PerfMax")
+            ],
+            (int)s.PerformanceMode, v => { s.PerformanceMode = (SaturnPerfMode)v; SaveNow(); })));
+        int[] ocSteps = [50, 75, 100, 125, 150, 175, 200];
+        int ocIdx = Math.Max(0, Array.IndexOf(ocSteps, s.Sh2OverclockPct));
+        var ocCombo = MakeEnumCombo(
+            ["50%", "75%", "100% (Native)", "125%", "150%", "175%", "200%"],
+            ocIdx, v => { s.Sh2OverclockPct = ocSteps[Math.Clamp(v, 0, ocSteps.Length - 1)]; SaveNow(); });
+        ocCombo.IsEnabled = !s.RetroAchievementsHardcoreMode;
+        sp.Children.Add(LabelRow(LocalizationService.T("LblSh2Overclock"), ocCombo));
+
         // BIOS Status Summary Card
         sp.Children.Add(SectionTitle(LocalizationService.T("SecBiosTitle")));
         string biosDir = !string.IsNullOrWhiteSpace(s.CustomBiosDirectory) ? s.CustomBiosDirectory : SaturnPaths.BiosDirectory;
@@ -522,10 +541,13 @@ public sealed class SettingsView : Grid
                 LocalizationService.T("D3dSbsXr"),
                 LocalizationService.T("D3dSbsFull"),
                 LocalizationService.T("D3dInterlaced"),
-                LocalizationService.T("D3dCardboard")
+                LocalizationService.T("D3dCardboard"),
+                LocalizationService.T("D3dReverseInterlaced")
             ],
             (int)s.Depth3DMode, v => { s.Depth3DMode = (Saturn3DMode)v; SaveNow(); })));
         sp.Children.Add(MakeSliderRow(LocalizationService.T("Depth3DStrength"), s.Depth3DStrength, 0, 100, "%", v => { s.Depth3DStrength = v; SaveNow(); }));
+        sp.Children.Add(MakeSliderRow(LocalizationService.T("Lbl3dConvergence"), s.Depth3DConvergence, -50, 50, "%", v => { s.Depth3DConvergence = v; SaveNow(); }));
+        sp.Children.Add(MakeSliderRow(LocalizationService.T("Lbl3dMouseSens"), s.Depth3DMouseSensitivity, 50, 250, "%", v => { s.Depth3DMouseSensitivity = v; SaveNow(); }));
 
         // Aspect, Widescreen, Overscan
         sp.Children.Add(SectionTitle(LocalizationService.T("SecAspectTitle")));

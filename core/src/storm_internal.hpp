@@ -233,6 +233,9 @@ struct StormSaturnContext {
     bool vars_dirty = true;
 
     bool hardcore_mode = false;
+    bool storm_compiler_enabled = true;
+    int perf_mode = STORM_PERF_AUTO;
+    int sh2_overclock_pct = 100;
     storm::StormRaState* ra = nullptr;
     storm::RewindRingBuffer rewind{};
     std::vector<uint8_t> rewind_scratch;

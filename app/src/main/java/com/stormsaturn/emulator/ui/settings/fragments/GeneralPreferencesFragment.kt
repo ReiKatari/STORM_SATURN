@@ -107,20 +107,6 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         runCatching { setPreferencesFromResource(R.xml.pref_general, rootKey) }
-        runCatching { addPreferencesFromResource(R.xml.pref_general_updates) }
-        hideDependentsWhenInactive("github_check_for_updates", "github_update_channel")
-        findPreference<ListPreference>("github_update_channel")?.let { channelPref ->
-            val stableVal = com.stormsaturn.emulator.github.GitHubUpdateChannel.STABLE.preferenceValue
-            if (channelPref.value != stableVal) {
-                channelPref.value = stableVal
-            }
-            helper.bindPreferenceSummaryToValue(channelPref)
-        }
-
-        findPreference<Preference>("manual_check_updates")?.setOnPreferenceClickListener {
-            com.stormsaturn.emulator.ui.settings.ManualUpdateChecker.checkNow(activity ?: requireContext())
-            true
-        }
 
         findPreference<Preference>("settings_export_json")?.setOnPreferenceClickListener {
             val dateStr = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())
@@ -386,8 +372,6 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
         updateRewindSummary()
         updateFrameLimitSpeedPreferenceState()
         updateManagePauseMenuSummary()
-        findPreference<Preference>("github_update_channel")?.isVisible =
-            findPreference<SwitchPreference>("github_check_for_updates")?.isChecked ?: true
     }
 
     private fun updateRewindSummary() {
@@ -447,7 +431,7 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
 
                 val rootJson = org.json.JSONObject()
                 rootJson.put("app", "STORM SATURN")
-                val vName = (runCatching { appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName }.getOrNull() ?: "8.6.0").removePrefix("v").removePrefix("V")
+                val vName = (runCatching { appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName }.getOrNull() ?: "1.1.0").removePrefix("v").removePrefix("V")
                 rootJson.put("version", vName)
                 rootJson.put("timestamp", System.currentTimeMillis())
 
@@ -623,7 +607,7 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
             "rom_search_dirs",
             "save_state_location",
             "save_state_custom_dir",
-            "3ds_",
+            "saturn_",
             "pause_menu_",
             "firmware_pause_menu_",
         )

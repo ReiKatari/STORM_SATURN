@@ -30,5 +30,12 @@ data class EmulatorConfiguration(
     val frameGenEnabled: Boolean = false,
     val depth3dMode: SaturnDepth3dMode = SaturnDepth3dMode.OFF,
     val depth3dStrength: Int = 35,
+    val depth3dConvergence: Float = 0f,
+    val depth3dGyroSensitivity: Float = 1f,
+    val depth3dInvertGyro: Boolean = false,
+    val stormCompilerEnabled: Boolean = true,
+    val performanceMode: Int = 0,
+    val sh2OverclockPct: Int = 100,
+    val frameSkip: Int = 0,
     val rendererConfiguration: RendererConfiguration,
 )

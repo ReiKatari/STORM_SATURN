@@ -15,11 +15,12 @@ namespace StormSaturn.UI.Views.Sections;
 
 /// <summary>
 /// STORM GAMES WORLD Sega Saturn Store & Russian Translations catalog (platformId = 246).
+/// Displays exact website fields: Title, Region, Version, Size, Code Name, Title ID, Translator, Translation Version.
 /// </summary>
 public sealed class SgwStoreView : Grid
 {
     private readonly TextBlock _headerTitle = new() { FontSize = 17, FontWeight = FontWeight.Black, Foreground = StormThemeBrushes.Accent };
-    private readonly TextBox _searchBox = new() { Width = 280 };
+    private readonly TextBox _searchBox = new() { Width = 300 };
     private readonly ComboBox _filterBox = new() { Width = 230 };
     private readonly TextBlock _refreshBtnLabel = new() { FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _statusText = new() { FontSize = 11.5, Foreground = StormThemeBrushes.SecondaryText };
@@ -117,7 +118,11 @@ public sealed class SgwStoreView : Grid
         {
             if (!string.IsNullOrEmpty(q) &&
                 !item.Title.Contains(q, StringComparison.OrdinalIgnoreCase) &&
-                !item.OriginalTitle.Contains(q, StringComparison.OrdinalIgnoreCase))
+                !item.OriginalTitle.Contains(q, StringComparison.OrdinalIgnoreCase) &&
+                !item.CodeName.Contains(q, StringComparison.OrdinalIgnoreCase) &&
+                !item.SerialId.Contains(q, StringComparison.OrdinalIgnoreCase) &&
+                !item.TranslationAuthor.Contains(q, StringComparison.OrdinalIgnoreCase) &&
+                !item.Regions.Any(r => r.Contains(q, StringComparison.OrdinalIgnoreCase)))
                 return false;
             if (f == 1 && !item.IsRussianTranslation) return false;
             if (f == 2 && !updates.Values.Any(u => u.RemoteGame.GameId == item.GameId)) return false;
@@ -139,7 +144,7 @@ public sealed class SgwStoreView : Grid
             return;
         }
 
-        foreach (var item in filtered.Take(80))
+        foreach (var item in filtered.Take(120))
         {
             var upd = updates.Values.FirstOrDefault(u => u.RemoteGame.GameId == item.GameId);
             bool installed = StormSaturnUiState.Instance.StoreService.IsCatalogGameInstalled(item, lib);
@@ -175,34 +180,115 @@ public sealed class SgwStoreView : Grid
                 });
             };
 
-            string authorBadge = item.IsRussianTranslation
-                ? LocalizationService.F("SgwRusAuthorFmt", string.IsNullOrWhiteSpace(item.TranslationAuthor) ? "STORM TEAM" : item.TranslationAuthor)
-                : LocalizationService.T("SgwOriginalRelease");
-
-            var metaParts = new List<string> { authorBadge };
-            if (!string.IsNullOrWhiteSpace(item.CleanVersion)) metaParts.Add(item.CleanVersion);
-            string formattedSize = LocalizationService.FormatFileSize(item.FileSizeBytes, item.SizeText);
-            if (!string.IsNullOrWhiteSpace(formattedSize)) metaParts.Add(formattedSize);
-            string metaLine = string.Join(" | ", metaParts);
-
             var badgesWrap = new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 0, 2) };
-            badgesWrap.Children.Add(MakeBadge("SATURN", "#3B82F6"));
-            if (item.IsRussianTranslation) badgesWrap.Children.Add(MakeBadge("RUS", "#10B981"));
+            badgesWrap.Children.Add(MakeBadge("Sega Saturn", "#3B82F6"));
+            if (item.IsRussianTranslation)
+            {
+                badgesWrap.Children.Add(MakeBadge(item.IsStormTeam ? "STORM TEAM" : "RUS", "#10B981"));
+            }
             if (item.HasRetroAchievements) badgesWrap.Children.Add(MakeBadge("RA", "#EAB308"));
             if (upd != null) badgesWrap.Children.Add(MakeBadge(LocalizationService.T("SgwBadgeUpdate"), "#F59E0B"));
             else if (installed) badgesWrap.Children.Add(MakeBadge(LocalizationService.T("SgwBadgeInstalled"), "#059669"));
 
-            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 12 };
-            row.Children.Add(new StackPanel
+            var infoStack = new StackPanel { Spacing = 3 };
+            infoStack.Children.Add(new TextBlock
             {
-                Spacing = 3,
-                Children =
-                {
-                    new TextBlock { Text = item.Title, FontSize = 13.5, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.PrimaryText, TextWrapping = TextWrapping.Wrap },
-                    badgesWrap,
-                    new TextBlock { Text = metaLine, FontSize = 11, Foreground = StormThemeBrushes.SecondaryText }
-                }
+                Text = item.Title,
+                FontSize = 14,
+                FontWeight = FontWeight.Bold,
+                Foreground = StormThemeBrushes.PrimaryText,
+                TextWrapping = TextWrapping.Wrap
             });
+            infoStack.Children.Add(badgesWrap);
+
+            // Row 1: Region | Game Version | Size
+            var primaryParts = new List<string>();
+            if (item.Regions.Count > 0)
+                primaryParts.Add(LocalizationService.F("SgwFieldRegion", string.Join(", ", item.Regions)));
+            if (!string.IsNullOrWhiteSpace(item.CleanGameVersion))
+                primaryParts.Add(LocalizationService.F("SgwFieldVersion", item.CleanGameVersion));
+            string formattedSize = LocalizationService.FormatFileSize(item.FileSizeBytes, item.SizeText);
+            if (!string.IsNullOrWhiteSpace(formattedSize))
+                primaryParts.Add(LocalizationService.F("SgwFieldSize", formattedSize));
+            if (primaryParts.Count > 0)
+            {
+                infoStack.Children.Add(new TextBlock
+                {
+                    Text = string.Join(" | ", primaryParts),
+                    FontSize = 11.5,
+                    Foreground = StormThemeBrushes.SecondaryText,
+                    TextWrapping = TextWrapping.Wrap
+                });
+            }
+
+            // Row 2: Code Name | Title ID (when present)
+            var idParts = new List<string>();
+            if (!string.IsNullOrWhiteSpace(item.CodeName))
+                idParts.Add(LocalizationService.F("SgwFieldCodeName", item.CodeName));
+            if (!string.IsNullOrWhiteSpace(item.SerialId))
+                idParts.Add(LocalizationService.F("SgwFieldTitleId", item.SerialId));
+            if (idParts.Count > 0)
+            {
+                infoStack.Children.Add(new TextBlock
+                {
+                    Text = string.Join(" | ", idParts),
+                    FontSize = 11,
+                    FontFamily = new FontFamily("Consolas, monospace"),
+                    Foreground = StormThemeBrushes.SecondaryText,
+                    TextWrapping = TextWrapping.Wrap
+                });
+            }
+
+            // Row 3: Translator | Translation Version (from mods or /translations for STORM TEAM)
+            var trParts = new List<string>();
+            if (!string.IsNullOrWhiteSpace(item.TranslationAuthor))
+                trParts.Add(LocalizationService.F("SgwFieldTranslator", item.TranslationAuthor));
+            if (!string.IsNullOrWhiteSpace(item.CleanTranslationVersion))
+                trParts.Add(LocalizationService.F("SgwFieldTranslationVersion", item.CleanTranslationVersion));
+            if (trParts.Count > 0)
+            {
+                infoStack.Children.Add(new TextBlock
+                {
+                    Text = string.Join(" | ", trParts),
+                    FontSize = 11.5,
+                    FontWeight = FontWeight.SemiBold,
+                    Foreground = new SolidColorBrush(Color.Parse("#10B981")),
+                    TextWrapping = TextWrapping.Wrap
+                });
+            }
+
+            // Row 4: STORM TEAM translation type / progress
+            if (item.IsStormTeam)
+            {
+                var extraParts = new List<string>();
+                if (!string.IsNullOrWhiteSpace(item.TranslationType)) extraParts.Add(item.TranslationType);
+                if (!string.IsNullOrWhiteSpace(item.TranslationProgress)) extraParts.Add(item.TranslationProgress);
+                if (extraParts.Count > 0)
+                {
+                    infoStack.Children.Add(new TextBlock
+                    {
+                        Text = string.Join(" | ", extraParts),
+                        FontSize = 10.5,
+                        Foreground = StormThemeBrushes.SecondaryText,
+                        TextWrapping = TextWrapping.Wrap
+                    });
+                }
+            }
+
+            if (upd != null)
+            {
+                infoStack.Children.Add(new TextBlock
+                {
+                    Text = $"{upd.LocalVersion} -> {upd.RemoteVersion}",
+                    FontSize = 11,
+                    FontFamily = new FontFamily("Consolas, monospace"),
+                    FontWeight = FontWeight.Bold,
+                    Foreground = new SolidColorBrush(Color.Parse("#10B981"))
+                });
+            }
+
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 12 };
+            row.Children.Add(infoStack);
             row.Children.Add(progressLbl);
             Grid.SetColumn(progressLbl, 1);
             row.Children.Add(actionBtn);
@@ -213,8 +299,8 @@ public sealed class SgwStoreView : Grid
                 Padding = new Thickness(14, 10),
                 CornerRadius = new CornerRadius(10),
                 Background = StormThemeBrushes.RowSurface,
-                BorderBrush = StormThemeBrushes.SubtleBorder,
-                BorderThickness = new Thickness(1),
+                BorderBrush = upd != null ? new SolidColorBrush(Color.Parse("#10B981")) : StormThemeBrushes.SubtleBorder,
+                BorderThickness = new Thickness(upd != null ? 1.5 : 1),
                 Child = row
             });
         }
@@ -226,6 +312,6 @@ public sealed class SgwStoreView : Grid
         Padding = new Thickness(6, 2),
         CornerRadius = new CornerRadius(5),
         Background = new SolidColorBrush(Color.Parse(hex)),
-        Child = new TextBlock { Text = text, FontSize = 9, FontWeight = FontWeight.Black, Foreground = Brushes.White }
+        Child = new TextBlock { Text = text, FontSize = 9.5, FontWeight = FontWeight.Black, Foreground = Brushes.White }
     };
 }

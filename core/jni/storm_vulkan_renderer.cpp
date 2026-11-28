@@ -216,14 +216,28 @@ static void apply_3d_depth_cpu(const uint32_t* src, int w, int h, const PostProc
     }
 
     const float max_shift_px = std::clamp(post.depth_3d_factor, 0.0f, 1.0f) * static_cast<float>(w) * 0.018f;
+    const float conv = std::clamp(post.depth_3d_convergence, -0.5f, 0.5f);
+    const float gyro_sens = std::clamp(post.gyro_3d_sensitivity, 0.5f, 2.5f);
+
+    // Halo-free occlusion-aware parallax sampler (ported from STORM DS 8.9.5)
+    auto sample_halo_free = [&](float fx, float fy, float shift_x, float shift_y, float base_d) -> RgbF {
+        int ix0 = std::clamp(static_cast<int>(fx), 0, w - 1);
+        int iy0 = std::clamp(static_cast<int>(fy), 0, h - 1);
+        float near_x = std::clamp(fx + shift_x * 0.55f, 0.0f, static_cast<float>(w - 1));
+        float near_y = std::clamp(fy + shift_y * 0.55f, 0.0f, static_cast<float>(h - 1));
+        float near_d = depth_buf[static_cast<int>(near_y) * w + static_cast<int>(near_x)];
+        // Prevent bright foreground/HUD bleed into background edges
+        float safe_scale = (near_d > base_d + 0.16f) ? 0.35f : 1.0f;
+        return sample_bilinear_rgba(src, w, h, fx + shift_x * safe_scale, fy + shift_y * safe_scale);
+    };
 
     if (post.depth_3d_mode == STORM_3D_MODE_GYRO_PARALLAX) {
         for (int y = 0; y < h; ++y) {
             for (int x = 0; x < w; ++x) {
-                float d = depth_buf[y * w + x];
-                float sx = static_cast<float>(x) + post.gyro_tilt_x * d * max_shift_px * 2.2f;
-                float sy = static_cast<float>(y) + post.gyro_tilt_y * d * max_shift_px * 2.2f;
-                RgbF c = sample_bilinear_rgba(src, w, h, sx, sy);
+                float d = std::clamp(depth_buf[y * w + x] + conv * 0.5f, -0.6f, 0.6f);
+                float sx = post.gyro_tilt_x * d * max_shift_px * 2.2f * gyro_sens;
+                float sy = post.gyro_tilt_y * d * max_shift_px * 2.2f * gyro_sens;
+                RgbF c = sample_halo_free(static_cast<float>(x), static_cast<float>(y), sx, sy, depth_buf[y * w + x]);
                 out_rgba[y * w + x] = pack_rgba(c.r, c.g, c.b);
             }
         }
@@ -233,21 +247,24 @@ static void apply_3d_depth_cpu(const uint32_t* src, int w, int h, const PostProc
     if (post.depth_3d_mode == STORM_3D_MODE_ANAGLYPH) {
         for (int y = 0; y < h; ++y) {
             for (int x = 0; x < w; ++x) {
-                float sh = depth_buf[y * w + x] * max_shift_px;
-                RgbF lc = sample_bilinear_rgba(src, w, h, static_cast<float>(x) - sh, static_cast<float>(y));
-                RgbF rc = sample_bilinear_rgba(src, w, h, static_cast<float>(x) + sh, static_cast<float>(y));
+                float base_d = depth_buf[y * w + x];
+                float sh = std::clamp(base_d + conv * 0.5f, -0.6f, 0.6f) * max_shift_px;
+                RgbF lc = sample_halo_free(static_cast<float>(x), static_cast<float>(y), -sh, 0.0f, base_d);
+                RgbF rc = sample_halo_free(static_cast<float>(x), static_cast<float>(y), sh, 0.0f, base_d);
                 out_rgba[y * w + x] = pack_rgba(lc.r, rc.g, rc.b);
             }
         }
         return;
     }
 
-    if (post.depth_3d_mode == STORM_3D_MODE_INTERLACED) {
+    if (post.depth_3d_mode == STORM_3D_MODE_INTERLACED || post.depth_3d_mode == STORM_3D_MODE_REVERSE_INTERLACED) {
+        const bool rev = (post.depth_3d_mode == STORM_3D_MODE_REVERSE_INTERLACED);
         for (int y = 0; y < h; ++y) {
-            float eye = (y & 1) ? 1.0f : -1.0f;
+            float eye = ((y & 1) != 0) ? (rev ? -1.0f : 1.0f) : (rev ? 1.0f : -1.0f);
             for (int x = 0; x < w; ++x) {
-                float sh = eye * depth_buf[y * w + x] * max_shift_px;
-                RgbF c = sample_bilinear_rgba(src, w, h, static_cast<float>(x) + sh, static_cast<float>(y));
+                float base_d = depth_buf[y * w + x];
+                float sh = eye * std::clamp(base_d + conv * 0.5f, -0.6f, 0.6f) * max_shift_px;
+                RgbF c = sample_halo_free(static_cast<float>(x), static_cast<float>(y), sh, 0.0f, base_d);
                 out_rgba[y * w + x] = pack_rgba(c.r, c.g, c.b);
             }
         }
@@ -552,10 +569,16 @@ struct VkFuncs {
         using_direct_icd = false;
 
         if (!custom_driver_path.empty()) {
-            // Tier 1: PanVK / Panfrost Mesa overrides
-            if (contains_ci(custom_driver_path, "panvk") || contains_ci(custom_driver_path, "panfrost")) {
+            // Tier 1: ARM Mali PanVK / Panfrost / malisx2 Mesa overrides (Bifrost v7 / Valhall v9-v11 / 5th Gen v12-v13)
+            if (contains_ci(custom_driver_path, "panvk") ||
+                contains_ci(custom_driver_path, "panfrost") ||
+                contains_ci(custom_driver_path, "malisx2") ||
+                contains_ci(custom_driver_path, "mali")) {
                 setenv("PAN_I_WANT_A_BROKEN_VULKAN_DRIVER", "1", 0);
                 setenv("MESA_NO_ERROR", "1", 0);
+                if (post_process_state().storm_compiler_enabled.load(std::memory_order_relaxed)) {
+                    setenv("PAN_MESA_DEBUG", "gofaster", 0);
+                }
             }
 
             // Tier 2: Direct ICD loader

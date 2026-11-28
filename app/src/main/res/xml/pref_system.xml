@@ -3,13 +3,52 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <PreferenceCategory
+        android:title="@string/storm_compiler_cat"
+        app:iconSpaceReserved="false">
+
+        <SwitchPreference
+            android:key="enable_storm_compiler"
+            android:title="@string/storm_compiler_title"
+            android:summary="@string/storm_compiler_summary"
+            app:iconSpaceReserved="false"
+            android:defaultValue="true" />
+
+        <ListPreference
+            android:key="performance_mode"
+            android:title="@string/storm_perf_mode_title"
+            android:summary="%s"
+            app:iconSpaceReserved="false"
+            android:entries="@array/saturn_perf_mode_options"
+            android:entryValues="@array/saturn_perf_mode_values"
+            android:defaultValue="auto" />
+
+        <ListPreference
+            android:key="saturn_sh2_overclock"
+            android:title="@string/saturn_sh2_overclock_title"
+            android:summary="%s"
+            app:iconSpaceReserved="false"
+            android:entries="@array/saturn_sh2_overclock_options"
+            android:entryValues="@array/saturn_sh2_overclock_values"
+            android:defaultValue="100" />
+
+        <ListPreference
+            android:key="saturn_frame_skip"
+            android:title="@string/saturn_frame_skip_title"
+            android:summary="%s"
+            app:iconSpaceReserved="false"
+            android:entries="@array/saturn_frame_skip_options"
+            android:entryValues="@array/saturn_frame_skip_values"
+            android:defaultValue="0" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
         android:title="@string/saturn_hardware_cat"
         app:iconSpaceReserved="false">
 
         <ListPreference
             android:key="saturn_core_engine"
             android:title="@string/saturn_core_engine_title"
-            app:useSimpleSummaryProvider="true"
+            android:summary="%s"
             app:iconSpaceReserved="false"
             android:entries="@array/saturn_core_engine_options"
             android:entryValues="@array/saturn_core_engine_values"
@@ -19,12 +58,13 @@
             android:key="saturn_bios_cartridge_manager"
             android:title="@string/saturn_bios_manager_title"
             android:summary="@string/saturn_bios_manager_summary"
+            android:fragment="com.stormsaturn.emulator.ui.settings.fragments.SaturnBiosCartridgeFragment"
             app:iconSpaceReserved="false" />
 
         <ListPreference
             android:key="saturn_region"
             android:title="@string/saturn_region_title"
-            app:useSimpleSummaryProvider="true"
+            android:summary="%s"
             app:iconSpaceReserved="false"
             android:entries="@array/saturn_region_options"
             android:entryValues="@array/saturn_region_values"
@@ -33,7 +73,7 @@
         <ListPreference
             android:key="saturn_cartridge"
             android:title="@string/saturn_cartridge_title"
-            app:useSimpleSummaryProvider="true"
+            android:summary="%s"
             app:iconSpaceReserved="false"
             android:entries="@array/saturn_cartridge_options"
             android:entryValues="@array/saturn_cartridge_values"
@@ -42,7 +82,7 @@
         <ListPreference
             android:key="saturn_pad_type_p1"
             android:title="@string/saturn_pad_type_title"
-            app:useSimpleSummaryProvider="true"
+            android:summary="%s"
             app:iconSpaceReserved="false"
             android:entries="@array/saturn_pad_type_options"
             android:entryValues="@array/saturn_pad_type_values"
@@ -84,7 +124,7 @@
         <ListPreference
             android:key="fast_forward_speed_multiplier"
             android:title="@string/fast_forward_speed"
-            app:useSimpleSummaryProvider="true"
+            android:summary="%s"
             app:iconSpaceReserved="false"
             android:entries="@array/fast_forward_speed_multiplier_options"
             android:entryValues="@array/fast_forward_speed_multiplier_values"

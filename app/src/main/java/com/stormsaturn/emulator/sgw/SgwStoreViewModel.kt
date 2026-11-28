@@ -3,26 +3,26 @@ package com.stormsaturn.emulator.sgw
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.domain.model.rom.Rom
 import com.stormsaturn.emulator.domain.repositories.RomsRepository
 import com.stormsaturn.emulator.domain.repositories.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 enum class SgwCatalogFilter {
-    ALL,
     SATURN,
-    RETROACHIEVEMENTS,
-    RUSSIAN,
+    TRANSLATIONS,
     UPDATES,
 }
 
@@ -30,8 +30,11 @@ data class SgwStoreUiState(
     val isLoading: Boolean = true,
     val errorMessage: String? = null,
     val searchQuery: String = "",
-    val filter: SgwCatalogFilter = SgwCatalogFilter.ALL,
+    val filter: SgwCatalogFilter = SgwCatalogFilter.SATURN,
     val items: List<SgwStoreItem> = emptyList(),
+    val saturnCount: Int = 0,
+    val translationsCount: Int = 0,
+    val updatesCount: Int = 0,
     val matchedLocalRomByItemKey: Map<String, Rom> = emptyMap(),
     val updatesByItemKey: Map<String, SgwGameUpdateInfo> = emptyMap(),
     val installedRecordByItemKey: Map<String, SgwInstalledRecord> = emptyMap(),
@@ -51,7 +54,7 @@ class SgwStoreViewModel @Inject constructor(
     private val isLoading = MutableStateFlow(true)
     private val errorMessage = MutableStateFlow<String?>(null)
     private val searchQuery = MutableStateFlow("")
-    private val filter = MutableStateFlow(SgwCatalogFilter.ALL)
+    private val filter = MutableStateFlow(SgwCatalogFilter.SATURN)
     private val activeDownload = MutableStateFlow<SgwDownloadProgress?>(null)
     private val statusMessage = MutableStateFlow<Pair<String, Boolean>?>(null)
 
@@ -103,34 +106,42 @@ class SgwStoreViewModel @Inject constructor(
                 updatesByKey[item.key] = update
                 localByUri[update.romUri]?.let { matchedLocalByKey[item.key] = it }
             } else if (!matchedLocalByKey.containsKey(item.key)) {
-                val titleMatched = localRoms.firstOrNull { rom ->
-                    !false && SgwVersionComparator.titlesMatch(
-                        localTitle = rom.name,
-                        localFileName = rom.fileName,
-                        siteTitle = item.title,
-                        siteAltTitles = listOf(item.rawTitle),
-                    )
+                val serialNorm = SgwGameUpdateChecker.normalizeSerial(item.serialId)
+                val matchedRom = localRoms.firstOrNull { rom ->
+                    val romSerial = SgwGameUpdateChecker.normalizeSerial(rom.productId.ifBlank { rom.gameCode })
+                    (serialNorm.length >= 5 && romSerial == serialNorm) ||
+                        SgwVersionComparator.titlesMatch(
+                            localTitle = rom.name,
+                            localFileName = rom.fileName,
+                            siteTitle = item.title,
+                            siteAltTitles = listOf(item.rawTitle),
+                        )
                 }
-                if (titleMatched != null) {
-                    matchedLocalByKey[item.key] = titleMatched
+                if (matchedRom != null) {
+                    matchedLocalByKey[item.key] = matchedRom
                 }
             }
         }
 
+        val saturnCount = catalog.size
+        val translationsCount = catalog.count { it.hasRussian }
+        val updatesCount = updatesByKey.size
+
         val normQuery = query.trim().lowercase()
         val filteredItems = catalog.filter { item ->
             val matchesFilter = when (activeFilter) {
-                SgwCatalogFilter.ALL -> true
                 SgwCatalogFilter.SATURN -> true
-                SgwCatalogFilter.RETROACHIEVEMENTS -> item.hasRetroAchievements
-                SgwCatalogFilter.RUSSIAN -> item.hasRussian
+                SgwCatalogFilter.TRANSLATIONS -> item.hasRussian
                 SgwCatalogFilter.UPDATES -> updatesByKey.containsKey(item.key)
             }
             if (!matchesFilter) return@filter false
             if (normQuery.isEmpty()) return@filter true
             item.title.lowercase().contains(normQuery) ||
                 item.rawTitle.lowercase().contains(normQuery) ||
+                item.codeName.lowercase().contains(normQuery) ||
                 item.serialId.lowercase().contains(normQuery) ||
+                item.effectiveTranslator.lowercase().contains(normQuery) ||
+                item.regions.any { it.lowercase().contains(normQuery) } ||
                 item.platformName.lowercase().contains(normQuery)
         }
 
@@ -140,6 +151,9 @@ class SgwStoreViewModel @Inject constructor(
             searchQuery = query,
             filter = activeFilter,
             items = filteredItems,
+            saturnCount = saturnCount,
+            translationsCount = translationsCount,
+            updatesCount = updatesCount,
             matchedLocalRomByItemKey = matchedLocalByKey,
             updatesByItemKey = updatesByKey,
             installedRecordByItemKey = installedByKey,
@@ -147,7 +161,8 @@ class SgwStoreViewModel @Inject constructor(
             lastStatusMessage = status?.first,
             lastStatusIsError = status?.second ?: false,
         )
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, SgwStoreUiState())
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, SgwStoreUiState())
 
     init {
         refreshCatalog(forceRefresh = false)
@@ -211,7 +226,12 @@ class SgwStoreViewModel @Inject constructor(
                 )
             }.onFailure { err ->
                 if (!downloadCancelled) {
-                    statusMessage.value = Pair(err.message ?: "Ошибка загрузки", true)
+                    val msg = if (err is SgwHttpDownloadException && err.httpStatusCode == 404) {
+                        context.getString(R.string.sgw_http_404_error)
+                    } else {
+                        err.message ?: "Ошибка загрузки"
+                    }
+                    statusMessage.value = Pair(msg, true)
                 }
             }
         }

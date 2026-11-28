@@ -14,11 +14,11 @@
     } while (0)
 
 int main() {
-    // 1. Version check (must be "1.0.0", strictly no 'v' prefix)
+    // 1. Version check (must be "1.1.0", strictly no 'v' prefix)
     const char* ver = storm_saturn_version();
     CHECK(ver != nullptr);
     CHECK(ver[0] != 'v' && ver[0] != 'V');
-    CHECK(std::strcmp(ver, "1.0.0") == 0);
+    CHECK(std::strcmp(ver, "1.1.0") == 0);
     std::printf("[OK] Version: %s\n", ver);
 
     // 2. Context lifecycle & default config roundtrip
@@ -33,11 +33,12 @@ int main() {
     CHECK(cfg.rewind_interval == 4);
 
     cfg.resolution_scale = 2;
-    cfg.depth_3d_mode = STORM_3D_MODE_ANAGLYPH;
+    cfg.depth_3d_mode = STORM_3D_MODE_REVERSE_INTERLACED;
     cfg.depth_3d_strength = 60;
     std::snprintf(cfg.cores_dir, sizeof(cfg.cores_dir), "%s", "F:\\STORM SATURN\\third_party\\cores\\win64");
     CHECK(storm_saturn_set_config(ctx, &cfg) == STORM_OK);
-    std::printf("[OK] Context create & config roundtrip\n");
+    CHECK(storm_saturn_set_compiler_options(ctx, 1, STORM_PERF_PERFORMANCE, 125) == STORM_OK);
+    std::printf("[OK] Context create, 3D Reverse Interlaced & STORM Compiler roundtrip\n");
 
     // 3. Probe all 5 Win64 cores
     const char* cores_dir = "F:\\STORM SATURN\\third_party\\cores\\win64";
@@ -70,6 +71,8 @@ int main() {
     CHECK(storm_saturn_cheat_add(ctx, "Test", "16000000 0001", 1) == STORM_ERR_HARDCORE_BLOCKED);
     uint8_t dummy_byte = 1;
     CHECK(storm_saturn_write_memory(ctx, STORM_MEM_WORK_RAM_HIGH, 0, &dummy_byte, 1) == STORM_ERR_HARDCORE_BLOCKED);
+    CHECK(storm_saturn_set_compiler_options(ctx, 1, STORM_PERF_PERFORMANCE, 150) == STORM_ERR_HARDCORE_BLOCKED);
+    CHECK(storm_saturn_set_compiler_options(ctx, 1, STORM_PERF_PERFORMANCE, 100) == STORM_OK);
     CHECK(storm_saturn_set_hardcore_mode(ctx, 0) == STORM_OK);
     CHECK(storm_saturn_get_hardcore_mode(ctx) == 0);
     std::printf("[OK] Hardcore Gatekeeper verified (STORM_ERR_HARDCORE_BLOCKED = -10)\n");

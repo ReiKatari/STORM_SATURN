@@ -126,6 +126,13 @@ class SharedPreferencesSettingsRepository(
             frameGenEnabled = isFrameGenEnabled(),
             depth3dMode = romConfig.depth3dMode ?: getDepth3dMode(),
             depth3dStrength = romConfig.depth3dStrength ?: getDepth3dStrength(),
+            depth3dConvergence = getDepth3dConvergence(),
+            depth3dGyroSensitivity = getDepth3dGyroSensitivity(),
+            depth3dInvertGyro = isDepth3dInvertGyroEnabled(),
+            stormCompilerEnabled = isStormCompilerEnabled(),
+            performanceMode = getPerformanceMode(),
+            sh2OverclockPct = getSh2OverclockPct(),
+            frameSkip = getSaturnFrameSkip(),
             rendererConfiguration = RendererConfiguration(
                 renderer = renderer,
                 videoFiltering = filtering,
@@ -406,6 +413,35 @@ class SharedPreferencesSettingsRepository(
     override fun setDepth3dStrength(strength: Int) {
         preferences.edit { putInt("video_depth_3d_strength", strength.coerceIn(0, 100)) }
     }
+
+    override fun getDepth3dConvergence(): Float {
+        val raw = preferences.getInt("video_depth_3d_convergence", 50).coerceIn(0, 100)
+        return (raw - 50) / 100f
+    }
+
+    override fun getDepth3dGyroSensitivity(): Float {
+        val raw = preferences.getInt("video_depth_3d_gyro_sensitivity", 100).coerceIn(50, 250)
+        return raw / 100f
+    }
+
+    override fun isDepth3dInvertGyroEnabled(): Boolean =
+        preferences.getBoolean("video_depth_3d_invert_gyro", false)
+
+    override fun isStormCompilerEnabled(): Boolean =
+        preferences.getBoolean("enable_storm_compiler", true)
+
+    override fun getPerformanceMode(): Int = when (preferences.getString("performance_mode", "auto")?.lowercase()) {
+        "battery" -> com.stormsaturn.emulator.core.NativeSaturnCore.PERF_BATTERY
+        "balanced" -> com.stormsaturn.emulator.core.NativeSaturnCore.PERF_BALANCED
+        "performance" -> com.stormsaturn.emulator.core.NativeSaturnCore.PERF_PERFORMANCE
+        else -> com.stormsaturn.emulator.core.NativeSaturnCore.PERF_AUTO
+    }
+
+    override fun getSh2OverclockPct(): Int =
+        (preferences.getString("saturn_sh2_overclock", "100")?.toIntOrNull() ?: 100).coerceIn(50, 200)
+
+    override fun getSaturnFrameSkip(): Int =
+        (preferences.getString("saturn_frame_skip", "0")?.toIntOrNull() ?: 0).coerceIn(0, 3)
 
     override fun isAdrenoTurboEnabled(): Boolean =
         preferences.getBoolean("video_vulkan_adreno_turbo", false)

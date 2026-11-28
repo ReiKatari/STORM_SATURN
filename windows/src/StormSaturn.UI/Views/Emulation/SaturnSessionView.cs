@@ -604,7 +604,7 @@ public sealed class SaturnSessionView : Grid
     {
         var emu = StormSaturnUiState.Instance.Emulator;
         var s = StormSaturnUiState.Instance.Settings;
-        _viewport.UpdateFromSession(emu, s.VideoFilter, s.FsrSharpness, (int)s.FsrQualityMode, s.FrameGeneration, s.Depth3DMode, s.Depth3DStrength);
+        _viewport.UpdateFromSession(emu, s.VideoFilter, s.FsrSharpness, (int)s.FsrQualityMode, s.FrameGeneration, s.Depth3DMode, s.Depth3DStrength, s.Depth3DConvergence, s.Depth3DMouseSensitivity);
 
         var m = StormSaturnUiState.Instance.LastMetrics;
         float nextAspect = m.AspectRatio > 0.5f ? m.AspectRatio : (4f / 3f);
@@ -795,13 +795,14 @@ public sealed class SaturnSessionView : Grid
             LocalizationService.T("D3dSbsXr"),
             LocalizationService.T("D3dSbsFull"),
             LocalizationService.T("D3dInterlaced"),
-            LocalizationService.T("D3dCardboard")
+            LocalizationService.T("D3dCardboard"),
+            LocalizationService.T("D3dReverseInterlaced")
         ];
         foreach (string n in names) modeBox.Items.Add(n);
         modeBox.SelectedIndex = Math.Clamp((int)s.Depth3DMode, 0, names.Length - 1);
         modeBox.SelectionChanged += (_, _) =>
         {
-            s.Depth3DMode = (Saturn3DMode)Math.Clamp(modeBox.SelectedIndex, 0, 6);
+            s.Depth3DMode = (Saturn3DMode)Math.Clamp(modeBox.SelectedIndex, 0, 7);
             StormSaturnUiState.Instance.NotifySkinOrOverlayChanged();
         };
         sp.Children.Add(modeBox);

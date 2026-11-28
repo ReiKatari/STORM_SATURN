@@ -4,7 +4,9 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO.Compression;
+using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -28,7 +30,9 @@ public sealed class SgwSaturnItem
     public int PlatformId { get; set; } = SgwStoreService.SaturnPlatformId;
     public string Title { get; set; } = string.Empty;
     public string OriginalTitle { get; set; } = string.Empty;
-    public string Version { get; set; } = "1.0";
+    public string Version { get; set; } = string.Empty;
+    public string CodeName { get; set; } = string.Empty;
+    public string SerialId { get; set; } = string.Empty;
     public string InternalBuild { get; set; } = string.Empty;
     public long FileSizeBytes { get; set; }
     public string SizeText { get; set; } = string.Empty;
@@ -45,14 +49,27 @@ public sealed class SgwSaturnItem
     public bool IsTranslationRelease { get; set; }
     public int TranslationReleaseId { get; set; }
     public string TranslationAuthor { get; set; } = string.Empty;
+    public string TranslationVersion { get; set; } = string.Empty;
+    public string TranslationType { get; set; } = string.Empty;
+    public string TranslationProgress { get; set; } = string.Empty;
+    public bool IsStormTeam { get; set; }
     public string TranslationFileName { get; set; } = string.Empty;
+    public string DirectFileUrl { get; set; } = string.Empty;
     public string DownloadUrl { get; set; } = string.Empty;
+    public List<string> CandidateDownloadUrls { get; set; } = [];
     public string BaseHost { get; set; } = SgwStoreService.PrimaryHost;
     public bool IsRussianTranslation { get; set; }
     public string CreatedAt { get; set; } = string.Empty;
 
     [JsonIgnore]
-    public string CleanVersion => SgwStoreService.CleanVersionString(Version);
+    public string CleanVersion => SgwStoreService.CleanVersionString(
+        !string.IsNullOrWhiteSpace(TranslationVersion) ? TranslationVersion : Version);
+
+    [JsonIgnore]
+    public string CleanGameVersion => SgwStoreService.CleanVersionString(Version);
+
+    [JsonIgnore]
+    public string CleanTranslationVersion => SgwStoreService.CleanVersionString(TranslationVersion);
 
     [JsonIgnore]
     public string DisplaySize => LocalizationService.FormatFileSize(FileSizeBytes, SizeText);
@@ -118,12 +135,23 @@ public sealed class SgwStoreService
 {
     public const string PrimaryHost = "https://stormgamesworld.ru";
     public const string FallbackHost = "https://storm-games.world";
+    private const string SgwFallbackIp = "87.255.6.63";
     public const int SaturnPlatformId = 246;
 
     private static readonly TimeSpan s_cacheTtl = TimeSpan.FromMinutes(15);
     private static readonly Regex s_bracketTagRegex = new(@"\s*[\(\[][^\)\]]*[\)\]]", RegexOptions.Compiled);
     private static readonly Regex s_versionTagRegex = new(@"(?:^|[\s._\-\(\[])v?(\d+(?:\.\d+){1,3})(?:$|[\s._\-\)\]])", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex s_nonAlnumRegex = new(@"[^a-z0-9\u0400-\u04ff]+", RegexOptions.Compiled);
+    private static readonly Regex s_regionTokenRegex = new(@"\[([A-Za-z]{2,4}(?:[,/][A-Za-z]{2,4})*)\]", RegexOptions.Compiled);
+    private static readonly Regex s_serialSaturnRegex = new(@"\b((?:MK|GS|T|HSS|610|810|G|P)-[A-Z0-9]{2,6}(?:-[A-Z0-9]{1,3})?)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex s_dateOnlyRegex = new(@"^\d{1,2}\.\d{1,2}\.\d{2,4}$", RegexOptions.Compiled);
+    private static readonly Regex s_dashSplitRegex = new(@"\s*[-\u2013\u2014]\s*", RegexOptions.Compiled);
+    private static readonly Regex s_modPrefixRegex = new(@"^(?:перевод|локализация|русификатор)\s*:\s*", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex s_htmlTagRegex = new(@"<[^>]+>", RegexOptions.Compiled);
+    private static readonly HashSet<string> s_knownRegionCodes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "EU", "EUR", "US", "USA", "JP", "JPN", "WW", "AU", "KR", "TW", "RU", "RUS", "UK", "FR", "DE", "ES", "IT"
+    };
 
     private readonly HttpClient _http;
     private readonly SemaphoreSlim _fetchLock = new(1, 1);
@@ -136,8 +164,72 @@ public sealed class SgwStoreService
 
     public SgwStoreService()
     {
-        _http = new HttpClient { Timeout = TimeSpan.FromSeconds(45) };
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("STORM_SATURN/1.0.0 (Windows; Desktop)");
+        var handler = new SocketsHttpHandler
+        {
+            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
+            ConnectTimeout = TimeSpan.FromSeconds(15),
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+            ConnectCallback = ConnectWithSgwSmartDnsAsync,
+        };
+        _http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(90) };
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("STORM_SATURN/1.1.0 (Windows; Desktop)");
+    }
+
+    private static async ValueTask<Stream> ConnectWithSgwSmartDnsAsync(
+        SocketsHttpConnectionContext context,
+        CancellationToken ct)
+    {
+        string host = context.DnsEndPoint.Host;
+        int port = context.DnsEndPoint.Port;
+        bool isSgwHost = host.Equals("stormgamesworld.ru", StringComparison.OrdinalIgnoreCase)
+            || host.EndsWith(".stormgamesworld.ru", StringComparison.OrdinalIgnoreCase)
+            || host.Equals("storm-games.world", StringComparison.OrdinalIgnoreCase)
+            || host.EndsWith(".storm-games.world", StringComparison.OrdinalIgnoreCase);
+
+        var addresses = new List<IPAddress>();
+        try
+        {
+            using var dnsCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            dnsCts.CancelAfter(TimeSpan.FromSeconds(4));
+            var resolved = await Dns.GetHostAddressesAsync(host, dnsCts.Token).ConfigureAwait(false);
+            foreach (var ip in resolved)
+            {
+                if (!IPAddress.IsLoopback(ip) && !ip.Equals(IPAddress.Any) && !ip.Equals(IPAddress.IPv6Any))
+                {
+                    addresses.Add(ip);
+                }
+            }
+        }
+        catch
+        {
+        }
+
+        if (isSgwHost && IPAddress.TryParse(SgwFallbackIp, out var fallbackIp) && !addresses.Contains(fallbackIp))
+        {
+            addresses.Add(fallbackIp);
+        }
+
+        if (addresses.Count == 0)
+        {
+            throw new SocketException((int)SocketError.HostNotFound);
+        }
+
+        Exception? lastError = null;
+        foreach (var ip in addresses)
+        {
+            var socket = new Socket(ip.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+            try
+            {
+                await socket.ConnectAsync(new IPEndPoint(ip, port), ct).ConfigureAwait(false);
+                return new NetworkStream(socket, ownsSocket: true);
+            }
+            catch (Exception ex)
+            {
+                socket.Dispose();
+                lastError = ex;
+            }
+        }
+        throw lastError ?? new SocketException((int)SocketError.HostUnreachable);
     }
 
     public async Task<IReadOnlyList<SgwSaturnItem>> GetCatalogAsync(bool forceRefresh = false, CancellationToken ct = default)
@@ -196,19 +288,31 @@ public sealed class SgwStoreService
             if (tr.GameId <= 0) continue;
             if (merged.TryGetValue(tr.GameId, out var existing))
             {
+                if (!string.IsNullOrWhiteSpace(existing.Title)) tr.Title = existing.Title;
+                if (string.IsNullOrWhiteSpace(tr.Version) && !string.IsNullOrWhiteSpace(existing.Version)) tr.Version = existing.Version;
+                if (string.IsNullOrWhiteSpace(tr.CodeName)) tr.CodeName = existing.CodeName;
+                if (string.IsNullOrWhiteSpace(tr.SerialId)) tr.SerialId = existing.SerialId;
                 if (string.IsNullOrWhiteSpace(tr.Description)) tr.Description = existing.Description;
                 if (string.IsNullOrWhiteSpace(tr.CoverUrl)) tr.CoverUrl = existing.CoverUrl;
+                if (string.IsNullOrWhiteSpace(tr.SizeText)) tr.SizeText = existing.SizeText;
+                if (tr.FileSizeBytes <= 0) tr.FileSizeBytes = existing.FileSizeBytes;
                 if (tr.AverageRating <= 0) tr.AverageRating = existing.AverageRating;
-                if (tr.Downloads <= 0) tr.Downloads = existing.Downloads;
+                tr.Downloads += existing.Downloads;
                 tr.HasRetroAchievements = tr.HasRetroAchievements || existing.HasRetroAchievements;
                 if (tr.TextLangs.Count == 0 && existing.TextLangs.Count > 0) tr.TextLangs = existing.TextLangs;
                 if (tr.Regions.Count == 0 && existing.Regions.Count > 0) tr.Regions = existing.Regions;
+                if (string.IsNullOrWhiteSpace(tr.TranslationAuthor)) tr.TranslationAuthor = existing.TranslationAuthor;
+                if (string.IsNullOrWhiteSpace(tr.TranslationVersion)) tr.TranslationVersion = existing.TranslationVersion;
+                tr.IsStormTeam = tr.IsStormTeam || existing.IsStormTeam;
+                tr.FileExists = tr.FileExists || existing.FileExists;
+                tr.CandidateDownloadUrls = BuildDownloadUrls(host, tr.GameId, tr.TranslationReleaseId, tr.DirectFileUrl, existing.FileExists, null);
             }
             merged[tr.GameId] = tr;
         }
 
         return merged.Values
-            .OrderByDescending(g => g.IsTranslationRelease)
+            .OrderByDescending(g => g.IsRussianTranslation)
+            .ThenByDescending(g => g.IsTranslationRelease)
             .ThenByDescending(g => g.Downloads)
             .ThenBy(g => g.Title, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -232,7 +336,7 @@ public sealed class SgwStoreService
 
                 await using var stream = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
                 using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
-                JsonElement arr = UnwrapArray(doc.RootElement, "data", "games");
+                JsonElement arr = UnwrapArray(doc.RootElement, "games", "data", "items");
                 if (arr.ValueKind != JsonValueKind.Array) continue;
 
                 foreach (var item in arr.EnumerateArray())
@@ -243,24 +347,42 @@ public sealed class SgwStoreService
                     int id = GetInt(item, "id");
                     if (id <= 0) continue;
 
-                    string rawTitle = GetString(item, "title");
-                    string displayTitle = FirstNonEmpty(GetString(item, "correctTitle"), GetString(item, "finalTitle"), rawTitle);
-                    if (string.IsNullOrWhiteSpace(displayTitle)) continue;
+                    string siteTitle = FirstNonEmpty(
+                        GetString(item, "title"),
+                        GetString(item, "correctTitle"),
+                        GetString(item, "correctTitle2"),
+                        GetString(item, "name"),
+                        GetString(item, "finalTitle"));
+                    if (string.IsNullOrWhiteSpace(siteTitle)) continue;
 
+                    string finalTitle = FirstNonEmpty(GetString(item, "finalTitle"), siteTitle);
                     var langs = GetStringList(item, "textLangs");
                     var regions = GetStringList(item, "regions");
-                    string ver = CleanVersionString(GetString(item, "version"));
+                    if (regions.Count == 0) regions = ExtractRegionsFromTitle(finalTitle);
 
+                    string ver = CleanVersionString(GetString(item, "version"));
+                    string codeName = ExtractCodeName(item);
+                    string serialId = ExtractSerialId(item, finalTitle);
+                    var (modAuthor, modTrVer, isStormTeam, hasRusMod) = ParseModsTranslationInfo(item);
+                    bool fileExists = GetBool(item, "fileExists", false) || GetBool(item, "hasFile", false);
+                    bool isRus = hasRusMod || !string.IsNullOrWhiteSpace(modAuthor) || IsRussianMeta(siteTitle, finalTitle, langs, regions);
+                    long sizeBytes = GetLong(item, "fileSizeBytes");
+                    if (sizeBytes <= 0) sizeBytes = GetLong(item, "sizeBytes");
+                    if (sizeBytes <= 0) sizeBytes = GetLong(item, "fileSize");
+
+                    var urls = BuildDownloadUrls(host, id, 0, string.Empty, fileExists, null);
                     list.Add(new SgwSaturnItem
                     {
                         GameId = id,
                         PlatformId = SaturnPlatformId,
-                        Title = displayTitle,
-                        OriginalTitle = rawTitle,
-                        Version = string.IsNullOrWhiteSpace(ver) ? "1.0" : ver,
-                        FileSizeBytes = GetLong(item, "fileSizeBytes"),
+                        Title = siteTitle,
+                        OriginalTitle = finalTitle,
+                        Version = ver,
+                        CodeName = codeName,
+                        SerialId = serialId,
+                        FileSizeBytes = sizeBytes,
                         SizeText = GetString(item, "size"),
-                        FileExists = GetBool(item, "fileExists", true),
+                        FileExists = fileExists,
                         TextLangs = langs,
                         Regions = regions,
                         CoverUrl = ResolveHostUrl(host, GetString(item, "cover")),
@@ -269,9 +391,13 @@ public sealed class SgwStoreService
                         Downloads = GetInt(item, "downloads"),
                         AverageRating = GetDouble(item, "averageRating"),
                         IsTranslationRelease = false,
-                        DownloadUrl = $"{host}/api/games/{id}/download",
+                        TranslationAuthor = modAuthor,
+                        TranslationVersion = modTrVer,
+                        IsStormTeam = isStormTeam,
+                        DownloadUrl = urls.FirstOrDefault() ?? $"{host}/api/games/{id}/download",
+                        CandidateDownloadUrls = urls,
                         BaseHost = host,
-                        IsRussianTranslation = IsRussianMeta(displayTitle, rawTitle, langs, regions)
+                        IsRussianTranslation = isRus
                     });
                 }
 
@@ -299,11 +425,14 @@ public sealed class SgwStoreService
 
             await using var stream = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
             using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
-            JsonElement arr = UnwrapArray(doc.RootElement, "translatedGames", "games", "data");
+            JsonElement arr = UnwrapArray(doc.RootElement, "games", "translatedGames", "data");
             if (arr.ValueKind != JsonValueKind.Array) return list;
 
             foreach (var item in arr.EnumerateArray())
             {
+                int platId = GetInt(item, "platformId");
+                if (platId > 0 && platId != SaturnPlatformId) continue;
+
                 int gameId = GetInt(item, "id");
                 if (gameId <= 0) continue;
 
@@ -313,6 +442,7 @@ public sealed class SgwStoreService
                 {
                     foreach (var rel in relArr.EnumerateArray())
                     {
+                        if (GetBool(rel, "isDeleted", false) || !string.IsNullOrWhiteSpace(GetString(rel, "deletedAt"))) continue;
                         if (!hasRel || GetBool(rel, "isCurrent", false))
                         {
                             chosenRel = rel;
@@ -330,49 +460,84 @@ public sealed class SgwStoreService
 
                 if (!hasRel) continue;
                 int releaseId = GetInt(chosenRel, "id");
-                string fUrl = ResolveHostUrl(host, GetString(chosenRel, "fileUrl"));
-                if (string.IsNullOrWhiteSpace(fUrl) && releaseId > 0)
+                string directFileUrl = ResolveHostUrl(host, FirstNonEmpty(GetString(chosenRel, "fileUrl"), GetString(chosenRel, "url")));
+                if (string.IsNullOrWhiteSpace(directFileUrl) && releaseId <= 0) continue;
+
+                string siteTitle = FirstNonEmpty(
+                    GetString(item, "title"),
+                    GetString(item, "correctTitle"),
+                    GetString(item, "correctTitle2"),
+                    GetString(chosenRel, "title"),
+                    GetString(item, "finalTitle"));
+                string finalTitle = FirstNonEmpty(GetString(item, "finalTitle"), siteTitle);
+
+                var (modAuthor, modTrVer, modIsStorm, _) = ParseModsTranslationInfo(item);
+                string author = FirstNonEmpty(
+                    GetString(chosenRel, "author"),
+                    GetString(chosenRel, "translator"),
+                    GetString(chosenRel, "team"),
+                    modAuthor,
+                    "STORM TEAM");
+                bool isStorm = modIsStorm || author.Contains("STORM", StringComparison.OrdinalIgnoreCase);
+
+                string trVer = CleanVersionString(FirstNonEmpty(GetString(chosenRel, "version"), modTrVer));
+                string gameVer = CleanVersionString(FirstNonEmpty(GetString(chosenRel, "gameVersion"), GetString(item, "version")));
+                long fileSize = GetLong(chosenRel, "fileSizeBytes");
+                if (fileSize <= 0) fileSize = GetLong(chosenRel, "sizeBytes");
+                if (fileSize <= 0) fileSize = GetLong(chosenRel, "fileSize");
+
+                string sizeText = FirstNonEmpty(GetString(chosenRel, "fileSize"), GetString(item, "size"));
+                if (string.IsNullOrWhiteSpace(sizeText) && fileSize > 0) sizeText = FormatSize(fileSize, string.Empty);
+
+                var regions = GetStringList(item, "regions");
+                if (regions.Count == 0) regions = ExtractRegionsFromTitle(finalTitle);
+
+                string progressStr = GetRawScalarString(chosenRel, "progress");
+                if (!string.IsNullOrWhiteSpace(progressStr) && !progressStr.EndsWith('%') && progressStr.All(char.IsDigit))
                 {
-                    fUrl = $"{host}/dl/{releaseId}";
+                    progressStr += "%";
                 }
-                if (string.IsNullOrWhiteSpace(fUrl)) continue;
 
-                string rawTitle = GetString(item, "title");
-                string displayTitle = FirstNonEmpty(GetString(item, "correctTitle"), GetString(item, "finalTitle"), rawTitle, GetString(chosenRel, "title"));
-                string relVer = CleanVersionString(GetString(chosenRel, "version"));
-                long fileSize = GetLong(chosenRel, "fileSize");
-
+                var urls = BuildDownloadUrls(host, gameId, releaseId, directFileUrl, GetBool(item, "fileExists", false), null);
                 var sgw = new SgwSaturnItem
                 {
                     GameId = gameId,
                     PlatformId = SaturnPlatformId,
-                    Title = displayTitle,
-                    OriginalTitle = rawTitle,
-                    Version = string.IsNullOrWhiteSpace(relVer) ? "1.0" : relVer,
-                    InternalBuild = GetString(chosenRel, "internalBuild"),
+                    Title = siteTitle,
+                    OriginalTitle = finalTitle,
+                    Version = gameVer,
+                    CodeName = ExtractCodeName(item),
+                    SerialId = ExtractSerialId(item, finalTitle),
+                    InternalBuild = GetRawScalarString(chosenRel, "internalBuild"),
                     FileSizeBytes = fileSize,
-                    SizeText = fileSize > 0 ? FormatSize(fileSize, string.Empty) : string.Empty,
+                    SizeText = sizeText,
                     FileExists = true,
                     TextLangs = GetStringList(item, "textLangs"),
-                    Regions = GetStringList(item, "regions"),
+                    Regions = regions,
                     CoverUrl = ResolveHostUrl(host, GetString(item, "cover")),
-                    Description = FirstNonEmpty(GetString(chosenRel, "changelog"), GetString(chosenRel, "fixes")),
-                    Changelog = GetString(chosenRel, "changelog"),
-                    Fixes = GetString(chosenRel, "fixes"),
+                    Description = StripHtml(FirstNonEmpty(GetString(chosenRel, "changelog"), GetString(chosenRel, "fixes"), GetString(chosenRel, "notes"))),
+                    Changelog = StripHtml(GetString(chosenRel, "changelog")),
+                    Fixes = StripHtml(GetString(chosenRel, "fixes")),
                     HasRetroAchievements = HasRaFlag(item),
                     Downloads = GetInt(chosenRel, "downloads"),
                     IsTranslationRelease = true,
                     TranslationReleaseId = releaseId,
-                    TranslationAuthor = FirstNonEmpty(GetString(chosenRel, "author"), "STORM TEAM"),
+                    TranslationAuthor = author,
+                    TranslationVersion = trVer,
+                    TranslationType = FormatTranslationType(GetString(chosenRel, "translationType")),
+                    TranslationProgress = progressStr,
+                    IsStormTeam = isStorm,
                     TranslationFileName = GetString(chosenRel, "fileName"),
-                    DownloadUrl = releaseId > 0 ? $"{host}/dl/{releaseId}" : fUrl,
+                    DirectFileUrl = directFileUrl,
+                    DownloadUrl = urls.FirstOrDefault() ?? (releaseId > 0 ? $"{host}/dl/{releaseId}" : directFileUrl),
+                    CandidateDownloadUrls = urls,
                     BaseHost = host,
                     IsRussianTranslation = true,
-                    CreatedAt = GetString(chosenRel, "createdAt")
+                    CreatedAt = FirstNonEmpty(GetString(chosenRel, "updatedAt"), GetString(chosenRel, "createdAt"))
                 };
                 if (!sgw.TextLangs.Any(l => l.Contains("ru", StringComparison.OrdinalIgnoreCase)))
                 {
-                    sgw.TextLangs.Add("ru");
+                    sgw.TextLangs.Add("RUS");
                 }
                 list.Add(sgw);
             }
@@ -520,13 +685,20 @@ public sealed class SgwStoreService
 
         try
         {
+            string? preferredFormat = await FetchPreferredVariantFormatAsync(item.BaseHost, item.GameId, ct).ConfigureAwait(false);
             string? headerFileName = null;
             bool downloaded = false;
             string? lastErr = null;
+            int urlIdx = 0;
 
-            foreach (string url in BuildMirrorCandidates(item))
+            foreach (string url in BuildMirrorCandidates(item, preferredFormat))
             {
                 ct.ThrowIfCancellationRequested();
+                if (urlIdx > 0 && File.Exists(partialPath))
+                {
+                    try { File.Delete(partialPath); } catch { }
+                }
+                urlIdx++;
                 try
                 {
                     headerFileName = await StreamDownloadWithResumeAsync(url, partialPath, item.FileSizeBytes, progress, ct).ConfigureAwait(false);
@@ -645,59 +817,74 @@ public sealed class SgwStoreService
         IProgress<SgwDownloadProgress>? progress,
         CancellationToken ct)
     {
-        long existingBytes = File.Exists(destinationPath) ? new FileInfo(destinationPath).Length : 0;
-        using var req = new HttpRequestMessage(HttpMethod.Get, url);
-        if (existingBytes > 0)
+        bool useRange = true;
+        for (int attempt = 0; attempt < 2; attempt++)
         {
-            req.Headers.Range = new RangeHeaderValue(existingBytes, null);
-        }
-
-        using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
-        if (resp.StatusCode == System.Net.HttpStatusCode.RequestedRangeNotSatisfiable && existingBytes > 0)
-        {
-            return null;
-        }
-        resp.EnsureSuccessStatusCode();
-
-        bool isPartial = resp.StatusCode == System.Net.HttpStatusCode.PartialContent;
-        if (!isPartial) existingBytes = 0;
-
-        long contentLen = resp.Content.Headers.ContentLength ?? 0;
-        long total = contentLen > 0 ? existingBytes + contentLen : expectedSize;
-        string? fileName = resp.Content.Headers.ContentDisposition?.FileNameStar
-            ?? resp.Content.Headers.ContentDisposition?.FileName?.Trim('"');
-
-        await using var inStream = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-        await using var outStream = new FileStream(destinationPath, isPartial ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.None);
-
-        var buffer = new byte[131072];
-        long totalRead = existingBytes;
-        long lastBytes = existingBytes;
-        long lastTicks = Environment.TickCount64;
-        double emaSpeed = 0.0;
-
-        int read;
-        while ((read = await inStream.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
-        {
-            await outStream.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
-            totalRead += read;
-
-            long now = Environment.TickCount64;
-            long dt = now - lastTicks;
-            if (dt >= 250 || (total > 0 && totalRead >= total))
+            long existingBytes = useRange && File.Exists(destinationPath) ? new FileInfo(destinationPath).Length : 0;
+            using var req = new HttpRequestMessage(HttpMethod.Get, url);
+            if (existingBytes > 0)
             {
-                if (dt > 0)
-                {
-                    double inst = ((totalRead - lastBytes) / (1024.0 * 1024.0)) / (dt / 1000.0);
-                    emaSpeed = emaSpeed <= 0.01 ? inst : (emaSpeed * 0.65 + inst * 0.35);
-                    lastTicks = now;
-                    lastBytes = totalRead;
-                }
-                progress?.Report(new SgwDownloadProgress(totalRead, total, emaSpeed, "Downloading..."));
+                req.Headers.Range = new RangeHeaderValue(existingBytes, null);
             }
+
+            using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+            if (resp.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable && useRange)
+            {
+                try { if (File.Exists(destinationPath)) File.Delete(destinationPath); } catch { }
+                useRange = false;
+                continue;
+            }
+            resp.EnsureSuccessStatusCode();
+
+            string mediaType = resp.Content.Headers.ContentType?.MediaType ?? string.Empty;
+            if (mediaType.Contains("text/html", StringComparison.OrdinalIgnoreCase) ||
+                mediaType.Contains("application/json", StringComparison.OrdinalIgnoreCase))
+            {
+                try { if (File.Exists(destinationPath)) File.Delete(destinationPath); } catch { }
+                throw new InvalidOperationException($"Unexpected response type: {mediaType}");
+            }
+
+            bool isPartial = resp.StatusCode == HttpStatusCode.PartialContent && existingBytes > 0;
+            if (!isPartial) existingBytes = 0;
+
+            long contentLen = resp.Content.Headers.ContentLength ?? 0;
+            long total = contentLen > 0 ? existingBytes + contentLen : expectedSize;
+            string? fileName = resp.Content.Headers.ContentDisposition?.FileNameStar
+                ?? resp.Content.Headers.ContentDisposition?.FileName?.Trim('"');
+
+            await using var inStream = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+            await using var outStream = new FileStream(destinationPath, isPartial ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.None);
+
+            var buffer = new byte[131072];
+            long totalRead = existingBytes;
+            long lastBytes = existingBytes;
+            long lastTicks = Environment.TickCount64;
+            double emaSpeed = 0.0;
+
+            int read;
+            while ((read = await inStream.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+            {
+                await outStream.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
+                totalRead += read;
+
+                long now = Environment.TickCount64;
+                long dt = now - lastTicks;
+                if (dt >= 250 || (total > 0 && totalRead >= total))
+                {
+                    if (dt > 0)
+                    {
+                        double inst = ((totalRead - lastBytes) / (1024.0 * 1024.0)) / (dt / 1000.0);
+                        emaSpeed = emaSpeed <= 0.01 ? inst : (emaSpeed * 0.65 + inst * 0.35);
+                        lastTicks = now;
+                        lastBytes = totalRead;
+                    }
+                    progress?.Report(new SgwDownloadProgress(totalRead, total, emaSpeed, "Downloading..."));
+                }
+            }
+            await outStream.FlushAsync(ct).ConfigureAwait(false);
+            return fileName;
         }
-        await outStream.FlushAsync(ct).ConfigureAwait(false);
-        return fileName;
+        throw new InvalidOperationException("HTTP 416 Range not satisfiable");
     }
 
     private static string? ExtractZipSafe(string zipPath, string destDir)
@@ -759,17 +946,235 @@ public sealed class SgwStoreService
         return !string.IsNullOrWhiteSpace(configured) ? configured : SaturnPaths.GamesDirectory;
     }
 
-    private static IEnumerable<string> BuildMirrorCandidates(SgwSaturnItem item)
+    private async Task<string?> FetchPreferredVariantFormatAsync(string baseHost, int gameId, CancellationToken ct)
     {
-        yield return item.DownloadUrl;
-        if (item.DownloadUrl.StartsWith(PrimaryHost, StringComparison.OrdinalIgnoreCase))
+        if (gameId <= 0) return null;
+        string[] priority = ["chd", "m3u", "cue", "ccd", "mds", "iso", "zip", "7z", "rar"];
+        foreach (string host in new[] { string.IsNullOrWhiteSpace(baseHost) ? PrimaryHost : baseHost, PrimaryHost, FallbackHost }.Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            yield return FallbackHost + item.DownloadUrl[PrimaryHost.Length..];
+            try
+            {
+                using var resp = await _http.GetAsync($"{host}/api/games/{gameId}/download?variants=1", ct).ConfigureAwait(false);
+                if (!resp.IsSuccessStatusCode) continue;
+                await using var s = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+                using var doc = await JsonDocument.ParseAsync(s, cancellationToken: ct).ConfigureAwait(false);
+                if (!doc.RootElement.TryGetProperty("variants", out var arr) || arr.ValueKind != JsonValueKind.Array) continue;
+                var formats = new List<string>();
+                foreach (var v in arr.EnumerateArray())
+                {
+                    string f = GetString(v, "format");
+                    if (!string.IsNullOrWhiteSpace(f)) formats.Add(f);
+                }
+                foreach (string pref in priority)
+                {
+                    var match = formats.FirstOrDefault(f => f.Equals(pref, StringComparison.OrdinalIgnoreCase));
+                    if (match != null) return match;
+                }
+                if (formats.Count > 0) return formats[0];
+            }
+            catch
+            {
+            }
         }
-        else if (item.DownloadUrl.StartsWith(FallbackHost, StringComparison.OrdinalIgnoreCase))
+        return null;
+    }
+
+    private static List<string> BuildDownloadUrls(
+        string host,
+        int gameId,
+        int releaseId,
+        string directFileUrl,
+        bool hasCatalogFile,
+        string? preferredFormat)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var list = new List<string>();
+        void Add(string u)
         {
-            yield return PrimaryHost + item.DownloadUrl[FallbackHost.Length..];
+            if (string.IsNullOrWhiteSpace(u)) return;
+            string abs = ResolveHostUrl(host, u);
+            if (seen.Add(abs)) list.Add(abs);
         }
+
+        if (!string.IsNullOrWhiteSpace(directFileUrl)) Add(directFileUrl);
+        if (releaseId > 0) Add($"/dl/{releaseId}");
+        if (gameId > 0)
+        {
+            if (releaseId > 0) Add($"/dl/game/{gameId}");
+            if (!string.IsNullOrWhiteSpace(preferredFormat)) Add($"/api/games/{gameId}/download?format={preferredFormat}");
+            if (hasCatalogFile || releaseId <= 0) Add($"/api/games/{gameId}/download");
+            if (releaseId <= 0) Add($"/dl/game/{gameId}");
+            else if (!hasCatalogFile) Add($"/api/games/{gameId}/download");
+        }
+        return list;
+    }
+
+    private static IEnumerable<string> BuildMirrorCandidates(SgwSaturnItem item, string? preferredFormat = null)
+    {
+        string baseHost = string.IsNullOrWhiteSpace(item.BaseHost) ? PrimaryHost : item.BaseHost;
+        var baseUrls = BuildDownloadUrls(baseHost, item.GameId, item.TranslationReleaseId, item.DirectFileUrl, item.FileExists, preferredFormat);
+        foreach (string u in item.CandidateDownloadUrls)
+        {
+            if (!string.IsNullOrWhiteSpace(u) && !baseUrls.Contains(u, StringComparer.OrdinalIgnoreCase))
+            {
+                baseUrls.Add(u);
+            }
+        }
+        if (!string.IsNullOrWhiteSpace(item.DownloadUrl) && !baseUrls.Contains(item.DownloadUrl, StringComparer.OrdinalIgnoreCase))
+        {
+            baseUrls.Add(item.DownloadUrl);
+        }
+
+        var yielded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string url in baseUrls)
+        {
+            if (yielded.Add(url)) yield return url;
+            if (url.StartsWith(PrimaryHost, StringComparison.OrdinalIgnoreCase))
+            {
+                string alt = FallbackHost + url[PrimaryHost.Length..];
+                if (yielded.Add(alt)) yield return alt;
+            }
+            else if (url.StartsWith(FallbackHost, StringComparison.OrdinalIgnoreCase))
+            {
+                string alt = PrimaryHost + url[FallbackHost.Length..];
+                if (yielded.Add(alt)) yield return alt;
+            }
+        }
+    }
+
+    private static (string Author, string TranslationVersion, bool IsStormTeam, bool HasRusMod) ParseModsTranslationInfo(JsonElement item)
+    {
+        if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("mods", out var modsArr) || modsArr.ValueKind != JsonValueKind.Array)
+        {
+            return (string.Empty, string.Empty, false, false);
+        }
+
+        string chosenDesc = string.Empty;
+        bool hasRusMod = false;
+        foreach (var m in modsArr.EnumerateArray())
+        {
+            string name = GetString(m, "name");
+            string desc = GetString(m, "description");
+            if (name.Contains("RUS", StringComparison.OrdinalIgnoreCase)) hasRusMod = true;
+            if (string.IsNullOrWhiteSpace(desc)) continue;
+            bool isPriority = desc.Contains("Перевод", StringComparison.OrdinalIgnoreCase)
+                || desc.Contains("STORM", StringComparison.OrdinalIgnoreCase)
+                || name.Contains("RUS", StringComparison.OrdinalIgnoreCase)
+                || name.Contains("MOD", StringComparison.OrdinalIgnoreCase);
+            if (string.IsNullOrWhiteSpace(chosenDesc) || isPriority)
+            {
+                chosenDesc = desc;
+                if (desc.Contains("STORM", StringComparison.OrdinalIgnoreCase)) break;
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(chosenDesc)) return (string.Empty, string.Empty, false, hasRusMod);
+
+        string normalized = s_modPrefixRegex.Replace(chosenDesc.Trim(), string.Empty).Trim();
+        var splitMatch = s_dashSplitRegex.Match(normalized);
+        string translator = string.Empty;
+        string translationVersion = string.Empty;
+
+        if (splitMatch.Success)
+        {
+            translator = normalized[..splitMatch.Index].Trim();
+            string afterDash = normalized[(splitMatch.Index + splitMatch.Length)..].Trim();
+            int openIdx = afterDash.IndexOf('(');
+            string beforeParen = (openIdx >= 0 ? afterDash[..openIdx] : afterDash).Trim();
+            string inParen = string.Empty;
+            if (openIdx >= 0)
+            {
+                int closeIdx = afterDash.IndexOf(')', openIdx + 1);
+                if (closeIdx > openIdx) inParen = afterDash[(openIdx + 1)..closeIdx].Trim();
+            }
+
+            if (s_dateOnlyRegex.IsMatch(beforeParen) && inParen.Any(char.IsDigit))
+                translationVersion = CleanVersionString(inParen);
+            else if (!string.IsNullOrWhiteSpace(beforeParen) && !s_dateOnlyRegex.IsMatch(beforeParen))
+                translationVersion = CleanVersionString(beforeParen);
+            else if (inParen.Any(char.IsDigit))
+                translationVersion = CleanVersionString(inParen);
+        }
+        else
+        {
+            int openIdx = normalized.IndexOf('(');
+            if (openIdx > 0)
+            {
+                translator = normalized[..openIdx].Trim();
+                int closeIdx = normalized.IndexOf(')', openIdx + 1);
+                string inParen = closeIdx > openIdx ? normalized[(openIdx + 1)..closeIdx].Trim() : string.Empty;
+                if (inParen.Any(char.IsDigit)) translationVersion = CleanVersionString(inParen);
+            }
+            else
+            {
+                translator = normalized;
+            }
+        }
+
+        bool isStorm = translator.Contains("STORM TEAM", StringComparison.OrdinalIgnoreCase)
+            || chosenDesc.Contains("STORM TEAM", StringComparison.OrdinalIgnoreCase);
+        return (translator, translationVersion, isStorm, hasRusMod || !string.IsNullOrWhiteSpace(translator));
+    }
+
+    private static List<string> ExtractRegionsFromTitle(string finalTitle)
+    {
+        var found = new List<string>();
+        if (string.IsNullOrWhiteSpace(finalTitle)) return found;
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (Match m in s_regionTokenRegex.Matches(finalTitle))
+        {
+            foreach (string part in m.Groups[1].Value.Split([',', '/'], StringSplitOptions.RemoveEmptyEntries))
+            {
+                string tok = part.Trim().ToUpperInvariant();
+                if (s_knownRegionCodes.Contains(tok) && seen.Add(tok)) found.Add(tok);
+            }
+        }
+        return found;
+    }
+
+    private static string ExtractCodeName(JsonElement obj)
+    {
+        string direct = GetString(obj, "codeName");
+        return !string.IsNullOrWhiteSpace(direct) && direct != "-" ? direct : string.Empty;
+    }
+
+    private static string ExtractSerialId(JsonElement obj, string finalTitle)
+    {
+        string direct = GetString(obj, "serialId");
+        if (!string.IsNullOrWhiteSpace(direct) && direct != "-") return direct;
+        var m = s_serialSaturnRegex.Match(finalTitle ?? string.Empty);
+        return m.Success ? m.Groups[1].Value.ToUpperInvariant() : string.Empty;
+    }
+
+    private static string FormatTranslationType(string raw) => (raw ?? string.Empty).Trim().ToUpperInvariant() switch
+    {
+        "TEXT_AND_TEXTURES" or "TEXT_TEXTURES" => "Текст и текстуры",
+        "FULL" => "Полный перевод",
+        "TEXT" => "Текст",
+        "VOICE" => "Озвучка",
+        _ => (raw ?? string.Empty).Trim(),
+    };
+
+    private static string StripHtml(string raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
+        string s = s_htmlTagRegex.Replace(raw, " ")
+            .Replace("&nbsp;", " ")
+            .Replace("&amp;", "&")
+            .Replace("&lt;", "<")
+            .Replace("&gt;", ">");
+        return Regex.Replace(s, @"\s+", " ").Trim();
+    }
+
+    private static string GetRawScalarString(JsonElement el, string prop)
+    {
+        if (el.ValueKind != JsonValueKind.Object || !el.TryGetProperty(prop, out var v)) return string.Empty;
+        return v.ValueKind switch
+        {
+            JsonValueKind.String => v.GetString()?.Trim() ?? string.Empty,
+            JsonValueKind.Number => v.GetRawText(),
+            _ => string.Empty,
+        };
     }
 
     private static SgwSaturnItem? FindBestCatalogMatch(
@@ -1060,7 +1465,7 @@ public sealed class SgwStoreService
 
     private static bool HasRaFlag(JsonElement el)
     {
-        if (GetBool(el, "hasRetroAchievements", false) || GetBool(el, "hasRa", false)) return true;
+        if (GetBool(el, "retroachievements", false) || GetBool(el, "hasRetroAchievements", false) || GetBool(el, "hasRa", false)) return true;
         return GetInt(el, "raGameId") > 0;
     }
 }

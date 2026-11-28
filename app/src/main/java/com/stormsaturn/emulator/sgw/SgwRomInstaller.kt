@@ -38,7 +38,7 @@ object SgwRomInstaller {
         var extractDir: File? = null
 
         try {
-            val (downloadUrl, fallbackFileName) = resolveDownloadTarget(item, choice)
+            val (candidateUrls, fallbackFileName) = resolveDownloadTarget(item, choice)
             val safeKeyName = item.key.replace(Regex("[^A-Za-z0-9_-]"), "_")
             val partFile = File(workDir, "${safeKeyName}.part").also { tempPartFile = it }
 
@@ -52,8 +52,8 @@ object SgwRomInstaller {
                 ),
             )
 
-            val (suggestedName, downloadedBytes) = SgwApiClient.downloadFileWithResume(
-                relativeOrAbsoluteUrl = downloadUrl,
+            val (suggestedName, downloadedBytes) = SgwApiClient.downloadFileWithFallback(
+                candidateUrls = candidateUrls,
                 destPartFile = partFile,
                 isCancelled = isCancelled,
                 onProgress = { cur, total ->
@@ -113,12 +113,17 @@ object SgwRomInstaller {
                 filesToInstall = listOf(partFile)
             }
 
+            val expectedSize = primaryFile.length()
+            if (expectedSize <= 0L) {
+                throw IllegalStateException("Saturn disc image size is zero")
+            }
+
             onProgress(
                 SgwDownloadProgress(
                     itemKey = item.key,
                     title = item.title,
-                    bytesDownloaded = primaryFile.length(),
-                    totalBytes = primaryFile.length(),
+                    bytesDownloaded = expectedSize,
+                    totalBytes = expectedSize,
                     stageLabel = "Установка в библиотеку",
                 ),
             )
@@ -134,6 +139,12 @@ object SgwRomInstaller {
             } else {
                 val folderName = sanitizeFileName(item.title.ifBlank { primaryFile.nameWithoutExtension })
                 writeMultiFileSetToTree(context, destParentUri, folderName, filesToInstall, primaryFile)
+            }
+
+            val writtenBytes = queryUriByteSize(context, newRomUri)
+            if (writtenBytes > 0L && writtenBytes != expectedSize) {
+                runCatching { deleteUri(context, newRomUri) }
+                throw IllegalStateException("Verification mismatch ($writtenBytes != $expectedSize)")
             }
 
             if (replacingRom != null) {
@@ -160,10 +171,12 @@ object SgwRomInstaller {
                     installedVersion = installedVer,
                     installedTranslationBuild = installedBuild,
                     platformName = item.platformName,
-                    isRussian = item.hasRussian || SgwVersionComparator.hasRussianHint(finalWrittenName, item.title),
-                    fileSizeBytes = primaryFile.length(),
+                    isRussian = choice.translationRelease != null || item.hasRussian ||
+                        SgwVersionComparator.hasRussianHint(finalWrittenName, item.title),
+                    fileSizeBytes = expectedSize,
                     installedAtEpochMs = System.currentTimeMillis(),
                 ),
+                previousRomUri = replacingRom?.uri?.toString(),
             )
 
             runCatching { romsRepository.addRomWithCustomPath(newRomUri) }
@@ -180,27 +193,26 @@ object SgwRomInstaller {
     private suspend fun resolveDownloadTarget(
         item: SgwStoreItem,
         choice: SgwDownloadSourceChoice,
-    ): Pair<String, String> {
+    ): Pair<List<String>, String> {
         val tr = choice.translationRelease
-        if (tr != null && tr.fileUrl.isNotBlank()) {
-            val fallbackName = tr.fileName.ifBlank {
-                "${sanitizeFileName(item.title)} [RUS].zip"
-            }
-            return tr.fileUrl to fallbackName
+        val variants = if (item.gameId > 0) SgwApiClient.fetchDownloadVariants(item.gameId) else emptyList()
+        val preferred = SgwApiClient.selectPreferredVariant(variants)
+        val hasCatalogFile = item.catalogGame?.fileExists == true || item.catalogGame?.hasFile == true
+        val fallbackExt = preferred?.format?.takeIf { it.isNotBlank() } ?: "chd"
+        val fallbackName = when {
+            tr != null && tr.fileName.isNotBlank() -> tr.fileName
+            tr != null -> "${sanitizeFileName(item.title)} [RUS].$fallbackExt"
+            preferred != null && preferred.fileName.isNotBlank() -> preferred.fileName
+            else -> "${sanitizeFileName(item.title)}.$fallbackExt"
         }
 
-        val gameId = item.gameId
-        val variants = SgwApiClient.fetchDownloadVariants(gameId)
-        val preferred = SgwApiClient.selectPreferredVariant(variants)
-        val formatParam = preferred?.format?.takeIf { it.isNotBlank() }
-        val url = if (formatParam != null) {
-            "/api/games/$gameId/download?format=$formatParam"
-        } else {
-            "/api/games/$gameId/download"
-        }
-        val fallbackName = preferred?.fileName?.takeIf { it.isNotBlank() }
-            ?: "${sanitizeFileName(item.title)}.${preferred?.format ?: "chd"}"
-        return url to fallbackName
+        val urls = SgwApiClient.buildDownloadUrlList(
+            gameId = item.gameId,
+            translationRelease = tr,
+            hasCatalogFile = hasCatalogFile,
+            preferredFormat = preferred?.format,
+        )
+        return Pair(urls, fallbackName)
     }
 
     private fun selectPrimaryPlayable(files: List<File>): File? {
@@ -287,8 +299,13 @@ object SgwRomInstaller {
         replacingRom: Rom?,
         targetTreeUri: Uri?,
     ): Uri {
-        replacingRom?.parentTreeUri?.let { return it }
         targetTreeUri?.let { return it }
+        replacingRom?.parentTreeUri?.let { return it }
+        if (replacingRom != null && replacingRom.uri.scheme == "file") {
+            replacingRom.uri.path?.let { path ->
+                File(path).parentFile?.let { return Uri.fromFile(it) }
+            }
+        }
         settingsRepository.getRomSearchDirectories().firstOrNull()?.let { return it }
         val fallbackDir = File(StormSaturnApplication.resolveSaturnRootDir(context), "roms").apply { mkdirs() }
         settingsRepository.addRomSearchDirectory(Uri.fromFile(fallbackDir))
@@ -305,7 +322,7 @@ object SgwRomInstaller {
         val targetName = if (avoidSameNameAs != null && desiredFileName.equals(avoidSameNameAs, ignoreCase = true)) {
             val base = desiredFileName.substringBeforeLast('.')
             val ext = desiredFileName.substringAfterLast('.', "")
-            "${base}_updated.$ext"
+            if (ext.isNotEmpty()) "${base}_updated.$ext" else "${base}_updated"
         } else {
             desiredFileName
         }
@@ -322,7 +339,7 @@ object SgwRomInstaller {
         parentDoc.findFile(targetName)?.delete()
         val created = parentDoc.createFile("application/octet-stream", targetName)
             ?: throw IllegalStateException("Failed creating file in ROM folder")
-        context.contentResolver.openOutputStream(created.uri)?.use { out ->
+        context.contentResolver.openOutputStream(created.uri, "wt")?.use { out ->
             sourceFile.inputStream().use { inp -> inp.copyTo(out) }
         } ?: throw IllegalStateException("Failed opening output stream")
         return created.uri to (created.name ?: targetName)
@@ -358,7 +375,7 @@ object SgwRomInstaller {
         for (f in files) {
             subDir.findFile(f.name)?.delete()
             val doc = subDir.createFile("application/octet-stream", f.name) ?: continue
-            context.contentResolver.openOutputStream(doc.uri)?.use { out ->
+            context.contentResolver.openOutputStream(doc.uri, "wt")?.use { out ->
                 f.inputStream().use { inp -> inp.copyTo(out) }
             }
             if (f.absolutePath == primaryFile.absolutePath) {
@@ -377,20 +394,35 @@ object SgwRomInstaller {
     ) {
         val oldBase = oldRom.fileName.substringBeforeLast('.')
         val newBase = newFileName.substringBeforeLast('.')
-        if (oldBase.equals(newBase, ignoreCase = true)) return
-
-        val saveDirUri = settingsRepository.getSaveFileDirectory(oldRom)
-        if (saveDirUri.scheme == "file") {
-            val dir = File(saveDirUri.path ?: "")
-            listOf("sav", "srm", "bup").forEach { ext ->
-                val oldSave = File(dir, "$oldBase.$ext")
-                val newSave = File(dir, "$newBase.$ext")
-                if (oldSave.isFile && !newSave.exists()) {
-                    runCatching { oldSave.copyTo(newSave, overwrite = false) }
+        if (oldBase.isNotBlank() && newBase.isNotBlank() && !oldBase.equals(newBase, ignoreCase = true)) {
+            runCatching {
+                val saveDirUri = settingsRepository.getSaveFileDirectory(oldRom)
+                if (saveDirUri.scheme == "file") {
+                    val dir = File(saveDirUri.path ?: "")
+                    listOf("sav", "srm", "bup", "bkr").forEach { ext ->
+                        val oldSave = File(dir, "$oldBase.$ext")
+                        val newSave = File(dir, "$newBase.$ext")
+                        if (oldSave.isFile && !newSave.exists()) {
+                            runCatching { oldSave.copyTo(newSave, overwrite = false) }
+                        }
+                    }
                 }
             }
         }
         runCatching { QuickResumeStore.record(context, newRomUri.toString(), oldRom.name) }
+    }
+
+    private fun queryUriByteSize(context: Context, uri: Uri): Long {
+        if (uri.scheme == "file") {
+            return File(uri.path ?: return -1L).length()
+        }
+        DocumentFile.fromSingleUri(context, uri)?.let { doc ->
+            val len = doc.length()
+            if (len > 0L) return len
+        }
+        return runCatching {
+            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
+        }.getOrDefault(-1L)
     }
 
     private fun deleteUri(context: Context, uri: Uri): Boolean {
@@ -401,12 +433,16 @@ object SgwRomInstaller {
     }
 
     private fun ensurePlayableFileName(rawName: String, item: SgwStoreItem, choice: SgwDownloadSourceChoice): String {
-        val ext = rawName.substringAfterLast('.', "").lowercase(Locale.US)
-        if (ext in PLAYABLE_PRIORITY) return rawName
-        return "${sanitizeFileName(item.title)}.chd"
+        val clean = sanitizeFileName(rawName)
+        val ext = clean.substringAfterLast('.', "").lowercase(Locale.US)
+        if (ext in PLAYABLE_PRIORITY) return clean
+        val base = clean.substringBeforeLast('.').ifBlank { sanitizeFileName(item.title) }
+        val rusTag = if (choice.translationRelease != null && !base.contains("RUS", ignoreCase = true)) " [RUS]" else ""
+        val verTag = choice.version.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
+        return "$base$rusTag$verTag.chd"
     }
 
     private fun sanitizeFileName(name: String): String {
-        return name.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().ifBlank { "saturn_game" }
+        return name.replace(Regex("[\\\\/:*?\"<>|]+"), "_").trim().ifBlank { "saturn_game" }
     }
 }

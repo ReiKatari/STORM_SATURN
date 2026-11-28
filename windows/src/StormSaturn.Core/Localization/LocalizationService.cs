@@ -10,12 +10,12 @@ namespace StormSaturn.Core.Localization;
 public sealed record SaturnLanguageInfo(string Code, string NativeName, string EnglishName);
 
 /// <summary>
-/// Full 10-language localization service for STORM SATURN 1.0.0.
+/// Full 10-language localization service for STORM SATURN 1.1.0.
 /// Enforces zero em-dashes and zero unexplained abbreviations across all UI strings.
 /// </summary>
 public static class LocalizationService
 {
-    public const string AppVersion = "1.0.0";
+    public const string AppVersion = "1.1.0";
 
     private static readonly Regex s_sizeSuffixRegex = new(@"^\s*([\d.,]+)\s*(KB|MB|GB|TB)\s*$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
@@ -387,6 +387,24 @@ public static class LocalizationService
             ["D3dSbsFull"] = "Горизонтальная пара Full",
             ["D3dInterlaced"] = "Чересстрочное 3D",
             ["D3dCardboard"] = "Cardboard VR",
+        ["SgwFieldRegion"] = "Регион: {0}",
+        ["SgwFieldVersion"] = "Версия: {0}",
+        ["SgwFieldSize"] = "Размер: {0}",
+        ["SgwFieldCodeName"] = "Кодовое имя: {0}",
+        ["SgwFieldTitleId"] = "Title ID: {0}",
+        ["SgwFieldTranslator"] = "Переводчик: {0}",
+        ["SgwFieldTranslationVersion"] = "Версия перевода: {0}",
+        ["SecStormCompilerTitle"] = "STORM-компилятор и производительность",
+        ["ChkStormCompiler"] = "Включить STORM-компилятор (Dynarec, многопоточный VDP и кэш)",
+        ["LblPerfMode"] = "Режим производительности",
+        ["PerfAuto"] = "Авто (Адаптивный)",
+        ["PerfBattery"] = "Энергосбережение",
+        ["PerfBalanced"] = "Сбалансированный",
+        ["PerfMax"] = "Максимальная производительность",
+        ["LblSh2Overclock"] = "Частота процессора SH-2 (в Hardcore заблокировано на 100%)",
+        ["D3dReverseInterlaced"] = "Обратная чересстрочная 3D",
+        ["Lbl3dConvergence"] = "Схождение 3D-глубины",
+        ["Lbl3dMouseSens"] = "Чувствительность 3D-параллакса мыши",
             ["SecAspectTitle"] = "Соотношение сторон, вылеты и обрезка строк",
             ["LblScaleMode"] = "Масштабирование экрана",
             ["ScaleFit"] = "По размеру (4:3)",
@@ -770,6 +788,24 @@ public static class LocalizationService
             ["D3dSbsFull"] = "Side-by-Side Full",
             ["D3dInterlaced"] = "Interlaced 3D",
             ["D3dCardboard"] = "Cardboard VR",
+        ["SgwFieldRegion"] = "Region: {0}",
+        ["SgwFieldVersion"] = "Version: {0}",
+        ["SgwFieldSize"] = "Size: {0}",
+        ["SgwFieldCodeName"] = "Code Name: {0}",
+        ["SgwFieldTitleId"] = "Title ID: {0}",
+        ["SgwFieldTranslator"] = "Translator: {0}",
+        ["SgwFieldTranslationVersion"] = "Translation Version: {0}",
+        ["SecStormCompilerTitle"] = "STORM Compiler & Performance",
+        ["ChkStormCompiler"] = "Enable STORM Compiler (Dynarec, Threaded VDP & Cache Optimization)",
+        ["LblPerfMode"] = "Performance Profile",
+        ["PerfAuto"] = "Auto (Adaptive)",
+        ["PerfBattery"] = "Battery Saver",
+        ["PerfBalanced"] = "Balanced",
+        ["PerfMax"] = "Maximum Performance",
+        ["LblSh2Overclock"] = "SH-2 CPU Clock Speed (Locked at 100% in Hardcore)",
+        ["D3dReverseInterlaced"] = "Reverse Interlaced 3D",
+        ["Lbl3dConvergence"] = "3D Depth Convergence",
+        ["Lbl3dMouseSens"] = "3D Mouse Parallax Sensitivity",
             ["SecAspectTitle"] = "Aspect Ratio, Overscan & Scanline Crop",
             ["LblScaleMode"] = "Screen Scale Mode",
             ["ScaleFit"] = "Aspect Fit (4:3)",

@@ -9,7 +9,7 @@
         <com.stormsaturn.emulator.ui.settings.preferences.InGameLockedListPreference
             android:key="video_renderer"
             android:title="@string/video_renderer"
-            app:useSimpleSummaryProvider="true"
+            android:summary="%s"
             app:iconSpaceReserved="false"
             android:entries="@array/saturn_video_renderer_options"
             android:entryValues="@array/saturn_video_renderer_values"
@@ -18,7 +18,7 @@
         <com.stormsaturn.emulator.ui.settings.preferences.InGameLockedListPreference
             android:key="video_internal_resolution"
             android:title="@string/internal_resolution"
-            app:useSimpleSummaryProvider="true"
+            android:summary="%s"
             app:iconSpaceReserved="false"
             android:entries="@array/saturn_resolution_options"
             android:entryValues="@array/saturn_resolution_values"
@@ -27,7 +27,7 @@
         <ListPreference
             android:key="video_filtering"
             android:title="@string/video_filtering"
-            app:useSimpleSummaryProvider="true"
+            android:summary="%s"
             app:iconSpaceReserved="false"
             android:entries="@array/saturn_video_filtering_options"
             android:entryValues="@array/saturn_video_filtering_values"
@@ -57,7 +57,7 @@
         <ListPreference
             android:key="saturn_aspect_ratio"
             android:title="@string/saturn_aspect_ratio_title"
-            app:useSimpleSummaryProvider="true"
+            android:summary="%s"
             app:iconSpaceReserved="false"
             android:entries="@array/saturn_aspect_ratio_options"
             android:entryValues="@array/saturn_aspect_ratio_values"
@@ -69,7 +69,7 @@
             android:summary="@string/saturn_overscan_crop_summary"
             app:iconSpaceReserved="false"
             app:showSeekBarValue="true"
-            android:min="0"
+            app:min="0"
             android:max="40"
             android:defaultValue="0" />
     </PreferenceCategory>
@@ -81,7 +81,7 @@
         <ListPreference
             android:key="saturn_shader_preset"
             android:title="@string/saturn_shader_preset_title"
-            app:useSimpleSummaryProvider="true"
+            android:summary="%s"
             app:iconSpaceReserved="false"
             android:entries="@array/saturn_shader_preset_options"
             android:entryValues="@array/saturn_shader_preset_values"
@@ -96,7 +96,7 @@
         <ListPreference
             android:key="video_fsr_mode"
             android:title="@string/saturn_fsr_mode_title"
-            app:useSimpleSummaryProvider="true"
+            android:summary="%s"
             app:iconSpaceReserved="false"
             android:entries="@array/saturn_fsr_mode_options"
             android:entryValues="@array/saturn_fsr_mode_values"
@@ -112,7 +112,7 @@
         <ListPreference
             android:key="video_depth_3d_mode"
             android:title="@string/saturn_depth_3d_title"
-            app:useSimpleSummaryProvider="true"
+            android:summary="%s"
             app:iconSpaceReserved="false"
             android:entries="@array/saturn_depth_3d_options"
             android:entryValues="@array/saturn_depth_3d_values"
@@ -123,9 +123,34 @@
             android:title="@string/saturn_depth_3d_strength_title"
             app:iconSpaceReserved="false"
             app:showSeekBarValue="true"
-            android:min="0"
+            app:min="0"
             android:max="100"
             android:defaultValue="35" />
+
+        <SeekBarPreference
+            android:key="video_depth_3d_convergence"
+            android:title="@string/saturn_depth_3d_convergence_title"
+            app:iconSpaceReserved="false"
+            app:updatesContinuously="true"
+            app:min="0"
+            android:max="100"
+            android:defaultValue="50" />
+
+        <SeekBarPreference
+            android:key="video_depth_3d_gyro_sensitivity"
+            android:title="@string/saturn_depth_3d_gyro_sens_title"
+            app:iconSpaceReserved="false"
+            app:updatesContinuously="true"
+            app:min="50"
+            android:max="250"
+            android:defaultValue="100" />
+
+        <SwitchPreference
+            android:key="video_depth_3d_invert_gyro"
+            android:title="@string/saturn_depth_3d_invert_gyro_title"
+            android:summary="@string/saturn_depth_3d_invert_gyro_summary"
+            app:iconSpaceReserved="false"
+            android:defaultValue="false" />
     </PreferenceCategory>
 
     <PreferenceCategory
@@ -159,7 +184,7 @@
         <ListPreference
             android:key="fps_counter_position"
             android:title="@string/fps_counter_position"
-            app:useSimpleSummaryProvider="true"
+            android:summary="%s"
             app:iconSpaceReserved="false"
             android:entries="@array/fps_counter_position_options"
             android:entryValues="@array/fps_counter_position_values"

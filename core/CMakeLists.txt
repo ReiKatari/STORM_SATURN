@@ -7,10 +7,10 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 if(MSVC)
-    add_compile_options(/MP2 /wd4244 /wd4267 /wd4146 /wd4996 /EHsc)
+    add_compile_options(/MP2 /O2 /wd4244 /wd4267 /wd4146 /wd4996 /EHsc)
     add_compile_definitions(_CRT_SECURE_NO_WARNINGS NOMINMAX WIN32_LEAN_AND_MEAN)
 else()
-    add_compile_options(-Wno-deprecated-declarations)
+    add_compile_options(-O3 -ftree-vectorize -fomit-frame-pointer -Wno-deprecated-declarations)
 endif()
 
 # ------------------------------------------------------------------------------
