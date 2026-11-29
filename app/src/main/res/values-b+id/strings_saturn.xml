@@ -136,7 +136,7 @@
     <string name="sgw_rom_update_badge">Update</string>
     <string name="sgw_store_menu_title">STORM GAMES WORLD</string>
     <string name="sgw_store_search_hint">Cari game Sega Saturn...</string>
-    <string name="sgw_store_subtitle">Katalog dan Terjemahan Sega Saturn</string>
+    <string name="sgw_store_subtitle">Katalog Sega Saturn dan terjemahan Rusia</string>
     <string name="sgw_store_title">STORM GAMES WORLD</string>
     <string name="translator_notif_text">Screen translation active</string>
     <string name="translator_notif_title">STORM SATURN Screen Translator</string>
@@ -332,7 +332,7 @@
     <string name="sgw_field_translator">Penerjemah: %1$s</string>
     <string name="sgw_field_translation_version">Versi Terjemahan: %1$s</string>
     <string name="sgw_field_size">Ukuran: %1$s</string>
-    <string name="sgw_http_404_error">File tidak ditemukan di server STORM GAMES WORLD (HTTP 404)</string>
+    <string name="sgw_http_404_error">File sementara tidak tersedia di server (HTTP 404)</string>
     <string name="rom_libretro_covers_enabled_title">Sampul Libretro</string>
     <string name="rom_libretro_covers_enabled_summary">Unduh sampul Sega Saturn resolusi tinggi dari Libretro</string>
     <string name="rom_ra_badges_enabled_title">Lencana RetroAchievements</string>
@@ -353,4 +353,26 @@
     <string name="saturn_depth_3d_invert_gyro_title">Balik Sumbu Giroskop 3D</string>
     <string name="saturn_depth_3d_invert_gyro_summary">Balik arah paralaks saat memiringkan perangkat</string>
     <string name="saturn_bios_folder_label">Folder BIOS</string>
+    <string name="sgw_status_installed">Terpasang</string>
+    <string name="sgw_no_updates_found">Semua game yang terpasang sudah terbaru</string>
+    <string name="sgw_empty_catalog">Katalog kosong atau offline</string>
+    <string name="sgw_operation_success">Tersimpan %1$s (%2$d save, %3$d state dipindahkan)</string>
+    <string name="sgw_operation_failed">Unduhan gagal: %1$s (file lama tetap aman)</string>
+    <string name="sgw_reason_rus_available">Terjemahan Rusia tersedia</string>
+    <string name="sgw_reason_trans_update">Pembaruan terjemahan tersedia</string>
+    <string name="sgw_reason_new_version">Versi ROM lebih baru tersedia</string>
+    <string name="sgw_banner_updates_available">%1$d pembaruan game tersedia di STORM GAMES WORLD</string>
+    <string name="sgw_banner_open_updates">Buka</string>
+    <string name="sgw_badge_update">UPD</string>
+    <string name="sgw_badge_rus">RUS</string>
+    <string name="sgw_meta_region">Wilayah</string>
+    <string name="sgw_meta_version">Versi</string>
+    <string name="sgw_meta_codename">Nama kode</string>
+    <string name="sgw_meta_title_id">Title ID</string>
+    <string name="sgw_meta_translator">Penerjemah</string>
+    <string name="sgw_meta_translation_version">Versi terjemahan</string>
+    <string name="sgw_meta_size">Ukuran file</string>
+    <string name="sgw_meta_notes_show">Tampilkan catatan terjemahan</string>
+    <string name="sgw_meta_notes_hide">Sembunyikan catatan terjemahan</string>
+    <string name="pref_screen_orientation_lock_title">Orientasi layar</string>
 </resources>

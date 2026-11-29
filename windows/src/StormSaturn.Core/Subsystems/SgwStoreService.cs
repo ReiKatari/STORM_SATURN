@@ -140,9 +140,9 @@ public sealed class SgwStoreService
 
     private static readonly TimeSpan s_cacheTtl = TimeSpan.FromMinutes(15);
     private static readonly Regex s_bracketTagRegex = new(@"\s*[\(\[][^\)\]]*[\)\]]", RegexOptions.Compiled);
-    private static readonly Regex s_versionTagRegex = new(@"(?:^|[\s._\-\(\[])v?(\d+(?:\.\d+){1,3})(?:$|[\s._\-\)\]])", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex s_versionTagRegex = new(@"(?:^|[\s._\-\(\[])(?:(?:rev|ver|version|v)[\s._-]*)?(\d+(?:\.\d+){1,3})(?:$|[\s._\-\)\]])", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex s_nonAlnumRegex = new(@"[^a-z0-9\u0400-\u04ff]+", RegexOptions.Compiled);
-    private static readonly Regex s_regionTokenRegex = new(@"\[([A-Za-z]{2,4}(?:[,/][A-Za-z]{2,4})*)\]", RegexOptions.Compiled);
+    private static readonly Regex s_regionTokenRegex = new(@"[\[\(]([A-Za-z\s]{2,24}(?:[,/+][A-Za-z\s]{2,24})*)[\]\)]", RegexOptions.Compiled);
     private static readonly Regex s_serialSaturnRegex = new(@"\b((?:MK|GS|T|HSS|610|810|G|P)-[A-Z0-9]{2,6}(?:-[A-Z0-9]{1,3})?)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex s_dateOnlyRegex = new(@"^\d{1,2}\.\d{1,2}\.\d{2,4}$", RegexOptions.Compiled);
     private static readonly Regex s_dashSplitRegex = new(@"\s*[-\u2013\u2014]\s*", RegexOptions.Compiled);
@@ -172,7 +172,7 @@ public sealed class SgwStoreService
             ConnectCallback = ConnectWithSgwSmartDnsAsync,
         };
         _http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(90) };
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("STORM_SATURN/1.1.0 (Windows; Desktop)");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("STORM_SATURN/1.2.0 (Windows; Desktop)");
     }
 
     private static async ValueTask<Stream> ConnectWithSgwSmartDnsAsync(
@@ -581,12 +581,23 @@ public sealed class SgwStoreService
         }
     }
 
-    public IReadOnlyDictionary<string, SgwSaturnUpdateInfo> FindUpdatesForLibrary(
+    public sealed record SgwLibraryMatchResult(
+        IReadOnlyDictionary<int, SaturnGameRecord> InstalledByGameId,
+        IReadOnlyDictionary<string, SgwSaturnUpdateInfo> UpdatesByFilePath,
+        IReadOnlyDictionary<int, SgwSaturnUpdateInfo> UpdatesByGameId
+    );
+
+    public SgwLibraryMatchResult MatchLibraryToCatalog(
         IReadOnlyList<SaturnGameRecord> library,
         IReadOnlyList<SgwSaturnItem> catalog)
     {
-        var result = new Dictionary<string, SgwSaturnUpdateInfo>(StringComparer.OrdinalIgnoreCase);
-        if (library.Count == 0 || catalog.Count == 0) return result;
+        var installedByGameId = new Dictionary<int, SaturnGameRecord>();
+        var updatesByFilePath = new Dictionary<string, SgwSaturnUpdateInfo>(StringComparer.OrdinalIgnoreCase);
+        var updatesByGameId = new Dictionary<int, SgwSaturnUpdateInfo>();
+        if (library.Count == 0 || catalog.Count == 0)
+        {
+            return new SgwLibraryMatchResult(installedByGameId, updatesByFilePath, updatesByGameId);
+        }
 
         var metaMap = LoadInstalledMetaMap();
         foreach (var game in library)
@@ -594,63 +605,153 @@ public sealed class SgwStoreService
             if (string.IsNullOrWhiteSpace(game.FilePath)) continue;
             metaMap.TryGetValue(game.FilePath, out var meta);
 
-            var match = FindBestCatalogMatch(game, meta, catalog);
-            if (match == null || !match.FileExists || string.IsNullOrWhiteSpace(match.DownloadUrl)) continue;
+            string localNorm = NormalizeTitleKey(game.GetCleanTitle());
+            string localSerial = NormalizeSerialKey(game.ProductId);
+            string localRegion = SaturnLibraryService.ResolveCanonicalRegion(game.Region, game.FileName);
+            bool localIsRus = game.IsRussianTranslation ||
+                (meta?.IsTranslation == true) ||
+                game.FileName.Contains("RUS", StringComparison.OrdinalIgnoreCase) ||
+                game.FileName.Contains("STORM", StringComparison.OrdinalIgnoreCase);
+            string localVer = ExtractLocalVersion(game, meta);
 
-            if (meta != null)
-            {
-                bool sameRel = !match.IsTranslationRelease || match.TranslationReleaseId <= 0 || meta.ReleaseId == match.TranslationReleaseId;
-                bool sameVer = string.Equals(CleanVersionString(meta.Version), match.CleanVersion, StringComparison.OrdinalIgnoreCase);
-                bool sameBuild = string.IsNullOrWhiteSpace(match.InternalBuild) || string.Equals(meta.InternalBuild, match.InternalBuild, StringComparison.OrdinalIgnoreCase);
-                if (sameRel && sameVer && sameBuild) continue;
-            }
+            var compatible = catalog.Where(item =>
+                (meta != null && meta.GameId > 0 && meta.GameId == item.GameId) ||
+                (localSerial.Length >= 5 && NormalizeSerialKey(item.SerialId) == localSerial) ||
+                (!string.IsNullOrWhiteSpace(localNorm) &&
+                    (NormalizeTitleKey(item.Title) == localNorm || NormalizeTitleKey(item.OriginalTitle) == localNorm))
+            ).ToList();
 
-            if (!game.IsRussianTranslation && match.IsRussianTranslation)
-            {
-                string localVer = ExtractLocalVersion(game, meta);
-                string remoteVer = match.CleanVersion;
-                result[game.FilePath] = new SgwSaturnUpdateInfo(
-                    game,
-                    match,
-                    SgwUpdateKind.TranslationAvailable,
-                    string.IsNullOrWhiteSpace(localVer) ? "ENG" : localVer,
-                    string.IsNullOrWhiteSpace(remoteVer) ? "RUS" : remoteVer,
-                    $"{match.TranslationAuthor} ({remoteVer})"
-                );
-                continue;
-            }
+            if (compatible.Count == 0) continue;
 
-            string curVerStr = ExtractLocalVersion(game, meta);
-            string remVerStr = match.CleanVersion;
-            bool newer = false;
-            if (TryCompareVersions(remVerStr, curVerStr, out int cmp))
+            SgwSaturnItem? bestInstalled = null;
+            int bestInstalledScore = int.MinValue;
+            SgwSaturnUpdateInfo? bestUpdate = null;
+            int bestUpdateScore = int.MinValue;
+
+            foreach (var item in compatible)
             {
-                if (cmp > 0) newer = true;
-                else if (cmp == 0 && meta != null &&
-                         ((match.TranslationReleaseId > 0 && meta.ReleaseId > 0 && match.TranslationReleaseId > meta.ReleaseId) ||
-                          (!string.IsNullOrWhiteSpace(match.InternalBuild) && !string.Equals(meta.InternalBuild, match.InternalBuild, StringComparison.OrdinalIgnoreCase))))
+                bool idMatch = meta != null && meta.GameId > 0 && meta.GameId == item.GameId;
+                bool serialMatch = localSerial.Length >= 5 && NormalizeSerialKey(item.SerialId) == localSerial;
+                int regCompat = ComputeRegionCompatibility(localRegion, item);
+                bool rusMatch = localIsRus == item.IsRussianTranslation;
+                string remoteVer = localIsRus || item.IsRussianTranslation
+                    ? (!string.IsNullOrWhiteSpace(item.CleanTranslationVersion) ? item.CleanTranslationVersion : item.CleanGameVersion)
+                    : item.CleanGameVersion;
+                bool sizeExact = game.FileSizeBytes > 0 && item.FileSizeBytes > 0 && (long)game.FileSizeBytes == item.FileSizeBytes;
+
+                // Evaluate if this exact edition is an update
+                SgwSaturnUpdateInfo? upd = null;
+                if ((idMatch || regCompat >= 0) && item.FileExists && !string.IsNullOrWhiteSpace(item.DownloadUrl))
                 {
-                    newer = true;
+                    if (item.IsRussianTranslation && localIsRus)
+                    {
+                        bool newerVer = !sizeExact && IsRemoteVersionNewer(localVer, remoteVer);
+                        bool newerRel = !sizeExact && meta != null &&
+                            ((item.TranslationReleaseId > 0 && meta.ReleaseId > 0 && item.TranslationReleaseId > meta.ReleaseId) ||
+                             (!string.IsNullOrWhiteSpace(item.InternalBuild) && !string.IsNullOrWhiteSpace(meta.InternalBuild) &&
+                              !string.Equals(meta.InternalBuild, item.InternalBuild, StringComparison.OrdinalIgnoreCase)));
+                        if (newerVer || newerRel)
+                        {
+                            string curDisp = string.IsNullOrWhiteSpace(localVer) ? "1.0" : localVer;
+                            string remDisp = string.IsNullOrWhiteSpace(remoteVer) ? "1.0" : remoteVer;
+                            upd = new SgwSaturnUpdateInfo(
+                                game,
+                                item,
+                                SgwUpdateKind.VersionUpdate,
+                                curDisp,
+                                remDisp,
+                                !string.IsNullOrWhiteSpace(item.Changelog) ? item.Changelog : $"{curDisp} -> {remDisp}"
+                            );
+                        }
+                    }
+                    else if (!localIsRus && !item.IsRussianTranslation)
+                    {
+                        if (!sizeExact && IsRemoteVersionNewer(localVer, remoteVer))
+                        {
+                            string curDisp = string.IsNullOrWhiteSpace(localVer) ? "1.0" : localVer;
+                            upd = new SgwSaturnUpdateInfo(
+                                game,
+                                item,
+                                SgwUpdateKind.VersionUpdate,
+                                curDisp,
+                                remoteVer,
+                                !string.IsNullOrWhiteSpace(item.Changelog) ? item.Changelog : $"{curDisp} -> {remoteVer}"
+                            );
+                        }
+                    }
+                    else if (!localIsRus && item.IsRussianTranslation)
+                    {
+                        string curDisp = string.IsNullOrWhiteSpace(localVer) ? "1.0" : localVer;
+                        string remDisp = string.IsNullOrWhiteSpace(remoteVer) ? "1.0" : remoteVer;
+                        upd = new SgwSaturnUpdateInfo(
+                            game,
+                            item,
+                            SgwUpdateKind.TranslationAvailable,
+                            curDisp,
+                            remDisp,
+                            $"{item.TranslationAuthor} ({remDisp})"
+                        );
+                    }
+                }
+
+                if (upd != null)
+                {
+                    int uScore = (idMatch ? 500 : 0) + (serialMatch ? 200 : 0) + regCompat * 100 +
+                        (upd.Kind == SgwUpdateKind.VersionUpdate ? 180 : 80) + (item.IsStormTeam ? 60 : 0);
+                    if (uScore > bestUpdateScore)
+                    {
+                        bestUpdateScore = uScore;
+                        bestUpdate = upd;
+                    }
+                    continue;
+                }
+
+                // Otherwise evaluate exact 1-to-1 installed edition match
+                if (!idMatch && regCompat < 0) continue;
+                if (!idMatch && !rusMatch) continue;
+                if (!idMatch && !string.IsNullOrWhiteSpace(localVer) && !string.IsNullOrWhiteSpace(remoteVer) &&
+                    TryCompareVersions(remoteVer, localVer, out int cmpVer) && cmpVer != 0)
+                {
+                    continue;
+                }
+
+                int iScore = (idMatch ? 1000 : 0) + (serialMatch ? 300 : 0) + (sizeExact ? 200 : 0) +
+                    regCompat * 120 + (rusMatch ? 80 : 0) + (item.IsStormTeam && localIsRus ? 25 : 0);
+                if (!string.IsNullOrWhiteSpace(localVer) && !string.IsNullOrWhiteSpace(remoteVer) &&
+                    TryCompareVersions(remoteVer, localVer, out int exactCmp) && exactCmp == 0)
+                {
+                    iScore += 250;
+                }
+                if (iScore > bestInstalledScore)
+                {
+                    bestInstalledScore = iScore;
+                    bestInstalled = item;
                 }
             }
-            else if (meta != null && match.TranslationReleaseId > 0 && meta.ReleaseId > 0 && match.TranslationReleaseId > meta.ReleaseId)
-            {
-                newer = true;
-            }
 
-            if (newer)
+            if (bestInstalled != null && bestInstalled.GameId > 0)
             {
-                result[game.FilePath] = new SgwSaturnUpdateInfo(
-                    game,
-                    match,
-                    SgwUpdateKind.VersionUpdate,
-                    string.IsNullOrWhiteSpace(curVerStr) ? "1.0" : curVerStr,
-                    remVerStr,
-                    !string.IsNullOrWhiteSpace(match.Changelog) ? match.Changelog : $"{curVerStr} -> {remVerStr}"
-                );
+                installedByGameId.TryAdd(bestInstalled.GameId, game);
+            }
+            if (bestUpdate != null)
+            {
+                installedByGameId.Remove(bestUpdate.RemoteGame.GameId);
+                updatesByFilePath[game.FilePath] = bestUpdate;
+                if (bestUpdate.RemoteGame.GameId > 0)
+                {
+                    updatesByGameId[bestUpdate.RemoteGame.GameId] = bestUpdate;
+                }
             }
         }
-        return result;
+
+        return new SgwLibraryMatchResult(installedByGameId, updatesByFilePath, updatesByGameId);
+    }
+
+    public IReadOnlyDictionary<string, SgwSaturnUpdateInfo> FindUpdatesForLibrary(
+        IReadOnlyList<SaturnGameRecord> library,
+        IReadOnlyList<SgwSaturnItem> catalog)
+    {
+        return MatchLibraryToCatalog(library, catalog).UpdatesByFilePath;
     }
 
     public bool IsCatalogGameInstalled(SgwSaturnItem item, IReadOnlyList<SaturnGameRecord> library)
@@ -663,7 +764,48 @@ public sealed class SgwStoreService
                 return true;
             }
         }
-        return library.Any(g => TitlesMatch(g, item));
+        return false;
+    }
+
+    private static string NormalizeSerialKey(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
+        return raw.Trim().Replace("-", string.Empty).Replace(" ", string.Empty).ToUpperInvariant();
+    }
+
+    private static int ComputeRegionCompatibility(string localRegion, SgwSaturnItem item)
+    {
+        var itemRegions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string r in item.Regions)
+        {
+            string cr = SaturnLibraryService.ResolveCanonicalRegion(r, r);
+            if (!string.IsNullOrWhiteSpace(cr)) itemRegions.Add(cr);
+        }
+        if (itemRegions.Count == 0 && !string.IsNullOrWhiteSpace(item.OriginalTitle))
+        {
+            string titleReg = SaturnLibraryService.ResolveCanonicalRegion(null, item.OriginalTitle);
+            if (item.OriginalTitle.Contains("(Japan", StringComparison.OrdinalIgnoreCase) ||
+                item.OriginalTitle.Contains("(Europe", StringComparison.OrdinalIgnoreCase) ||
+                item.OriginalTitle.Contains("(USA", StringComparison.OrdinalIgnoreCase))
+            {
+                itemRegions.Add(titleReg);
+            }
+        }
+        if (string.IsNullOrWhiteSpace(localRegion) || itemRegions.Count == 0) return 0;
+        if (itemRegions.Contains(localRegion)) return 1;
+        return -1;
+    }
+
+    private static bool IsRemoteVersionNewer(string localVer, string remoteVer)
+    {
+        string remClean = CleanVersionString(remoteVer);
+        if (string.IsNullOrWhiteSpace(remClean)) return false;
+        string locClean = CleanVersionString(localVer);
+        if (string.IsNullOrWhiteSpace(locClean))
+        {
+            return TryCompareVersions(remClean, "1.0", out int cmpDefault) && cmpDefault > 0;
+        }
+        return TryCompareVersions(remClean, locClean, out int cmp) && cmp > 0;
     }
 
     public async Task<SgwDownloadResult> DownloadOrUpdateGameAsync(
@@ -750,6 +892,13 @@ public sealed class SgwStoreService
             {
                 string rawName = SanitizeFileName(FirstNonEmpty(headerFileName, item.TranslationFileName, folderName + ".chd"));
                 finalDiscPath = Path.Combine(gameDir, rawName);
+                // Delete old file (never rename old) and save new file under exact clean name (never append _updated)
+                if (replacingGame != null && !string.IsNullOrWhiteSpace(replacingGame.FilePath) &&
+                    File.Exists(replacingGame.FilePath) &&
+                    string.Equals(replacingGame.FilePath, finalDiscPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    try { File.Delete(replacingGame.FilePath); } catch { }
+                }
                 File.Move(partialPath, finalDiscPath, overwrite: true);
             }
 
@@ -761,6 +910,21 @@ public sealed class SgwStoreService
             if (string.IsNullOrWhiteSpace(finalDiscPath) || !File.Exists(finalDiscPath))
             {
                 return new SgwDownloadResult(false, null, string.Empty, "No valid Saturn disc image (.chd/.cue/.iso/.m3u) found in download");
+            }
+
+            // Migrate saves and delete old file if path changed (never rename old file)
+            if (replacingGame != null && !string.IsNullOrWhiteSpace(replacingGame.FilePath))
+            {
+                MigrateSavesOnReplace(replacingGame.FilePath, finalDiscPath);
+                if (!string.Equals(replacingGame.FilePath, finalDiscPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (File.Exists(replacingGame.FilePath))
+                    {
+                        try { File.Delete(replacingGame.FilePath); } catch { }
+                    }
+                    library.RemoveGame(replacingGame.FilePath);
+                    RemoveInstalledMeta(replacingGame.FilePath);
+                }
             }
 
             var rec = library.ImportSingleFile(finalDiscPath);
@@ -785,29 +949,89 @@ public sealed class SgwStoreService
         }
     }
 
+    private static void MigrateSavesOnReplace(string oldPath, string newPath)
+    {
+        try
+        {
+            string oldBase = Path.GetFileNameWithoutExtension(oldPath);
+            string newBase = Path.GetFileNameWithoutExtension(newPath);
+            if (string.IsNullOrWhiteSpace(oldBase) || string.IsNullOrWhiteSpace(newBase) ||
+                string.Equals(oldBase, newBase, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+            string savesDir = SaturnPaths.SavesDirectory;
+            if (!Directory.Exists(savesDir)) return;
+            foreach (string ext in new[] { ".sav", ".srm", ".bup", ".bkr", ".bcr" })
+            {
+                string src = Path.Combine(savesDir, oldBase + ext);
+                string dst = Path.Combine(savesDir, newBase + ext);
+                if (File.Exists(src))
+                {
+                    File.Copy(src, dst, overwrite: true);
+                }
+            }
+        }
+        catch { }
+    }
+
+    private void RemoveInstalledMeta(string oldPath)
+    {
+        lock (_metaLock)
+        {
+            var map = LoadInstalledMetaMap();
+            if (map.Remove(oldPath))
+            {
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(InstalledMetaPath)!);
+                    File.WriteAllText(InstalledMetaPath, JsonSerializer.Serialize(map, SgwSaturnJsonContext.Default.DictionaryStringSgwSaturnInstalledMeta), Encoding.UTF8);
+                }
+                catch { }
+            }
+        }
+    }
+
     public async Task<string?> EnsureCatalogCoverCachedAsync(SgwSaturnItem item, CancellationToken ct = default)
     {
-        if (item.GameId <= 0 || string.IsNullOrWhiteSpace(item.CoverUrl)) return null;
+        if (item.GameId <= 0) return null;
         Directory.CreateDirectory(CatalogCoversDirectory);
-        string localPath = Path.Combine(CatalogCoversDirectory, $"sgw_sat_{item.GameId}.img");
+        string regionTag = item.Regions.Count > 0
+            ? SaturnLibraryService.ResolveCanonicalRegion(item.Regions[0], item.OriginalTitle)
+            : SaturnLibraryService.ResolveCanonicalRegion(null, item.OriginalTitle);
+        string localPath = Path.Combine(CatalogCoversDirectory, $"sgw_sat_{item.GameId}_{regionTag}.img");
         if (File.Exists(localPath) && new FileInfo(localPath).Length > 256) return localPath;
 
         string tmpPath = localPath + ".tmp";
-        try
+        var candidates = new List<string>();
+        if (!string.IsNullOrWhiteSpace(item.CoverUrl))
         {
-            using var resp = await _http.GetAsync(item.CoverUrl, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
-            if (!resp.IsSuccessStatusCode) return null;
-            byte[] bytes = await resp.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
-            if (bytes.Length < 128 || bytes[0] == '<') return null;
-            await File.WriteAllBytesAsync(tmpPath, bytes, ct).ConfigureAwait(false);
-            File.Move(tmpPath, localPath, overwrite: true);
-            return localPath;
+            candidates.Add(item.CoverUrl);
         }
-        catch
+        string cleanTitle = Uri.EscapeDataString(s_bracketTagRegex.Replace(item.Title, string.Empty).Trim());
+        if (!string.IsNullOrWhiteSpace(cleanTitle))
         {
-            try { if (File.Exists(tmpPath)) File.Delete(tmpPath); } catch { }
-            return null;
+            candidates.AddRange(SaturnLibraryService.BuildRegionalBoxArtCandidates(cleanTitle, string.Empty, regionTag));
         }
+
+        foreach (string url in candidates)
+        {
+            try
+            {
+                using var resp = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+                if (!resp.IsSuccessStatusCode) continue;
+                byte[] bytes = await resp.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+                if (bytes.Length < 128 || bytes[0] == '<') continue;
+                await File.WriteAllBytesAsync(tmpPath, bytes, ct).ConfigureAwait(false);
+                File.Move(tmpPath, localPath, overwrite: true);
+                return localPath;
+            }
+            catch
+            {
+                try { if (File.Exists(tmpPath)) File.Delete(tmpPath); } catch { }
+            }
+        }
+        return null;
     }
 
     private async Task<string?> StreamDownloadWithResumeAsync(

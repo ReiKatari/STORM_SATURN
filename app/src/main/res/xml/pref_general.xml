@@ -33,6 +33,15 @@
                 android:entries="@array/rom_card_style_options"
                 android:entryValues="@array/rom_card_style_values"
                 android:defaultValue="glassmorphism" />
+
+        <ListPreference
+                android:key="screen_orientation_lock"
+                android:title="@string/pref_screen_orientation_lock_title"
+                android:summary="%s"
+                app:iconSpaceReserved="false"
+                android:entries="@array/screen_orientation_lock_options"
+                android:entryValues="@array/screen_orientation_lock_values"
+                android:defaultValue="auto" />
     </PreferenceCategory>
 
     <PreferenceCategory

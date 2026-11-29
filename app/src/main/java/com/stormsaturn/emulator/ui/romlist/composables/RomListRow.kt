@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
+import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -52,8 +53,8 @@ fun RomListRow(
     boxArtLoading: Boolean = false,
     allowConfiguration: Boolean,
     showAchievementBadge: Boolean,
-    updateBadgeVersion: String? = null,
-    onUpdateClick: (() -> Unit)? = null,
+    sgwUpdateKind: com.stormsaturn.emulator.sgw.SgwUpdateKind? = null,
+    onSgwUpdateClick: (() -> Unit)? = null,
     onClick: () -> Unit,
     onLongPress: () -> Unit,
     onConfigClick: () -> Unit,
@@ -234,24 +235,6 @@ fun RomListRow(
                     fg = Color(0xFFF3E8FF),
                 )
             }
-            if (!updateBadgeVersion.isNullOrBlank()) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(colors.green.copy(alpha = 0.22f))
-                        .border(0.7.dp, colors.green.copy(alpha = 0.75f), RoundedCornerShape(3.dp))
-                        .clickable(enabled = onUpdateClick != null) { onUpdateClick?.invoke() }
-                        .padding(horizontal = 4.dp, vertical = 1.5.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.sgw_rom_update_badge),
-                        color = colors.green,
-                        fontSize = 7.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                    )
-                }
-            }
             val hours = formatHoursLabel(rom.totalPlayTime)
             if (hours.isNotEmpty()) {
                 Text(
@@ -261,6 +244,31 @@ fun RomListRow(
                     fontSize = 9.sp,
                     lineHeight = 11.sp,
                     modifier = Modifier.padding(top = 1.dp),
+                )
+            }
+        }
+
+        if (sgwUpdateKind != null) {
+            val badgeText = stringResource(
+                if (sgwUpdateKind == com.stormsaturn.emulator.sgw.SgwUpdateKind.TRANSLATION_AVAILABLE) {
+                    R.string.sgw_badge_rus
+                } else {
+                    R.string.sgw_badge_update
+                },
+            )
+            Box(
+                modifier = Modifier
+                    .padding(end = 6.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(colors.green)
+                    .clickable(enabled = onSgwUpdateClick != null) { onSgwUpdateClick?.invoke() }
+                    .padding(horizontal = 7.dp, vertical = 3.dp),
+            ) {
+                Text(
+                    text = badgeText,
+                    color = MaterialTheme.colors.onPrimary,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 10.sp,
                 )
             }
         }

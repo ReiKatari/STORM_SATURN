@@ -814,4 +814,9 @@
         <item>top</item>
         <item>bottom</item>
         </string-array>
-    </resources>
+        <string-array name="screen_orientation_lock_options">
+        <item>Автоматически</item>
+        <item>Вертикальный (портретный)</item>
+        <item>Горизонтальный (альбомный)</item>
+    </string-array>
+</resources>

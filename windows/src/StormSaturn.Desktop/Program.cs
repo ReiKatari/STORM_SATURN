@@ -179,7 +179,7 @@ internal static class Program
                 [
                     new SgwSaturnItem { GameId = 1001, Title = "Shining Force III (RUS STORM TEAM)", OriginalTitle = "Shining Force III", Version = "1.2.0", SizeText = "412 MB", IsRussianTranslation = true, TranslationAuthor = "STORM TEAM", HasRetroAchievements = true },
                     new SgwSaturnItem { GameId = 1002, Title = "Panzer Dragoon Saga", OriginalTitle = "Panzer Dragoon Saga", Version = "1.0.0", SizeText = "1.45 GB", IsRussianTranslation = false, HasRetroAchievements = true },
-                    new SgwSaturnItem { GameId = 1003, Title = "Policenauts (RUS)", OriginalTitle = "Policenauts", Version = "1.1.0", SizeText = "890 MB", IsRussianTranslation = true, TranslationAuthor = "STORM TEAM", HasRetroAchievements = true }
+                    new SgwSaturnItem { GameId = 1003, Title = "Policenauts (RUS)", OriginalTitle = "Policenauts", Version = "1.2.0", SizeText = "890 MB", IsRussianTranslation = true, TranslationAuthor = "STORM TEAM", HasRetroAchievements = true }
                 ],
                 sampleGames[1]);
 

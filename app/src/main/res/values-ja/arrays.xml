@@ -776,4 +776,9 @@
         <item>top</item>
         <item>bottom</item>
         </string-array>
-    </resources>
+        <string-array name="screen_orientation_lock_options">
+        <item>自動</item>
+        <item>縦向き (ポートレート)</item>
+        <item>横向き (ランドスケープ)</item>
+    </string-array>
+</resources>

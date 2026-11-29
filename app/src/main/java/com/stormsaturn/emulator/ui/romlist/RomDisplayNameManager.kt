@@ -3,8 +3,14 @@ package com.stormsaturn.emulator.ui.romlist
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.preference.PreferenceManager
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 object RomDisplayNameManager {
+    private val _modeFlow = MutableStateFlow("file_name")
+    val modeFlow: StateFlow<String> = _modeFlow.asStateFlow()
+
     var currentMode: String = "file_name"
         private set
 
@@ -13,12 +19,16 @@ object RomDisplayNameManager {
 
     fun init(context: Context) {
         val prefs = PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
-        currentMode = prefs.getString("rom_display_name_mode", "file_name") ?: "file_name"
+        val initial = prefs.getString("rom_display_name_mode", "file_name") ?: "file_name"
+        currentMode = initial
+        _modeFlow.value = initial
 
         prefListener?.let { prefs.unregisterOnSharedPreferenceChangeListener(it) }
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
             if (key == "rom_display_name_mode") {
-                currentMode = sp.getString("rom_display_name_mode", "file_name") ?: "file_name"
+                val updated = sp.getString("rom_display_name_mode", "file_name") ?: "file_name"
+                currentMode = updated
+                _modeFlow.value = updated
             }
         }
         prefListener = listener

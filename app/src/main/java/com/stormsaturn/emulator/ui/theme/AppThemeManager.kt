@@ -1,7 +1,9 @@
 package com.stormsaturn.emulator.ui.theme
 
+import android.app.Activity
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Color
 import androidx.activity.ComponentActivity
@@ -15,11 +17,16 @@ import com.stormsaturn.emulator.ui.Theme
 
 object AppThemeManager {
     const val DEFAULT_ACCENT_KEY = "theme_default"
+    const val PREF_SCREEN_ORIENTATION_LOCK = "screen_orientation_lock"
+    const val ORIENTATION_AUTO = "auto"
+    const val ORIENTATION_PORTRAIT = "portrait"
+    const val ORIENTATION_LANDSCAPE = "landscape"
     private const val PREF_MIGRATED_ACCENT_V811 = "pref_migrated_theme_default_accent_v811"
 
     val themeState = mutableStateOf(Theme.DARK)
     val accentColorState = mutableStateOf(DEFAULT_ACCENT_KEY)
     val cardStyleState = mutableStateOf("glassmorphism")
+    val orientationLockState = mutableStateOf(ORIENTATION_AUTO)
 
     private var prefChangeListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
     private val accentChangeListeners = mutableListOf<(String) -> Unit>()
@@ -50,6 +57,7 @@ object AppThemeManager {
         applyNightMode(resolvedTheme)
         accentColorState.value = prefs.getString("theme_accent_color", DEFAULT_ACCENT_KEY) ?: DEFAULT_ACCENT_KEY
         cardStyleState.value = prefs.getString("rom_card_style", "glassmorphism") ?: "glassmorphism"
+        orientationLockState.value = prefs.getString(PREF_SCREEN_ORIENTATION_LOCK, ORIENTATION_AUTO) ?: ORIENTATION_AUTO
 
         if (prefChangeListener == null) {
             val listener = SharedPreferences.OnSharedPreferenceChangeListener { sp: SharedPreferences, key: String? ->
@@ -69,10 +77,31 @@ object AppThemeManager {
                     "rom_card_style" -> {
                         cardStyleState.value = sp.getString("rom_card_style", "glassmorphism") ?: "glassmorphism"
                     }
+                    PREF_SCREEN_ORIENTATION_LOCK -> {
+                        orientationLockState.value = sp.getString(PREF_SCREEN_ORIENTATION_LOCK, ORIENTATION_AUTO) ?: ORIENTATION_AUTO
+                    }
                 }
             }
             prefChangeListener = listener
             prefs.registerOnSharedPreferenceChangeListener(listener)
+        }
+    }
+
+    fun getOrientationLock(context: Context): String {
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        return prefs.getString(PREF_SCREEN_ORIENTATION_LOCK, ORIENTATION_AUTO) ?: ORIENTATION_AUTO
+    }
+
+    fun applyOrientationLock(activity: Activity) {
+        val lock = getOrientationLock(activity)
+        orientationLockState.value = lock
+        val desired = when (lock) {
+            ORIENTATION_PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            ORIENTATION_LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+        if (activity.requestedOrientation != desired) {
+            activity.requestedOrientation = desired
         }
     }
 
@@ -125,6 +154,7 @@ object AppThemeManager {
 
     fun applyEdgeToEdgeTheme(activity: ComponentActivity) {
         init(activity)
+        applyOrientationLock(activity)
         activity.setTheme(currentTheme.getThemeResId())
         val isLight = !isDarkTheme(activity)
         if (isLight) {

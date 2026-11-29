@@ -2,6 +2,7 @@ package com.stormsaturn.emulator.sgw
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import com.github.junrar.Archive
 import com.stormsaturn.emulator.StormSaturnApplication
@@ -9,30 +10,47 @@ import com.stormsaturn.emulator.domain.model.rom.Rom
 import com.stormsaturn.emulator.domain.repositories.RomsRepository
 import com.stormsaturn.emulator.domain.repositories.SettingsRepository
 import com.stormsaturn.emulator.ui.quickresume.QuickResumeStore
+import com.stormsaturn.emulator.ui.romlist.boxart.BoxArtRepository
+import com.stormsaturn.emulator.utils.FileUtils
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import org.apache.commons.compress.archivers.zip.ZipArchiveInputStream
 import java.io.BufferedInputStream
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.Locale
+import kotlin.time.Duration
+
+data class SgwInstallSuccess(
+    val newRomUri: Uri,
+    val finalFileName: String,
+    val migratedSavesCount: Int,
+    val migratedStatesCount: Int,
+)
 
 object SgwRomInstaller {
 
     private val PLAYABLE_PRIORITY = listOf("m3u", "chd", "cue", "ccd", "mds", "iso")
+    private const val MIN_VALID_IMAGE_BYTES = 512L
+    private const val RESCAN_MATCH_TIMEOUT_MS = 4_000L
 
     suspend fun installOrUpdate(
         context: Context,
         settingsRepository: SettingsRepository,
         romsRepository: RomsRepository,
+        boxArtRepository: BoxArtRepository? = null,
         item: SgwStoreItem,
         choice: SgwDownloadSourceChoice,
         replacingRom: Rom?,
         targetTreeUri: Uri? = null,
         isCancelled: () -> Boolean,
         onProgress: (SgwDownloadProgress) -> Unit,
-    ): Result<Uri> = withContext(Dispatchers.IO) {
+    ): Result<SgwInstallSuccess> = withContext(Dispatchers.IO) {
         val workDir = File(context.cacheDir, "sgw_downloads").apply { mkdirs() }
         var tempPartFile: File? = null
         var extractDir: File? = null
@@ -70,12 +88,12 @@ object SgwRomInstaller {
             )
 
             val rawFileName = sanitizeFileName(suggestedName ?: fallbackFileName)
-            if (partFile.length() <= 0L || downloadedBytes <= 0L) {
-                throw IllegalStateException("Downloaded file is empty")
+            if (partFile.length() < MIN_VALID_IMAGE_BYTES || downloadedBytes < MIN_VALID_IMAGE_BYTES) {
+                throw IllegalStateException("Downloaded file is empty or incomplete")
             }
 
             val ext = rawFileName.substringAfterLast('.', "").lowercase(Locale.US)
-            val isArchive = ext in setOf("zip", "7z", "rar") || isZipHeader(partFile)
+            val isArchive = ext in setOf("zip", "7z", "rar") || isZipHeader(partFile) || isSevenZHeader(partFile) || isRarHeader(partFile)
             val filesToInstall: List<File>
             val primaryFile: File
 
@@ -95,8 +113,8 @@ object SgwRomInstaller {
                 }.also { extractDir = it }
 
                 when {
-                    ext == "7z" -> extract7z(partFile, outDir)
-                    ext == "rar" -> extractRar(partFile, outDir)
+                    ext == "7z" || isSevenZHeader(partFile) -> extract7z(partFile, outDir)
+                    ext == "rar" || isRarHeader(partFile) -> extractRar(partFile, outDir)
                     else -> extractZip(partFile, outDir)
                 }
 
@@ -113,10 +131,8 @@ object SgwRomInstaller {
                 filesToInstall = listOf(partFile)
             }
 
+            verifyPayloadValid(primaryFile)
             val expectedSize = primaryFile.length()
-            if (expectedSize <= 0L) {
-                throw IllegalStateException("Saturn disc image size is zero")
-            }
 
             onProgress(
                 SgwDownloadProgress(
@@ -124,34 +140,55 @@ object SgwRomInstaller {
                     title = item.title,
                     bytesDownloaded = expectedSize,
                     totalBytes = expectedSize,
-                    stageLabel = "Установка в библиотеку",
+                    stageLabel = if (replacingRom != null) "Обновление и перенос сохранений" else "Установка в библиотеку",
                 ),
             )
 
             val destParentUri = resolveDestinationDirectory(context, settingsRepository, replacingRom, targetTreeUri)
+            var migratedSaves = 0
+            var migratedStates = 0
+
             val (newRomUri, finalWrittenName) = if (filesToInstall.size == 1) {
                 val desiredName = ensurePlayableFileName(
                     if (isArchive) primaryFile.name else rawFileName,
                     item,
                     choice,
                 )
-                writeFileToTree(context, destParentUri, primaryFile, desiredName, replacingRom?.fileName)
+                installSingleFileWithoutRename(
+                    context = context,
+                    settingsRepository = settingsRepository,
+                    destParentUri = destParentUri,
+                    sourceFile = primaryFile,
+                    desiredFileName = desiredName,
+                    expectedSize = expectedSize,
+                    replacingRom = replacingRom,
+                    onMigrated = { saves, states ->
+                        migratedSaves = saves
+                        migratedStates = states
+                    },
+                )
             } else {
                 val folderName = sanitizeFileName(item.title.ifBlank { primaryFile.nameWithoutExtension })
-                writeMultiFileSetToTree(context, destParentUri, folderName, filesToInstall, primaryFile)
-            }
-
-            val writtenBytes = queryUriByteSize(context, newRomUri)
-            if (writtenBytes > 0L && writtenBytes != expectedSize) {
-                runCatching { deleteUri(context, newRomUri) }
-                throw IllegalStateException("Verification mismatch ($writtenBytes != $expectedSize)")
+                val written = writeMultiFileSetToTree(context, destParentUri, folderName, filesToInstall, primaryFile)
+                val writtenBytes = queryUriByteSize(context, written.first)
+                if (writtenBytes > 0L && writtenBytes != expectedSize) {
+                    runCatching { deleteUri(context, written.first) }
+                    throw IllegalStateException("Verification mismatch ($writtenBytes != $expectedSize)")
+                }
+                if (replacingRom != null) {
+                    val (s, st) = migrateSavesAndStates(context, settingsRepository, replacingRom, written.second)
+                    migratedSaves = s
+                    migratedStates = st
+                    if (replacingRom.uri != written.first) {
+                        deleteUri(context, replacingRom.uri)
+                    }
+                }
+                written
             }
 
             if (replacingRom != null) {
-                migrateSavesAndMetadata(context, settingsRepository, replacingRom, newRomUri, finalWrittenName)
-                if (!deleteUri(context, replacingRom.uri)) {
-                    SgwInstalledIndexStore.removeByUri(context, replacingRom.uri.toString())
-                }
+                runCatching { QuickResumeStore.record(context, newRomUri.toString(), item.title.ifBlank { replacingRom.name }) }
+                runCatching { boxArtRepository?.migrateCover(replacingRom, newRomUri, finalWrittenName) }
             }
 
             val installedBuild = choice.translationRelease?.internalBuild
@@ -181,12 +218,199 @@ object SgwRomInstaller {
 
             runCatching { romsRepository.addRomWithCustomPath(newRomUri) }
             romsRepository.rescanRoms()
-            Result.success(newRomUri)
+
+            // Restore favorite, play time, lastPlayed and per-ROM config onto rescanned entry
+            if (replacingRom != null) {
+                runCatching {
+                    val rescannedRom = withTimeoutOrNull(RESCAN_MATCH_TIMEOUT_MS) {
+                        romsRepository.getRoms()
+                            .mapNotNull { list ->
+                                list.firstOrNull { it.uri == newRomUri }
+                                    ?: list.firstOrNull { it.fileName.equals(finalWrittenName, ignoreCase = true) }
+                            }
+                            .first()
+                    }
+                    val targetRom = rescannedRom ?: replacingRom.copy(
+                        fileName = finalWrittenName,
+                        uri = newRomUri,
+                    )
+                    romsRepository.updateRomConfig(targetRom, replacingRom.config)
+                    if (replacingRom.isFavorite && !targetRom.isFavorite) {
+                        romsRepository.setRomFavorite(targetRom, true)
+                    }
+                    val oldLastPlayed = replacingRom.lastPlayed
+                    if (oldLastPlayed != null && (targetRom.lastPlayed == null || oldLastPlayed.after(targetRom.lastPlayed))) {
+                        romsRepository.setRomLastPlayed(targetRom, oldLastPlayed)
+                    }
+                    if (replacingRom.totalPlayTime > targetRom.totalPlayTime && targetRom.totalPlayTime == Duration.ZERO) {
+                        val delta = replacingRom.totalPlayTime - targetRom.totalPlayTime
+                        if (delta > Duration.ZERO) {
+                            romsRepository.addRomPlayTime(targetRom, delta)
+                        }
+                    }
+                }
+            }
+
+            Result.success(
+                SgwInstallSuccess(
+                    newRomUri = newRomUri,
+                    finalFileName = finalWrittenName,
+                    migratedSavesCount = migratedSaves,
+                    migratedStatesCount = migratedStates,
+                ),
+            )
         } catch (t: Throwable) {
             Result.failure(t)
         } finally {
             runCatching { tempPartFile?.delete() }
             runCatching { extractDir?.deleteRecursively() }
+        }
+    }
+
+    /**
+     * Installs a verified single ROM file under its exact clean [desiredFileName] (NEVER appending `_updated`),
+     * and deletes [replacingRom] without renaming it.
+     */
+    private fun installSingleFileWithoutRename(
+        context: Context,
+        settingsRepository: SettingsRepository,
+        destParentUri: Uri,
+        sourceFile: File,
+        desiredFileName: String,
+        expectedSize: Long,
+        replacingRom: Rom?,
+        onMigrated: (saves: Int, states: Int) -> Unit,
+    ): Pair<Uri, String> {
+        val directDir = resolveDirectWritableDirectory(destParentUri)
+        if (directDir != null) {
+            directDir.mkdirs()
+            val stagingFile = File(directDir, ".sgw_tmp_${System.nanoTime()}.tmp")
+            try {
+                sourceFile.inputStream().use { inp ->
+                    FileOutputStream(stagingFile, false).use { out ->
+                        inp.copyTo(out)
+                        out.flush()
+                    }
+                }
+                if (stagingFile.length() != expectedSize) {
+                    throw IllegalStateException("Verification mismatch (${stagingFile.length()} != $expectedSize)")
+                }
+
+                if (replacingRom != null) {
+                    val (s, st) = migrateSavesAndStates(context, settingsRepository, replacingRom, desiredFileName)
+                    onMigrated(s, st)
+                    deleteUri(context, replacingRom.uri)
+                }
+
+                val finalFile = File(directDir, desiredFileName)
+                if (finalFile.exists()) {
+                    finalFile.delete()
+                }
+                if (!stagingFile.renameTo(finalFile)) {
+                    stagingFile.copyTo(finalFile, overwrite = true)
+                    stagingFile.delete()
+                }
+                if (!finalFile.isFile || finalFile.length() != expectedSize) {
+                    throw IllegalStateException("Final file verification failed for $desiredFileName")
+                }
+                return Uri.fromFile(finalFile) to finalFile.name
+            } finally {
+                if (stagingFile.exists()) runCatching { stagingFile.delete() }
+            }
+        }
+
+        // SAF DocumentFile path: sourceFile is already 100% verified in cacheDir
+        val parentDoc = resolveDirectoryDocument(context, destParentUri)
+            ?: throw IllegalStateException("Unable to access target ROM folder")
+
+        val isSameFileName = replacingRom != null && replacingRom.fileName.equals(desiredFileName, ignoreCase = true)
+        if (replacingRom != null && isSameFileName) {
+            // Delete old file FIRST (without renaming it) so SAF creates exact clean desiredFileName without " (1)"
+            deleteUri(context, replacingRom.uri)
+            parentDoc.findFile(desiredFileName)?.delete()
+        } else {
+            // Remove any stale exact-name conflict before creating clean target
+            parentDoc.findFile(desiredFileName)?.delete()
+        }
+
+        val created = parentDoc.createFile("application/octet-stream", desiredFileName)
+            ?: throw IllegalStateException("Failed creating file in ROM folder")
+        val outStream = runCatching { context.contentResolver.openOutputStream(created.uri, "wt") }.getOrNull()
+            ?: runCatching { context.contentResolver.openOutputStream(created.uri, "rwt") }.getOrNull()
+            ?: runCatching { context.contentResolver.openOutputStream(created.uri, "w") }.getOrNull()
+            ?: throw IllegalStateException("Failed opening output stream")
+
+        outStream.use { out ->
+            sourceFile.inputStream().use { inp ->
+                inp.copyTo(out)
+                out.flush()
+            }
+        }
+
+        val writtenBytes = queryUriByteSize(context, created.uri)
+        if (writtenBytes > 0L && writtenBytes != expectedSize) {
+            runCatching { created.delete() }
+            throw IllegalStateException("Verification mismatch ($writtenBytes != $expectedSize)")
+        }
+
+        val resolvedName = created.name ?: desiredFileName
+        if (replacingRom != null && !isSameFileName) {
+            val (s, st) = migrateSavesAndStates(context, settingsRepository, replacingRom, resolvedName)
+            onMigrated(s, st)
+            // Delete old file AFTER verified creation and save migration (never rename old)
+            deleteUri(context, replacingRom.uri)
+        }
+
+        return created.uri to resolvedName
+    }
+
+    private fun resolveDirectWritableDirectory(uri: Uri): File? {
+        if (uri.scheme == "file" || uri.scheme == null) {
+            val dir = uri.path?.let(::File)
+            if (dir != null && (dir.isDirectory || dir.mkdirs()) && dir.canWrite()) return dir
+        }
+        val resolved = runCatching { FileUtils.resolveDirectFileFromExternalStorageUri(uri) }.getOrNull()
+        if (resolved != null && resolved.isDirectory && resolved.canWrite()) return resolved
+        return null
+    }
+
+    private fun resolveDirectoryDocument(context: Context, uri: Uri): DocumentFile? {
+        if (uri.scheme == "file" || uri.scheme == null) {
+            return uri.path?.let(::File)?.let { DocumentFile.fromFile(it) }
+        }
+        val treeRoot = runCatching { DocumentFile.fromTreeUri(context, uri) }.getOrNull() ?: return null
+        val treeDocId = runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull()
+        val docId = if (DocumentsContract.isDocumentUri(context, uri)) {
+            runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull()
+        } else {
+            null
+        }
+        if (treeDocId != null && docId != null && docId != treeDocId && docId.startsWith(treeDocId)) {
+            val rel = docId.removePrefix(treeDocId).trimStart('/', ':')
+            var current: DocumentFile? = treeRoot
+            for (segment in rel.split('/').filter { it.isNotEmpty() }) {
+                current = current?.findFile(segment)?.takeIf { it.isDirectory }
+                if (current == null) break
+            }
+            if (current != null && current.exists()) return current
+        }
+        return treeRoot
+    }
+
+    private fun verifyPayloadValid(payload: File) {
+        if (!payload.isFile || payload.length() < MIN_VALID_IMAGE_BYTES) {
+            throw IllegalStateException("Saturn image payload is missing or smaller than $MIN_VALID_IMAGE_BYTES bytes")
+        }
+        val head = ByteArray(64)
+        val read = FileInputStream(payload).use { it.read(head) }
+        if (read > 0) {
+            val headText = String(head, 0, read, Charsets.UTF_8).trimStart().lowercase(Locale.US)
+            if (headText.startsWith("<html") || headText.startsWith("<!doc") ||
+                headText.startsWith("<?xml") || headText.startsWith("<head") ||
+                headText.startsWith("<body") || headText.startsWith("<script")
+            ) {
+                throw IllegalStateException("Downloaded payload is HTML/XML instead of a Saturn disc image")
+            }
         }
     }
 
@@ -284,14 +508,31 @@ object SgwRomInstaller {
         }
     }
 
-    private fun isZipHeader(file: File): Boolean {
-        return runCatching {
-            file.inputStream().use { inp ->
-                val hdr = ByteArray(4)
-                inp.read(hdr) == 4 && hdr[0] == 0x50.toByte() && hdr[1] == 0x4B.toByte()
-            }
-        }.getOrDefault(false)
-    }
+    private fun isZipHeader(file: File): Boolean = runCatching {
+        file.inputStream().use { inp ->
+            val hdr = ByteArray(4)
+            inp.read(hdr) == 4 && hdr[0] == 0x50.toByte() && hdr[1] == 0x4B.toByte()
+        }
+    }.getOrDefault(false)
+
+    private fun isSevenZHeader(file: File): Boolean = runCatching {
+        file.inputStream().use { inp ->
+            val hdr = ByteArray(6)
+            inp.read(hdr) == 6 &&
+                hdr[0] == 0x37.toByte() && hdr[1] == 0x7A.toByte() &&
+                hdr[2] == 0xBC.toByte() && hdr[3] == 0xAF.toByte() &&
+                hdr[4] == 0x27.toByte() && hdr[5] == 0x1C.toByte()
+        }
+    }.getOrDefault(false)
+
+    private fun isRarHeader(file: File): Boolean = runCatching {
+        file.inputStream().use { inp ->
+            val hdr = ByteArray(4)
+            inp.read(hdr) == 4 &&
+                hdr[0] == 0x52.toByte() && hdr[1] == 0x61.toByte() &&
+                hdr[2] == 0x72.toByte() && hdr[3] == 0x21.toByte()
+        }
+    }.getOrDefault(false)
 
     private fun resolveDestinationDirectory(
         context: Context,
@@ -312,39 +553,6 @@ object SgwRomInstaller {
         return Uri.fromFile(fallbackDir)
     }
 
-    private fun writeFileToTree(
-        context: Context,
-        destParentUri: Uri,
-        sourceFile: File,
-        desiredFileName: String,
-        avoidSameNameAs: String?,
-    ): Pair<Uri, String> {
-        val targetName = if (avoidSameNameAs != null && desiredFileName.equals(avoidSameNameAs, ignoreCase = true)) {
-            val base = desiredFileName.substringBeforeLast('.')
-            val ext = desiredFileName.substringAfterLast('.', "")
-            if (ext.isNotEmpty()) "${base}_updated.$ext" else "${base}_updated"
-        } else {
-            desiredFileName
-        }
-
-        if (destParentUri.scheme == "file") {
-            val dir = File(destParentUri.path ?: "").apply { mkdirs() }
-            val out = File(dir, targetName)
-            sourceFile.copyTo(out, overwrite = true)
-            return Uri.fromFile(out) to out.name
-        }
-
-        val parentDoc = DocumentFile.fromTreeUri(context, destParentUri)
-            ?: throw IllegalStateException("Unable to access target folder")
-        parentDoc.findFile(targetName)?.delete()
-        val created = parentDoc.createFile("application/octet-stream", targetName)
-            ?: throw IllegalStateException("Failed creating file in ROM folder")
-        context.contentResolver.openOutputStream(created.uri, "wt")?.use { out ->
-            sourceFile.inputStream().use { inp -> inp.copyTo(out) }
-        } ?: throw IllegalStateException("Failed opening output stream")
-        return created.uri to (created.name ?: targetName)
-    }
-
     private fun writeMultiFileSetToTree(
         context: Context,
         destParentUri: Uri,
@@ -352,8 +560,9 @@ object SgwRomInstaller {
         files: List<File>,
         primaryFile: File,
     ): Pair<Uri, String> {
-        if (destParentUri.scheme == "file") {
-            val gameDir = File(File(destParentUri.path ?: ""), folderName).apply { mkdirs() }
+        val directDir = resolveDirectWritableDirectory(destParentUri)
+        if (directDir != null) {
+            val gameDir = File(directDir, folderName).apply { mkdirs() }
             var primaryUri: Uri? = null
             files.forEach { f ->
                 val dst = File(gameDir, f.name)
@@ -365,7 +574,7 @@ object SgwRomInstaller {
             return (primaryUri ?: Uri.fromFile(File(gameDir, primaryFile.name))) to primaryFile.name
         }
 
-        val parentDoc = DocumentFile.fromTreeUri(context, destParentUri)
+        val parentDoc = resolveDirectoryDocument(context, destParentUri)
             ?: throw IllegalStateException("Unable to access target folder")
         val subDir = parentDoc.findFile(folderName)?.takeIf { it.isDirectory }
             ?: parentDoc.createDirectory(folderName)
@@ -385,31 +594,52 @@ object SgwRomInstaller {
         return (primaryUri ?: throw IllegalStateException("Primary disc file missing")) to primaryFile.name
     }
 
-    private fun migrateSavesAndMetadata(
+    private fun migrateSavesAndStates(
         context: Context,
         settingsRepository: SettingsRepository,
         oldRom: Rom,
-        newRomUri: Uri,
         newFileName: String,
-    ) {
+    ): Pair<Int, Int> {
         val oldBase = oldRom.fileName.substringBeforeLast('.')
         val newBase = newFileName.substringBeforeLast('.')
-        if (oldBase.isNotBlank() && newBase.isNotBlank() && !oldBase.equals(newBase, ignoreCase = true)) {
-            runCatching {
-                val saveDirUri = settingsRepository.getSaveFileDirectory(oldRom)
-                if (saveDirUri.scheme == "file") {
-                    val dir = File(saveDirUri.path ?: "")
-                    listOf("sav", "srm", "bup", "bkr").forEach { ext ->
-                        val oldSave = File(dir, "$oldBase.$ext")
-                        val newSave = File(dir, "$newBase.$ext")
-                        if (oldSave.isFile && !newSave.exists()) {
-                            runCatching { oldSave.copyTo(newSave, overwrite = false) }
+        if (oldBase.isBlank() || newBase.isBlank() || oldBase.equals(newBase, ignoreCase = true)) {
+            return 0 to 0
+        }
+        var savesCount = 0
+        var statesCount = 0
+        runCatching {
+            val saveDirUri = settingsRepository.getSaveFileDirectory(oldRom)
+            val saveDir = resolveDirectWritableDirectory(saveDirUri)
+                ?: File(StormSaturnApplication.resolveSaturnRootDir(context), "saves").takeIf { it.isDirectory }
+            if (saveDir != null && saveDir.isDirectory) {
+                listOf("sav", "srm", "bup", "bkr", "bcr", "smpc").forEach { ext ->
+                    val oldSave = File(saveDir, "$oldBase.$ext")
+                    val newSave = File(saveDir, "$newBase.$ext")
+                    if (oldSave.isFile && oldSave.length() > 0L) {
+                        runCatching {
+                            oldSave.copyTo(newSave, overwrite = true)
+                            savesCount++
                         }
                     }
                 }
             }
         }
-        runCatching { QuickResumeStore.record(context, newRomUri.toString(), oldRom.name) }
+        runCatching {
+            val statesDir = File(StormSaturnApplication.resolveSaturnRootDir(context), "states")
+            if (statesDir.isDirectory) {
+                statesDir.listFiles()?.forEach { file ->
+                    if (file.isFile && file.name.startsWith("$oldBase.", ignoreCase = true)) {
+                        val suffix = file.name.substring(oldBase.length)
+                        val dst = File(statesDir, "$newBase$suffix")
+                        runCatching {
+                            file.copyTo(dst, overwrite = true)
+                            statesCount++
+                        }
+                    }
+                }
+            }
+        }
+        return savesCount to statesCount
     }
 
     private fun queryUriByteSize(context: Context, uri: Uri): Long {
@@ -427,8 +657,15 @@ object SgwRomInstaller {
 
     private fun deleteUri(context: Context, uri: Uri): Boolean {
         return runCatching {
-            if (uri.scheme == "file") File(uri.path ?: "").delete()
-            else DocumentFile.fromSingleUri(context, uri)?.delete() == true
+            if (uri.scheme == "file") {
+                val f = File(uri.path ?: "")
+                return !f.exists() || f.delete()
+            }
+            val directFile = FileUtils.resolveDirectFileFromExternalStorageUri(uri)
+            if (directFile != null && directFile.exists() && directFile.delete()) {
+                return true
+            }
+            DocumentFile.fromSingleUri(context, uri)?.delete() == true
         }.getOrDefault(false)
     }
 

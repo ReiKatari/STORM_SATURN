@@ -820,4 +820,9 @@
         <item>top</item>
         <item>bottom</item>
         </string-array>
-    </resources>
+        <string-array name="screen_orientation_lock_options">
+        <item>自动</item>
+        <item>竖屏 (纵向)</item>
+        <item>横屏 (横向)</item>
+    </string-array>
+</resources>

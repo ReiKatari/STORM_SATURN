@@ -107,7 +107,8 @@ fun WatermelonLibraryHeader(
     onRandomRom: () -> Unit = {},
     onRefresh: () -> Unit,
     onCheckUpdates: () -> Unit = {},
-    onOpenSgwStore: () -> Unit = {},
+    sgwUpdateCount: Int = 0,
+    onOpenSgwStore: (openUpdatesTab: Boolean) -> Unit = {},
     onOpenSettings: () -> Unit,
     onOpenPlayerStats: () -> Unit = {},
     onReportProblem: () -> Unit = {},
@@ -222,13 +223,37 @@ fun WatermelonLibraryHeader(
 
                 Spacer(Modifier.weight(1f))
 
-                IconButton(onClick = onOpenSgwStore, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Filled.CloudDownload, contentDescription = stringResource(R.string.sgw_store_title), tint = colors.green, modifier = Modifier.size(19.dp))
+                Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                    IconButton(onClick = { onOpenSgwStore(sgwUpdateCount > 0) }, modifier = Modifier.size(40.dp)) {
+                        Icon(
+                            imageVector = Icons.Filled.CloudDownload,
+                            contentDescription = stringResource(R.string.sgw_store_title),
+                            tint = if (sgwUpdateCount > 0) colors.green else colors.text2,
+                            modifier = Modifier.size(19.dp),
+                        )
+                    }
+                    if (sgwUpdateCount > 0) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 4.dp, end = 3.dp)
+                                .clip(CircleShape)
+                                .background(colors.red)
+                                .padding(horizontal = 4.dp, vertical = 0.5.dp),
+                        ) {
+                            Text(
+                                text = sgwUpdateCount.coerceAtMost(99).toString(),
+                                color = Color.White,
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
                 }
-                IconButton(onClick = { searchOpen = true; onSearchQueryChanged("") }, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = { searchOpen = true; onSearchQueryChanged("") }, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.action_search_roms), tint = colors.text2, modifier = Modifier.size(19.dp))
                 }
-                IconButton(onClick = onToggleViewMode, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = onToggleViewMode, modifier = Modifier.size(40.dp)) {
                     Icon(
                         imageVector = if (viewMode == RomViewMode.GRID) Icons.Filled.ViewList else Icons.Filled.GridView,
                         contentDescription = stringResource(R.string.rom_view_toggle),
@@ -237,7 +262,7 @@ fun WatermelonLibraryHeader(
                     )
                 }
                 Box {
-                    IconButton(onClick = { overflowOpen = true }, modifier = Modifier.size(36.dp)) {
+                    IconButton(onClick = { overflowOpen = true }, modifier = Modifier.size(40.dp)) {
                         Icon(Icons.Filled.MoreVert, contentDescription = null, tint = colors.text2, modifier = Modifier.size(19.dp))
                     }
                     DropdownMenu(expanded = overflowOpen, onDismissRequest = { overflowOpen = false }) {
@@ -253,8 +278,8 @@ fun WatermelonLibraryHeader(
                         DropdownMenuItem(onClick = { overflowOpen = false; onCheckUpdates() }) {
                             Text(stringResource(R.string.rom_list_check_updates))
                         }
-                        DropdownMenuItem(onClick = { overflowOpen = false; onOpenSgwStore() }) {
-                            Text(stringResource(R.string.sgw_store_menu_title))
+                        DropdownMenuItem(onClick = { overflowOpen = false; onOpenSgwStore(false) }) {
+                            Text(stringResource(R.string.sgw_store_title))
                         }
                         DropdownMenuItem(onClick = { overflowOpen = false; onOpenPlayerStats() }) {
                             Text(stringResource(R.string.feature_stats_menu_title))
@@ -264,7 +289,7 @@ fun WatermelonLibraryHeader(
                         }
                     }
                 }
-                IconButton(onClick = onOpenSettings, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = onOpenSettings, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.Filled.Tune, contentDescription = stringResource(R.string.settings), tint = colors.text2, modifier = Modifier.size(19.dp))
                 }
             }
@@ -1318,8 +1343,8 @@ fun AlphabetIndexBar(
             val ch = letters.getOrNull(letterIdx) ?: return
             if (ch != hoverChar) {
                 hoverChar = ch
-                if (ch == '#' || letterIdx <= 0) {
-                    onLetterTouched(0, '#')
+                if (ch == '#') {
+                    onLetterTouched(alphabetIndex['#'] ?: 0, '#')
                 } else {
                     alphabetIndex[ch]?.let { idx -> onLetterTouched(idx, ch) }
                 }
@@ -1402,6 +1427,7 @@ fun AlphabetIndexBar(
                             .focusProperties { canFocus = false },
                         contentAlignment = Alignment.Center,
                     ) {
+                        val charFontSize = if (letters.size > 28) 7.5.sp else 8.5.sp
                         Text(
                             text = ch.toString(),
                             modifier = Modifier.graphicsLayer {
@@ -1409,8 +1435,8 @@ fun AlphabetIndexBar(
                                 scaleY = scale
                             },
                             fontFamily = WatermelonMono,
-                            fontSize = 8.5.sp,
-                            lineHeight = 11.sp,
+                            fontSize = charFontSize,
+                            lineHeight = 10.sp,
                             color = if (highlighted) colors.green else colors.text3,
                             fontWeight = if (highlighted) FontWeight.Bold else FontWeight.SemiBold,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,

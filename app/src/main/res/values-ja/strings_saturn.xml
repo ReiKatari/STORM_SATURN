@@ -136,7 +136,7 @@
     <string name="sgw_rom_update_badge">Update</string>
     <string name="sgw_store_menu_title">STORM GAMES WORLD</string>
     <string name="sgw_store_search_hint">セガサターン ゲームを検索...</string>
-    <string name="sgw_store_subtitle">セガサターン カタログ・翻訳</string>
+    <string name="sgw_store_subtitle">Sega Saturn カタログとロシア語翻訳</string>
     <string name="sgw_store_title">STORM GAMES WORLD</string>
     <string name="translator_notif_text">Screen translation active</string>
     <string name="translator_notif_title">STORM SATURN Screen Translator</string>
@@ -332,7 +332,7 @@
     <string name="sgw_field_translator">翻訳者: %1$s</string>
     <string name="sgw_field_translation_version">翻訳バージョン: %1$s</string>
     <string name="sgw_field_size">サイズ: %1$s</string>
-    <string name="sgw_http_404_error">STORM GAMES WORLDサーバーにファイルが見つかりません (HTTP 404)</string>
+    <string name="sgw_http_404_error">サーバー上にファイルが一時的に存在しません (HTTP 404)</string>
     <string name="rom_libretro_covers_enabled_title">Libretro ボックスアート</string>
     <string name="rom_libretro_covers_enabled_summary">Libretroから高解像度セガサターンカバーを取得</string>
     <string name="rom_ra_badges_enabled_title">RetroAchievements バッジ</string>
@@ -353,4 +353,26 @@
     <string name="saturn_depth_3d_invert_gyro_title">3Dジャイロ軸を反転</string>
     <string name="saturn_depth_3d_invert_gyro_summary">端末を傾けた際の視差方向を反転します</string>
     <string name="saturn_bios_folder_label">BIOSフォルダ</string>
+    <string name="sgw_status_installed">導入済み</string>
+    <string name="sgw_no_updates_found">すべてのゲームは最新です</string>
+    <string name="sgw_empty_catalog">カタログが空かオフラインです</string>
+    <string name="sgw_operation_success">%1$s を保存 (セーブ %2$d 件, ステート %3$d 件移行)</string>
+    <string name="sgw_operation_failed">ダウンロード失敗: %1$s (元のROMは保持)</string>
+    <string name="sgw_reason_rus_available">ロシア語翻訳が利用可能</string>
+    <string name="sgw_reason_trans_update">新しい翻訳バージョンが利用可能</string>
+    <string name="sgw_reason_new_version">新しいROMバージョンが利用可能</string>
+    <string name="sgw_banner_updates_available">STORM GAMES WORLD に %1$d 件のゲーム更新があります</string>
+    <string name="sgw_banner_open_updates">開く</string>
+    <string name="sgw_badge_update">更新</string>
+    <string name="sgw_badge_rus">RUS</string>
+    <string name="sgw_meta_region">リージョン</string>
+    <string name="sgw_meta_version">バージョン</string>
+    <string name="sgw_meta_codename">コードネーム</string>
+    <string name="sgw_meta_title_id">Title ID</string>
+    <string name="sgw_meta_translator">翻訳者</string>
+    <string name="sgw_meta_translation_version">翻訳バージョン</string>
+    <string name="sgw_meta_size">ファイルサイズ</string>
+    <string name="sgw_meta_notes_show">翻訳メモを表示</string>
+    <string name="sgw_meta_notes_hide">翻訳メモを隠す</string>
+    <string name="pref_screen_orientation_lock_title">画面の向き</string>
 </resources>

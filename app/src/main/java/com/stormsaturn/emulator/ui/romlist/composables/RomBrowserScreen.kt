@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.systemBars
@@ -48,9 +49,13 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.ExperimentalMaterialApi
+import androidx.compose.material.Icon
+import androidx.compose.material.IconButton
 import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.pullrefresh.PullRefreshIndicator
 import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
@@ -58,14 +63,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -116,8 +124,7 @@ fun RomBrowserScreen(
     confirmedAchievementHashes: Set<String>,
     isRaAuthenticated: Boolean,
     sgwUpdatesByUri: Map<String, com.stormsaturn.emulator.sgw.SgwGameUpdateInfo> = emptyMap(),
-    onOpenSgwStore: () -> Unit = {},
-    onOpenSgwUpdates: () -> Unit = {},
+    onOpenSgwStore: (openUpdatesTab: Boolean, highlightRomUri: String?) -> Unit = { _, _ -> },
     onFolderClick: (RomBrowserEntry.Folder) -> Unit,
     onRomClick: (Rom) -> Unit,
     onQuickResumeRom: (Rom) -> Unit = onRomClick,
@@ -248,6 +255,18 @@ fun RomBrowserScreen(
         }
     }
 
+    // Continuously track scroll position so flings/momentum away from top disable pinToTop (STORM DS parity)
+    LaunchedEffect(state.viewMode) {
+        snapshotFlow { isCurrentlyAtTop }
+            .distinctUntilChanged()
+            .collect { atTop ->
+                if (!atTop && !userRefreshPending) {
+                    userHasScrolledManually = true
+                    pinToTop = false
+                }
+            }
+    }
+
     // When at top and not dragging, keep top pinned and clear manual scroll flag
     LaunchedEffect(isCurrentlyAtTop, isGridDragged, isListDragged) {
         if (isCurrentlyAtTop && !isGridDragged && !isListDragged) {
@@ -330,6 +349,85 @@ fun RomBrowserScreen(
         }
     }
 
+    val renderAlphabetBar: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {
+        if (showAlphabetBar) {
+            val leadingItems = when (state.viewMode) {
+                RomViewMode.GRID -> gridLeadingItems
+                RomViewMode.LIST -> listLeadingItems
+            }
+            val activeFirstVis by remember(state.viewMode, leadingItems, folderCount) {
+                derivedStateOf {
+                    val firstVisItem = when (state.viewMode) {
+                        RomViewMode.GRID -> gridState.firstVisibleItemIndex
+                        RomViewMode.LIST -> listState.firstVisibleItemIndex
+                    }
+                    when (state.viewMode) {
+                        RomViewMode.GRID -> (firstVisItem - leadingItems + folderCount).coerceAtLeast(0)
+                        RomViewMode.LIST -> (firstVisItem - leadingItems).coerceAtLeast(0)
+                    }
+                }
+            }
+            val activeLetter by remember(state.alphabetIndex, state.viewMode, pinToTop, isCurrentlyAtTop, userHasScrolledManually) {
+                derivedStateOf {
+                    if (pinToTop || isCurrentlyAtTop || !userHasScrolledManually) {
+                        state.alphabetIndex.keys.firstOrNull() ?: '#'
+                    } else {
+                        letterForIndex(state.alphabetIndex, activeFirstVis)
+                    }
+                }
+            }
+            val isInFolderSection by remember(folderCount, state.viewMode) {
+                derivedStateOf { hasFolders && activeFirstVis < folderCount }
+            }
+            AlphabetIndexBar(
+                alphabetIndex = state.alphabetIndex,
+                activeLetter = activeLetter,
+                hasFolders = hasFolders,
+                isInFolderSection = isInFolderSection,
+                isInteractive = !userRefreshPending,
+                onFoldersClicked = {
+                    if (userRefreshPending) return@AlphabetIndexBar
+                    coroutineScope.launch {
+                        userHasScrolledManually = false
+                        pinToTop = true
+                        snapToTop()
+                        withFrameNanos { }
+                        requestFirstVisibleRomFocus(
+                            state = state,
+                            gridState = gridState,
+                            listState = listState,
+                            itemFocusRequesters = itemFocusRequesters,
+                        )
+                    }
+                },
+                onLetterTouched = { idx, letter ->
+                    if (userRefreshPending) return@AlphabetIndexBar
+                    coroutineScope.launch {
+                        if (letter == '#' && idx <= 0) {
+                            userHasScrolledManually = false
+                            pinToTop = true
+                            snapToTop()
+                        } else {
+                            userHasScrolledManually = true
+                            pinToTop = false
+                            val targetItemIndex = when (state.viewMode) {
+                                RomViewMode.GRID -> leadingItems + (idx - folderCount).coerceAtLeast(0)
+                                RomViewMode.LIST -> leadingItems + idx
+                            }
+                            when (state.viewMode) {
+                                RomViewMode.GRID -> gridState.scrollToItem(targetItemIndex, 0)
+                                RomViewMode.LIST -> listState.scrollToItem(targetItemIndex, 0)
+                            }
+                        }
+                    }
+                },
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(top = 8.dp, bottom = 12.dp, end = 2.dp),
+            )
+        }
+    }
+
     Surface(color = colors.bg, modifier = Modifier.fillMaxSize()) {
         Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -343,7 +441,8 @@ fun RomBrowserScreen(
                     onRandomRom = onRandomRom,
                     onRefresh = handleRefreshWithScrollReset,
                     onCheckUpdates = onCheckUpdates,
-                    onOpenSgwStore = onOpenSgwStore,
+                    sgwUpdateCount = sgwUpdatesByUri.size,
+                    onOpenSgwStore = { openUpdatesTab -> onOpenSgwStore(openUpdatesTab, null) },
                     onOpenSettings = onOpenSettings,
                     onOpenPlayerStats = onOpenPlayerStats,
                     onReportProblem = onReportProblem,
@@ -357,32 +456,46 @@ fun RomBrowserScreen(
                     )
                 }
 
-                if (sgwUpdatesByUri.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(colors.surface2)
-                            .border(1.dp, colors.green.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
-                            .clickable(onClick = onOpenSgwUpdates)
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.sgw_library_updates_banner, sgwUpdatesByUri.size),
-                            color = colors.text,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.sgw_library_updates_open),
-                            color = colors.green,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
+                if (!state.isSearchActive && sgwUpdatesByUri.isNotEmpty()) {
+                    var bannerDismissed by rememberSaveable(sgwUpdatesByUri.size) { mutableStateOf(false) }
+                    if (!bannerDismissed) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 4.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colors.greenDim)
+                                .border(1.dp, colors.green, RoundedCornerShape(10.dp))
+                                .clickable { onOpenSgwStore(true, null) }
+                                .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.sgw_banner_updates_available, sgwUpdatesByUri.size),
+                                color = colors.text,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = stringResource(R.string.sgw_banner_open_updates),
+                                color = colors.green,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 4.dp),
+                            )
+                            IconButton(
+                                onClick = { bannerDismissed = true },
+                                modifier = Modifier.size(40.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = stringResource(R.string.close),
+                                    tint = colors.text2,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -512,7 +625,7 @@ fun RomBrowserScreen(
                                                     confirmedAchievementHashes = confirmedAchievementHashes,
                                                     isRaAuthenticated = isRaAuthenticated,
                                                     sgwUpdatesByUri = sgwUpdatesByUri,
-                                                    onOpenSgwUpdates = onOpenSgwUpdates,
+                                                    onSgwUpdateClick = { romUri -> onOpenSgwStore(true, romUri) },
                                                     showAlphabetBar = showAlphabetBar,
                                                     showContinueShelf = false,
                                                     showSectionHeader = false,
@@ -540,7 +653,7 @@ fun RomBrowserScreen(
                                                     confirmedAchievementHashes = confirmedAchievementHashes,
                                                     isRaAuthenticated = isRaAuthenticated,
                                                     sgwUpdatesByUri = sgwUpdatesByUri,
-                                                    onOpenSgwUpdates = onOpenSgwUpdates,
+                                                    onSgwUpdateClick = { romUri -> onOpenSgwStore(true, romUri) },
                                                     showAlphabetBar = showAlphabetBar,
                                                     showContinueShelf = false,
                                                     showSectionHeader = false,
@@ -570,6 +683,7 @@ fun RomBrowserScreen(
                                     backgroundColor = colors.surface,
                                     contentColor = colors.red,
                                 )
+                                renderAlphabetBar()
                             }
                         }
                     }
@@ -650,7 +764,7 @@ fun RomBrowserScreen(
                                             confirmedAchievementHashes = confirmedAchievementHashes,
                                             isRaAuthenticated = isRaAuthenticated,
                                             sgwUpdatesByUri = sgwUpdatesByUri,
-                                            onOpenSgwUpdates = onOpenSgwUpdates,
+                                            onSgwUpdateClick = { romUri -> onOpenSgwStore(true, romUri) },
                                             showAlphabetBar = showAlphabetBar,
                                             showContinueShelf = false,
                                             showSectionHeader = false,
@@ -678,7 +792,7 @@ fun RomBrowserScreen(
                                             confirmedAchievementHashes = confirmedAchievementHashes,
                                             isRaAuthenticated = isRaAuthenticated,
                                             sgwUpdatesByUri = sgwUpdatesByUri,
-                                            onOpenSgwUpdates = onOpenSgwUpdates,
+                                            onSgwUpdateClick = { romUri -> onOpenSgwStore(true, romUri) },
                                             showAlphabetBar = showAlphabetBar,
                                             showContinueShelf = false,
                                             showSectionHeader = false,
@@ -710,82 +824,7 @@ fun RomBrowserScreen(
                         )
 
                         // Alphabet Index Bar: anchored inside the games list area
-                        if (showAlphabetBar) {
-                            val leadingItems = when (state.viewMode) {
-                                RomViewMode.GRID -> gridLeadingItems
-                                RomViewMode.LIST -> listLeadingItems
-                            }
-                            val activeFirstVis by remember(state.viewMode, leadingItems, folderCount) {
-                                derivedStateOf {
-                                    val firstVisItem = when (state.viewMode) {
-                                        RomViewMode.GRID -> gridState.firstVisibleItemIndex
-                                        RomViewMode.LIST -> listState.firstVisibleItemIndex
-                                    }
-                                    when (state.viewMode) {
-                                        RomViewMode.GRID -> (firstVisItem - leadingItems + folderCount).coerceAtLeast(0)
-                                        RomViewMode.LIST -> (firstVisItem - leadingItems).coerceAtLeast(0)
-                                    }
-                                }
-                            }
-                            val activeLetter by remember(state.alphabetIndex, state.viewMode, pinToTop, isCurrentlyAtTop, userHasScrolledManually) {
-                                derivedStateOf {
-                                    if (pinToTop || isCurrentlyAtTop || !userHasScrolledManually) {
-                                        state.alphabetIndex.keys.firstOrNull() ?: '#'
-                                    } else {
-                                        letterForIndex(state.alphabetIndex, activeFirstVis)
-                                    }
-                                }
-                            }
-                            val isInFolderSection by remember(folderCount, state.viewMode) {
-                                derivedStateOf { hasFolders && activeFirstVis < folderCount }
-                            }
-                            AlphabetIndexBar(
-                                alphabetIndex = state.alphabetIndex,
-                                activeLetter = activeLetter,
-                                hasFolders = hasFolders,
-                                isInFolderSection = isInFolderSection,
-                                isInteractive = !userRefreshPending,
-                                onFoldersClicked = {
-                                    if (userRefreshPending) return@AlphabetIndexBar
-                                    coroutineScope.launch {
-                                        userHasScrolledManually = false
-                                        pinToTop = true
-                                        snapToTop()
-                                        withFrameNanos { }
-                                        requestFirstVisibleRomFocus(
-                                            state = state,
-                                            gridState = gridState,
-                                            listState = listState,
-                                            itemFocusRequesters = itemFocusRequesters,
-                                        )
-                                    }
-                                },
-                                onLetterTouched = { idx, letter ->
-                                    if (userRefreshPending) return@AlphabetIndexBar
-                                    coroutineScope.launch {
-                                        if (letter == '#' || idx <= 0) {
-                                            userHasScrolledManually = false
-                                            pinToTop = true
-                                            snapToTop()
-                                        } else {
-                                            userHasScrolledManually = true
-                                            pinToTop = false
-                                            val targetItemIndex = when (state.viewMode) {
-                                                RomViewMode.GRID -> leadingItems + (idx - folderCount).coerceAtLeast(0)
-                                                RomViewMode.LIST -> leadingItems + idx
-                                            }
-                                            when (state.viewMode) {
-                                                RomViewMode.GRID -> gridState.scrollToItem(targetItemIndex, 0)
-                                                RomViewMode.LIST -> listState.scrollToItem(targetItemIndex, 0)
-                                            }
-                                        }
-                                    }
-                                },
-                                modifier = Modifier
-                                    .align(Alignment.CenterEnd)
-                                    .padding(top = 8.dp, bottom = 12.dp, end = 2.dp),
-                            )
-                        }
+                        renderAlphabetBar()
                     }
                 }
             }
@@ -803,7 +842,7 @@ private fun GridContent(
     confirmedAchievementHashes: Set<String>,
     isRaAuthenticated: Boolean,
     sgwUpdatesByUri: Map<String, com.stormsaturn.emulator.sgw.SgwGameUpdateInfo> = emptyMap(),
-    onOpenSgwUpdates: () -> Unit = {},
+    onSgwUpdateClick: (String) -> Unit = {},
     showAlphabetBar: Boolean,
     showContinueShelf: Boolean,
     showSectionHeader: Boolean,
@@ -847,6 +886,7 @@ private fun GridContent(
         }
     }
     val anyCoversEnabled = isScraperEnabled || isGameTdb2dEnabled || isGameTdb3dEnabled || isRaCoversEnabled
+    val displayNameMode by com.stormsaturn.emulator.ui.romlist.RomDisplayNameManager.modeFlow.collectAsState()
 
     RomListOverscrollProvider {
         LazyVerticalGrid(
@@ -899,26 +939,28 @@ private fun GridContent(
                 LaunchedEffect(entry.rom.uri) {
                     onRomVisible(entry.rom)
                 }
-                RomGridCard(
-                    rom = entry.rom,
-                    coverUrl = coverByHash[entry.rom.retroAchievementsHash],
-                    boxArtUrl = boxArtByUri[entry.rom.uri.toString()]?.takeIf { it.isNotEmpty() },
-                    boxArtLoading = anyCoversEnabled && (boxArtByUri[entry.rom.uri.toString()] == null),
-                    showAchievementBadge = isRaAuthenticated && ((entry.rom.retroAchievementsHash in confirmedAchievementHashes) || entry.rom.retroAchievementsHash.isNotBlank()),
-                    updateBadgeVersion = sgwUpdatesByUri[entry.rom.uri.toString()]?.latestVersion,
-                    onUpdateClick = onOpenSgwUpdates,
-                    onClick = { onRomClick(entry.rom) },
-                    onLongPress = {
-                        onRomLongPress(entry.rom)
-                    },
-                    modifier = rememberRomBrowserItemFocusModifier(
-                        index = entryIndex,
-                        focusKey = "rom:${entry.rom.uri}",
-                        itemFocusRequesters = itemFocusRequesters,
-                        focusedEntryIndex = focusedEntryIndex,
-                        onFocusedEntryIndexChanged = onFocusedEntryIndexChanged,
-                    ).cancelDpadDownIf(entryIndex >= firstRomEntryIndexInLastGridRow),
-                )
+                key(displayNameMode) {
+                    RomGridCard(
+                        rom = entry.rom,
+                        coverUrl = coverByHash[entry.rom.retroAchievementsHash],
+                        boxArtUrl = boxArtByUri[entry.rom.uri.toString()]?.takeIf { it.isNotEmpty() },
+                        boxArtLoading = anyCoversEnabled && (boxArtByUri[entry.rom.uri.toString()] == null),
+                        showAchievementBadge = isRaAuthenticated && ((entry.rom.retroAchievementsHash in confirmedAchievementHashes) || entry.rom.retroAchievementsHash.isNotBlank()),
+                        sgwUpdateKind = sgwUpdatesByUri[entry.rom.uri.toString()]?.updateKind,
+                        onSgwUpdateClick = { onSgwUpdateClick(entry.rom.uri.toString()) },
+                        onClick = { onRomClick(entry.rom) },
+                        onLongPress = {
+                            onRomLongPress(entry.rom)
+                        },
+                        modifier = rememberRomBrowserItemFocusModifier(
+                            index = entryIndex,
+                            focusKey = "rom:${entry.rom.uri}",
+                            itemFocusRequesters = itemFocusRequesters,
+                            focusedEntryIndex = focusedEntryIndex,
+                            onFocusedEntryIndexChanged = onFocusedEntryIndexChanged,
+                        ).cancelDpadDownIf(entryIndex >= firstRomEntryIndexInLastGridRow),
+                    )
+                }
             }
         }
     }
@@ -934,7 +976,7 @@ private fun ListContent(
     confirmedAchievementHashes: Set<String>,
     isRaAuthenticated: Boolean,
     sgwUpdatesByUri: Map<String, com.stormsaturn.emulator.sgw.SgwGameUpdateInfo> = emptyMap(),
-    onOpenSgwUpdates: () -> Unit = {},
+    onSgwUpdateClick: (String) -> Unit = {},
     showAlphabetBar: Boolean,
     showContinueShelf: Boolean,
     showSectionHeader: Boolean,
@@ -975,6 +1017,7 @@ private fun ListContent(
         }
     }
     val anyCoversEnabled = isScraperEnabled || isGameTdb2dEnabled || isGameTdb3dEnabled || isRaCoversEnabled
+    val displayNameMode by com.stormsaturn.emulator.ui.romlist.RomDisplayNameManager.modeFlow.collectAsState()
 
     RomListOverscrollProvider {
         LazyColumn(
@@ -1023,28 +1066,30 @@ private fun ListContent(
                         LaunchedEffect(entry.rom.uri) {
                             onRomVisible(entry.rom)
                         }
-                        RomListRow(
-                            rom = entry.rom,
-                            coverUrl = coverByHash[entry.rom.retroAchievementsHash],
-                            boxArtUrl = boxArtByUri[entry.rom.uri.toString()]?.takeIf { it.isNotEmpty() },
-                            boxArtLoading = anyCoversEnabled && (boxArtByUri[entry.rom.uri.toString()] == null),
-                            allowConfiguration = allowConfiguration,
-                            showAchievementBadge = isRaAuthenticated && ((entry.rom.retroAchievementsHash in confirmedAchievementHashes) || entry.rom.retroAchievementsHash.isNotBlank()),
-                            updateBadgeVersion = sgwUpdatesByUri[entry.rom.uri.toString()]?.latestVersion,
-                            onUpdateClick = onOpenSgwUpdates,
-                            onClick = { onRomClick(entry.rom) },
-                            onLongPress = {
-                                onRomLongPress(entry.rom)
-                            },
-                            onConfigClick = { onRomConfigClick(entry.rom) },
-                            modifier = rememberRomBrowserItemFocusModifier(
-                                index = index,
-                                focusKey = entry.focusKey(),
-                                itemFocusRequesters = itemFocusRequesters,
-                                focusedEntryIndex = focusedEntryIndex,
-                                onFocusedEntryIndexChanged = onFocusedEntryIndexChanged,
-                            ).cancelDpadDownIf(index == state.entries.lastIndex),
-                        )
+                        key(displayNameMode) {
+                            RomListRow(
+                                rom = entry.rom,
+                                coverUrl = coverByHash[entry.rom.retroAchievementsHash],
+                                boxArtUrl = boxArtByUri[entry.rom.uri.toString()]?.takeIf { it.isNotEmpty() },
+                                boxArtLoading = anyCoversEnabled && (boxArtByUri[entry.rom.uri.toString()] == null),
+                                allowConfiguration = allowConfiguration,
+                                showAchievementBadge = isRaAuthenticated && ((entry.rom.retroAchievementsHash in confirmedAchievementHashes) || entry.rom.retroAchievementsHash.isNotBlank()),
+                                sgwUpdateKind = sgwUpdatesByUri[entry.rom.uri.toString()]?.updateKind,
+                                onSgwUpdateClick = { onSgwUpdateClick(entry.rom.uri.toString()) },
+                                onClick = { onRomClick(entry.rom) },
+                                onLongPress = {
+                                    onRomLongPress(entry.rom)
+                                },
+                                onConfigClick = { onRomConfigClick(entry.rom) },
+                                modifier = rememberRomBrowserItemFocusModifier(
+                                    index = index,
+                                    focusKey = entry.focusKey(),
+                                    itemFocusRequesters = itemFocusRequesters,
+                                    focusedEntryIndex = focusedEntryIndex,
+                                    onFocusedEntryIndexChanged = onFocusedEntryIndexChanged,
+                                ).cancelDpadDownIf(index == state.entries.lastIndex),
+                            )
+                        }
                     }
                 }
             }

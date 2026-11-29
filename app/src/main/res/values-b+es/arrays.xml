@@ -832,4 +832,9 @@
         <item>top</item>
         <item>bottom</item>
         </string-array>
-    </resources>
+        <string-array name="screen_orientation_lock_options">
+        <item>Automatico</item>
+        <item>Vertical (Retrato)</item>
+        <item>Horizontal (Paisaje)</item>
+    </string-array>
+</resources>

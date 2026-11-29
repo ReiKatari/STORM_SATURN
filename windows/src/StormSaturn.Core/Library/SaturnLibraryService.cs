@@ -369,6 +369,21 @@ public sealed class SaturnLibraryService
         }
     }
 
+    public void RemoveGame(string filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath)) return;
+        bool removed;
+        lock (_lock)
+        {
+            removed = _games.RemoveAll(g => string.Equals(g.FilePath, filePath, StringComparison.OrdinalIgnoreCase)) > 0;
+        }
+        if (removed)
+        {
+            SaveCache();
+            LibraryChanged?.Invoke();
+        }
+    }
+
     public async Task<string?> EnsureCoverArtAsync(SaturnGameRecord game, CancellationToken ct = default)
     {
         string existing = FindCachedCover(game);
@@ -383,17 +398,11 @@ public sealed class SaturnLibraryService
         {
             string cleanName = Uri.EscapeDataString(game.GetCleanTitle());
             string rawName = Uri.EscapeDataString(Path.GetFileNameWithoutExtension(game.FileName));
-            string[] candidates =
-            [
-                $"https://thumbnails.libretro.com/Sega%20-%20Saturn/Named_Boxarts/{rawName}.png",
-                $"https://thumbnails.libretro.com/Sega%20-%20Saturn/Named_Boxarts/{cleanName}%20(USA).png",
-                $"https://thumbnails.libretro.com/Sega%20-%20Saturn/Named_Boxarts/{cleanName}%20(Europe).png",
-                $"https://thumbnails.libretro.com/Sega%20-%20Saturn/Named_Boxarts/{cleanName}%20(Japan).png",
-                $"https://thumbnails.libretro.com/Sega%20-%20Saturn/Named_Snaps/{cleanName}%20(USA).png",
-            ];
+            string regionCode = ResolveCanonicalRegion(game.Region, game.FileName);
+            List<string> candidates = BuildRegionalBoxArtCandidates(cleanName, rawName, regionCode);
 
             Directory.CreateDirectory(SaturnPaths.CoversDirectory);
-            string key = SaturnPaths.SanitizeFileKey(!string.IsNullOrWhiteSpace(game.ProductId) ? game.ProductId : game.GetCleanTitle());
+            string key = BuildCoverCacheKey(game, regionCode);
             string dest = Path.Combine(SaturnPaths.CoversDirectory, $"{key}.png");
 
             foreach (string url in candidates)
@@ -418,9 +427,61 @@ public sealed class SaturnLibraryService
         }
     }
 
+    public static List<string> BuildRegionalBoxArtCandidates(string cleanEscaped, string rawEscaped, string canonicalRegion)
+    {
+        string[] regionOrder = canonicalRegion switch
+        {
+            "JP" => ["(Japan)", "(Japan, USA)", "(World)", "(USA)", "(Europe)"],
+            "EU" => ["(Europe)", "(USA, Europe)", "(World)", "(Germany)", "(France)", "(Spain)", "(USA)", "(Japan)"],
+            "US" => ["(USA)", "(USA, Europe)", "(World)", "(Europe)", "(Japan)"],
+            "BR" => ["(Brazil)", "(USA)", "(World)", "(Europe)", "(Japan)"],
+            "KR" => ["(Korea)", "(Japan)", "(World)", "(USA)", "(Europe)"],
+            _ => ["(USA)", "(Europe)", "(Japan)", "(World)"],
+        };
+
+        var list = new List<string>(10);
+        if (!string.IsNullOrWhiteSpace(rawEscaped))
+        {
+            list.Add($"https://thumbnails.libretro.com/Sega%20-%20Saturn/Named_Boxarts/{rawEscaped}.png");
+        }
+        foreach (string reg in regionOrder)
+        {
+            string regEsc = Uri.EscapeDataString(" " + reg);
+            list.Add($"https://thumbnails.libretro.com/Sega%20-%20Saturn/Named_Boxarts/{cleanEscaped}{regEsc}.png");
+        }
+        string primaryRegEsc = Uri.EscapeDataString(" " + regionOrder[0]);
+        list.Add($"https://thumbnails.libretro.com/Sega%20-%20Saturn/Named_Snaps/{cleanEscaped}{primaryRegEsc}.png");
+        return list;
+    }
+
+    public static string ResolveCanonicalRegion(string? region, string? fileNameOrTitle)
+    {
+        string fn = (fileNameOrTitle ?? string.Empty).ToUpperInvariant();
+        if (fn.Contains("(JAPAN)") || fn.Contains("[JAPAN]") || fn.Contains("(JPN)") || fn.Contains("[JPN]") || fn.Contains("(JP)") || fn.Contains("[JP]")) return "JP";
+        if (fn.Contains("(EUROPE)") || fn.Contains("[EUROPE]") || fn.Contains("(EUR)") || fn.Contains("[EUR]") || fn.Contains("(EU)") || fn.Contains("[EU]")) return "EU";
+        if (fn.Contains("(USA)") || fn.Contains("[USA]") || fn.Contains("(US)") || fn.Contains("[US]")) return "US";
+        if (fn.Contains("(BRAZIL)") || fn.Contains("[BRAZIL]")) return "BR";
+        if (fn.Contains("(KOREA)") || fn.Contains("[KOREA]")) return "KR";
+
+        string r = (region ?? string.Empty).ToUpperInvariant();
+        if (r.Contains("JAPAN") || r == "JP" || r == "JPN") return "JP";
+        if (r.Contains("EUROPE") || r == "EU" || r == "EUR" || r == "PAL") return "EU";
+        if (r.Contains("USA") || r.Contains("AMERICA") || r == "US" || r == "NA") return "US";
+        if (r.Contains("BRAZIL") || r == "BR") return "BR";
+        if (r.Contains("KOREA") || r == "KR") return "KR";
+        return "US";
+    }
+
+    private static string BuildCoverCacheKey(SaturnGameRecord game, string canonicalRegion)
+    {
+        string baseKey = SaturnPaths.SanitizeFileKey(!string.IsNullOrWhiteSpace(game.ProductId) ? game.ProductId : game.GetCleanTitle());
+        return $"{baseKey}_{canonicalRegion}";
+    }
+
     private static string FindCachedCover(SaturnGameRecord game)
     {
-        string key = SaturnPaths.SanitizeFileKey(!string.IsNullOrWhiteSpace(game.ProductId) ? game.ProductId : game.GetCleanTitle());
+        string regionCode = ResolveCanonicalRegion(game.Region, game.FileName);
+        string key = BuildCoverCacheKey(game, regionCode);
         string p = Path.Combine(SaturnPaths.CoversDirectory, $"{key}.png");
         return File.Exists(p) ? p : string.Empty;
     }

@@ -8,17 +8,27 @@ object SgwVersionComparator {
     private val NON_ALNUM_REGEX = Regex("[^a-z0-9\\u0400-\\u04FF]+")
     private val PAREN_TAG_REGEX = Regex("\\s*[\\[(]([^\\])]*)[\\])]")
     private val EXTENSION_REGEX = Regex("\\.(chd|cue|ccd|iso|mds|m3u|zip|7z|rar)$", RegexOption.IGNORE_CASE)
-    private val VERSION_EXTRACT_REGEX = Regex(
-        "(?:\\b(?:rev|ver|version|v)\\s*([0-9]+(?:\\.[0-9]+)*|[A-Za-z])|\\bv?([0-9]+\\.[0-9]+(?:\\.[0-9]+)*)\\b)",
+    private val EXPLICIT_VERSION_EXTRACT_REGEX = Regex(
+        """(?:^|[\s._\-\[\(])(?:rev|ver|version|v)[\s._-]*([0-9]+(?:\.[0-9]+)*|[A-Za-z])(?=$|[\s._\-\]\)])""",
         RegexOption.IGNORE_CASE,
     )
-    private val BUILD_EXTRACT_REGEX = Regex("\\bb(?:uild)?\\s*([0-9]+)\\b", RegexOption.IGNORE_CASE)
-    private val RUS_HINT_REGEX = Regex("(?:\\[rus\\]|\\(rus\\)|\\brus\\b|\\bm\\.\\s*rus\\b|\\u0440\\u0443\\u0441|storm\\s*team)", RegexOption.IGNORE_CASE)
+    private val DOTTED_VERSION_EXTRACT_REGEX = Regex(
+        """(?:^|[\s._\-\[\(])([0-9]+\.[0-9]+(?:\.[0-9]+)*)(?=$|[\s._\-\]\)])""",
+    )
+    private val BUILD_EXTRACT_REGEX = Regex(
+        """(?:^|[\s._\-\[\(])b(?:uild)?[\s._-]*([0-9]+)(?=$|[\s._\-\]\)])""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val RUS_HINT_REGEX = Regex(
+        """(?:^|[\s._\-\[\(\{+,/])(?:rus|ru|russian|rusub|m\.?\s*rus|перевод|русификатор|storm[\s._-]*team)(?:$|[\s._\-\]\)\}+,/])""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val CYRILLIC_REGEX = Regex("""[\u0400-\u04FF]""")
+    private val BRACKET_OR_PAREN_REGEX = Regex("""[\(\[]([^\)\]]+)[\)\]]""")
 
     fun isSaturnPlatform(platformName: String?): Boolean {
         val norm = platformName?.trim().orEmpty()
         return norm.equals("Sega Saturn", ignoreCase = true) ||
-            norm.equals("Sega Saturn", ignoreCase = true) ||
             (norm.contains("SATURN", ignoreCase = true) && !norm.contains("Android", ignoreCase = true))
     }
 
@@ -26,34 +36,39 @@ object SgwVersionComparator {
         var text = raw.trim()
         text = EXTENSION_REGEX.replace(text, "")
         text = PAREN_TAG_REGEX.replace(text, " ")
+        text = EXPLICIT_VERSION_EXTRACT_REGEX.replace(text, " ")
         text = Normalizer.normalize(text, Normalizer.Form.NFKD)
             .replace(Regex("\\p{M}+"), "")
             .lowercase(Locale.ROOT)
         text = text.replace("&", " and ")
         text = NON_ALNUM_REGEX.replace(text, " ").trim()
-        // Drop leading article "the" for cross-region comparison
         if (text.startsWith("the ") && text.length > 6) {
             text = text.removePrefix("the ").trim()
         }
         return text
     }
 
-    fun titlesMatch(localTitle: String, localFileName: String, siteTitle: String, siteAltTitles: List<String> = emptyList()): Boolean {
+    fun titlesMatch(
+        localTitle: String,
+        localFileName: String,
+        siteTitle: String,
+        siteAltTitles: List<String> = emptyList(),
+    ): Boolean {
         val localCandidates = listOf(
             normalizeGameTitle(localTitle),
             normalizeGameTitle(localFileName),
-        ).filter { it.length >= 3 }
+        ).filter { it.length >= 3 }.distinct()
         if (localCandidates.isEmpty()) return false
 
         val siteCandidates = (listOf(siteTitle) + siteAltTitles)
             .map { normalizeGameTitle(it) }
             .filter { it.length >= 3 }
+            .distinct()
         if (siteCandidates.isEmpty()) return false
 
         for (localNorm in localCandidates) {
             for (siteNorm in siteCandidates) {
                 if (localNorm == siteNorm) return true
-                // Allow prefix match when subtitle differs slightly (e.g. Xenoblade Chronicles vs Xenoblade Chronicles 3D)
                 if (localNorm.length >= 12 && siteNorm.length >= 12) {
                     val shorter = if (localNorm.length <= siteNorm.length) localNorm else siteNorm
                     val longer = if (localNorm.length > siteNorm.length) localNorm else siteNorm
@@ -67,14 +82,22 @@ object SgwVersionComparator {
     }
 
     fun hasRussianHint(fileName: String, title: String = ""): Boolean {
-        return RUS_HINT_REGEX.containsMatchIn(fileName) || RUS_HINT_REGEX.containsMatchIn(title)
+        return RUS_HINT_REGEX.containsMatchIn(fileName) ||
+            RUS_HINT_REGEX.containsMatchIn(title) ||
+            CYRILLIC_REGEX.containsMatchIn(fileName)
     }
 
     fun extractVersionFromFileName(fileName: String): String {
-        val match = VERSION_EXTRACT_REGEX.find(fileName) ?: return ""
-        val raw = (match.groupValues.getOrNull(1)?.takeIf { it.isNotBlank() }
-            ?: match.groupValues.getOrNull(2).orEmpty()).trim()
-        return cleanVersionString(raw)
+        val withoutExt = EXTENSION_REGEX.replace(fileName.trim(), "")
+        val explicit = EXPLICIT_VERSION_EXTRACT_REGEX.find(withoutExt)?.groupValues?.getOrNull(1)?.trim()
+        if (!explicit.isNullOrBlank()) {
+            return cleanVersionString(explicit)
+        }
+        val dotted = DOTTED_VERSION_EXTRACT_REGEX.find(withoutExt)?.groupValues?.getOrNull(1)?.trim()
+        if (!dotted.isNullOrBlank()) {
+            return cleanVersionString(dotted)
+        }
+        return ""
     }
 
     fun extractBuildNumber(text: String): Int {
@@ -86,6 +109,42 @@ object SgwVersionComparator {
         val trimmed = version?.trim().orEmpty()
         if (trimmed.isEmpty()) return ""
         return trimmed.removePrefix("v").removePrefix("V").trim()
+    }
+
+    fun extractCanonicalRegions(regions: List<String>, text: String = ""): Set<String> {
+        val result = LinkedHashSet<String>()
+        for (r in regions) {
+            for (part in r.split(',', '/', ';', '+')) {
+                canonicalRegion(part)?.let { result.add(it) }
+            }
+        }
+        if (text.isNotBlank()) {
+            for (m in BRACKET_OR_PAREN_REGEX.findAll(text)) {
+                for (part in m.groupValues[1].split(',', '/', ';', '+', '-', ' ')) {
+                    canonicalRegion(part)?.let { result.add(it) }
+                }
+            }
+        }
+        return result
+    }
+
+    fun canonicalRegion(raw: String): String? {
+        val tok = raw.trim().uppercase(Locale.ROOT)
+        if (tok.isEmpty()) return null
+        return when (tok) {
+            "USA", "US", "U", "NTSC-U", "NORTH AMERICA", "CANADA" -> "US"
+            "EUROPE", "EUR", "EU", "E", "PAL", "UK", "UNITED KINGDOM", "AUSTRALIA", "AU" -> "EU"
+            "JAPAN", "JPN", "JP", "J", "NTSC-J" -> "JP"
+            "WORLD", "WW", "GLOBAL" -> "WW"
+            "FRANCE", "FR" -> "FR"
+            "GERMANY", "DE", "GER" -> "DE"
+            "SPAIN", "ES", "SPA" -> "ES"
+            "ITALY", "IT", "ITA" -> "IT"
+            "BRAZIL", "BR", "BRA" -> "BR"
+            "KOREA", "KR", "KOR" -> "KR"
+            "ASIA", "AS", "TAIWAN", "TW" -> "AS"
+            else -> null
+        }
     }
 
     /**
@@ -126,8 +185,18 @@ object SgwVersionComparator {
         return 0
     }
 
+    fun isRemoteNewer(localVer: String?, remoteVer: String?): Boolean {
+        val rClean = cleanVersionString(remoteVer)
+        if (rClean.isEmpty()) return false
+        val lClean = cleanVersionString(localVer)
+        if (lClean.isEmpty()) {
+            return compareVersions(rClean, "1.0") > 0
+        }
+        return compareVersions(rClean, lClean) > 0
+    }
+
     private fun tokenizeVersion(text: String): List<String> {
-        var norm = text.lowercase(Locale.ROOT)
+        val norm = text.lowercase(Locale.ROOT)
             .replace("rev", "")
             .replace("revision", "")
             .replace("build", ".")

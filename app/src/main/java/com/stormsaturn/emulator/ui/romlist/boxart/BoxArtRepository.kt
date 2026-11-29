@@ -7,6 +7,7 @@ import android.net.Uri
 import android.util.Log
 import com.stormsaturn.emulator.StormSaturnApplication
 import com.stormsaturn.emulator.common.network.SharedOkHttpClient
+import com.stormsaturn.emulator.domain.model.SaturnRegion
 import com.stormsaturn.emulator.domain.model.rom.Rom
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -26,6 +27,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.URLDecoder
 import java.text.Normalizer
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -46,6 +48,8 @@ class BoxArtRepository @Inject constructor(
         private const val INDEX_MAX_AGE_MS = 30L * 24 * 60 * 60 * 1000
         private const val NO_MATCH = "-"
         private const val INDEX_RETRY_BACKOFF_MS = 10L * 60 * 1000
+
+        private val PAREN_OR_BRACKET_REGEX = Regex("""[\(\[]([^\)\]]+)[\)\]]""")
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -53,13 +57,13 @@ class BoxArtRepository @Inject constructor(
         File(StormSaturnApplication.resolveSaturnRootDir(context), "covers/boxart").apply { mkdirs() }
     }
     private val indexFile: File by lazy { File(cacheDir, "saturn_boxarts_index_v1.txt") }
-    private val matchesFile: File by lazy { File(cacheDir, "saturn_matches_v1.json") }
+    private val matchesFile: File by lazy { File(cacheDir, "saturn_matches_v2.json") }
 
     private val mutex = Mutex()
     private val memoryCache = ConcurrentHashMap<String, String>()
     private val indexLock = Any()
     @Volatile private var indexEntries: List<IndexEntry>? = null
-    private val exactIndexMap = HashMap<String, IndexEntry>()
+    private val exactIndexMap = HashMap<String, MutableList<IndexEntry>>()
     private val indexDownloadInFlight = AtomicBoolean(false)
     @Volatile private var lastIndexDownloadFailure = 0L
     private var isMatchesLoaded = false
@@ -76,7 +80,13 @@ class BoxArtRepository @Inject constructor(
     private val _coverUpdates = MutableSharedFlow<Pair<String, String?>>(extraBufferCapacity = 32)
     val coverUpdates: SharedFlow<Pair<String, String?>> = _coverUpdates.asSharedFlow()
 
-    private data class IndexEntry(val fullUrl: String, val normalized: String, val tokens: Set<String>)
+    private data class IndexEntry(
+        val fullUrl: String,
+        val normalized: String,
+        val tokens: Set<String>,
+        val regionTags: Set<String>,
+        val isBoxArt: Boolean,
+    )
 
     init {
         scope.launch {
@@ -184,6 +194,33 @@ class BoxArtRepository @Inject constructor(
         }
     }
 
+    suspend fun migrateCover(oldRom: Rom, newUri: Uri, newFileName: String) = withContext(Dispatchers.IO) {
+        runCatching {
+            val oldCustom = getCustomCoverFile(oldRom)
+            if (oldCustom != null && oldCustom.isFile) {
+                val newKey = newFileName.substringBeforeLast('.').ifBlank { oldRom.name }
+                    .replace(Regex("[\\\\/:*?\"<>|]"), "_").trim()
+                val ext = oldCustom.extension.ifBlank { "png" }
+                val targetFile = File(oldCustom.parentFile, "$newKey.$ext")
+                if (targetFile.absolutePath != oldCustom.absolutePath) {
+                    oldCustom.copyTo(targetFile, overwrite = true)
+                }
+                val cacheBust = "file://${targetFile.absolutePath}?t=${targetFile.lastModified()}"
+                memoryCache[newUri.toString()] = cacheBust
+                schedulePersistMatches()
+                _coverUpdates.emit(newUri.toString() to cacheBust)
+                return@runCatching
+            }
+            loadMatches()
+            val oldCached = memoryCache[oldRom.uri.toString()]
+            if (!oldCached.isNullOrBlank() && oldCached != NO_MATCH) {
+                memoryCache[newUri.toString()] = oldCached
+                schedulePersistMatches()
+                _coverUpdates.emit(newUri.toString() to oldCached)
+            }
+        }
+    }
+
     suspend fun getBoxArtUrl(rom: Rom): String? = withContext(Dispatchers.IO) {
         val key = rom.uri.toString()
         val customCover = getCustomCoverFile(rom)
@@ -213,12 +250,25 @@ class BoxArtRepository @Inject constructor(
             rom.config.customName?.let { if (it.isNotBlank()) add(it) }
         }.filter { it.isNotBlank() }
 
-        val match = findBestMatch(candidates, entries)
+        val preferredRegions = extractRomPreferredRegions(rom)
+        val match = findBestMatch(candidates, preferredRegions, entries)
         if (entries.size < 200) return@withContext match?.fullUrl
         val matchValue = match?.fullUrl ?: NO_MATCH
         memoryCache[key] = matchValue
         schedulePersistMatches()
         if (matchValue == NO_MATCH) null else matchValue
+    }
+
+    suspend fun resolveCoverForStoreEntry(
+        title: String,
+        rawTitle: String,
+        regions: List<String>,
+    ): String? = withContext(Dispatchers.IO) {
+        val entries = indexEntries ?: loadIndex() ?: return@withContext null
+        val candidates = listOf(title, rawTitle).filter { it.isNotBlank() }.distinct()
+        if (candidates.isEmpty()) return@withContext null
+        val preferredRegions = extractRegionsFromTags(regions, "$title $rawTitle")
+        findBestMatch(candidates, preferredRegions, entries)?.fullUrl
     }
 
     suspend fun getAllCachedMatches(): Map<String, String> = withContext(Dispatchers.IO) {
@@ -335,25 +385,32 @@ class BoxArtRepository @Inject constructor(
     }
 
     private fun parseIndex(raw: String): List<IndexEntry> {
-        val newExactMap = HashMap<String, IndexEntry>()
+        val newExactMap = HashMap<String, MutableList<IndexEntry>>()
         val entries = raw.lineSequence()
             .filter { it.isNotBlank() }
             .mapNotNull { line ->
-                val separatorIndex = line.indexOf('\t')
-                val (prefix, encoded) = if (separatorIndex != -1) {
+                val separatorIndex = line.indexOf('|')
+                val (prefix, encoded) = if (separatorIndex > 0) {
                     line.substring(0, separatorIndex) to line.substring(separatorIndex + 1)
                 } else {
                     "BOX" to line
                 }
+                val isBox = prefix == "BOX"
                 val baseUrl = if (prefix == "SNAP") BASE_URL_SATURN_SNAPS else BASE_URL_SATURN_BOXARTS
                 val decoded = runCatching { URLDecoder.decode(encoded, "UTF-8") }.getOrDefault(encoded)
-                val cleanName = decoded.removeSuffix(".png").substringBefore(" (")
+                val withoutExt = decoded.removeSuffix(".png")
+                val cleanName = withoutExt.substringBefore(" (")
                 val normalized = normalize(cleanName)
                 if (normalized.isNotBlank()) {
-                    val entry = IndexEntry(baseUrl + encoded, normalized, normalized.split(' ').filter { it.isNotEmpty() }.toSet())
-                    if (prefix == "BOX" || !newExactMap.containsKey(normalized)) {
-                        newExactMap[normalized] = entry
-                    }
+                    val regionTags = extractRegionsFromText(withoutExt)
+                    val entry = IndexEntry(
+                        fullUrl = baseUrl + encoded,
+                        normalized = normalized,
+                        tokens = normalized.split(' ').filter { it.isNotEmpty() }.toSet(),
+                        regionTags = regionTags,
+                        isBoxArt = isBox,
+                    )
+                    newExactMap.getOrPut(normalized) { ArrayList(2) }.add(entry)
                     entry
                 } else {
                     null
@@ -382,56 +439,206 @@ class BoxArtRepository @Inject constructor(
         return runCatching {
             val request = Request.Builder()
                 .url(baseUrl)
-                .header("User-Agent", "STORM_SATURN/1.0.0")
+                .header("User-Agent", "STORM_SATURN/1.2.0")
                 .build()
             httpClient.newCall(request).execute().use { response ->
-                val body = response.body
-                if (!response.isSuccessful || body == null) return@runCatching emptyList()
-                val html = body.string()
-                Regex("href=\"([^\"]+\\.png)\"").findAll(html)
-                    .map { "$prefix\t${it.groupValues[1]}" }
-                    .filter { !it.contains("/..") }
-                    .toList()
+                if (!response.isSuccessful) return@runCatching emptyList()
+                val html = response.body?.string() ?: return@runCatching emptyList()
+                val regex = Regex("""href="([^"]+\.png)"""")
+                regex.findAll(html).map { "$prefix|${it.groupValues[1]}" }.toList()
             }
-        }.getOrElse { emptyList() }
+        }.getOrDefault(emptyList())
     }
 
-    private fun findBestMatch(candidates: List<String>, entries: List<IndexEntry>): IndexEntry? {
+    private fun findBestMatch(
+        candidates: List<String>,
+        preferredRegions: Set<String>,
+        entries: List<IndexEntry>,
+    ): IndexEntry? {
+        // Pass 1: Exact normalized title lookup with strict region scoring
         for (candidate in candidates) {
-            val fullNormalized = normalize(candidate.substringBefore(" (").ifBlank { candidate })
+            val fullNormalized = normalize(candidate.substringBefore(" (").substringBefore(" [").ifBlank { candidate })
             if (fullNormalized.isBlank()) continue
-            synchronized(indexLock) { exactIndexMap[fullNormalized] }?.let { return it }
-            entries.firstOrNull { it.normalized == fullNormalized }?.let { return it }
+            val exactBucket = synchronized(indexLock) { exactIndexMap[fullNormalized]?.toList() }
+            if (!exactBucket.isNullOrEmpty()) {
+                return pickBestRegionalEntry(exactBucket, preferredRegions)
+            }
+            val linearMatches = entries.filter { it.normalized == fullNormalized }
+            if (linearMatches.isNotEmpty()) {
+                return pickBestRegionalEntry(linearMatches, preferredRegions)
+            }
         }
+
+        // Pass 2: Token similarity + regional preference
         var best: IndexEntry? = null
         var bestScore = 0.0
         for (candidate in candidates) {
-            val tokens = normalize(candidate).split(' ').filter { it.isNotEmpty() }.toSet()
-            if (tokens.isEmpty()) continue
+            val cleaned = normalize(candidate.substringBefore(" (").substringBefore(" [").ifBlank { candidate })
+            if (cleaned.isBlank()) continue
+            val candTokens = cleaned.split(' ').filter { it.isNotEmpty() }.toSet()
+            if (candTokens.isEmpty()) continue
             for (entry in entries) {
-                if (entry.tokens.isEmpty()) continue
-                val intersection = tokens.intersect(entry.tokens).size.toDouble()
-                if (intersection == 0.0) continue
-                val union = tokens.union(entry.tokens).size.toDouble()
-                val score = intersection / union
-                if (score > bestScore) {
-                    bestScore = score
+                val overlap = candTokens.intersect(entry.tokens).size
+                if (overlap == 0) continue
+                val union = candTokens.size + entry.tokens.size - overlap
+                val jaccard = overlap.toDouble() / union.toDouble()
+                val containment = overlap.toDouble() / candTokens.size.toDouble()
+                val titleScore = jaccard * 0.65 + containment * 0.35
+                if (titleScore < 0.65) continue
+                val regionBonus = regionMatchBonus(entry.regionTags, preferredRegions) * 0.18
+                val boxBonus = if (entry.isBoxArt) 0.02 else 0.0
+                val totalScore = titleScore + regionBonus + boxBonus
+                if (totalScore > bestScore) {
+                    bestScore = totalScore
                     best = entry
-                    if (score >= 0.95) return best
                 }
             }
         }
-        return best.takeIf { bestScore >= 0.65 }
+        return best
     }
 
-    private fun normalize(value: String): String {
-        val decomposed = Normalizer.normalize(value, Normalizer.Form.NFD)
-        return decomposed
-            .replace(Regex("\\p{M}+"), "")
-            .lowercase()
-            .replace(Regex("\\(.*?\\)|\\[.*?]"), " ")
-            .replace(Regex("[^a-z0-9]+"), " ")
+    private fun pickBestRegionalEntry(
+        candidates: List<IndexEntry>,
+        preferredRegions: Set<String>,
+    ): IndexEntry {
+        if (candidates.size == 1) return candidates[0]
+        return candidates.maxWithOrNull { a, b ->
+            val scoreA = computeRegionRank(a, preferredRegions)
+            val scoreB = computeRegionRank(b, preferredRegions)
+            scoreA.compareTo(scoreB)
+        } ?: candidates[0]
+    }
+
+    private fun computeRegionRank(entry: IndexEntry, preferredRegions: Set<String>): Int {
+        var score = if (entry.isBoxArt) 20 else 0
+        if (preferredRegions.isNotEmpty()) {
+            val directHit = entry.regionTags.any { it in preferredRegions }
+            val worldHit = "WW" in entry.regionTags
+            score += when {
+                directHit && entry.regionTags.size == 1 -> 120
+                directHit -> 100
+                worldHit -> 50
+                else -> 0
+            }
+        } else {
+            // Neutral default priority when ROM has no explicit region: USA > Europe > World > Japan
+            score += when {
+                "US" in entry.regionTags -> 40
+                "EU" in entry.regionTags -> 35
+                "WW" in entry.regionTags -> 30
+                "JP" in entry.regionTags -> 20
+                else -> 10
+            }
+        }
+        return score
+    }
+
+    private fun regionMatchBonus(entryRegions: Set<String>, preferredRegions: Set<String>): Double {
+        if (preferredRegions.isEmpty() || entryRegions.isEmpty()) return 0.0
+        if (entryRegions.any { it in preferredRegions }) return 1.0
+        if ("WW" in entryRegions) return 0.5
+        return 0.0
+    }
+
+    private fun extractRomPreferredRegions(rom: Rom): Set<String> {
+        val result = LinkedHashSet<String>()
+        // Filename region tags take precedence for multi-region/translated ROMs
+        result.addAll(extractRegionsFromText(rom.fileName))
+        result.addAll(extractRegionsFromText(rom.name))
+
+        // Saturn header area code (J, T, U, B, K, A, E, L)
+        val rc = rom.regionCode.trim().uppercase(Locale.ROOT)
+        if (rc.isNotEmpty()) {
+            when {
+                rc == "USA" || rc == "US" -> result.add("US")
+                rc == "EUR" || rc == "EU" || rc == "PAL" -> result.add("EU")
+                rc == "JPN" || rc == "JP" -> result.add("JP")
+                rc == "KOR" || rc == "KR" -> result.add("KR")
+                rc == "BRA" || rc == "BR" -> result.add("BR")
+                else -> {
+                    for (ch in rc) {
+                        when (ch) {
+                            'U' -> result.add("US")
+                            'E', 'L' -> result.add("EU")
+                            'J' -> result.add("JP")
+                            'K' -> result.add("KR")
+                            'T', 'A' -> result.add("AS")
+                            'B' -> result.add("BR")
+                        }
+                    }
+                }
+            }
+        }
+
+        // Fallback to Rom.region enum
+        if (result.isEmpty()) {
+            when (rom.region) {
+                SaturnRegion.NORTH_AMERICA -> result.add("US")
+                SaturnRegion.EUROPE -> result.add("EU")
+                SaturnRegion.JAPAN -> result.add("JP")
+                SaturnRegion.TAIWAN_KOREA -> {
+                    result.add("KR")
+                    result.add("AS")
+                }
+                SaturnRegion.AUTO -> Unit
+            }
+        }
+        return result
+    }
+
+    private fun extractRegionsFromTags(regions: List<String>, fallbackText: String): Set<String> {
+        val result = LinkedHashSet<String>()
+        for (raw in regions) {
+            for (part in raw.split(',', '/', ';', '+')) {
+                canonicalRegionToken(part)?.let { result.add(it) }
+            }
+        }
+        if (result.isEmpty()) {
+            result.addAll(extractRegionsFromText(fallbackText))
+        }
+        return result
+    }
+
+    private fun extractRegionsFromText(text: String): Set<String> {
+        if (text.isBlank()) return emptySet()
+        val result = LinkedHashSet<String>()
+        for (match in PAREN_OR_BRACKET_REGEX.findAll(text)) {
+            val content = match.groupValues[1]
+            for (part in content.split(',', '/', ';', '+', '-')) {
+                canonicalRegionToken(part)?.let { result.add(it) }
+            }
+        }
+        return result
+    }
+
+    private fun canonicalRegionToken(raw: String): String? {
+        val tok = raw.trim().uppercase(Locale.ROOT)
+        if (tok.isEmpty()) return null
+        return when (tok) {
+            "USA", "US", "U", "NORTH AMERICA", "NTSC-U", "CANADA" -> "US"
+            "EUROPE", "EUR", "EU", "E", "PAL", "UK", "UNITED KINGDOM", "AUSTRALIA", "AU" -> "EU"
+            "JAPAN", "JPN", "JP", "J", "NTSC-J" -> "JP"
+            "WORLD", "WW", "GLOBAL" -> "WW"
+            "FRANCE", "FR" -> "FR"
+            "GERMANY", "DE", "GER" -> "DE"
+            "SPAIN", "ES", "SPA" -> "ES"
+            "ITALY", "IT", "ITA" -> "IT"
+            "BRAZIL", "BR", "BRA" -> "BR"
+            "KOREA", "KR", "KOR" -> "KR"
+            "ASIA", "AS", "TAIWAN", "TW" -> "AS"
+            else -> null
+        }
+    }
+
+    private fun normalize(raw: String): String {
+        val noDiacritics = Normalizer.normalize(raw, Normalizer.Form.NFD)
+            .replace(Regex("""\p{InCombiningDiacriticalMarks}+"""), "")
+        return noDiacritics
+            .lowercase(Locale.ROOT)
+            .replace("&", " and ")
+            .replace(Regex("""['’`.,:;!?/_-]+"""), " ")
+            .replace(Regex("""[^a-z0-9\s]"""), " ")
+            .replace(Regex("""\s+"""), " ")
             .trim()
-            .replace(Regex("\\s+"), " ")
     }
 }

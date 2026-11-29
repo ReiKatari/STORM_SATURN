@@ -37,6 +37,10 @@ public sealed class StormSaturnUiState
     public IReadOnlyList<SgwSaturnItem> StoreGames { get; private set; } = [];
     public IReadOnlyDictionary<string, SgwSaturnUpdateInfo> AvailableGameUpdates { get; private set; } =
         new Dictionary<string, SgwSaturnUpdateInfo>(StringComparer.OrdinalIgnoreCase);
+    public IReadOnlyDictionary<int, SaturnGameRecord> InstalledCatalogGamesById { get; private set; } =
+        new Dictionary<int, SaturnGameRecord>();
+    public IReadOnlyDictionary<int, SgwSaturnUpdateInfo> UpdatesByCatalogGameId { get; private set; } =
+        new Dictionary<int, SgwSaturnUpdateInfo>();
 
     public NavSectionKind ActiveNavSection { get; private set; } = NavSectionKind.Library;
     public SaturnLibraryFilter ActiveFilter { get; private set; } = SaturnLibraryFilter.All;
@@ -400,8 +404,10 @@ public sealed class StormSaturnUiState
     {
         var games = await StoreService.GetCatalogAsync(forceRefresh, ct).ConfigureAwait(false);
         StoreGames = games;
-        var updates = StoreService.FindUpdatesForLibrary(Library.AllGames, games);
-        AvailableGameUpdates = updates;
+        var matched = StoreService.MatchLibraryToCatalog(Library.AllGames, games);
+        AvailableGameUpdates = matched.UpdatesByFilePath;
+        InstalledCatalogGamesById = matched.InstalledByGameId;
+        UpdatesByCatalogGameId = matched.UpdatesByGameId;
         Dispatcher.UIThread.Post(() =>
         {
             GameUpdatesChanged?.Invoke();
@@ -424,10 +430,19 @@ public sealed class StormSaturnUiState
         var res = await StoreService.DownloadOrUpdateGameAsync(item, Settings, Library, replacingGame, progress, ct).ConfigureAwait(false);
         if (res.Success)
         {
-            var refreshed = StoreGames.Count > 0
-                ? StoreService.FindUpdatesForLibrary(Library.AllGames, StoreGames)
-                : new Dictionary<string, SgwSaturnUpdateInfo>(StringComparer.OrdinalIgnoreCase);
-            AvailableGameUpdates = refreshed;
+            if (StoreGames.Count > 0)
+            {
+                var matched = StoreService.MatchLibraryToCatalog(Library.AllGames, StoreGames);
+                AvailableGameUpdates = matched.UpdatesByFilePath;
+                InstalledCatalogGamesById = matched.InstalledByGameId;
+                UpdatesByCatalogGameId = matched.UpdatesByGameId;
+            }
+            else
+            {
+                AvailableGameUpdates = new Dictionary<string, SgwSaturnUpdateInfo>(StringComparer.OrdinalIgnoreCase);
+                InstalledCatalogGamesById = new Dictionary<int, SaturnGameRecord>();
+                UpdatesByCatalogGameId = new Dictionary<int, SgwSaturnUpdateInfo>();
+            }
             Dispatcher.UIThread.Post(() =>
             {
                 if (res.NewRecord != null) SelectGame(res.NewRecord);

@@ -14,6 +14,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Icon
+import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -77,8 +78,8 @@ fun RomGridCard(
     boxArtUrl: String? = null,
     boxArtLoading: Boolean = false,
     showAchievementBadge: Boolean,
-    updateBadgeVersion: String? = null,
-    onUpdateClick: (() -> Unit)? = null,
+    sgwUpdateKind: com.stormsaturn.emulator.sgw.SgwUpdateKind? = null,
+    onSgwUpdateClick: (() -> Unit)? = null,
     onClick: () -> Unit,
     onLongPress: () -> Unit,
     modifier: Modifier = Modifier,
@@ -250,16 +251,46 @@ fun RomGridCard(
             }
         }
 
-        if (rom.isFavorite) {
-            Icon(
-                imageVector = Icons.Filled.Star,
-                contentDescription = null,
-                tint = WatermelonColors.favoriteStar,
+        if (rom.isFavorite || sgwUpdateKind != null) {
+            Row(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 6.dp, end = 7.dp)
-                    .size(13.dp),
-            )
+                    .padding(7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (sgwUpdateKind != null) {
+                    val badgeText = stringResource(
+                        if (sgwUpdateKind == com.stormsaturn.emulator.sgw.SgwUpdateKind.TRANSLATION_AVAILABLE) {
+                            R.string.sgw_badge_rus
+                        } else {
+                            R.string.sgw_badge_update
+                        },
+                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(colors.green)
+                            .clickable(enabled = onSgwUpdateClick != null) { onSgwUpdateClick?.invoke() }
+                            .padding(horizontal = 5.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = badgeText,
+                            color = MaterialTheme.colors.onPrimary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 9.sp,
+                        )
+                    }
+                }
+                if (rom.isFavorite) {
+                    Icon(
+                        imageVector = Icons.Filled.Star,
+                        contentDescription = null,
+                        tint = WatermelonColors.favoriteStar,
+                        modifier = Modifier.size(13.dp),
+                    )
+                }
+            }
         }
 
         if (!artLoaded) {
@@ -299,26 +330,6 @@ fun RomGridCard(
                     .align(Alignment.BottomStart)
                     .padding(start = if (cardStyle == "3d_boxart") 15.dp else 7.dp, top = 7.dp, end = 7.dp, bottom = 7.dp),
             )
-        }
-
-        if (!updateBadgeVersion.isNullOrBlank()) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(6.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(colors.green.copy(alpha = 0.92f))
-                    .clickable(enabled = onUpdateClick != null) { onUpdateClick?.invoke() }
-                    .padding(horizontal = 5.dp, vertical = 2.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.sgw_rom_update_badge),
-                    color = Color(0xFF071018),
-                    fontSize = 8.5.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                )
-            }
         }
 
         if (isFocused) {

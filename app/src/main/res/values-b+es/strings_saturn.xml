@@ -136,7 +136,7 @@
     <string name="sgw_rom_update_badge">Update</string>
     <string name="sgw_store_menu_title">STORM GAMES WORLD</string>
     <string name="sgw_store_search_hint">Buscar juegos de Sega Saturn...</string>
-    <string name="sgw_store_subtitle">Catálogo y traducciones de Sega Saturn</string>
+    <string name="sgw_store_subtitle">Catalogo de Sega Saturn y traducciones al ruso</string>
     <string name="sgw_store_title">STORM GAMES WORLD</string>
     <string name="translator_notif_text">Screen translation active</string>
     <string name="translator_notif_title">STORM SATURN Screen Translator</string>
@@ -332,7 +332,7 @@
     <string name="sgw_field_translator">Traductor: %1$s</string>
     <string name="sgw_field_translation_version">Versión de traducción: %1$s</string>
     <string name="sgw_field_size">Tamaño: %1$s</string>
-    <string name="sgw_http_404_error">Archivo no encontrado en el servidor STORM GAMES WORLD (HTTP 404)</string>
+    <string name="sgw_http_404_error">Archivo temporalmente no disponible en el servidor (HTTP 404)</string>
     <string name="rom_libretro_covers_enabled_title">Carátulas Libretro</string>
     <string name="rom_libretro_covers_enabled_summary">Descargar carátulas de Sega Saturn en alta resolución desde Libretro</string>
     <string name="rom_ra_badges_enabled_title">Insignias de RetroAchievements</string>
@@ -353,4 +353,26 @@
     <string name="saturn_depth_3d_invert_gyro_title">Invertir ejes del giroscopio 3D</string>
     <string name="saturn_depth_3d_invert_gyro_summary">Invertir dirección del paralaje al inclinar el dispositivo</string>
     <string name="saturn_bios_folder_label">Carpeta BIOS</string>
+    <string name="sgw_status_installed">Instalada</string>
+    <string name="sgw_no_updates_found">Todos los juegos instalados estan actualizados</string>
+    <string name="sgw_empty_catalog">El catalogo esta vacio o sin conexion</string>
+    <string name="sgw_operation_success">Guardado %1$s (%2$d partidas y %3$d estados migrados)</string>
+    <string name="sgw_operation_failed">Error de descarga: %1$s (archivo original conservado)</string>
+    <string name="sgw_reason_rus_available">Traduccion al ruso disponible</string>
+    <string name="sgw_reason_trans_update">Nueva version de traduccion disponible</string>
+    <string name="sgw_reason_new_version">Nueva version de ROM disponible</string>
+    <string name="sgw_banner_updates_available">%1$d actualizaciones de juegos en STORM GAMES WORLD</string>
+    <string name="sgw_banner_open_updates">Abrir</string>
+    <string name="sgw_badge_update">ACT</string>
+    <string name="sgw_badge_rus">RUS</string>
+    <string name="sgw_meta_region">Region</string>
+    <string name="sgw_meta_version">Version</string>
+    <string name="sgw_meta_codename">Nombre en clave</string>
+    <string name="sgw_meta_title_id">Title ID</string>
+    <string name="sgw_meta_translator">Traductor</string>
+    <string name="sgw_meta_translation_version">Version de traduccion</string>
+    <string name="sgw_meta_size">Tamano del archivo</string>
+    <string name="sgw_meta_notes_show">Mostrar notas de traduccion</string>
+    <string name="sgw_meta_notes_hide">Ocultar notas de traduccion</string>
+    <string name="pref_screen_orientation_lock_title">Orientacion de pantalla</string>
 </resources>

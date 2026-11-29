@@ -138,10 +138,10 @@ class RomListFragment : Fragment() {
                         confirmedAchievementHashes = confirmedAchievementHashes,
                         isRaAuthenticated = isRaAuthenticated,
                         sgwUpdatesByUri = sgwUpdatesByUri,
-                        onOpenSgwStore = { (activity as? RomListActivity)?.openSgwStore() },
-                        onOpenSgwUpdates = {
+                        onOpenSgwStore = { openUpdatesTab, highlightRomUri ->
                             (activity as? RomListActivity)?.openSgwStore(
-                                com.stormsaturn.emulator.sgw.SgwCatalogFilter.UPDATES.name,
+                                initialFilter = if (openUpdatesTab) com.stormsaturn.emulator.sgw.SgwCatalogFilter.UPDATES.name else null,
+                                highlightRomUri = highlightRomUri,
                             )
                         },
                         onFolderClick = {},

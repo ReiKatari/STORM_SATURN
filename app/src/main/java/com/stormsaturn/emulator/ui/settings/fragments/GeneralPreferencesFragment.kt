@@ -184,6 +184,23 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
             }
         }
 
+        val orientationLockPreference = findPreference<ListPreference>(com.stormsaturn.emulator.ui.theme.AppThemeManager.PREF_SCREEN_ORIENTATION_LOCK)
+        if (orientationLockPreference != null) {
+            if (orientationLockPreference.value.isNullOrEmpty()) {
+                orientationLockPreference.value = com.stormsaturn.emulator.ui.theme.AppThemeManager.ORIENTATION_AUTO
+            }
+            helper.bindPreferenceSummaryToValue(orientationLockPreference)
+            orientationLockPreference.addOnPreferenceChangeListener { _, newValue ->
+                val newMode = newValue as String
+                com.stormsaturn.emulator.ui.theme.AppThemeManager.orientationLockState.value = newMode
+                orientationLockPreference.sharedPreferences?.edit()
+                    ?.putString(com.stormsaturn.emulator.ui.theme.AppThemeManager.PREF_SCREEN_ORIENTATION_LOCK, newMode)
+                    ?.apply()
+                activity?.let { com.stormsaturn.emulator.ui.theme.AppThemeManager.applyOrientationLock(it) }
+                true
+            }
+        }
+
         updateFrameLimitSpeedPreferenceState()
 
         findPreference<Preference>("import_storm_folder_settings")?.setOnPreferenceClickListener {
@@ -431,7 +448,7 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
 
                 val rootJson = org.json.JSONObject()
                 rootJson.put("app", "STORM SATURN")
-                val vName = (runCatching { appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName }.getOrNull() ?: "1.1.0").removePrefix("v").removePrefix("V")
+                val vName = (runCatching { appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName }.getOrNull() ?: "1.2.0").removePrefix("v").removePrefix("V")
                 rootJson.put("version", vName)
                 rootJson.put("timestamp", System.currentTimeMillis())
 

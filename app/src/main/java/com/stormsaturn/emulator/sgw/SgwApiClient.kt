@@ -28,11 +28,11 @@ object SgwApiClient {
         "https://storm-games.world",
     )
 
-    private const val USER_AGENT = "STORM-SATURN/1.1.0 (Android)"
+    private const val USER_AGENT = "STORM-SATURN/1.2.0 (Android)"
     private const val CACHE_TTL_MS = 10 * 60_000L
 
-    private val REGION_TOKEN_REGEX = Regex("""\[([A-Za-z]{2,4}(?:[,/][A-Za-z]{2,4})*)]""")
-    private val KNOWN_REGION_CODES = setOf("EU", "EUR", "US", "USA", "JP", "JPN", "WW", "AU", "KR", "TW", "RU", "RUS", "UK", "FR", "DE", "ES", "IT")
+    private val REGION_TOKEN_REGEX = Regex("""[\[\(]([A-Za-z\s]{2,24}(?:[,/+][A-Za-z\s]{2,24})*)[\]\)]""")
+    private val KNOWN_REGION_CODES = setOf("EU", "EUR", "EUROPE", "US", "USA", "JP", "JPN", "JAPAN", "WW", "WORLD", "AU", "KR", "KOR", "KOREA", "TW", "RU", "RUS", "RUSSIA", "UK", "FR", "FRANCE", "DE", "GERMANY", "ES", "SPAIN", "IT", "ITALY", "BR", "BRAZIL")
     private val SERIAL_SATURN_REGEX = Regex("""\b((?:MK|GS|T|HSS|610|810|G|P)-[A-Z0-9]{2,6}(?:-[A-Z0-9]{1,3})?)\b""", RegexOption.IGNORE_CASE)
     private val DATE_ONLY_REGEX = Regex("""^\d{1,2}\.\d{1,2}\.\d{2,4}$""")
     private val HTML_TAG_REGEX = Regex("""<[^>]+>""")
@@ -40,6 +40,10 @@ object SgwApiClient {
 
     private val httpClient: OkHttpClient by lazy {
         SgwSmartDns.createHttpClient(readTimeoutSeconds = 30L)
+    }
+
+    val imageClient: OkHttpClient by lazy {
+        SgwSmartDns.createHttpClient(readTimeoutSeconds = 20L)
     }
 
     private val downloadClient: OkHttpClient by lazy {

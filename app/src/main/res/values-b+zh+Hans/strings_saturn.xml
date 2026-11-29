@@ -136,7 +136,7 @@
     <string name="sgw_rom_update_badge">Update</string>
     <string name="sgw_store_menu_title">STORM GAMES WORLD</string>
     <string name="sgw_store_search_hint">搜索世嘉土星游戏...</string>
-    <string name="sgw_store_subtitle">世嘉土星游戏目录与汉化</string>
+    <string name="sgw_store_subtitle">Sega Saturn 游戏目录与俄语汉化</string>
     <string name="sgw_store_title">STORM GAMES WORLD</string>
     <string name="translator_notif_text">Screen translation active</string>
     <string name="translator_notif_title">STORM SATURN Screen Translator</string>
@@ -332,7 +332,7 @@
     <string name="sgw_field_translator">汉化组: %1$s</string>
     <string name="sgw_field_translation_version">汉化版本: %1$s</string>
     <string name="sgw_field_size">大小: %1$s</string>
-    <string name="sgw_http_404_error">STORM GAMES WORLD 服务器未找到该文件 (HTTP 404)</string>
+    <string name="sgw_http_404_error">服务器暂时缺少该文件 (HTTP 404)</string>
     <string name="rom_libretro_covers_enabled_title">Libretro 游戏封面</string>
     <string name="rom_libretro_covers_enabled_summary">从 Libretro 缩略图库下载高清世嘉土星封面</string>
     <string name="rom_ra_badges_enabled_title">RetroAchievements 徽章</string>
@@ -353,4 +353,26 @@
     <string name="saturn_depth_3d_invert_gyro_title">反转 3D 陀螺仪轴向</string>
     <string name="saturn_depth_3d_invert_gyro_summary">倾斜设备时反转视差移动方向</string>
     <string name="saturn_bios_folder_label">BIOS 文件夹</string>
+    <string name="sgw_status_installed">已安装</string>
+    <string name="sgw_no_updates_found">所有已安装游戏均为最新版本</string>
+    <string name="sgw_empty_catalog">目录为空或未联网</string>
+    <string name="sgw_operation_success">已保存 %1$s (迁移存档 %2$d 个, 即时存档 %3$d 个)</string>
+    <string name="sgw_operation_failed">下载失败: %1$s (原ROM已保留)</string>
+    <string name="sgw_reason_rus_available">有俄语汉化版本可用</string>
+    <string name="sgw_reason_trans_update">有新汉化版本可用</string>
+    <string name="sgw_reason_new_version">有新ROM版本可用</string>
+    <string name="sgw_banner_updates_available">STORM GAMES WORLD 有 %1$d 个游戏更新</string>
+    <string name="sgw_banner_open_updates">查看</string>
+    <string name="sgw_badge_update">更新</string>
+    <string name="sgw_badge_rus">RUS</string>
+    <string name="sgw_meta_region">地区</string>
+    <string name="sgw_meta_version">版本</string>
+    <string name="sgw_meta_codename">代号</string>
+    <string name="sgw_meta_title_id">Title ID</string>
+    <string name="sgw_meta_translator">汉化组</string>
+    <string name="sgw_meta_translation_version">汉化版本</string>
+    <string name="sgw_meta_size">文件大小</string>
+    <string name="sgw_meta_notes_show">显示汉化说明</string>
+    <string name="sgw_meta_notes_hide">隐藏汉化说明</string>
+    <string name="pref_screen_orientation_lock_title">屏幕方向</string>
 </resources>
