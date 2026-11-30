@@ -124,10 +124,12 @@ class EmulatorViewModel @Inject constructor(
         val clamped = strength.coerceIn(0, 100)
         _depth3dStrength.value = clamped
         settingsRepository.setDepth3dStrength(clamped)
+        val fsrQualityMode = settingsRepository.getFsrQualityMode()
+        val fsrSharpness = settingsRepository.getFsrSharpness()
         NativeSaturnCore.nativeSetPostProcess(
             fsrMode = fsrMode,
-            rcasSharpness = 0.25f,
-            fsrQuality = 1,
+            rcasSharpness = fsrQualityMode.effectiveSharpnessFactor(fsrSharpness),
+            fsrQuality = fsrQualityMode.nativeId,
             frameGenEnabled = frameGen,
             frameGenAlpha = 0.5f,
             depth3dMode = _depth3dMode.value.nativeId,
@@ -138,10 +140,12 @@ class EmulatorViewModel @Inject constructor(
     fun updateDepth3dMode(mode: SaturnDepth3dMode, fsrMode: Int, frameGen: Boolean) {
         _depth3dMode.value = mode
         settingsRepository.setDepth3dMode(mode)
+        val fsrQualityMode = settingsRepository.getFsrQualityMode()
+        val fsrSharpness = settingsRepository.getFsrSharpness()
         NativeSaturnCore.nativeSetPostProcess(
             fsrMode = fsrMode,
-            rcasSharpness = 0.25f,
-            fsrQuality = 1,
+            rcasSharpness = fsrQualityMode.effectiveSharpnessFactor(fsrSharpness),
+            fsrQuality = fsrQualityMode.nativeId,
             frameGenEnabled = frameGen,
             frameGenAlpha = 0.5f,
             depth3dMode = mode.nativeId,

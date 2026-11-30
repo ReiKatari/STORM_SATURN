@@ -190,6 +190,14 @@ object ManualUpdateChecker {
         val primary = sources.firstOrNull()
 
         activeUpdateDialog?.dismiss()
+        val defaultPrefs = PreferenceManager.getDefaultSharedPreferences(activity.applicationContext)
+        val defaultSource = UpdateDownloadSource.fromPreference(
+            defaultPrefs.getString(
+                PREF_KEY_UPDATE_DOWNLOAD_SOURCE,
+                UpdateDownloadSource.AUTO.preferenceValue,
+            ),
+        )
+        val sourcesMap = sources.associateBy { it.source }
         activeUpdateDialog = showStormUpdateAvailableDialog(
             context = activity,
             currentVersion = currentVersionStr,
@@ -199,10 +207,10 @@ object ManualUpdateChecker {
             publishedEpochMillis = candidate.publishedAt.toEpochMilliseconds(),
             sourceReleaseUrl = primary?.releaseUrl ?: candidate.release.htmlUrl,
             downloadUrl = primary?.downloadUri?.toString() ?: candidate.asset.url,
-            availableSources = sources,
-            onUpdateNow = { startVerifiedUpdateDownload(activity, owner, candidate, primary) },
-            onSelectSourceUpdate = { chosen ->
-                startVerifiedUpdateDownload(activity, owner, candidate, chosen)
+            mirrorSources = sourcesMap,
+            defaultSource = defaultSource,
+            onUpdateNow = { chosenSource ->
+                startVerifiedUpdateDownload(activity, owner, candidate, sourcesMap[chosenSource] ?: primary)
             },
             onRemindLater = {},
             onSkipVersion = { sessionSkippedVersion = candidate.version },

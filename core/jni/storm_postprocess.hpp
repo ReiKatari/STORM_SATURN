@@ -79,10 +79,10 @@ inline bool pp_get_frame_gen() {
 
 inline float fsr_quality_scale(int quality) {
     switch (quality) {
-        case 0: return 0.67f;
-        case 1: return 0.59f;
-        case 2: return 0.50f;
-        case 3: return 0.33f;
+        case 0: return 0.77f;
+        case 1: return 0.67f;
+        case 2: return 0.59f;
+        case 3: return 0.50f;
         default: return 0.67f;
     }
 }
@@ -90,9 +90,9 @@ inline float fsr_quality_scale(int quality) {
 inline float fsr_quality_sharpness_bias(int quality) {
     switch (quality) {
         case 0: return 0.00f;
-        case 1: return 0.08f;
-        case 2: return 0.16f;
-        case 3: return 0.24f;
+        case 1: return 0.04f;
+        case 2: return 0.08f;
+        case 3: return 0.14f;
         default: return 0.00f;
     }
 }

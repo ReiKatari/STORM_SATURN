@@ -86,10 +86,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.domain.model.RomFilter
+import com.stormsaturn.emulator.domain.model.RomModFilter
+import com.stormsaturn.emulator.domain.model.RomModFilterOption
 import com.stormsaturn.emulator.domain.model.RomViewMode
 import com.stormsaturn.emulator.domain.model.SortingMode
 import com.stormsaturn.emulator.domain.model.SortingOrder
 import com.stormsaturn.emulator.domain.model.rom.Rom
+import com.stormsaturn.emulator.domain.model.rom.RomModTagExtractor
+import com.stormsaturn.emulator.ui.common.StormCoverModPill
 import com.stormsaturn.emulator.ui.common.WatermelonMark
 import com.stormsaturn.emulator.ui.theme.SpaceGrotesk
 import com.stormsaturn.emulator.ui.theme.WatermelonMono
@@ -305,6 +309,7 @@ fun WatermelonChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     selectedBg: Color = watermelon.red,
+    unselectedBorderColor: Color? = null,
     fontSize: androidx.compose.ui.unit.TextUnit = 10.5.sp,
     cornerRadius: androidx.compose.ui.unit.Dp = 20.dp,
     horizontalPadding: androidx.compose.ui.unit.Dp = 13.dp,
@@ -335,7 +340,13 @@ fun WatermelonChip(
             }
             .clip(shape)
             .background(bgColor)
-            .let { if (isFocused) it.border(1.dp, colors.red, shape) else it }
+            .let {
+                when {
+                    isFocused -> it.border(1.dp, colors.red, shape)
+                    !selected && unselectedBorderColor != null -> it.border(0.8.dp, unselectedBorderColor, shape)
+                    else -> it
+                }
+            }
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
     ) {
         Text(
@@ -354,6 +365,7 @@ fun WatermelonChip(
 @Composable
 fun FilterChipsRow(
     selected: RomFilter,
+    hasActiveModFilter: Boolean = false,
     onFilterSelected: (RomFilter) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -385,11 +397,67 @@ fun FilterChipsRow(
                 RomFilter.WITH_RETRO_ACHIEVEMENTS -> "🏆 RA"
                 RomFilter.TRANSLATED_RUS -> "🇷🇺 $titleText"
             }
+            val isSelected = if (filter == RomFilter.ALL) {
+                selected == RomFilter.ALL && !hasActiveModFilter
+            } else {
+                filter == selected
+            }
             WatermelonChip(
                 label = displayText,
-                selected = filter == selected,
+                selected = isSelected,
                 selectedBg = accentColor,
                 onClick = { onFilterSelected(filter) },
+            )
+        }
+    }
+}
+
+@Composable
+fun ModFilterChipsRow(
+    selected: RomModFilter,
+    totalModCount: Int,
+    options: List<RomModFilterOption>,
+    onModFilterSelected: (RomModFilter) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (options.isEmpty()) return
+    val rusSelectedBg = Color(0xFF059669)
+    val rusBorderColor = Color(0x6610B981)
+    val otherSelectedBg = Color(0xFFD97706)
+    val otherBorderColor = Color(0x66F59E0B)
+    val allModsLabel = stringResource(R.string.rom_filter_mods_all)
+
+    LazyRow(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        item(key = "mod_all") {
+            WatermelonChip(
+                label = "🧩 $allModsLabel ($totalModCount)",
+                selected = selected == RomModFilter.ANY_MOD,
+                selectedBg = rusSelectedBg,
+                unselectedBorderColor = rusBorderColor,
+                fontSize = 9.5.sp,
+                cornerRadius = 16.dp,
+                horizontalPadding = 10.dp,
+                verticalPadding = 5.5.dp,
+                onClick = { onModFilterSelected(RomModFilter.ANY_MOD) },
+            )
+        }
+        items(options, key = { it.tag }) { option ->
+            val isRus = RomModTagExtractor.isRussianModTag(option.tag)
+            val isSelected = selected is RomModFilter.SPECIFIC && selected.tag.equals(option.tag, ignoreCase = true)
+            WatermelonChip(
+                label = "${option.tag} (${option.count})",
+                selected = isSelected,
+                selectedBg = if (isRus) rusSelectedBg else otherSelectedBg,
+                unselectedBorderColor = if (isRus) rusBorderColor else otherBorderColor,
+                fontSize = 9.5.sp,
+                cornerRadius = 16.dp,
+                horizontalPadding = 10.dp,
+                verticalPadding = 5.5.dp,
+                onClick = { onModFilterSelected(RomModFilter.SPECIFIC(option.tag)) },
             )
         }
     }
@@ -533,17 +601,13 @@ fun ContinuePlayingShelf(
     if (roms.isEmpty()) return
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { androidx.preference.PreferenceManager.getDefaultSharedPreferences(context) }
-    var isScraperEnabled by remember { mutableStateOf(prefs.getBoolean("rom_gametdb_covers_enabled", false)) }
-    var isGameTdb2dEnabled by remember { mutableStateOf(prefs.getBoolean("rom_gametdb_2d_covers_enabled", false)) }
-    var isGameTdb3dEnabled by remember { mutableStateOf(prefs.getBoolean("rom_gametdb_3d_covers_enabled", false)) }
+    var isLibretroEnabled by remember { mutableStateOf(prefs.getBoolean("rom_libretro_covers_enabled", false)) }
     var isRaCoversEnabled by remember { mutableStateOf(prefs.getBoolean("rom_ra_covers_enabled", false)) }
 
     androidx.compose.runtime.DisposableEffect(prefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
             when (key) {
-                "rom_gametdb_covers_enabled" -> isScraperEnabled = sp.getBoolean(key, false)
-                "rom_gametdb_2d_covers_enabled" -> isGameTdb2dEnabled = sp.getBoolean(key, false)
-                "rom_gametdb_3d_covers_enabled" -> isGameTdb3dEnabled = sp.getBoolean(key, false)
+                "rom_libretro_covers_enabled" -> isLibretroEnabled = sp.getBoolean(key, false)
                 "rom_ra_covers_enabled" -> isRaCoversEnabled = sp.getBoolean(key, false)
             }
         }
@@ -552,7 +616,7 @@ fun ContinuePlayingShelf(
             prefs.unregisterOnSharedPreferenceChangeListener(listener)
         }
     }
-    val anyCoversEnabled = isScraperEnabled || isGameTdb2dEnabled || isGameTdb3dEnabled || isRaCoversEnabled
+    val anyCoversEnabled = isLibretroEnabled || isRaCoversEnabled
     var isCollapsed by remember { mutableStateOf(prefs.getBoolean("continue_playing_shelf_collapsed", false)) }
     val colors = watermelon
 
@@ -717,11 +781,26 @@ private fun ContinuePlayingCard(
                 boxArtLoading = boxArtLoading,
                 modifier = Modifier.fillMaxWidth().aspectRatio(SaturnBoxArtAspectRatio),
             )
-            PlatformBadge(
-                text = romPlatformLabel(rom),
-                fontSize = 8.sp,
-                modifier = Modifier.align(Alignment.TopStart).padding(start = 6.dp, top = 6.dp),
-            )
+            val continueModLabel = remember(rom.fileName, rom.name, rom.config.customName) {
+                RomModTagExtractor.primaryModTag(rom)
+            }
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 6.dp, top = 6.dp, end = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                PlatformBadge(
+                    text = romPlatformLabel(rom),
+                    fontSize = 8.sp,
+                )
+                if (continueModLabel != null) {
+                    StormCoverModPill(
+                        text = continueModLabel,
+                        compact = false,
+                    )
+                }
+            }
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
@@ -955,17 +1034,13 @@ fun ContinuePlayingLandscapeColumn(
     val colors = watermelon
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { androidx.preference.PreferenceManager.getDefaultSharedPreferences(context) }
-    var isScraperEnabled by remember { mutableStateOf(prefs.getBoolean("rom_gametdb_covers_enabled", false)) }
-    var isGameTdb2dEnabled by remember { mutableStateOf(prefs.getBoolean("rom_gametdb_2d_covers_enabled", false)) }
-    var isGameTdb3dEnabled by remember { mutableStateOf(prefs.getBoolean("rom_gametdb_3d_covers_enabled", false)) }
+    var isLibretroEnabled by remember { mutableStateOf(prefs.getBoolean("rom_libretro_covers_enabled", false)) }
     var isRaCoversEnabled by remember { mutableStateOf(prefs.getBoolean("rom_ra_covers_enabled", false)) }
 
     androidx.compose.runtime.DisposableEffect(prefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
             when (key) {
-                "rom_gametdb_covers_enabled" -> isScraperEnabled = sp.getBoolean(key, false)
-                "rom_gametdb_2d_covers_enabled" -> isGameTdb2dEnabled = sp.getBoolean(key, false)
-                "rom_gametdb_3d_covers_enabled" -> isGameTdb3dEnabled = sp.getBoolean(key, false)
+                "rom_libretro_covers_enabled" -> isLibretroEnabled = sp.getBoolean(key, false)
                 "rom_ra_covers_enabled" -> isRaCoversEnabled = sp.getBoolean(key, false)
             }
         }
@@ -974,7 +1049,7 @@ fun ContinuePlayingLandscapeColumn(
             prefs.unregisterOnSharedPreferenceChangeListener(listener)
         }
     }
-    val anyCoversEnabled = isScraperEnabled || isGameTdb2dEnabled || isGameTdb3dEnabled || isRaCoversEnabled
+    val anyCoversEnabled = isLibretroEnabled || isRaCoversEnabled
     Column(modifier = modifier.fillMaxSize()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

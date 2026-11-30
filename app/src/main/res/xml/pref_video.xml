@@ -102,6 +102,24 @@
             android:entryValues="@array/saturn_fsr_mode_values"
             android:defaultValue="0" />
 
+        <ListPreference
+            android:key="video_fsr_quality_mode"
+            android:title="@string/video_fsr_quality_mode_title"
+            android:summary="%s"
+            app:iconSpaceReserved="false"
+            android:entries="@array/video_fsr_quality_options"
+            android:entryValues="@array/video_fsr_quality_values"
+            android:defaultValue="0" />
+
+        <SeekBarPreference
+            android:key="video_fsr_sharpness"
+            android:title="@string/video_fsr_sharpness_title"
+            app:iconSpaceReserved="false"
+            app:min="0"
+            android:max="100"
+            android:defaultValue="50"
+            app:showSeekBarValue="true" />
+
         <SwitchPreference
             android:key="video_frame_gen"
             android:title="@string/saturn_frame_gen_title"

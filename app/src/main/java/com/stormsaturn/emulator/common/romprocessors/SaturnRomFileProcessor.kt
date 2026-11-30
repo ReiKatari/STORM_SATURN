@@ -38,7 +38,9 @@ open class SaturnRomFileProcessor(
             ?: rawFileName.substringAfterLast('.', "").uppercase(Locale.US)
         val isRus = rawFileName.contains("[RUS]", ignoreCase = true) ||
             rawFileName.contains("(RUS)", ignoreCase = true) ||
-            rawFileName.contains("RUS", ignoreCase = true) && rawFileName.contains("[", ignoreCase = true)
+            rawFileName.contains("M. RUS", ignoreCase = true) ||
+            rawFileName.contains("M.RUS", ignoreCase = true) ||
+            (rawFileName.contains("RUS", ignoreCase = true) && rawFileName.contains("[", ignoreCase = true))
 
         return Rom(
             name = title,
@@ -78,7 +80,7 @@ open class SaturnRomFileProcessor(
         if (existingPath != null && File(existingPath).isFile) {
             return Uri.fromFile(File(existingPath))
         }
-        // Fallback: stage single-file image into cache if SAF path could not be mapped directly
+        // Fallback: stage image (and any CUE/M3U sibling tracks) into cache if SAF path could not be mapped directly
         val stageDir = romCache.getCacheDirForKey(rom.uri.toString())
         val stagedFile = File(stageDir, rom.fileName.ifBlank { "disc.iso" })
         if (!stagedFile.isFile || stagedFile.length() == 0L) {
@@ -86,7 +88,41 @@ open class SaturnRomFileProcessor(
                 stagedFile.outputStream().use { output -> input.copyTo(output) }
             } ?: return null
         }
+        stageReferencedDiscSiblings(rom, stagedFile, stageDir)
         return Uri.fromFile(stagedFile)
+    }
+
+    private fun stageReferencedDiscSiblings(rom: Rom, stagedFile: File, stageDir: File) {
+        val treeUri = rom.parentTreeUri ?: return
+        val ext = stagedFile.extension.lowercase(Locale.US)
+        if (ext != "cue" && ext != "m3u") return
+        val referencedNames = LinkedHashSet<String>()
+        val text = runCatching { stagedFile.readText(Charsets.UTF_8) }.getOrNull() ?: return
+        if (ext == "cue") {
+            val fileRegex = Regex("""FILE\s+"([^"]+)"""", RegexOption.IGNORE_CASE)
+            fileRegex.findAll(text).forEach { m ->
+                m.groupValues.getOrNull(1)?.trim()?.takeIf { it.isNotBlank() }?.let { referencedNames.add(it) }
+            }
+        } else {
+            text.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.forEach { line ->
+                referencedNames.add(line)
+            }
+        }
+        if (referencedNames.isEmpty()) return
+        val parentDoc = runCatching { DocumentFile.fromTreeUri(context, treeUri) }.getOrNull() ?: return
+        val children by lazy { parentDoc.listFiles() }
+        for (ref in referencedNames) {
+            val cleanRef = ref.replace('\\', '/').substringAfterLast('/').trim()
+            if (cleanRef.isEmpty()) continue
+            val dest = File(stageDir, cleanRef)
+            if (dest.isFile && dest.length() > 0L) continue
+            val child = children.firstOrNull { it.name.equals(cleanRef, ignoreCase = true) } ?: continue
+            runCatching {
+                uriHandler.getUriInputStream(child.uri)?.use { inp ->
+                    dest.outputStream().use { out -> inp.copyTo(out) }
+                }
+            }
+        }
     }
 
     protected data class DiscInspection(

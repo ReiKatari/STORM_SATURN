@@ -123,6 +123,8 @@ class SharedPreferencesSettingsRepository(
             aspectRatio = romConfig.aspectRatio ?: getSaturnAspectRatio(),
             overscanCrop = romConfig.overscanCrop ?: getOverscanCrop(),
             fsrMode = getFsrMode(),
+            fsrQualityMode = getFsrQualityMode(),
+            fsrSharpness = getFsrSharpness(),
             frameGenEnabled = isFrameGenEnabled(),
             depth3dMode = romConfig.depth3dMode ?: getDepth3dMode(),
             depth3dStrength = romConfig.depth3dStrength ?: getDepth3dStrength(),
@@ -304,10 +306,10 @@ class SharedPreferencesSettingsRepository(
     }
 
     override fun isBoxArtEnabled(): Boolean =
-        preferences.getBoolean("rom_boxart_enabled", true)
+        preferences.getBoolean("rom_libretro_covers_enabled", false)
 
     override fun observeBoxArtEnabled(): Flow<Boolean> =
-        observePreference("rom_boxart_enabled") { isBoxArtEnabled() }
+        observePreference("rom_libretro_covers_enabled") { isBoxArtEnabled() }
 
     override fun isRaCoverEnabled(): Boolean =
         preferences.getBoolean("ra_cover_enabled", true)
@@ -391,6 +393,20 @@ class SharedPreferencesSettingsRepository(
 
     override fun setFsrMode(mode: Int) {
         preferences.edit { putString("video_fsr_mode", mode.coerceIn(0, 2).toString()) }
+    }
+
+    override fun getFsrQualityMode(): SaturnFsrQuality =
+        SaturnFsrQuality.fromPreference(preferences.getString("video_fsr_quality_mode", "0"))
+
+    override fun setFsrQualityMode(quality: SaturnFsrQuality) {
+        preferences.edit { putString("video_fsr_quality_mode", quality.prefValue) }
+    }
+
+    override fun getFsrSharpness(): Int =
+        preferences.getInt("video_fsr_sharpness", 50).coerceIn(0, 100)
+
+    override fun setFsrSharpness(percent: Int) {
+        preferences.edit { putInt("video_fsr_sharpness", percent.coerceIn(0, 100)) }
     }
 
     override fun isFrameGenEnabled(): Boolean =

@@ -88,7 +88,6 @@ fun BackgroundPreviewScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .navigationBarsPadding()
                         .padding(bottom = 16.dp),
                     contentAlignment = Alignment.Center,
                 ) {

@@ -20,7 +20,7 @@ extern "C" {
   #define STORM_SATURN_API __attribute__((visibility("default")))
 #endif
 
-#define STORM_SATURN_VERSION_STRING "1.3.0"
+#define STORM_SATURN_VERSION_STRING "1.4.0"
 
 /* Sega Saturn Controller Buttons Bitmask */
 enum {
@@ -97,10 +97,11 @@ enum {
 
 /* FSR Quality Presets */
 enum {
-    STORM_FSR_QUALITY_QUALITY           = 0,
-    STORM_FSR_QUALITY_BALANCED          = 1,
-    STORM_FSR_QUALITY_PERFORMANCE       = 2,
-    STORM_FSR_QUALITY_ULTRA_PERFORMANCE = 3,
+    STORM_FSR_QUALITY_ULTRA_QUALITY = 0,
+    STORM_FSR_QUALITY_QUALITY       = 1,
+    STORM_FSR_QUALITY_BALANCED      = 2,
+    STORM_FSR_QUALITY_PERFORMANCE   = 3,
+    STORM_FSR_QUALITY_CUSTOM        = 4,
 };
 
 /* 3D Depth & Stereoscopic Modes */

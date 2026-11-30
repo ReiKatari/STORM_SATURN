@@ -37,7 +37,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.domain.model.rom.Rom
+import com.stormsaturn.emulator.domain.model.rom.RomModTagExtractor
 import com.stormsaturn.emulator.sgw.SgwUpdateKind
+import com.stormsaturn.emulator.ui.common.StormCoverModPill
 import com.stormsaturn.emulator.ui.common.StormCoverPlatformPill
 import com.stormsaturn.emulator.ui.common.resolveRomVersionLabel
 import com.stormsaturn.emulator.ui.theme.AppThemeManager
@@ -179,21 +181,11 @@ fun RomGridCard(
             )
         }
 
-        // Top-Start Saturn badges: Platform + Region (exact STORM DS parity)
         val leftSpineInset = if (cardStyle == "3d_boxart") 15.dp else 7.dp
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(start = leftSpineInset, end = 7.dp, top = topBadgeGap, bottom = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            StormCoverPlatformPill(text = "Saturn")
-            val regionBadge = if (rom.isTranslatedRus) "🇷🇺" to "RUS" else resolveRomRegionBadge(rom)
-            if (regionBadge != null) {
-                RegionBadge(flag = regionBadge.first, code = regionBadge.second)
-            }
+        val modLabel = remember(rom.fileName, rom.name, rom.config.customName) {
+            RomModTagExtractor.primaryModTag(rom)
         }
+        val gridVersionLabel = remember(rom.fileName, rom.name) { resolveRomVersionLabel(rom) }
 
         // Top-Center SGW Update pill (exact STORM DS parity)
         if (showUpdateBadge) {
@@ -229,64 +221,93 @@ fun RomGridCard(
             }
         }
 
-        // Top-End stack: Favorite Star + Version Pill + RA Badge (exact STORM DS parity)
-        val gridVersionLabel = remember(rom.fileName, rom.name) { resolveRomVersionLabel(rom) }
-        Column(
+        // Top badges row: Left (Saturn + Region, then MOD underneath); Right (Star, Version, RA)
+        Row(
             modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(start = 7.dp, end = 7.dp, top = topBadgeGap, bottom = 7.dp),
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+                .align(Alignment.TopStart)
+                .fillMaxWidth()
+                .padding(start = leftSpineInset, end = 7.dp, top = topBadgeGap, bottom = 7.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top,
         ) {
-            if (rom.isFavorite) {
-                Icon(
-                    imageVector = Icons.Filled.Star,
-                    contentDescription = null,
-                    tint = WatermelonColors.favoriteStar,
-                    modifier = Modifier.size(13.dp),
-                )
-            }
-            Box(
+            Column(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(Color(0xD90F172A))
-                    .border(0.7.dp, Color(0x9900E5FF), RoundedCornerShape(4.dp))
-                    .padding(horizontal = 4.dp, vertical = 1.dp),
+                    .weight(1f)
+                    .padding(end = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                Text(
-                    text = gridVersionLabel,
-                    color = Color(0xFF00E5FF),
-                    fontFamily = WatermelonMono,
-                    fontSize = 8.5.sp,
-                    lineHeight = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    StormCoverPlatformPill(text = "Saturn")
+                    val regionBadge = if (rom.isTranslatedRus) "🇷🇺" to "RUS" else resolveRomRegionBadge(rom)
+                    if (regionBadge != null) {
+                        RegionBadge(flag = regionBadge.first, code = regionBadge.second)
+                    }
+                }
+                if (modLabel != null) {
+                    StormCoverModPill(
+                        text = modLabel,
+                        compact = false,
+                    )
+                }
             }
-            if (showAchievementBadge) {
+
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                if (rom.isFavorite) {
+                    Icon(
+                        imageVector = Icons.Filled.Star,
+                        contentDescription = null,
+                        tint = WatermelonColors.favoriteStar,
+                        modifier = Modifier.size(13.dp),
+                    )
+                }
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(4.dp))
                         .background(Color(0xD90F172A))
-                        .border(0.7.dp, WatermelonColors.gold.copy(alpha = 0.70f), RoundedCornerShape(4.dp))
-                        .padding(horizontal = 4.dp, vertical = 1.5.dp),
+                        .border(0.7.dp, Color(0x9900E5FF), RoundedCornerShape(4.dp))
+                        .padding(horizontal = 4.dp, vertical = 1.dp),
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Filled.EmojiEvents,
-                            contentDescription = "Achievements",
-                            tint = WatermelonColors.gold,
-                            modifier = Modifier.size(10.dp),
-                        )
-                        Spacer(Modifier.width(2.dp))
-                        Text(
-                            text = "RA",
-                            style = TextStyle(
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = WatermelonColors.gold,
-                            ),
-                        )
+                    Text(
+                        text = gridVersionLabel,
+                        color = Color(0xFF00E5FF),
+                        fontFamily = WatermelonMono,
+                        fontSize = 8.5.sp,
+                        lineHeight = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                    )
+                }
+                if (showAchievementBadge) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Color(0xD90F172A))
+                            .border(0.7.dp, WatermelonColors.gold.copy(alpha = 0.70f), RoundedCornerShape(4.dp))
+                            .padding(horizontal = 4.dp, vertical = 1.5.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Filled.EmojiEvents,
+                                contentDescription = "Achievements",
+                                tint = WatermelonColors.gold,
+                                modifier = Modifier.size(10.dp),
+                            )
+                            Spacer(Modifier.width(2.dp))
+                            Text(
+                                text = "RA",
+                                style = TextStyle(
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = WatermelonColors.gold,
+                                ),
+                            )
+                        }
                     }
                 }
             }

@@ -28,7 +28,7 @@ object SgwApiClient {
         "https://storm-games.world",
     )
 
-    private const val USER_AGENT = "STORM-SATURN/1.3.0 (Android)"
+    private const val USER_AGENT = "STORM-SATURN/1.4.0 (Android)"
     private const val CACHE_TTL_MS = 10 * 60_000L
 
     private val REGION_TOKEN_REGEX = Regex("""[\[\(]([A-Za-z\s]{2,24}(?:[,/+][A-Za-z\s]{2,24})*)[\]\)]""")
@@ -390,6 +390,9 @@ object SgwApiClient {
                 val version = SgwVersionComparator.cleanVersionString(obj.optCleanString("version"))
                 val codeName = extractCodeName(obj, finalTitle)
                 val serialId = extractSerialId(obj, finalTitle)
+                    .ifBlank { SgwVersionComparator.extractEightHexSerial(finalTitle) }
+                val crc = obj.optNullableString("crc")
+                val md5 = obj.optNullableString("md5")
                 val modsInfo = parseModsTranslationInfo(obj.optJSONArray("mods"))
                 val fileSizeBytes = obj.optLong("fileSizeBytes", 0L).takeIf { it > 0L }
                     ?: obj.optLong("fileSize", 0L).takeIf { it > 0L }
@@ -418,6 +421,8 @@ object SgwApiClient {
                         voiceLangs = obj.optStringList("voiceLangs"),
                         retroachievements = obj.optBoolean("retroachievements", false),
                         serialId = serialId.takeIf { it.isNotBlank() },
+                        crc = crc,
+                        md5 = md5,
                         fileExists = obj.optBoolean("fileExists", false),
                         hasFile = obj.optBoolean("hasFile", false),
                         modNames = modsInfo.modNames,
@@ -455,8 +460,12 @@ object SgwApiClient {
                 correctTitle = g.optNullableString("correctTitle"),
                 correctTitle2 = g.optNullableString("correctTitle2"),
                 finalTitle = gameFinalTitle.takeIf { it.isNotBlank() },
-                serialId = extractSerialId(g, gameFinalTitle).takeIf { it.isNotBlank() },
+                serialId = extractSerialId(g, gameFinalTitle)
+                    .ifBlank { SgwVersionComparator.extractEightHexSerial(gameFinalTitle) }
+                    .takeIf { it.isNotBlank() },
                 codeName = extractCodeName(g, gameFinalTitle).takeIf { it.isNotBlank() },
+                crc = g.optNullableString("crc"),
+                md5 = g.optNullableString("md5"),
                 cover = g.optNullableString("cover"),
                 platformId = platform.platformId,
                 platformName = platform.label,
@@ -563,7 +572,19 @@ object SgwApiClient {
             val hasRus = game.textLangs.any { it.contains("RUS", ignoreCase = true) || it.contains("РУС", ignoreCase = true) } ||
                 matchedTranslations.isNotEmpty() ||
                 resolvedTranslator.isNotBlank() ||
-                game.modNames.any { it.contains("RUS", ignoreCase = true) }
+                game.modNames.any { it.contains("RUS", ignoreCase = true) } ||
+                SgwVersionComparator.hasRussianHint(game.finalTitle.orEmpty(), game.title)
+            val isStormWithSignature = isStormTeam ||
+                (hasRus && resolvedTranslator.isBlank() && SgwVersionComparator.hasSgwStormModSignature(game.finalTitle, game.title))
+            val resolvedTranslatorFinal = if (resolvedTranslator.isBlank() && isStormWithSignature) "STORM TEAM" else resolvedTranslator
+            val resolvedSerial = game.serialId?.takeIf { it.isNotBlank() }
+                ?: bestTr?.game?.serialId?.takeIf { it.isNotBlank() }
+                ?: SgwVersionComparator.extractEightHexSerial(game.finalTitle)
+            val resolvedCodeName = game.codeName?.takeIf { it.isNotBlank() }
+                ?: bestTr?.game?.codeName?.takeIf { it.isNotBlank() }
+                ?: SgwVersionComparator.extractSaturnCodeName(game.finalTitle)
+            val resolvedCrc = bestTr?.game?.crc?.takeIf { it.isNotBlank() } ?: game.crc.orEmpty()
+            val resolvedMd5 = bestTr?.game?.md5?.takeIf { it.isNotBlank() } ?: game.md5.orEmpty()
 
             val dlUrls = buildDownloadUrlList(gameId = game.id, translationRelease = bestTr, hasCatalogFile = hasCatalogDownload)
 
@@ -578,27 +599,29 @@ object SgwApiClient {
                     version = SgwVersionComparator.cleanVersionString(game.version).ifBlank {
                         SgwVersionComparator.cleanVersionString(bestTr?.gameVersion)
                     },
-                    codeName = game.codeName.orEmpty(),
-                    sizeLabel = game.size?.takeIf { it.isNotBlank() }
-                        ?: bestTr?.fileSize.orEmpty(),
+                    codeName = resolvedCodeName,
+                    sizeLabel = bestTr?.fileSize?.takeIf { it.isNotBlank() }
+                        ?: game.size.orEmpty(),
                     fileSizeBytes = bestTr?.fileSizeBytes?.takeIf { it > 0L } ?: game.fileSizeBytes,
                     coverUrl = resolveCoverUrl(game.cover),
                     regions = game.regions,
-                    textLangs = game.textLangs,
+                    textLangs = if (hasRus && game.textLangs.isEmpty()) listOf("MOD - M. RUS") else game.textLangs,
                     hasRetroAchievements = game.retroachievements,
-                    serialId = game.serialId.orEmpty(),
+                    serialId = resolvedSerial,
+                    crc = resolvedCrc,
+                    md5 = resolvedMd5,
                     downloads = game.downloads + matchedTranslations.sumOf { it.downloads },
                     isRecommended = game.isRecommended,
                     catalogGame = game,
                     translations = matchedTranslations,
                     isStandaloneTranslation = !hasCatalogDownload && matchedTranslations.isNotEmpty(),
                     isTranslationRus = hasRus,
-                    translator = resolvedTranslator,
+                    translator = resolvedTranslatorFinal,
                     translationVersion = translationVersion,
                     translationType = bestTr?.translationType.orEmpty(),
                     translationProgress = bestTr?.progress.orEmpty(),
                     translationNotes = bestTr?.changelog.orEmpty(),
-                    isStormTeam = isStormTeam,
+                    isStormTeam = isStormWithSignature,
                     downloadUrls = dlUrls,
                 ),
             )

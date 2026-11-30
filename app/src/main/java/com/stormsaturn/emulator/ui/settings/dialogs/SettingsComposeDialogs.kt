@@ -51,6 +51,11 @@ import com.stormsaturn.emulator.ui.theme.LocalWatermelonColors
 import com.stormsaturn.emulator.ui.theme.StormTheme
 import com.stormsaturn.emulator.ui.theme.SpaceGrotesk
 import com.stormsaturn.emulator.ui.theme.WatermelonMono
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 
 fun showSettingsComposeDialog(
     context: Context,
@@ -126,8 +131,8 @@ fun SettingsDialogScaffold(
             modifier = Modifier
                 .widthIn(max = 760.dp)
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(bottom = 16.dp)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                .padding(bottom = 14.dp)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,

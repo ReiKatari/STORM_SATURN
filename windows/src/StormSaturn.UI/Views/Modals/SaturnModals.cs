@@ -333,7 +333,8 @@ public sealed class GameDetailsModal : AuroraGlassCard
         stack.Children.Add(CreateMetaRow("Recommended Cartridge:", cartHint));
         stack.Children.Add(CreateMetaRow("3D Control Pad:", _game.Supports3DPad ? "Yes" : "Standard 6-Button"));
         stack.Children.Add(CreateMetaRow("Resolution Scale:", $"{s.ResolutionScale}x"));
-        stack.Children.Add(CreateMetaRow("Depth 3D Mode:", s.Depth3DMode.ToString()));
+        string d3dName = LocalizationService.T(s.Depth3DMode switch { Saturn3DMode.GyroParallax => "D3dParallax", Saturn3DMode.Anaglyph => "D3dAnaglyph", Saturn3DMode.SbsXr => "D3dSbsXr", Saturn3DMode.SbsFull => "D3dSbsFull", Saturn3DMode.Interlaced => "D3dInterlaced", Saturn3DMode.CardboardVr => "D3dCardboard", Saturn3DMode.ReverseInterlaced => "D3dReverseInterlaced", _ => "D3dOff" });
+        stack.Children.Add(CreateMetaRow($"{LocalizationService.T("Depth3DTitle")}:", d3dName));
 
         var openSettingsBtn = new AuroraVolumetricButton { Height = 32, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(14, 0), Margin = new Thickness(0, 6, 0, 0) };
         openSettingsBtn.Content = new TextBlock { Text = LocalizationService.T("DetailsOpenSettings"), FontSize = 11.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };

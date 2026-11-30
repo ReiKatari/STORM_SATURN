@@ -24,6 +24,16 @@ public enum SgwUpdateKind
     TranslationAvailable = 1,
 }
 
+public sealed class SgwTranslationReleaseInfo
+{
+    public int Id { get; set; }
+    public string Version { get; set; } = string.Empty;
+    public int InternalBuild { get; set; }
+    public long FileSizeBytes { get; set; }
+    public bool IsCurrent { get; set; }
+    public string Author { get; set; } = string.Empty;
+}
+
 public sealed class SgwSaturnItem
 {
     public int GameId { get; set; }
@@ -33,7 +43,10 @@ public sealed class SgwSaturnItem
     public string Version { get; set; } = string.Empty;
     public string CodeName { get; set; } = string.Empty;
     public string SerialId { get; set; } = string.Empty;
+    public string Crc { get; set; } = string.Empty;
+    public string Md5 { get; set; } = string.Empty;
     public string InternalBuild { get; set; } = string.Empty;
+    public List<SgwTranslationReleaseInfo> Releases { get; set; } = [];
     public long FileSizeBytes { get; set; }
     public string SizeText { get; set; } = string.Empty;
     public bool FileExists { get; set; } = true;
@@ -120,6 +133,8 @@ public sealed class SgwSaturnCatalogCache
 
 [JsonSourceGenerationOptions(WriteIndented = true)]
 [JsonSerializable(typeof(SgwSaturnCatalogCache))]
+[JsonSerializable(typeof(SgwTranslationReleaseInfo))]
+[JsonSerializable(typeof(List<SgwTranslationReleaseInfo>))]
 [JsonSerializable(typeof(SgwSaturnItem))]
 [JsonSerializable(typeof(List<SgwSaturnItem>))]
 [JsonSerializable(typeof(SgwSaturnInstalledMeta))]
@@ -146,6 +161,15 @@ public sealed class SgwStoreService
     private static readonly Regex s_nonAlnumRegex = new(@"[^a-z0-9\u0400-\u04ff]+", RegexOptions.Compiled);
     private static readonly Regex s_regionTokenRegex = new(@"[\[\(]([A-Za-z\s]{2,24}(?:[,/+][A-Za-z\s]{2,24})*)[\]\)]", RegexOptions.Compiled);
     private static readonly Regex s_serialSaturnRegex = new(@"\b((?:MK|GS|T|HSS|610|810|G|P)-[A-Z0-9]{2,6}(?:-[A-Z0-9]{1,3})?)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex s_eightHexCandidateRegex = new(@"(?:^|[\s\-_(\[])([0-9A-Fa-f]{8})(?=$|[\s\-_)\].])", RegexOptions.Compiled);
+    private static readonly Regex s_sgwStormModSigRegex = new(@"\[\s*MOD\s*[-:_/]\s*(?:M\.?\s*)?RUS\s*]|\(\s*1G\s*\+\s*\d+M\s*\)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex s_scenarioEditionRegex = new(@"\bscenario\s*(\d+|i{1,3})\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex s_discEditionRegex = new(@"\bdis[ck]\s*(\d+)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly string[] s_knownThirdPartyTranslators =
+    [
+        "rgr", "kudos", "vector", "piramida", "exclusive", "paradox", "megera", "medved",
+        "golden leon", "chief net", "magic team", "shedevr", "lis", "rusbox", "pscd", "consolgames", "tallinn"
+    ];
     private static readonly Regex s_dateOnlyRegex = new(@"^\d{1,2}\.\d{1,2}\.\d{2,4}$", RegexOptions.Compiled);
     private static readonly Regex s_dashSplitRegex = new(@"\s*[-\u2013\u2014]\s*", RegexOptions.Compiled);
     private static readonly Regex s_modPrefixRegex = new(@"^(?:перевод|локализация|русификатор)\s*:\s*", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -174,7 +198,7 @@ public sealed class SgwStoreService
             ConnectCallback = ConnectWithSgwSmartDnsAsync,
         };
         _http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(90) };
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("STORM_SATURN/1.3.0 (Windows; Desktop)");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("STORM_SATURN/1.4.0 (Windows; Desktop)");
     }
 
     private static async ValueTask<Stream> ConnectWithSgwSmartDnsAsync(
@@ -294,6 +318,8 @@ public sealed class SgwStoreService
                 if (string.IsNullOrWhiteSpace(tr.Version) && !string.IsNullOrWhiteSpace(existing.Version)) tr.Version = existing.Version;
                 if (string.IsNullOrWhiteSpace(tr.CodeName)) tr.CodeName = existing.CodeName;
                 if (string.IsNullOrWhiteSpace(tr.SerialId)) tr.SerialId = existing.SerialId;
+                if (string.IsNullOrWhiteSpace(tr.Crc)) tr.Crc = existing.Crc;
+                if (string.IsNullOrWhiteSpace(tr.Md5)) tr.Md5 = existing.Md5;
                 if (string.IsNullOrWhiteSpace(tr.Description)) tr.Description = existing.Description;
                 if (string.IsNullOrWhiteSpace(tr.CoverUrl)) tr.CoverUrl = existing.CoverUrl;
                 if (string.IsNullOrWhiteSpace(tr.SizeText)) tr.SizeText = existing.SizeText;
@@ -364,10 +390,17 @@ public sealed class SgwStoreService
 
                     string ver = CleanVersionString(GetString(item, "version"));
                     string codeName = ExtractCodeName(item);
+                    if (string.IsNullOrWhiteSpace(codeName)) codeName = ExtractSaturnCodeName(finalTitle);
                     string serialId = ExtractSerialId(item, finalTitle);
+                    if (string.IsNullOrWhiteSpace(serialId)) serialId = ExtractEightHexSerial(finalTitle);
                     var (modAuthor, modTrVer, isStormTeam, hasRusMod) = ParseModsTranslationInfo(item);
                     bool fileExists = GetBool(item, "fileExists", false) || GetBool(item, "hasFile", false);
                     bool isRus = hasRusMod || !string.IsNullOrWhiteSpace(modAuthor) || IsRussianMeta(siteTitle, finalTitle, langs, regions);
+                    if (!isStormTeam && isRus && string.IsNullOrWhiteSpace(modAuthor) && HasSgwStormModSignature(finalTitle, siteTitle))
+                    {
+                        isStormTeam = true;
+                        modAuthor = "STORM TEAM";
+                    }
                     long sizeBytes = GetLong(item, "fileSizeBytes");
                     if (sizeBytes <= 0) sizeBytes = GetLong(item, "sizeBytes");
                     if (sizeBytes <= 0) sizeBytes = GetLong(item, "fileSize");
@@ -382,6 +415,8 @@ public sealed class SgwStoreService
                         Version = ver,
                         CodeName = codeName,
                         SerialId = serialId,
+                        Crc = GetString(item, "crc"),
+                        Md5 = GetString(item, "md5"),
                         FileSizeBytes = sizeBytes,
                         SizeText = GetString(item, "size"),
                         FileExists = fileExists,
@@ -440,16 +475,28 @@ public sealed class SgwStoreService
 
                 JsonElement chosenRel = default;
                 bool hasRel = false;
+                var releaseInfos = new List<SgwTranslationReleaseInfo>();
                 if (item.TryGetProperty("translationReleases", out var relArr) && relArr.ValueKind == JsonValueKind.Array)
                 {
                     foreach (var rel in relArr.EnumerateArray())
                     {
                         if (GetBool(rel, "isDeleted", false) || !string.IsNullOrWhiteSpace(GetString(rel, "deletedAt"))) continue;
+                        long rSize = GetLong(rel, "fileSizeBytes");
+                        if (rSize <= 0) rSize = GetLong(rel, "sizeBytes");
+                        if (rSize <= 0) rSize = GetLong(rel, "fileSize");
+                        releaseInfos.Add(new SgwTranslationReleaseInfo
+                        {
+                            Id = GetInt(rel, "id"),
+                            Version = CleanVersionString(GetString(rel, "version")),
+                            InternalBuild = GetInt(rel, "internalBuild"),
+                            FileSizeBytes = rSize,
+                            IsCurrent = GetBool(rel, "isCurrent", false),
+                            Author = FirstNonEmpty(GetString(rel, "author"), GetString(rel, "translator"), GetString(rel, "team")),
+                        });
                         if (!hasRel || GetBool(rel, "isCurrent", false))
                         {
                             chosenRel = rel;
                             hasRel = true;
-                            if (GetBool(rel, "isCurrent", false)) break;
                         }
                     }
                 }
@@ -508,9 +555,12 @@ public sealed class SgwStoreService
                     Title = siteTitle,
                     OriginalTitle = finalTitle,
                     Version = gameVer,
-                    CodeName = ExtractCodeName(item),
-                    SerialId = ExtractSerialId(item, finalTitle),
+                    CodeName = !string.IsNullOrWhiteSpace(ExtractCodeName(item)) ? ExtractCodeName(item) : ExtractSaturnCodeName(finalTitle),
+                    SerialId = !string.IsNullOrWhiteSpace(ExtractSerialId(item, finalTitle)) ? ExtractSerialId(item, finalTitle) : ExtractEightHexSerial(finalTitle),
+                    Crc = GetString(item, "crc"),
+                    Md5 = GetString(item, "md5"),
                     InternalBuild = GetRawScalarString(chosenRel, "internalBuild"),
+                    Releases = releaseInfos,
                     FileSizeBytes = fileSize,
                     SizeText = sizeText,
                     FileExists = true,
@@ -607,26 +657,36 @@ public sealed class SgwStoreService
             if (string.IsNullOrWhiteSpace(game.FilePath)) continue;
             metaMap.TryGetValue(game.FilePath, out var meta);
 
-            string localNorm = NormalizeTitleKey(game.GetCleanTitle());
-            string localSerial = NormalizeSerialKey(game.ProductId);
+            string localNorm = NormalizeTitleKey(FirstNonEmpty(game.GetCleanTitle(), game.FileName));
+            string localHexSerial = ExtractEightHexSerial(game.FileName, game.Title, game.RaHash);
+            string localRawSerial = NormalizeSerialKey(game.ProductId);
+            string localEdition = ExtractEditionQualifier(game.FileName, game.Title);
             string localRegion = SaturnLibraryService.ResolveCanonicalRegion(game.Region, game.FileName);
             bool localIsRus = game.IsRussianTranslation ||
                 (meta?.IsTranslation == true) ||
                 HasRussianMarker(game.FileName) ||
                 HasRussianMarker(game.Title);
+            string localTranslatorNorm = ExtractLocalTranslatorNorm(game, meta);
+            bool hasThirdParty = !string.IsNullOrEmpty(localTranslatorNorm) && localTranslatorNorm != "storm team";
+            bool hasNonStormMeta = meta != null && meta.IsTranslation && !meta.IsStormTeam &&
+                !string.IsNullOrWhiteSpace(meta.Translator) && !HasStormTeamMarker(meta.Translator);
+            bool inferredSgwStorm = localIsRus && !hasNonStormMeta && !hasThirdParty &&
+                HasSgwStormModSignature(game.FileName, game.Title);
             bool localIsStormTeamBase = localIsRus && (
                 (meta?.IsStormTeam == true) ||
                 HasStormTeamMarker(game.FileName) ||
                 HasStormTeamMarker(game.Title) ||
-                HasStormTeamMarker(meta?.Translator));
-            string localTranslatorNorm = NormalizeTranslatorName(meta?.Translator);
-            string localVer = ExtractLocalVersion(game, meta);
+                HasStormTeamMarker(meta?.Translator) ||
+                inferredSgwStorm);
+            string baseLocalVer = ExtractLocalVersion(game, meta);
+            long localSizeBytes = (long)game.FileSizeBytes;
+            if (localSizeBytes <= 0 && File.Exists(game.FilePath))
+            {
+                try { localSizeBytes = new FileInfo(game.FilePath).Length; } catch { }
+            }
 
             var compatible = catalog.Where(item =>
-                (meta != null && meta.GameId > 0 && meta.GameId == item.GameId) ||
-                (localSerial.Length >= 5 && NormalizeSerialKey(item.SerialId) == localSerial) ||
-                (!string.IsNullOrWhiteSpace(localNorm) &&
-                    (NormalizeTitleKey(item.Title) == localNorm || NormalizeTitleKey(item.OriginalTitle) == localNorm))
+                IsItemCompatible(meta, localNorm, localHexSerial, localRawSerial, localEdition, item)
             ).ToList();
 
             if (compatible.Count == 0) continue;
@@ -639,15 +699,35 @@ public sealed class SgwStoreService
             foreach (var item in compatible)
             {
                 bool idMatch = meta != null && meta.GameId > 0 && meta.GameId == item.GameId;
-                bool serialMatch = localSerial.Length >= 5 && NormalizeSerialKey(item.SerialId) == localSerial;
+                string itemHexSerial = ExtractEightHexSerial(item.SerialId, item.OriginalTitle);
+                bool serialMatch = (!string.IsNullOrEmpty(localHexSerial) && itemHexSerial == localHexSerial) ||
+                    (localRawSerial.Length >= 5 && NormalizeSerialKey(item.SerialId) == localRawSerial);
                 int regCompat = ComputeRegionCompatibility(localRegion, item);
+
+                SgwTranslationReleaseInfo? matchedRel = null;
+                if (localSizeBytes > 0 && item.Releases.Count > 0)
+                {
+                    matchedRel = item.Releases.FirstOrDefault(r => r.FileSizeBytes > 0 && r.FileSizeBytes == localSizeBytes);
+                }
+                var latestRel = item.Releases
+                    .OrderByDescending(r => r.IsCurrent)
+                    .ThenByDescending(r => r.InternalBuild)
+                    .ThenByDescending(r => r.Id)
+                    .FirstOrDefault();
+                bool sizeMatchesLatest = localSizeBytes > 0 && (
+                    (latestRel != null && latestRel.FileSizeBytes > 0 && latestRel.FileSizeBytes == localSizeBytes) ||
+                    (item.FileSizeBytes > 0 && item.FileSizeBytes == localSizeBytes));
+
                 bool itemIsStorm = item.IsStormTeam || HasStormTeamMarker(item.TranslationAuthor);
                 bool legacyTrackedStorm = idMatch &&
                     meta != null &&
                     meta.IsTranslation &&
                     string.IsNullOrWhiteSpace(meta.Translator) &&
+                    !hasThirdParty &&
                     itemIsStorm;
-                bool localIsStormTeam = localIsStormTeamBase || legacyTrackedStorm;
+                bool matchedRelStorm = matchedRel != null &&
+                    (HasStormTeamMarker(matchedRel.Author) || itemIsStorm);
+                bool localIsStormTeam = localIsStormTeamBase || legacyTrackedStorm || matchedRelStorm;
 
                 // STRICT BRANCH ISOLATION:
                 // 1. Original ROMs can ONLY match/update Original entries (never a translation).
@@ -658,23 +738,35 @@ public sealed class SgwStoreService
                     continue;
                 }
 
+                string localVer = matchedRel != null && !string.IsNullOrWhiteSpace(matchedRel.Version)
+                    ? CleanVersionString(matchedRel.Version)
+                    : baseLocalVer;
+                int localBuildNum = matchedRel != null && matchedRel.InternalBuild > 0
+                    ? matchedRel.InternalBuild
+                    : (int.TryParse(meta?.InternalBuild, out int mb) ? mb : 0);
+                int remoteBuildNum = latestRel != null && latestRel.InternalBuild > 0
+                    ? latestRel.InternalBuild
+                    : (int.TryParse(item.InternalBuild, out int rb) ? rb : 0);
+
+                bool matchedOlderRelease = matchedRel != null && latestRel != null && IsOlderRelease(matchedRel, latestRel);
+
                 string remoteVer = localIsRus || item.IsRussianTranslation
                     ? (!string.IsNullOrWhiteSpace(item.CleanTranslationVersion) ? item.CleanTranslationVersion : item.CleanGameVersion)
                     : item.CleanGameVersion;
-                bool sizeExact = game.FileSizeBytes > 0 && item.FileSizeBytes > 0 && (long)game.FileSizeBytes == item.FileSizeBytes;
 
                 // Evaluate if this exact edition is an update
                 SgwSaturnUpdateInfo? upd = null;
-                if ((idMatch || regCompat >= 0) && item.FileExists && !string.IsNullOrWhiteSpace(item.DownloadUrl))
+                if ((idMatch || regCompat >= 0) && item.FileExists && !string.IsNullOrWhiteSpace(item.DownloadUrl) && !sizeMatchesLatest)
                 {
                     if (item.IsRussianTranslation && localIsRus)
                     {
-                        bool newerVer = !sizeExact && IsRemoteVersionNewer(localVer, remoteVer);
-                        bool newerRel = !sizeExact && meta != null &&
+                        bool newerVer = IsRemoteVersionNewer(localVer, remoteVer);
+                        bool newerBuild = remoteBuildNum > 0 && localBuildNum > 0 && remoteBuildNum > localBuildNum;
+                        bool newerRel = matchedOlderRelease || (meta != null &&
                             ((item.TranslationReleaseId > 0 && meta.ReleaseId > 0 && item.TranslationReleaseId > meta.ReleaseId) ||
                              (!string.IsNullOrWhiteSpace(item.InternalBuild) && !string.IsNullOrWhiteSpace(meta.InternalBuild) &&
-                              !string.Equals(meta.InternalBuild, item.InternalBuild, StringComparison.OrdinalIgnoreCase)));
-                        if (newerVer || newerRel)
+                              !string.Equals(meta.InternalBuild, item.InternalBuild, StringComparison.OrdinalIgnoreCase))));
+                        if (newerVer || newerBuild || newerRel)
                         {
                             string curDisp = string.IsNullOrWhiteSpace(localVer) ? "1.0" : localVer;
                             string remDisp = string.IsNullOrWhiteSpace(remoteVer) ? "1.0" : remoteVer;
@@ -690,7 +782,7 @@ public sealed class SgwStoreService
                     }
                     else if (!localIsRus && !item.IsRussianTranslation && !itemIsStorm)
                     {
-                        if (!sizeExact && IsRemoteVersionNewer(localVer, remoteVer))
+                        if (IsRemoteVersionNewer(localVer, remoteVer))
                         {
                             string curDisp = string.IsNullOrWhiteSpace(localVer) ? "1.0" : localVer;
                             upd = new SgwSaturnUpdateInfo(
@@ -707,8 +799,8 @@ public sealed class SgwStoreService
 
                 if (upd != null)
                 {
-                    int uScore = (idMatch ? 500 : 0) + (serialMatch ? 200 : 0) + regCompat * 100 +
-                        (upd.Kind == SgwUpdateKind.VersionUpdate ? 180 : 80) + (itemIsStorm && localIsStormTeam ? 60 : 0);
+                    int uScore = (idMatch ? 500 : 0) + (serialMatch ? 300 : 0) + (matchedRel != null ? 220 : 0) +
+                        regCompat * 100 + (upd.Kind == SgwUpdateKind.VersionUpdate ? 180 : 80) + (itemIsStorm && localIsStormTeam ? 60 : 0);
                     if (uScore > bestUpdateScore)
                     {
                         bestUpdateScore = uScore;
@@ -719,18 +811,21 @@ public sealed class SgwStoreService
 
                 // Otherwise evaluate exact 1-to-1 installed edition match
                 if (!idMatch && regCompat < 0) continue;
-                if (!idMatch && !string.IsNullOrWhiteSpace(localVer) && !string.IsNullOrWhiteSpace(remoteVer) &&
-                    TryCompareVersions(remoteVer, localVer, out int cmpVer) && cmpVer != 0)
+                if (!sizeMatchesLatest && !idMatch)
                 {
-                    continue;
-                }
-                if (!idMatch && !sizeExact && string.IsNullOrWhiteSpace(localVer) && !string.IsNullOrWhiteSpace(remoteVer) &&
-                    TryCompareVersions(remoteVer, "1.0", out int cmpDefault) && cmpDefault != 0)
-                {
-                    continue;
+                    if (!string.IsNullOrWhiteSpace(localVer) && !string.IsNullOrWhiteSpace(remoteVer) &&
+                        TryCompareVersions(remoteVer, localVer, out int cmpVer) && cmpVer != 0)
+                    {
+                        continue;
+                    }
+                    if (string.IsNullOrWhiteSpace(localVer) && !string.IsNullOrWhiteSpace(remoteVer) &&
+                        TryCompareVersions(remoteVer, "1.0", out int cmpDefault) && cmpDefault != 0)
+                    {
+                        continue;
+                    }
                 }
 
-                int iScore = (idMatch ? 1000 : 0) + (serialMatch ? 300 : 0) + (sizeExact ? 200 : 0) +
+                int iScore = (idMatch ? 1000 : 0) + (serialMatch ? 300 : 0) + (sizeMatchesLatest ? 350 : 0) +
                     regCompat * 120 + (itemIsStorm && localIsStormTeam ? 80 : 0);
                 if (!string.IsNullOrWhiteSpace(localVer) && !string.IsNullOrWhiteSpace(remoteVer) &&
                     TryCompareVersions(remoteVer, localVer, out int exactCmp) && exactCmp == 0)
@@ -771,15 +866,115 @@ public sealed class SgwStoreService
 
     public bool IsCatalogGameInstalled(SgwSaturnItem item, IReadOnlyList<SaturnGameRecord> library)
     {
-        var metaMap = LoadInstalledMetaMap();
-        foreach (var g in library)
+        if (item.GameId <= 0) return false;
+        var matched = MatchLibraryToCatalog(library, [item]);
+        return matched.InstalledByGameId.ContainsKey(item.GameId);
+    }
+
+    private static bool IsItemCompatible(
+        SgwSaturnInstalledMeta? meta,
+        string localNorm,
+        string localHexSerial,
+        string localRawSerial,
+        string localEdition,
+        SgwSaturnItem item)
+    {
+        if (meta != null && meta.GameId > 0 && meta.GameId == item.GameId) return true;
+        string itemHexSerial = ExtractEightHexSerial(item.SerialId, item.OriginalTitle);
+        string itemEdition = ExtractEditionQualifier(item.Title, item.OriginalTitle);
+        if (localHexSerial.Length == 8 && itemHexSerial.Length == 8)
         {
-            if (metaMap.TryGetValue(g.FilePath, out var meta) && meta.GameId == item.GameId && item.GameId > 0)
+            if (localHexSerial != itemHexSerial) return false;
+            if (!string.IsNullOrEmpty(localEdition) && !string.IsNullOrEmpty(itemEdition) && localEdition != itemEdition) return false;
+            return true;
+        }
+        if (localRawSerial.Length >= 5 && NormalizeSerialKey(item.SerialId) == localRawSerial)
+        {
+            if (!string.IsNullOrEmpty(localEdition) && !string.IsNullOrEmpty(itemEdition) && localEdition != itemEdition) return false;
+            return true;
+        }
+        if (string.IsNullOrWhiteSpace(localNorm)) return false;
+        bool titleOk = NormalizeTitleKey(item.Title) == localNorm || NormalizeTitleKey(item.OriginalTitle) == localNorm;
+        if (!titleOk) return false;
+        if ((!string.IsNullOrEmpty(localEdition) || !string.IsNullOrEmpty(itemEdition)) && localEdition != itemEdition) return false;
+        return true;
+    }
+
+    private static string ExtractEightHexSerial(params string?[] texts)
+    {
+        foreach (string? raw in texts)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) continue;
+            foreach (Match m in s_eightHexCandidateRegex.Matches(raw))
             {
-                return true;
+                string tok = m.Groups[1].Value.ToUpperInvariant();
+                bool hasHexLetter = tok.Any(c => c is >= 'A' and <= 'F');
+                bool inMetaParen = raw.Contains($"- {tok}", StringComparison.OrdinalIgnoreCase) ||
+                    raw.Contains($"-{tok}", StringComparison.OrdinalIgnoreCase);
+                if (hasHexLetter || inMetaParen) return tok;
             }
         }
-        return false;
+        return string.Empty;
+    }
+
+    private static string ExtractSaturnCodeName(params string?[] texts)
+    {
+        foreach (string? raw in texts)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) continue;
+            var m = s_serialSaturnRegex.Match(raw);
+            if (m.Success) return m.Groups[1].Value.ToUpperInvariant();
+        }
+        return string.Empty;
+    }
+
+    private static bool HasSgwStormModSignature(params string?[] texts)
+        => texts.Any(raw => !string.IsNullOrWhiteSpace(raw) && s_sgwStormModSigRegex.IsMatch(raw));
+
+    private static string ExtractEditionQualifier(params string?[] texts)
+    {
+        string combined = string.Join(" ", texts.Where(t => !string.IsNullOrWhiteSpace(t))).ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(combined)) return string.Empty;
+        if (combined.Contains("collection deluxe")) return "collection_deluxe";
+        if (combined.Contains("deluxe")) return "deluxe";
+        if (combined.Contains("premium disc") || combined.Contains("premium disk")) return "premium_disc";
+        var sc = s_scenarioEditionRegex.Match(combined);
+        if (sc.Success)
+        {
+            string n = sc.Groups[1].Value.ToLowerInvariant() switch { "iii" => "3", "ii" => "2", "i" => "1", var x => x };
+            return "scenario_" + n;
+        }
+        var dc = s_discEditionRegex.Match(combined);
+        return dc.Success ? "disc_" + dc.Groups[1].Value : string.Empty;
+    }
+
+    private static string ExtractLocalTranslatorNorm(SaturnGameRecord game, SgwSaturnInstalledMeta? meta)
+    {
+        string fromMeta = NormalizeTranslatorName(meta?.Translator);
+        if (!string.IsNullOrEmpty(fromMeta)) return fromMeta;
+        string combined = NormalizeTranslatorName($"{game.FileName} {game.Title}");
+        if (combined.Contains("storm team") || combined.Contains("stormteam")) return "storm team";
+        foreach (string known in s_knownThirdPartyTranslators)
+        {
+            if (Regex.IsMatch(combined, $@"(?<![a-z0-9]){Regex.Escape(known)}(?![a-z0-9])"))
+            {
+                return known;
+            }
+        }
+        return string.Empty;
+    }
+
+    private static bool IsOlderRelease(SgwTranslationReleaseInfo candidate, SgwTranslationReleaseInfo latest)
+    {
+        if (candidate.Id > 0 && candidate.Id == latest.Id) return false;
+        if (latest.IsCurrent && !candidate.IsCurrent) return true;
+        if (TryCompareVersions(latest.Version, candidate.Version, out int cmp))
+        {
+            if (cmp > 0) return true;
+            if (cmp < 0) return false;
+        }
+        if (latest.InternalBuild > 0 && candidate.InternalBuild > 0 && latest.InternalBuild > candidate.InternalBuild) return true;
+        return latest.Id > candidate.Id && candidate.Id > 0;
     }
 
     private static string NormalizeSerialKey(string? raw)
@@ -1507,8 +1702,11 @@ public sealed class SgwStoreService
     {
         if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
         string stripped = s_bracketTagRegex.Replace(raw, string.Empty);
-        stripped = s_versionTagRegex.Replace(stripped, " ");
-        return s_nonAlnumRegex.Replace(stripped.ToLowerInvariant(), string.Empty);
+        stripped = s_versionTagRegex.Replace(stripped, " ").ToLowerInvariant();
+        stripped = Regex.Replace(stripped, @"\biii\b", "3");
+        stripped = Regex.Replace(stripped, @"\biv\b", "4");
+        stripped = Regex.Replace(stripped, @"\bii\b", "2");
+        return s_nonAlnumRegex.Replace(stripped, string.Empty);
     }
 
     private static string ExtractLocalVersion(SaturnGameRecord game, SgwSaturnInstalledMeta? meta)

@@ -5,7 +5,9 @@ using Avalonia.Threading;
 using StormSaturn.Core.Configuration;
 using StormSaturn.Core.Engine;
 using StormSaturn.Core.Library;
+using StormSaturn.Core.Localization;
 using StormSaturn.Core.Native;
+using StormSaturn.Core.Paths;
 using StormSaturn.Core.Subsystems;
 
 namespace StormSaturn.UI.Common;
@@ -44,6 +46,7 @@ public sealed class StormSaturnUiState
 
     public NavSectionKind ActiveNavSection { get; private set; } = NavSectionKind.Library;
     public SaturnLibraryFilter ActiveFilter { get; private set; } = SaturnLibraryFilter.All;
+    public string? ActiveModFilter { get; private set; }
     public SaturnSortMode ActiveSort { get; private set; } = SaturnSortMode.Title;
     public string SearchQuery { get; private set; } = string.Empty;
 
@@ -237,6 +240,16 @@ public sealed class StormSaturnUiState
     public void SetFilter(SaturnLibraryFilter filter)
     {
         ActiveFilter = filter;
+        if (filter == SaturnLibraryFilter.All) ActiveModFilter = null;
+        FilterChanged?.Invoke();
+        StateChanged?.Invoke();
+    }
+
+    public void SetModFilter(string? modFilter)
+    {
+        ActiveModFilter = string.Equals(ActiveModFilter, modFilter, StringComparison.OrdinalIgnoreCase)
+            ? null
+            : modFilter;
         FilterChanged?.Invoke();
         StateChanged?.Invoke();
     }
@@ -274,6 +287,35 @@ public sealed class StormSaturnUiState
         }
 
         SelectGame(target);
+        string biosDir = !string.IsNullOrWhiteSpace(Settings.CustomBiosDirectory) && Directory.Exists(Settings.CustomBiosDirectory)
+            ? Settings.CustomBiosDirectory
+            : SaturnPaths.BiosDirectory;
+        var resolvedCore = SaturnEmulatorSession.ResolveCoreForGame(target, Settings);
+        bool coreNeedsBios = resolvedCore == SaturnCoreId.Emir ||
+            resolvedCore == SaturnCoreId.Beetle ||
+            resolvedCore == SaturnCoreId.YmirStandalone ||
+            !Settings.HleBiosFallback;
+        if (coreNeedsBios && !StormSaturnToolsDownloader.HasMainSaturnBios(biosDir))
+        {
+            NotifyStatus(LocalizationService.T("BiosDownloadingMsg"));
+            _ = Task.Run(async () =>
+            {
+                var dl = await StormSaturnToolsDownloader.DownloadAndInstallAsync(biosDir).ConfigureAwait(false);
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (dl.Success)
+                    {
+                        NotifyStatus(LocalizationService.T("BiosDownloadSuccessMsg"));
+                        StartEmulation(target);
+                    }
+                    else
+                    {
+                        NotifyStatus($"{LocalizationService.T("BiosDownloadFailedMsg")} ({dl.ErrorMessage})");
+                    }
+                });
+            });
+            return false;
+        }
         bool ok = Emulator.LoadAndStartGame(target, Settings, Cheats, RetroAchievements);
         if (!ok)
         {
@@ -456,6 +498,6 @@ public sealed class StormSaturnUiState
 
     public IReadOnlyList<SaturnGameRecord> GetFilteredGames()
     {
-        return Library.Query(SearchQuery, ActiveFilter, ActiveSort);
+        return Library.Query(SearchQuery, ActiveFilter, ActiveSort, ActiveModFilter);
     }
 }

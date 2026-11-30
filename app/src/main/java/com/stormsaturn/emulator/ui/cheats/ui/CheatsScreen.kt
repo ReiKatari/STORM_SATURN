@@ -60,6 +60,8 @@ import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.ui.cheats.CheatsNavigation
 import com.stormsaturn.emulator.ui.cheats.CheatsViewModel
 import com.stormsaturn.emulator.ui.cheats.model.CheatsScreenUiState
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 
 @OptIn(ExperimentalSerializationApi::class)
 @Composable
@@ -184,8 +186,7 @@ fun CheatsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(colors.bg)
-                    .navigationBarsPadding()
-                    .padding(bottom = 16.dp, top = 4.dp),
+                    .padding(bottom = 12.dp, top = 6.dp),
                 contentAlignment = androidx.compose.ui.Alignment.Center,
             ) {
                 com.stormsaturn.emulator.ui.common.UnifiedBackButton(
@@ -194,7 +195,7 @@ fun CheatsScreen(
             }
         },
         backgroundColor = com.stormsaturn.emulator.ui.theme.watermelon.bg,
-        contentWindowInsets = WindowInsets.safeDrawing,
+        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     ) { padding ->
         NavHost(
             navController = navController,

@@ -1,6 +1,8 @@
 package com.stormsaturn.emulator.ui.romlist
 
 import com.stormsaturn.emulator.domain.model.RomFilter
+import com.stormsaturn.emulator.domain.model.RomModFilter
+import com.stormsaturn.emulator.domain.model.RomModFilterOption
 import com.stormsaturn.emulator.domain.model.RomViewMode
 import com.stormsaturn.emulator.domain.model.SortingMode
 import com.stormsaturn.emulator.domain.model.SortingOrder
@@ -28,6 +30,9 @@ data class RomBrowserUiState(
     val searchQuery: String = "",
     val viewMode: RomViewMode = RomViewMode.GRID,
     val filter: RomFilter = RomFilter.ALL,
+    val modFilter: RomModFilter = RomModFilter.NONE,
+    val availableModOptions: List<RomModFilterOption> = emptyList(),
+    val totalModRomsCount: Int = 0,
     val sortingMode: SortingMode = SortingMode.ALPHABETICALLY,
     val sortingOrder: SortingOrder = SortingOrder.ASCENDING,
     val continuePlaying: List<Rom> = emptyList(),

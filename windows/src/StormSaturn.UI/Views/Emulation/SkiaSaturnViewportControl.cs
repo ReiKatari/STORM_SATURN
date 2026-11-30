@@ -547,8 +547,16 @@ public sealed class SkiaSaturnViewportControl : Control
     private static bool DrawRcasPass(SKCanvas canvas, SKImage pass1Image, int pass1W, int pass1H, SKRect dstRect, int fsrSharpness, int fsrQualityMode)
     {
         if (s_rcasEffect == null) return false;
-        float sharpness = Math.Clamp(fsrSharpness / 100f, 0f, 1f);
-        float qualityBias = fsrQualityMode switch { 1 => 0.08f, 2 => 0.16f, 3 => 0.24f, _ => 0.0f };
+        int effectivePct = fsrQualityMode switch
+        {
+            0 => 25,
+            1 => 50,
+            2 => 65,
+            3 => 80,
+            _ => fsrSharpness,
+        };
+        float sharpness = Math.Clamp(effectivePct / 100f, 0f, 1f);
+        float qualityBias = fsrQualityMode switch { 1 => 0.04f, 2 => 0.08f, 3 => 0.14f, 4 => 0.04f, _ => 0.0f };
 
         using var p1Sh = pass1Image.ToShader(SKShaderTileMode.Clamp, SKShaderTileMode.Clamp, s_linearSampling);
         using var uniforms = new SKRuntimeEffectUniforms(s_rcasEffect)
@@ -569,7 +577,7 @@ public sealed class SkiaSaturnViewportControl : Control
 
     private static void ComputeQualityTargetSize(int srcW, int srcH, int outW, int outH, int mode, out int pass1W, out int pass1H)
     {
-        float scale = mode switch { 1 => 0.59f, 2 => 0.50f, 3 => 0.33f, _ => 0.67f };
+        float scale = mode switch { 0 => 0.77f, 1 => 0.67f, 2 => 0.59f, 3 => 0.50f, _ => 0.67f };
         if (outW <= srcW * 2) { pass1W = outW; pass1H = outH; return; }
         pass1W = Math.Clamp((int)Math.Round(outW * scale), srcW, outW);
         pass1H = Math.Clamp((int)Math.Round(outH * scale), srcH, outH);

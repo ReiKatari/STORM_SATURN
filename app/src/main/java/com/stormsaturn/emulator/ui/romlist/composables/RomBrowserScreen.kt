@@ -111,6 +111,9 @@ import com.stormsaturn.emulator.domain.model.rom.Rom
 import com.stormsaturn.emulator.ui.romlist.RomBrowserEntry
 import com.stormsaturn.emulator.ui.romlist.RomBrowserUiState
 import com.stormsaturn.emulator.ui.theme.watermelon
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.statusBars
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
@@ -131,6 +134,7 @@ fun RomBrowserScreen(
     onRomLongPress: (Rom) -> Unit,
     onRomConfigClick: (Rom) -> Unit,
     onFilterSelected: (RomFilter) -> Unit,
+    onModFilterSelected: (com.stormsaturn.emulator.domain.model.RomModFilter) -> Unit = {},
     onSortSelected: (SortingMode) -> Unit,
     onNavigateUp: () -> Unit,
     onRefresh: () -> Unit,
@@ -429,7 +433,7 @@ fun RomBrowserScreen(
     }
 
     Surface(color = colors.bg, modifier = Modifier.fillMaxSize()) {
-        Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
+        Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
             Column(modifier = Modifier.fillMaxSize()) {
                 WatermelonLibraryHeader(
                     isSearchActive = state.isSearchActive,
@@ -573,8 +577,17 @@ fun RomBrowserScreen(
                         ) {
                             FilterChipsRow(
                                 selected = state.filter,
+                                hasActiveModFilter = state.modFilter != com.stormsaturn.emulator.domain.model.RomModFilter.NONE,
                                 onFilterSelected = onFilterSelected,
                             )
+                            if (state.availableModOptions.isNotEmpty()) {
+                                ModFilterChipsRow(
+                                    selected = state.modFilter,
+                                    totalModCount = state.totalModRomsCount,
+                                    options = state.availableModOptions,
+                                    onModFilterSelected = onModFilterSelected,
+                                )
+                            }
                             if (showSectionHeader) {
                                 val romsCount = state.entries.drop(folderCount).size
                                 LibrarySectionHeader(
@@ -599,7 +612,7 @@ fun RomBrowserScreen(
                             ) {
                                 if (state.entries.isEmpty()) {
                                     Column(modifier = Modifier.fillMaxSize()) {
-                                        EmptyState(filter = state.filter, isScanning = isEffectivelyRefreshing)
+                                        EmptyState(filter = state.filter, modFilter = state.modFilter, isScanning = isEffectivelyRefreshing)
                                     }
                                 } else {
                                     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -696,8 +709,17 @@ fun RomBrowserScreen(
                     ) {
                         FilterChipsRow(
                             selected = state.filter,
+                            hasActiveModFilter = state.modFilter != com.stormsaturn.emulator.domain.model.RomModFilter.NONE,
                             onFilterSelected = onFilterSelected,
                         )
+                        if (state.availableModOptions.isNotEmpty()) {
+                            ModFilterChipsRow(
+                                selected = state.modFilter,
+                                totalModCount = state.totalModRomsCount,
+                                options = state.availableModOptions,
+                                onModFilterSelected = onModFilterSelected,
+                            )
+                        }
                         if (showContinueShelf) {
                             ContinuePlayingShelf(
                                 roms = state.continuePlaying,
@@ -738,7 +760,7 @@ fun RomBrowserScreen(
                     ) {
                         if (state.entries.isEmpty() && !showContinueShelf) {
                             Column(modifier = Modifier.fillMaxSize()) {
-                                EmptyState(filter = state.filter, isScanning = isEffectivelyRefreshing)
+                                EmptyState(filter = state.filter, modFilter = state.modFilter, isScanning = isEffectivelyRefreshing)
                             }
                         } else {
                             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -866,17 +888,13 @@ private fun GridContent(
 
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { androidx.preference.PreferenceManager.getDefaultSharedPreferences(context) }
-    var isScraperEnabled by remember { mutableStateOf(prefs.getBoolean("rom_gametdb_covers_enabled", false)) }
-    var isGameTdb2dEnabled by remember { mutableStateOf(prefs.getBoolean("rom_gametdb_2d_covers_enabled", false)) }
-    var isGameTdb3dEnabled by remember { mutableStateOf(prefs.getBoolean("rom_gametdb_3d_covers_enabled", false)) }
+    var isLibretroEnabled by remember { mutableStateOf(prefs.getBoolean("rom_libretro_covers_enabled", false)) }
     var isRaCoversEnabled by remember { mutableStateOf(prefs.getBoolean("rom_ra_covers_enabled", false)) }
 
     androidx.compose.runtime.DisposableEffect(prefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
             when (key) {
-                "rom_gametdb_covers_enabled" -> isScraperEnabled = sp.getBoolean(key, false)
-                "rom_gametdb_2d_covers_enabled" -> isGameTdb2dEnabled = sp.getBoolean(key, false)
-                "rom_gametdb_3d_covers_enabled" -> isGameTdb3dEnabled = sp.getBoolean(key, false)
+                "rom_libretro_covers_enabled" -> isLibretroEnabled = sp.getBoolean(key, false)
                 "rom_ra_covers_enabled" -> isRaCoversEnabled = sp.getBoolean(key, false)
             }
         }
@@ -885,7 +903,7 @@ private fun GridContent(
             prefs.unregisterOnSharedPreferenceChangeListener(listener)
         }
     }
-    val anyCoversEnabled = isScraperEnabled || isGameTdb2dEnabled || isGameTdb3dEnabled || isRaCoversEnabled
+    val anyCoversEnabled = isLibretroEnabled || isRaCoversEnabled
     val displayNameMode by com.stormsaturn.emulator.ui.romlist.RomDisplayNameManager.modeFlow.collectAsState()
 
     RomListOverscrollProvider {
@@ -991,23 +1009,20 @@ private fun ListContent(
     onRomLongPress: (Rom) -> Unit,
     onRomConfigClick: (Rom) -> Unit,
     onFilterSelected: (RomFilter) -> Unit,
+    onModFilterSelected: (com.stormsaturn.emulator.domain.model.RomModFilter) -> Unit = {},
     onSortSelected: (SortingMode) -> Unit,
     onNavigateUp: () -> Unit,
     onRomVisible: (Rom) -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { androidx.preference.PreferenceManager.getDefaultSharedPreferences(context) }
-    var isScraperEnabled by remember { mutableStateOf(prefs.getBoolean("rom_gametdb_covers_enabled", false)) }
-    var isGameTdb2dEnabled by remember { mutableStateOf(prefs.getBoolean("rom_gametdb_2d_covers_enabled", false)) }
-    var isGameTdb3dEnabled by remember { mutableStateOf(prefs.getBoolean("rom_gametdb_3d_covers_enabled", false)) }
+    var isLibretroEnabled by remember { mutableStateOf(prefs.getBoolean("rom_libretro_covers_enabled", false)) }
     var isRaCoversEnabled by remember { mutableStateOf(prefs.getBoolean("rom_ra_covers_enabled", false)) }
 
     androidx.compose.runtime.DisposableEffect(prefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
             when (key) {
-                "rom_gametdb_covers_enabled" -> isScraperEnabled = sp.getBoolean(key, false)
-                "rom_gametdb_2d_covers_enabled" -> isGameTdb2dEnabled = sp.getBoolean(key, false)
-                "rom_gametdb_3d_covers_enabled" -> isGameTdb3dEnabled = sp.getBoolean(key, false)
+                "rom_libretro_covers_enabled" -> isLibretroEnabled = sp.getBoolean(key, false)
                 "rom_ra_covers_enabled" -> isRaCoversEnabled = sp.getBoolean(key, false)
             }
         }
@@ -1016,7 +1031,7 @@ private fun ListContent(
             prefs.unregisterOnSharedPreferenceChangeListener(listener)
         }
     }
-    val anyCoversEnabled = isScraperEnabled || isGameTdb2dEnabled || isGameTdb3dEnabled || isRaCoversEnabled
+    val anyCoversEnabled = isLibretroEnabled || isRaCoversEnabled
     val displayNameMode by com.stormsaturn.emulator.ui.romlist.RomDisplayNameManager.modeFlow.collectAsState()
 
     RomListOverscrollProvider {
@@ -1246,7 +1261,11 @@ private fun letterForIndex(alphabetIndex: Map<Char, Int>, currentIndex: Int): Ch
 }
 
 @Composable
-private fun EmptyState(filter: RomFilter, isScanning: Boolean = false) {
+private fun EmptyState(
+    filter: RomFilter,
+    modFilter: com.stormsaturn.emulator.domain.model.RomModFilter = com.stormsaturn.emulator.domain.model.RomModFilter.NONE,
+    isScanning: Boolean = false,
+) {
     val colors = watermelon
     Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
         if (isScanning) {
@@ -1254,15 +1273,19 @@ private fun EmptyState(filter: RomFilter, isScanning: Boolean = false) {
                 color = colors.red,
             )
         } else {
-            val msg = when (filter) {
-                RomFilter.FAVORITES -> stringResource(R.string.rom_no_favorites)
-                RomFilter.ALL,
-                RomFilter.RECENTLY_PLAYED,
-                RomFilter.UNPLAYED,
-                RomFilter.HAS_SAVES,
-                RomFilter.MULTI_DISC,
-                RomFilter.WITH_RETRO_ACHIEVEMENTS,
-                RomFilter.TRANSLATED_RUS -> stringResource(R.string.no_roms_found)
+            val msg = if (modFilter != com.stormsaturn.emulator.domain.model.RomModFilter.NONE) {
+                stringResource(R.string.rom_filter_mod_empty)
+            } else {
+                when (filter) {
+                    RomFilter.FAVORITES -> stringResource(R.string.rom_no_favorites)
+                    RomFilter.ALL,
+                    RomFilter.RECENTLY_PLAYED,
+                    RomFilter.UNPLAYED,
+                    RomFilter.HAS_SAVES,
+                    RomFilter.MULTI_DISC,
+                    RomFilter.WITH_RETRO_ACHIEVEMENTS,
+                    RomFilter.TRANSLATED_RUS -> stringResource(R.string.no_roms_found)
+                }
             }
             Text(
                 text = msg,

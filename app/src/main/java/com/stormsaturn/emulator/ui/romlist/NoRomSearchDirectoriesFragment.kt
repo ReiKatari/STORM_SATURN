@@ -55,6 +55,13 @@ import com.stormsaturn.emulator.ui.theme.Manrope
 import com.stormsaturn.emulator.ui.theme.StormTheme
 import com.stormsaturn.emulator.ui.theme.SpaceGrotesk
 import com.stormsaturn.emulator.ui.theme.watermelon
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 
 @AndroidEntryPoint
 class NoRomSearchDirectoriesFragment : Fragment() {
@@ -138,7 +145,7 @@ private fun NoDirectoriesScreen(
     val colors = watermelon
 
     Surface(color = colors.bg, modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
+        Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
             // Unified Top Header identical to RomBrowserScreen
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(

@@ -57,7 +57,7 @@ fun WatermelonScreenScaffold(
         modifier = modifier,
         scaffoldState = scaffoldState,
         backgroundColor = colors.bg,
-        contentWindowInsets = WindowInsets.safeDrawing,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             Column(
                 Modifier
@@ -90,13 +90,13 @@ fun WatermelonScreenScaffold(
             Column(
                 modifier = Modifier
                     .background(colors.bg)
-                    .navigationBarsPadding(),
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 12.dp, bottom = 16.dp),
+                        .padding(top = 10.dp, bottom = 12.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     UnifiedBackButton(onClick = onBack)

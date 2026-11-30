@@ -25,6 +25,17 @@ data class AppUpdate(
     val sourceReleaseUrl: String,
     val availableSources: List<UpdateSourceOption> = emptyList(),
 ) {
+    fun mirrorSourcesMap(): Map<UpdateDownloadSource, UpdateSourceOption> =
+        availableSources.associateBy { it.source }
+
+    fun withSelectedSource(source: UpdateDownloadSource): AppUpdate {
+        val option = availableSources.firstOrNull { it.source == source } ?: return this
+        return copy(
+            downloadUri = option.downloadUri,
+            binarySize = option.binarySize,
+            sourceReleaseUrl = option.releaseUrl,
+        )
+    }
 
     enum class Type {
         PRODUCTION,

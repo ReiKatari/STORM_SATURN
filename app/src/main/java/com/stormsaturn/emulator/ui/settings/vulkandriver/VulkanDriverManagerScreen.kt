@@ -188,7 +188,6 @@ fun VulkanDriverManagerScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(colors.surface)
-                    .navigationBarsPadding()
                     .padding(bottom = 12.dp, top = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {

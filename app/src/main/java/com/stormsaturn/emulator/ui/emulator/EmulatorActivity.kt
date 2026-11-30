@@ -48,6 +48,7 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import com.stormsaturn.emulator.NativeCoreLoader
 import com.stormsaturn.emulator.R
+import com.stormsaturn.emulator.bios.StormSaturnToolsDownloader
 import com.stormsaturn.emulator.StormSaturnApplication
 import com.stormsaturn.emulator.core.NativeSaturnCore
 import com.stormsaturn.emulator.databinding.ActivityEmulatorBinding
@@ -80,6 +81,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
+import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
 
 @AndroidEntryPoint
 class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, SensorEventListener {
@@ -209,10 +211,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     }
 
     private fun hideSystemBars() {
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        val controller = WindowInsetsControllerCompat(window, binding.root)
-        controller.hide(WindowInsetsCompat.Type.systemBars())
-        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        window.applyImmersiveFullscreen()
     }
 
     private fun setupComposeLayers(rom: Rom) {
@@ -436,15 +435,43 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 computeViewportRect(config)
             }
 
+            val rootDir = StormSaturnApplication.resolveSaturnRootDir(this@EmulatorActivity)
+            val biosDir = File(rootDir, "bios").apply { mkdirs() }
+            val needsRealBios = config.coreEngine == SaturnCoreEngine.EMIR ||
+                config.coreEngine == SaturnCoreEngine.BEETLE ||
+                !config.hleBiosFallback
+            if (needsRealBios && !StormSaturnToolsDownloader.hasMainSaturnBios(biosDir)) {
+                bootStatusText = getString(R.string.saturn_bios_downloading_fmt, 0)
+                val dlRes = StormSaturnToolsDownloader.downloadAndInstall(this@EmulatorActivity, biosDir) { prog ->
+                    lifecycleScope.launch(Dispatchers.Main) {
+                        bootStatusText = when (prog.stage) {
+                            StormSaturnToolsDownloader.Progress.Stage.FETCHING_META ->
+                                getString(R.string.saturn_bios_downloading_fmt, 0)
+                            StormSaturnToolsDownloader.Progress.Stage.DOWNLOADING -> {
+                                val pct = if (prog.totalBytes > 0L) ((prog.downloadedBytes * 100L) / prog.totalBytes).toInt().coerceIn(0, 100) else 0
+                                getString(R.string.saturn_bios_downloading_fmt, pct)
+                            }
+                            StormSaturnToolsDownloader.Progress.Stage.EXTRACTING ->
+                                getString(R.string.saturn_bios_extracting)
+                        }
+                    }
+                }
+                if (!dlRes.success && !StormSaturnToolsDownloader.hasMainSaturnBios(biosDir)) {
+                    Toast.makeText(
+                        this@EmulatorActivity,
+                        getString(R.string.saturn_launch_err_bios_missing),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+            }
+
             bootStatusText = getString(R.string.saturn_boot_loading_core, config.coreEngine.displayName)
-            val initOk = withContext(Dispatchers.IO) {
-                if (!NativeCoreLoader.load()) return@withContext false
+            val initResult = withContext(Dispatchers.IO) {
+                if (!NativeCoreLoader.load()) return@withContext -3
                 val handle = NativeSaturnCore.nativeCreate()
-                if (handle == 0L) return@withContext false
+                if (handle == 0L) return@withContext -3
                 nativeHandle = handle
 
-                val rootDir = StormSaturnApplication.resolveSaturnRootDir(this@EmulatorActivity)
-                val biosDir = File(rootDir, "bios").apply { mkdirs() }
                 val saveDir = File(rootDir, "saves").apply { mkdirs() }
                 NativeSaturnCore.nativeSyncBiosAliases(biosDir.absolutePath)
 
@@ -489,7 +516,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 if (loadRc != 0) {
                     NativeSaturnCore.nativeDestroy(handle)
                     nativeHandle = 0L
-                    return@withContext false
+                    return@withContext loadRc
                 }
 
                 // Configure RetroArch shader & post-process
@@ -501,8 +528,8 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 }
                 NativeSaturnCore.nativeSetPostProcess(
                     fsrMode = config.fsrMode,
-                    rcasSharpness = 0.25f,
-                    fsrQuality = 1,
+                    rcasSharpness = config.fsrQualityMode.effectiveSharpnessFactor(config.fsrSharpness),
+                    fsrQuality = config.fsrQualityMode.nativeId,
                     frameGenEnabled = isEffectiveFrameGen(config),
                     frameGenAlpha = 0.5f,
                     depth3dMode = config.depth3dMode.nativeId,
@@ -519,11 +546,16 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
 
                 discCountState = NativeSaturnCore.nativeDiscGetCount(handle).coerceAtLeast(1)
                 currentDiscIndexState = NativeSaturnCore.nativeDiscGetIndex(handle).coerceAtLeast(0)
-                true
+                0
             }
 
-            if (!initOk) {
-                Toast.makeText(this@EmulatorActivity, R.string.rom_launch_failed, Toast.LENGTH_LONG).show()
+            if (initResult != 0) {
+                val errMsgRes = when (initResult) {
+                    -5 -> R.string.saturn_launch_err_bios_missing
+                    -3 -> R.string.saturn_launch_err_core_load
+                    else -> R.string.saturn_launch_err_disc_load
+                }
+                Toast.makeText(this@EmulatorActivity, errMsgRes, Toast.LENGTH_LONG).show()
                 finish()
                 return@launch
             }
@@ -590,11 +622,11 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             val w: Int
             val h: Int
             if (totalW.toFloat() / totalH.toFloat() > targetAspect) {
-                h = (totalH * 0.72f).toInt()
-                w = (h * targetAspect).toInt()
+                h = totalH
+                w = (h * targetAspect + 0.5f).toInt().coerceAtLeast(1)
             } else {
-                w = (totalW * 0.94f).toInt()
-                h = (w / targetAspect).toInt()
+                w = totalW
+                h = (w / targetAspect + 0.5f).toInt().coerceAtLeast(1)
             }
             val x = (totalW - w) / 2
             val y = (totalH - h) / 2
@@ -1174,7 +1206,7 @@ private fun Depth3dQuickDialog(
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                 ) {
                     Text(
-                        text = mode.displayName,
+                        text = stringResource(mode.labelResId),
                         color = if (active) colors.green else colors.text,
                         fontSize = 13.sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,

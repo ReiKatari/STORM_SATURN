@@ -209,7 +209,6 @@ fun BackgroundListScreen(
             Column(
                 modifier = Modifier
                     .background(colors.bg)
-                    .navigationBarsPadding()
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             ) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))

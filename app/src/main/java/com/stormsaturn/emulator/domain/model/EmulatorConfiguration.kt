@@ -27,6 +27,8 @@ data class EmulatorConfiguration(
     val aspectRatio: SaturnAspectRatio = SaturnAspectRatio.RATIO_4_3,
     val overscanCrop: Int = 0,
     val fsrMode: Int = 0,
+    val fsrQualityMode: SaturnFsrQuality = SaturnFsrQuality.ULTRA_QUALITY,
+    val fsrSharpness: Int = 50,
     val frameGenEnabled: Boolean = false,
     val depth3dMode: SaturnDepth3dMode = SaturnDepth3dMode.OFF,
     val depth3dStrength: Int = 35,

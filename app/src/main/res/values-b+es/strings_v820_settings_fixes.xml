@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="v820_rom_search_dirs_empty">No seleccionado</string>
-    <string name="v820_ra_covers_fallback_gametdb_and_icon">GameTDB o icono de ROM</string>
+    <string name="v820_ra_covers_fallback_gametdb_and_icon">Libretro / ROM</string>
     <string name="v820_ra_covers_fallback_icon_only">icono de ROM</string>
     <string name="v820_ra_covers_summary_signed_in">Usa primero las carátulas de RetroAchievements. Si no están disponibles, usa automáticamente %1$s.</string>
     <string name="v820_ra_covers_summary_not_signed_in">Usa las carátulas de RetroAchievements al iniciar sesión. Sesión no iniciada (actualmente usa %1$s).</string>

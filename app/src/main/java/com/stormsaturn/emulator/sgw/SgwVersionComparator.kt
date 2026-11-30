@@ -29,6 +29,11 @@ object SgwVersionComparator {
     )
     private val CYRILLIC_REGEX = Regex("""[\u0400-\u04FF]""")
     private val BRACKET_OR_PAREN_REGEX = Regex("""[\(\[]([^\)\]]+)[\)\]]""")
+    private val SATURN_CODENAME_REGEX = Regex("""\b((?:MK|GS|T|HSS|610|810|G|P)-[A-Z0-9]{2,6}(?:-[A-Z0-9]{1,3})?)\b""", RegexOption.IGNORE_CASE)
+    private val EIGHT_HEX_CANDIDATE_REGEX = Regex("""(?:^|[\s\-_(\[])([0-9A-Fa-f]{8})(?=$|[\s\-_)\].])""")
+    private val SGW_STORM_MOD_SIG_REGEX = Regex("""\[\s*MOD\s*[-:_/]\s*(?:M\.?\s*)?RUS\s*]|\(\s*1G\s*\+\s*\d+M\s*\)""", RegexOption.IGNORE_CASE)
+    private val SCENARIO_EDITION_REGEX = Regex("""\bscenario\s*(\d+|i{1,3})\b""", RegexOption.IGNORE_CASE)
+    private val DISC_EDITION_REGEX = Regex("""\bdis[ck]\s*(\d+)\b""", RegexOption.IGNORE_CASE)
 
     fun isSaturnPlatform(platformName: String?): Boolean {
         val norm = platformName?.trim().orEmpty()
@@ -46,10 +51,71 @@ object SgwVersionComparator {
             .lowercase(Locale.ROOT)
         text = text.replace("&", " and ")
         text = NON_ALNUM_REGEX.replace(text, " ").trim()
+        // Normalize Roman numerals to Arabic so "Shining Force III" matches "Shining Force 3"
+        text = text
+            .replace(Regex("""\biii\b"""), "3")
+            .replace(Regex("""\biv\b"""), "4")
+            .replace(Regex("""\bii\b"""), "2")
         if (text.startsWith("the ") && text.length > 6) {
             text = text.removePrefix("the ").trim()
         }
         return text
+    }
+
+    fun extractEightHexSerial(vararg texts: String?): String {
+        for (raw in texts) {
+            if (raw.isNullOrBlank()) continue
+            val matches = EIGHT_HEX_CANDIDATE_REGEX.findAll(raw).toList()
+            for (m in matches) {
+                val tok = m.groupValues[1].uppercase(Locale.ROOT)
+                // Prefer tokens that contain hex A-F OR appear in metadata blocks like "(1.0 - MK-SHFO - 06AF0903)"
+                val hasHexLetter = tok.any { it in 'A'..'F' }
+                val inMetaParen = raw.contains("- $tok", ignoreCase = true) || raw.contains("-$tok", ignoreCase = true)
+                if (hasHexLetter || inMetaParen) {
+                    return tok
+                }
+            }
+        }
+        return ""
+    }
+
+    fun extractSaturnCodeName(vararg texts: String?): String {
+        for (raw in texts) {
+            if (raw.isNullOrBlank()) continue
+            val found = SATURN_CODENAME_REGEX.find(raw)?.groupValues?.getOrNull(1)?.uppercase(Locale.ROOT)
+            if (!found.isNullOrBlank()) return found
+        }
+        return ""
+    }
+
+    fun hasSgwStormModSignature(vararg texts: String?): Boolean {
+        return texts.any { raw ->
+            !raw.isNullOrBlank() && SGW_STORM_MOD_SIG_REGEX.containsMatchIn(raw)
+        }
+    }
+
+    fun extractEditionQualifier(vararg texts: String?): String {
+        val combined = texts.filterNotNull().joinToString(" ").lowercase(Locale.ROOT)
+        if (combined.isBlank()) return ""
+        return when {
+            combined.contains("collection deluxe") -> "collection_deluxe"
+            combined.contains("deluxe") -> "deluxe"
+            combined.contains("premium disc") || combined.contains("premium disk") -> "premium_disc"
+            else -> {
+                val sc = SCENARIO_EDITION_REGEX.find(combined)?.groupValues?.getOrNull(1)
+                if (!sc.isNullOrBlank()) {
+                    val scNum = when (sc.lowercase(Locale.ROOT)) {
+                        "iii" -> "3"
+                        "ii" -> "2"
+                        "i" -> "1"
+                        else -> sc
+                    }
+                    return "scenario_$scNum"
+                }
+                val dc = DISC_EDITION_REGEX.find(combined)?.groupValues?.getOrNull(1)
+                if (!dc.isNullOrBlank()) "disc_$dc" else ""
+            }
+        }
     }
 
     fun titlesMatch(

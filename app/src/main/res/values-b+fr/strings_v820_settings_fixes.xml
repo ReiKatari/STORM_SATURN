@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="v820_rom_search_dirs_empty">Non sélectionné</string>
-    <string name="v820_ra_covers_fallback_gametdb_and_icon">GameTDB ou icône ROM</string>
+    <string name="v820_ra_covers_fallback_gametdb_and_icon">Libretro / ROM</string>
     <string name="v820_ra_covers_fallback_icon_only">icône ROM</string>
     <string name="v820_ra_covers_summary_signed_in">Utilise d\'abord les jaquettes RetroAchievements. Bascule automatiquement vers %1$s si indisponible.</string>
     <string name="v820_ra_covers_summary_not_signed_in">Utilise les jaquettes RetroAchievements une fois connecté. Compte non connecté (repli actuel sur %1$s).</string>

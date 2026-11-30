@@ -18,6 +18,7 @@ using StormSaturn.Core.Engine;
 using StormSaturn.Core.Localization;
 using StormSaturn.Core.Native;
 using StormSaturn.Core.Paths;
+using StormSaturn.Core.Subsystems;
 using StormSaturn.UI.Common;
 using StormSaturn.UI.Views.Emulation;
 
@@ -264,6 +265,23 @@ public sealed class SettingsView : Grid
         sp.Children.Add(BuildBiosSummaryCard(biosDir));
 
         var biosBtns = new WrapPanel { Orientation = Orientation.Horizontal, ItemSpacing = 8, LineSpacing = 6 };
+        var dlBiosBtn = new AuroraVolumetricButton { Height = 32, Padding = new Thickness(12, 0) };
+        var dlBiosLbl = new TextBlock { Text = LocalizationService.T("BtnDownloadBiosTools"), FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
+        dlBiosBtn.Content = dlBiosLbl;
+        dlBiosBtn.Click += async (_, _) =>
+        {
+            dlBiosBtn.IsEnabled = false;
+            dlBiosLbl.Text = LocalizationService.T("BiosDownloadingMsg");
+            var res = await StormSaturnToolsDownloader.DownloadAndInstallAsync(biosDir);
+            dlBiosBtn.IsEnabled = true;
+            dlBiosLbl.Text = LocalizationService.T("BtnDownloadBiosTools");
+            StormSaturnUiState.Instance.NotifyStatus(res.Success
+                ? LocalizationService.T("BiosDownloadSuccessMsg")
+                : $"{LocalizationService.T("BiosDownloadFailedMsg")} ({res.ErrorMessage})");
+            LoadTab(0);
+        };
+        biosBtns.Children.Add(dlBiosBtn);
+
         var importSyncBtn = new AuroraVolumetricButton { Height = 32, Padding = new Thickness(12, 0) };
         importSyncBtn.Content = new TextBlock { Text = LocalizationService.T("BtnImportBiosSync"), FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         importSyncBtn.Click += async (_, _) => await ImportBiosAndSyncAsync(biosDir);
@@ -488,6 +506,16 @@ public sealed class SettingsView : Grid
             [LocalizationService.T("Res1x"), "2x (640x448)", "3x (960x672)", "4x (1280x896)", "6x (1920x1344)", "8x (2560x1792)"],
             resIdx, v => { s.ResolutionScale = scales[Math.Clamp(v, 0, scales.Length - 1)]; SaveNow(); })));
 
+        Control? fsrQualityRow = null;
+        Control? fsrSharpRow = null;
+        void RefreshFsrRows()
+        {
+            bool isFsr = s.VideoFilter is SaturnVideoFilter.Fsr1 or SaturnVideoFilter.Fsr3;
+            bool isCustom = s.FsrQualityMode == SaturnFsrQuality.Custom;
+            if (fsrQualityRow != null) fsrQualityRow.IsVisible = isFsr;
+            if (fsrSharpRow != null) fsrSharpRow.IsVisible = isFsr && isCustom;
+        }
+
         sp.Children.Add(LabelRow(LocalizationService.T("LblVideoFilter"), MakeEnumCombo(
             [
                 LocalizationService.T("VfNearest"),
@@ -500,12 +528,23 @@ public sealed class SettingsView : Grid
                 LocalizationService.T("VfFsr1"),
                 LocalizationService.T("VfFsr3")
             ],
-            (int)s.VideoFilter, v => { s.VideoFilter = (SaturnVideoFilter)v; SaveNow(); })));
+            (int)s.VideoFilter, v => { s.VideoFilter = (SaturnVideoFilter)v; RefreshFsrRows(); SaveNow(); })));
 
-        sp.Children.Add(MakeSliderRow(LocalizationService.T("LblFsrSharpness"), s.FsrSharpness, 0, 100, "%", v => { s.FsrSharpness = v; SaveNow(); }));
-        sp.Children.Add(LabelRow(LocalizationService.T("LblFsrQuality"), MakeEnumCombo(
-            [LocalizationService.T("FsrQuality"), LocalizationService.T("FsrBalanced"), LocalizationService.T("FsrPerf"), LocalizationService.T("FsrUltra")],
-            (int)s.FsrQualityMode, v => { s.FsrQualityMode = (SaturnFsrQuality)v; SaveNow(); })));
+        fsrQualityRow = LabelRow(LocalizationService.T("LblFsrQuality"), MakeEnumCombo(
+            [
+                LocalizationService.T("FsrUltraQuality"),
+                LocalizationService.T("FsrQuality"),
+                LocalizationService.T("FsrBalanced"),
+                LocalizationService.T("FsrPerf"),
+                LocalizationService.T("FsrCustom")
+            ],
+            Math.Clamp((int)s.FsrQualityMode, 0, 4),
+            v => { s.FsrQualityMode = (SaturnFsrQuality)Math.Clamp(v, 0, 4); RefreshFsrRows(); SaveNow(); }));
+        sp.Children.Add(fsrQualityRow);
+
+        fsrSharpRow = MakeSliderRow(LocalizationService.T("LblFsrSharpness"), s.FsrSharpness, 0, 100, "%", v => { s.FsrSharpness = v; SaveNow(); });
+        sp.Children.Add(fsrSharpRow);
+        RefreshFsrRows();
 
         sp.Children.Add(MakeCheck(LocalizationService.T("ChkFrameGen"), s.FrameGeneration, v => { s.FrameGeneration = v; SaveNow(); }));
 

@@ -257,8 +257,6 @@ private fun markFailedCoverUrl(url: String) {
 
 internal data class CoverPrefsSnapshot(
     val isLibretroEnabled: Boolean = false,
-    val isGameTdb2dEnabled: Boolean = false,
-    val isGameTdb3dEnabled: Boolean = false,
     val isRaCoversEnabled: Boolean = false,
 )
 
@@ -272,18 +270,11 @@ internal object CoverPrefsObserver {
             val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
             fun readSnapshot(sp: android.content.SharedPreferences) = CoverPrefsSnapshot(
                 isLibretroEnabled = sp.getBoolean("rom_libretro_covers_enabled", false),
-                isGameTdb2dEnabled = sp.getBoolean("rom_gametdb_2d_covers_enabled", false),
-                isGameTdb3dEnabled = sp.getBoolean("rom_gametdb_3d_covers_enabled", false),
                 isRaCoversEnabled = sp.getBoolean("rom_ra_covers_enabled", false),
             )
             state.value = readSnapshot(prefs)
             val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
-                if (key == "rom_libretro_covers_enabled" ||
-                    key == "rom_gametdb_covers_enabled" ||
-                    key == "rom_gametdb_2d_covers_enabled" ||
-                    key == "rom_gametdb_3d_covers_enabled" ||
-                    key == "rom_ra_covers_enabled"
-                ) {
+                if (key == "rom_libretro_covers_enabled" || key == "rom_ra_covers_enabled") {
                     state.value = readSnapshot(sp)
                 }
             }
@@ -293,52 +284,6 @@ internal object CoverPrefsObserver {
         return state
     }
 }
-
-private fun resolve3dsGameTdbSerialAndRegion(rawGameCode: String, fileName: String): Pair<String, String>? {
-    val rawCode = rawGameCode.trim().uppercase()
-    val code = when {
-        rawCode.matches(Regex("""(?:CTR|KTR)-[A-Z0-9]-([A-Z0-9]{4})""")) -> rawCode.substringAfterLast('-')
-        rawCode.length == 4 && rawCode.all { it.isLetterOrDigit() } -> rawCode
-        else -> {
-            val parenSerial = Regex("""\[([A-Z0-9]{4})\]""").find(fileName.uppercase())?.groupValues?.getOrNull(1)
-            parenSerial ?: return null
-        }
-    }
-    if (code.length != 4 || code.startsWith("0004") || code.startsWith("Saturn")) return null
-
-    val clean = fileName.uppercase()
-    val fourthChar = code.getOrNull(3)?.uppercaseChar()
-    val region = when {
-        fourthChar == 'E' -> "US"
-        fourthChar == 'J' -> "JA"
-        fourthChar == 'K' -> "KO"
-        fourthChar == 'R' -> "RU"
-        fourthChar == 'D' -> "DE"
-        fourthChar == 'F' -> "FR"
-        fourthChar == 'S' -> "ES"
-        fourthChar == 'I' -> "IT"
-        clean.contains("JAP") || clean.contains("JPN") || clean.contains("(J)") -> "JA"
-        clean.contains("EUR") || clean.contains("(E)") -> "EN"
-        clean.contains("USA") || clean.contains("(U)") -> "US"
-        fourthChar == 'P' || fourthChar == 'X' || fourthChar == 'Y' || fourthChar == 'Z' || fourthChar == 'U' -> "EN"
-        else -> "US"
-    }
-    return code to region
-}
-
-fun getGameTdbCover3dUrl(gameCode: String, fileName: String): String? {
-    val (code, region) = resolve3dsGameTdbSerialAndRegion(gameCode, fileName) ?: return null
-    return "https://art.gametdb.com/3ds/cover3D/$region/$code.png"
-}
-
-fun getGameTdbCover2dUrl(gameCode: String, fileName: String): String? {
-    val (code, region) = resolve3dsGameTdbSerialAndRegion(gameCode, fileName) ?: return null
-    return "https://art.gametdb.com/3ds/cover/$region/$code.png"
-}
-
-fun getGameTdbCover3dUrl(rom: Rom): String? = getGameTdbCover3dUrl(rom.gameCode, rom.fileName)
-
-fun getGameTdbCover2dUrl(rom: Rom): String? = getGameTdbCover2dUrl(rom.gameCode, rom.fileName)
 
 @Composable
 fun WatermelonRomArt(
@@ -361,10 +306,6 @@ fun WatermelonRomArt(
             boxArtRepository?.getCustomCoverFile(rom)
         }
     }
-    val gameTdbUrl = remember(rom.fileName, rom.gameCode) { getGameTdbCover3dUrl(rom) }
-    val gameTdb2dUrl = remember(rom.fileName, rom.gameCode) { getGameTdbCover2dUrl(rom) }
-    var gameTdbFailed by remember(rom.uri) { mutableStateOf(gameTdbUrl == null || isFailedCoverUrl(gameTdbUrl)) }
-    var gameTdb2dFailed by remember(rom.uri) { mutableStateOf(gameTdb2dUrl == null || isFailedCoverUrl(gameTdb2dUrl)) }
     var boxArtFailed by remember(rom.uri, boxArtUrl, coverUpdateVersion) { mutableStateOf(boxArtUrl == null || isFailedCoverUrl(boxArtUrl)) }
     var raFailed by remember(rom.uri, raCoverUrl) { mutableStateOf(raCoverUrl == null || isFailedCoverUrl(raCoverUrl)) }
     var artLoaded by remember(rom.uri, boxArtUrl, raCoverUrl, customCover, coverUpdateVersion) { mutableStateOf(false) }
@@ -380,24 +321,32 @@ fun WatermelonRomArt(
 
     val coverPrefs by CoverPrefsObserver.flow(context).collectAsState()
     val isLibretroEnabled = coverPrefs.isLibretroEnabled
-    val isGameTdb2dEnabled = coverPrefs.isGameTdb2dEnabled
-    val isGameTdb3dEnabled = coverPrefs.isGameTdb3dEnabled
     val isRaCoversEnabled = coverPrefs.isRaCoversEnabled
 
-    val isRaPlaceholder = raCoverUrl != null && (
-        raCoverUrl.contains("/Images/000001") ||
-        raCoverUrl.contains("/Images/000000") ||
-        raCoverUrl.endsWith("000001.png") ||
-        raCoverUrl.endsWith("000000.png")
-    )
-    val isLocalFileBoxArt = boxArtUrl?.startsWith("file://", ignoreCase = true) == true
+    val localCachedBoxArtPath by produceState<String?>(
+        initialValue = null,
+        rom.uri,
+        boxArtUrl,
+        isLibretroEnabled,
+    ) {
+        if (boxArtUrl == null && isLibretroEnabled) {
+            value = withContext(Dispatchers.IO) {
+                boxArtRepository?.getAllCachedMatches()?.get(rom.uri.toString())
+            }
+        } else {
+            value = null
+        }
+    }
+
+    val effectiveBoxArtUrl = boxArtUrl ?: localCachedBoxArtPath
+    val isLocalFileBoxArt = effectiveBoxArtUrl?.startsWith("file://", ignoreCase = true) == true
+    val isRaPlaceholder = raCoverUrl.isNullOrBlank() ||
+        raCoverUrl.endsWith("/000000.png") ||
+        raCoverUrl.endsWith("/0000000.png")
     val activeModel: Any? = when {
         customCover != null -> customCover
-        isLocalFileBoxArt && !boxArtFailed -> boxArtUrl
         isRaCoversEnabled && raCoverUrl != null && !isRaPlaceholder && !raFailed && !isFailedCoverUrl(raCoverUrl) -> raCoverUrl
-        isGameTdb3dEnabled && gameTdbUrl != null && !gameTdbFailed && !isFailedCoverUrl(gameTdbUrl) -> gameTdbUrl
-        isGameTdb2dEnabled && gameTdb2dUrl != null && !gameTdb2dFailed && !isFailedCoverUrl(gameTdb2dUrl) -> gameTdb2dUrl
-        isLibretroEnabled && boxArtUrl != null && !boxArtFailed && !isFailedCoverUrl(boxArtUrl) -> boxArtUrl
+        isLibretroEnabled && effectiveBoxArtUrl != null && !boxArtFailed && !isFailedCoverUrl(effectiveBoxArtUrl) -> effectiveBoxArtUrl
         else -> null
     }
 
@@ -450,11 +399,7 @@ fun WatermelonRomArt(
                             if (activeModel is String && httpCode == 404) {
                                 markFailedCoverUrl(activeModel)
                             }
-                            if (activeModel == gameTdbUrl) {
-                                gameTdbFailed = true
-                            } else if (activeModel == gameTdb2dUrl) {
-                                gameTdb2dFailed = true
-                            } else if (activeModel == boxArtUrl) {
+                            if (activeModel == effectiveBoxArtUrl) {
                                 boxArtFailed = true
                             } else if (activeModel == raCoverUrl) {
                                 raFailed = true

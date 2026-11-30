@@ -165,10 +165,10 @@ class SettingsActivity :
             binding.settingsFooter.root.updatePadding(
                 left = insets.left,
                 right = insets.right,
-                bottom = insets.bottom,
+                bottom = 0,
             )
 
-            windowInsets.inset(insets.left, insets.top, insets.right, insets.bottom)
+            windowInsets.inset(insets.left, insets.top, insets.right, 0)
         }
 
         supportFragmentManager.addOnBackStackChangedListener {

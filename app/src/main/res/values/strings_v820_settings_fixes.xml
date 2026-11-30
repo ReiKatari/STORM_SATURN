@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="v820_rom_search_dirs_empty">Not selected</string>
-    <string name="v820_ra_covers_fallback_gametdb_and_icon">GameTDB or ROM icon</string>
+    <string name="v820_ra_covers_fallback_gametdb_and_icon">Libretro / ROM</string>
     <string name="v820_ra_covers_fallback_icon_only">ROM icon</string>
     <string name="v820_ra_covers_summary_signed_in">Uses RetroAchievements boxart first. Automatically falls back to %1$s when unavailable.</string>
     <string name="v820_ra_covers_summary_not_signed_in">Uses RetroAchievements boxart when signed in. Account not signed in (currently falls back to %1$s).</string>

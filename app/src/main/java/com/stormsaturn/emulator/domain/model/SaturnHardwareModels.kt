@@ -127,18 +127,53 @@ enum class SaturnAspectRatio(val prefValue: String, val nativeAspectMode: Int, v
     }
 }
 
-enum class SaturnDepth3dMode(val nativeId: Int, val displayName: String) {
-    OFF(NativeSaturnCore.DEPTH_3D_OFF, "Off"),
-    GYRO_PARALLAX(NativeSaturnCore.DEPTH_3D_GYRO_PARALLAX, "Gyro Parallax 3D"),
-    ANAGLYPH(NativeSaturnCore.DEPTH_3D_ANAGLYPH, "Anaglyph 3D"),
-    SBS_XR(NativeSaturnCore.DEPTH_3D_SBS_XR, "Side-by-Side XR"),
-    SBS_FULL(NativeSaturnCore.DEPTH_3D_SBS_FULL, "Side-by-Side Full"),
-    INTERLACED(NativeSaturnCore.DEPTH_3D_INTERLACED, "Interlaced 3D"),
-    CARDBOARD_VR(NativeSaturnCore.DEPTH_3D_CARDBOARD_VR, "Cardboard VR"),
-    REVERSE_INTERLACED(NativeSaturnCore.DEPTH_3D_REVERSE_INTERLACED, "Reverse Interlaced 3D");
+enum class SaturnDepth3dMode(val nativeId: Int, val labelResId: Int) {
+    OFF(NativeSaturnCore.DEPTH_3D_OFF, R.string.saturn_depth_3d_mode_off),
+    GYRO_PARALLAX(NativeSaturnCore.DEPTH_3D_GYRO_PARALLAX, R.string.saturn_depth_3d_mode_gyro_parallax),
+    ANAGLYPH(NativeSaturnCore.DEPTH_3D_ANAGLYPH, R.string.saturn_depth_3d_mode_anaglyph),
+    SBS_XR(NativeSaturnCore.DEPTH_3D_SBS_XR, R.string.saturn_depth_3d_mode_sbs_xr),
+    SBS_FULL(NativeSaturnCore.DEPTH_3D_SBS_FULL, R.string.saturn_depth_3d_mode_sbs_full),
+    INTERLACED(NativeSaturnCore.DEPTH_3D_INTERLACED, R.string.saturn_depth_3d_mode_interlaced),
+    CARDBOARD_VR(NativeSaturnCore.DEPTH_3D_CARDBOARD_VR, R.string.saturn_depth_3d_mode_cardboard_vr),
+    REVERSE_INTERLACED(NativeSaturnCore.DEPTH_3D_REVERSE_INTERLACED, R.string.saturn_depth_3d_mode_reverse_interlaced);
+
+    fun localizedName(context: Context): String = context.getString(labelResId)
 
     companion object {
         fun fromNativeId(id: Int?): SaturnDepth3dMode = entries.firstOrNull { it.nativeId == id } ?: OFF
+    }
+}
+
+enum class SaturnFsrQuality(
+    val prefValue: String,
+    val nativeId: Int,
+    val defaultSharpnessPct: Int,
+    val labelResId: Int,
+) {
+    ULTRA_QUALITY("0", 0, 25, R.string.pref_3ds_fsr_quality_ultra),
+    QUALITY("1", 1, 50, R.string.pref_3ds_fsr_quality_quality),
+    BALANCED("2", 2, 65, R.string.pref_3ds_fsr_quality_balanced),
+    PERFORMANCE("3", 3, 80, R.string.pref_3ds_fsr_quality_performance),
+    CUSTOM("4", 1, 50, R.string.pref_3ds_fsr_quality_custom);
+
+    fun effectiveSharpnessFactor(customSharpnessPct: Int): Float {
+        val pct = if (this == CUSTOM) customSharpnessPct else defaultSharpnessPct
+        return pct.coerceIn(0, 100) / 100f
+    }
+
+    fun localizedName(context: Context): String = context.getString(labelResId)
+
+    companion object {
+        fun fromPreference(value: String?): SaturnFsrQuality {
+            return when (value?.trim()?.lowercase()) {
+                "0", "ultra_quality" -> ULTRA_QUALITY
+                "1", "quality" -> QUALITY
+                "2", "balanced" -> BALANCED
+                "3", "performance" -> PERFORMANCE
+                "4", "custom" -> CUSTOM
+                else -> ULTRA_QUALITY
+            }
+        }
     }
 }
 

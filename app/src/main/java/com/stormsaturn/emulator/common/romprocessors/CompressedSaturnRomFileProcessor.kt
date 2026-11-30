@@ -34,7 +34,10 @@ class CompressedSaturnRomFileProcessor(
         val inspected = inspectLocalDisc(existingDisc?.absolutePath)
 
         val isRus = rawFileName.contains("[RUS]", ignoreCase = true) ||
-            rawFileName.contains("(RUS)", ignoreCase = true)
+            rawFileName.contains("(RUS)", ignoreCase = true) ||
+            rawFileName.contains("M. RUS", ignoreCase = true) ||
+            rawFileName.contains("M.RUS", ignoreCase = true) ||
+            (rawFileName.contains("RUS", ignoreCase = true) && rawFileName.contains("[", ignoreCase = true))
 
         return Rom(
             name = inspected?.title?.ifBlank { baseTitle } ?: baseTitle,

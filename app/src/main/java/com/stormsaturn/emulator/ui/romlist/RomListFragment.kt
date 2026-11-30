@@ -159,6 +159,7 @@ class RomListFragment : Fragment() {
                         onRomLongPress = { rom -> contextRomUri = rom.uri.toString() },
                         onRomConfigClick = { rom -> contextRomUri = rom.uri.toString() },
                         onFilterSelected = { filter -> romListViewModel.setFilter(filter) },
+                        onModFilterSelected = { modFilter -> romListViewModel.toggleModFilter(modFilter) },
                         onSortSelected = { mode -> romListViewModel.setRomSorting(mode) },
                         onNavigateUp = {},
                         onRefresh = {

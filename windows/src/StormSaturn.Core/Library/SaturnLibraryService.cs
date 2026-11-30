@@ -314,7 +314,7 @@ public sealed class SaturnLibraryService
         SaveCache();
     }
 
-    public IReadOnlyList<SaturnGameRecord> Query(string searchQuery, SaturnLibraryFilter filter, SaturnSortMode sort)
+    public IReadOnlyList<SaturnGameRecord> Query(string searchQuery, SaturnLibraryFilter filter, SaturnSortMode sort, string? modFilter = null)
     {
         List<SaturnGameRecord> snap;
         lock (_lock) snap = _games.ToList();
@@ -339,6 +339,11 @@ public sealed class SaturnLibraryService
             _ => q,
         };
 
+        if (!string.IsNullOrWhiteSpace(modFilter))
+        {
+            q = q.Where(g => RomModTagExtractor.MatchesModFilter(RomModTagExtractor.ExtractModTags(g), modFilter));
+        }
+
         q = sort switch
         {
             SaturnSortMode.Recent => q.OrderByDescending(g => g.LastPlayedUtc ?? DateTime.MinValue).ThenBy(g => g.GetDisplayTitle(), StringComparer.OrdinalIgnoreCase),
@@ -348,6 +353,27 @@ public sealed class SaturnLibraryService
         };
 
         return q.ToList();
+    }
+
+    public (int TotalModCount, IReadOnlyList<(string Tag, int Count)> Options) GetAvailableModOptions()
+    {
+        List<SaturnGameRecord> snap;
+        lock (_lock) snap = _games.ToList();
+
+        int totalModCount = 0;
+        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var game in snap)
+        {
+            var tags = RomModTagExtractor.ExtractModTags(game);
+            if (tags.Count == 0) continue;
+            totalModCount++;
+            foreach (var tag in tags)
+            {
+                counts[tag] = counts.TryGetValue(tag, out int c) ? c + 1 : 1;
+            }
+        }
+
+        return (totalModCount, RomModTagExtractor.SortModFilterOptions(counts));
     }
 
     public async Task PreloadAllMissingCoversAsync(CancellationToken ct = default)

@@ -41,8 +41,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.domain.model.rom.Rom
+import com.stormsaturn.emulator.domain.model.rom.RomModTagExtractor
 import com.stormsaturn.emulator.sgw.SgwUpdateKind
 import com.stormsaturn.emulator.ui.common.StormColorPill
+import com.stormsaturn.emulator.ui.common.StormCoverModPill
 import com.stormsaturn.emulator.ui.common.StormCoverPlatformPill
 import com.stormsaturn.emulator.ui.common.rememberStormPillPalette
 import com.stormsaturn.emulator.ui.common.resolveRomVersionLabel
@@ -123,9 +125,12 @@ fun RomListRow(
         ) {
             // 1. Column 1: Box Art with fixed-position badges (STORM DS parity)
             val pills = rememberStormPillPalette()
+            val modLabel = remember(rom.fileName, rom.name, rom.config.customName) {
+                RomModTagExtractor.primaryModTag(rom)
+            }
             Box(
                 modifier = Modifier
-                    .width(54.dp)
+                    .width(64.dp)
                     .aspectRatio(SaturnBoxArtAspectRatio)
                     .clip(RoundedCornerShape(7.dp)),
             ) {
@@ -160,26 +165,18 @@ fun RomListRow(
                         )
                     }
                 }
-                if (showAchievementBadge) {
-                    Box(
+                if (modLabel != null) {
+                    StormCoverModPill(
+                        text = modLabel,
+                        compact = true,
                         modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(2.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(Color.Black.copy(alpha = 0.70f))
-                            .padding(horizontal = 2.5.dp, vertical = 1.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.EmojiEvents,
-                            contentDescription = null,
-                            tint = WatermelonColors.gold,
-                            modifier = Modifier.size(9.5.dp),
-                        )
-                    }
+                            .align(Alignment.BottomStart)
+                            .padding(start = 2.dp, end = 2.dp, bottom = 2.dp),
+                    )
                 }
             }
 
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(10.dp))
 
             // 2. Column 2: Title & Subtitle
             Column(modifier = Modifier.weight(1f)) {
@@ -209,7 +206,7 @@ fun RomListRow(
                 }
             }
 
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
 
             // 3. Column 3: Color-coded Pills (RA + Version, Region, Playtime) - exact STORM DS parity
             val regionBadge = if (rom.isTranslatedRus) "🇷🇺" to "RUS" else resolveRomRegionBadge(rom)

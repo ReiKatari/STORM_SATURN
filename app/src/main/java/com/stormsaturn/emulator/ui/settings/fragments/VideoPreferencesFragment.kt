@@ -110,6 +110,36 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             }
         }
 
+        val fsrModePref = findPreference<ListPreference>("video_fsr_mode")
+        val fsrQualityPref = findPreference<ListPreference>("video_fsr_quality_mode")
+        val fsrSharpnessPref = findPreference<SeekBarPreference>("video_fsr_sharpness")
+
+        fun updateFsrVisibility(modeVal: String?, qualityVal: String?) {
+            val active = (modeVal?.toIntOrNull() ?: 0) != 0
+            val isCustom = qualityVal?.trim()?.equals("4", ignoreCase = true) == true ||
+                qualityVal?.trim()?.equals("custom", ignoreCase = true) == true
+            fsrQualityPref?.isVisible = active
+            fsrSharpnessPref?.isVisible = active && isCustom
+        }
+
+        updateFsrVisibility(fsrModePref?.value, fsrQualityPref?.value)
+        fsrModePref?.setOnPreferenceChangeListener { _, newValue ->
+            updateFsrVisibility(newValue as? String, fsrQualityPref?.value)
+            true
+        }
+        fsrQualityPref?.setOnPreferenceChangeListener { _, newValue ->
+            updateFsrVisibility(fsrModePref?.value, newValue as? String)
+            true
+        }
+        fsrSharpnessPref?.let { pref ->
+            pref.summary = getString(R.string.video_fsr_sharpness_summary, pref.value)
+            pref.setOnPreferenceChangeListener { _, newValue ->
+                val v = (newValue as? Int) ?: pref.value
+                pref.summary = getString(R.string.video_fsr_sharpness_summary, v)
+                true
+            }
+        }
+
         findPreference<Preference>("video_retroarch_shader_settings")?.setOnPreferenceClickListener {
             showRetroArchShaderPackDialog(requireContext(), shaderLibraryManager)
             true

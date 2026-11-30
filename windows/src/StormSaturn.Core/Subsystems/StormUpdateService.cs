@@ -116,11 +116,11 @@ public sealed class StormUpdateService
     public StormUpdateService()
     {
         _http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("STORM_SATURN-Updater/1.3.0 (Windows; Desktop)");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("STORM_SATURN-Updater/1.4.0 (Windows; Desktop)");
     }
 
     public static string StripVersionPrefix(string? raw)
-        => string.IsNullOrWhiteSpace(raw) ? "1.3.0" : raw.Trim().TrimStart('v', 'V').Trim();
+        => string.IsNullOrWhiteSpace(raw) ? "1.4.0" : raw.Trim().TrimStart('v', 'V').Trim();
 
     public static bool TryParseVersion(string? raw, out Version version)
     {

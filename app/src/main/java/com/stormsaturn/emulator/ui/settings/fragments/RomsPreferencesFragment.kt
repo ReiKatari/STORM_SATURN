@@ -45,9 +45,7 @@ class RomsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
 
     private var clearRomCachePreference: Preference? = null
     private var romSearchDirsPref: StoragePickerPreference? = null
-    private var gameTdbMasterPref: SwitchPreference? = null
-    private var gameTdb2dCoversPref: SwitchPreference? = null
-    private var gameTdb3dCoversPref: SwitchPreference? = null
+    private var libretroCoversPref: SwitchPreference? = null
     private var raCoversPref: SwitchPreference? = null
 
     override fun getTitle() = getString(R.string.category_roms)
@@ -79,13 +77,10 @@ class RomsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
             }
         }
 
-        gameTdbMasterPref = findPreference("rom_gametdb_covers_enabled")
-        gameTdb2dCoversPref = findPreference("rom_gametdb_2d_covers_enabled")
-        gameTdb3dCoversPref = findPreference("rom_gametdb_3d_covers_enabled")
+        libretroCoversPref = findPreference("rom_libretro_covers_enabled")
         raCoversPref = findPreference("rom_ra_covers_enabled")
 
         setupCoverPreferences()
-        syncCoverPreferencesState()
         updateRaCoversSummary()
 
         clearRomCachePreference?.setOnPreferenceClickListener {
@@ -112,83 +107,17 @@ class RomsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
     override fun onResume() {
         super.onResume()
         updateRomSearchDirsSummary()
-        syncCoverPreferencesState()
         updateRaCoversSummary()
     }
 
     private fun setupCoverPreferences() {
-        gameTdbMasterPref?.setOnPreferenceChangeListener { _, newValue ->
-            val enabled = newValue as Boolean
-            gameTdb2dCoversPref?.isVisible = enabled
-            gameTdb3dCoversPref?.isVisible = enabled
-            if (enabled) {
-                val has2d = gameTdb2dCoversPref?.isChecked == true
-                val has3d = gameTdb3dCoversPref?.isChecked == true
-                if (has2d && has3d) {
-                    gameTdb2dCoversPref?.isChecked = false
-                } else if (!has2d && !has3d) {
-                    gameTdb3dCoversPref?.isChecked = true
-                }
-            } else {
-                gameTdb2dCoversPref?.isChecked = false
-                gameTdb3dCoversPref?.isChecked = false
-            }
+        libretroCoversPref?.setOnPreferenceChangeListener { _, _ ->
             view?.post { if (isAdded) updateRaCoversSummary() }
             true
         }
-
-        gameTdb2dCoversPref?.setOnPreferenceChangeListener { _, newValue ->
-            val enabled = newValue as Boolean
-            if (enabled) {
-                gameTdb3dCoversPref?.isChecked = false
-            } else if (gameTdb3dCoversPref?.isChecked != true) {
-                gameTdbMasterPref?.isChecked = false
-                gameTdb2dCoversPref?.isVisible = false
-                gameTdb3dCoversPref?.isVisible = false
-            }
-            view?.post { if (isAdded) updateRaCoversSummary() }
-            true
-        }
-
-        gameTdb3dCoversPref?.setOnPreferenceChangeListener { _, newValue ->
-            val enabled = newValue as Boolean
-            if (enabled) {
-                gameTdb2dCoversPref?.isChecked = false
-            } else if (gameTdb2dCoversPref?.isChecked != true) {
-                gameTdbMasterPref?.isChecked = false
-                gameTdb2dCoversPref?.isVisible = false
-                gameTdb3dCoversPref?.isVisible = false
-            }
-            view?.post { if (isAdded) updateRaCoversSummary() }
-            true
-        }
-
         raCoversPref?.setOnPreferenceChangeListener { _, _ ->
             view?.post { if (isAdded) updateRaCoversSummary() }
             true
-        }
-    }
-
-    private fun syncCoverPreferencesState() {
-        val master = gameTdbMasterPref ?: return
-        val pref2d = gameTdb2dCoversPref
-        val pref3d = gameTdb3dCoversPref
-
-        if (!master.isChecked && (pref2d?.isChecked == true || pref3d?.isChecked == true)) {
-            master.isChecked = true
-        }
-
-        val masterOn = master.isChecked
-        pref2d?.isVisible = masterOn
-        pref3d?.isVisible = masterOn
-        if (masterOn) {
-            val is2d = pref2d?.isChecked == true
-            val is3d = pref3d?.isChecked == true
-            if (is2d && is3d) {
-                pref2d?.isChecked = false
-            } else if (!is2d && !is3d) {
-                pref3d?.isChecked = true
-            }
         }
     }
 
@@ -222,10 +151,8 @@ class RomsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
         val sp = PreferenceManager.getDefaultSharedPreferences(ctx)
         val isRaSignedIn = !sp.getString("ra_username", null).isNullOrBlank() &&
             !sp.getString("ra_token", null).isNullOrBlank()
-        val gameTdbEnabled = gameTdbMasterPref?.isChecked == true ||
-            gameTdb2dCoversPref?.isChecked == true ||
-            gameTdb3dCoversPref?.isChecked == true
-        val fallbackTarget = if (gameTdbEnabled) {
+        val libretroEnabled = libretroCoversPref?.isChecked == true
+        val fallbackTarget = if (libretroEnabled) {
             getString(R.string.v820_ra_covers_fallback_gametdb_and_icon)
         } else {
             getString(R.string.v820_ra_covers_fallback_icon_only)

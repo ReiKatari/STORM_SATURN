@@ -810,7 +810,7 @@ fun SgwStoreScreen(
                 .fillMaxWidth()
                 .background(colors.surface)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                .navigationBarsPadding(),
+                .padding(bottom = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             WatermelonRowSeparator()

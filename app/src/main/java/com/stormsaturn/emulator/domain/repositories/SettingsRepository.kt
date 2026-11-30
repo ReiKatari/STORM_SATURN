@@ -103,6 +103,10 @@ interface SettingsRepository {
     fun setSaturnShaderPreset(preset: String?)
     fun getFsrMode(): Int
     fun setFsrMode(mode: Int)
+    fun getFsrQualityMode(): SaturnFsrQuality
+    fun setFsrQualityMode(quality: SaturnFsrQuality)
+    fun getFsrSharpness(): Int
+    fun setFsrSharpness(percent: Int)
     fun isFrameGenEnabled(): Boolean
     fun setFrameGenEnabled(enabled: Boolean)
     fun getDepth3dMode(): SaturnDepth3dMode

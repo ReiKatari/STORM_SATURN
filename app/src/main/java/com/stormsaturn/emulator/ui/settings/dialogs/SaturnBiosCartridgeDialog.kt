@@ -31,7 +31,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.documentfile.provider.DocumentFile
 import com.stormsaturn.emulator.NativeCoreLoader
+import androidx.compose.material.LinearProgressIndicator
+import androidx.compose.material.icons.filled.CloudDownload
 import com.stormsaturn.emulator.R
+import com.stormsaturn.emulator.bios.StormSaturnToolsDownloader
 import com.stormsaturn.emulator.StormSaturnApplication
 import com.stormsaturn.emulator.core.NativeSaturnCore
 import com.stormsaturn.emulator.domain.model.SaturnCartridge
@@ -73,6 +76,9 @@ fun SaturnBiosCartridgeScreenContent(
     var hleFallback by remember { mutableStateOf(settingsRepository.isHleBiosFallbackEnabled()) }
     var selectedCart by remember { mutableStateOf(settingsRepository.getSaturnCartridge()) }
     var selectedRegion by remember { mutableStateOf(settingsRepository.getSaturnRegion()) }
+    var isDownloadingBios by remember { mutableStateOf(false) }
+    var downloadStatusText by remember { mutableStateOf<String?>(null) }
+    var downloadFraction by remember { mutableStateOf(0f) }
 
     fun refreshBios() {
         scope.launch(Dispatchers.IO) {
@@ -173,12 +179,79 @@ fun SaturnBiosCartridgeScreenContent(
 
             Spacer(Modifier.height(10.dp))
 
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(colors.green.copy(alpha = 0.22f))
+                    .border(1.dp, colors.green, RoundedCornerShape(10.dp))
+                    .clickable(enabled = !isDownloadingBios) {
+                        isDownloadingBios = true
+                        downloadFraction = 0f
+                        downloadStatusText = context.getString(R.string.saturn_bios_downloading_fmt, 0)
+                        scope.launch {
+                            val res = StormSaturnToolsDownloader.downloadAndInstall(context, biosDir) { prog ->
+                                scope.launch(Dispatchers.Main) {
+                                    when (prog.stage) {
+                                        StormSaturnToolsDownloader.Progress.Stage.FETCHING_META -> {
+                                            downloadStatusText = context.getString(R.string.saturn_bios_downloading_fmt, 0)
+                                        }
+                                        StormSaturnToolsDownloader.Progress.Stage.DOWNLOADING -> {
+                                            val pct = if (prog.totalBytes > 0L) ((prog.downloadedBytes * 100L) / prog.totalBytes).toInt().coerceIn(0, 100) else 0
+                                            downloadFraction = pct / 100f
+                                            downloadStatusText = context.getString(R.string.saturn_bios_downloading_fmt, pct)
+                                        }
+                                        StormSaturnToolsDownloader.Progress.Stage.EXTRACTING -> {
+                                            downloadFraction = 1f
+                                            downloadStatusText = context.getString(R.string.saturn_bios_extracting)
+                                        }
+                                    }
+                                }
+                            }
+                            isDownloadingBios = false
+                            downloadStatusText = null
+                            Toast.makeText(
+                                context,
+                                if (res.success) context.getString(R.string.saturn_bios_download_success)
+                                else context.getString(R.string.saturn_bios_download_failed_fmt, res.errorMessage ?: "error"),
+                                Toast.LENGTH_LONG,
+                            ).show()
+                            refreshBios()
+                        }
+                    }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Icon(Icons.Filled.CloudDownload, contentDescription = null, tint = colors.green, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = downloadStatusText ?: stringResource(R.string.saturn_bios_download_pack_btn),
+                        color = colors.green,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                    )
+                }
+            }
+            if (isDownloadingBios) {
+                Spacer(Modifier.height(6.dp))
+                LinearProgressIndicator(
+                    progress = downloadFraction.coerceIn(0.05f, 1f),
+                    color = colors.green,
+                    backgroundColor = colors.surface2,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Spacer(Modifier.height(8.dp))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(colors.green.copy(alpha = 0.16f))
-                    .border(1.dp, colors.green.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                    .background(colors.green.copy(alpha = 0.12f))
+                    .border(1.dp, colors.green.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
                     .clickable { importLauncher.launch(arrayOf("*/*")) }
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,

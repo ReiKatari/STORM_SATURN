@@ -17,6 +17,9 @@
 #include <GL/gl.h>
 #else
 #include <dlfcn.h>
+#ifdef __ANDROID__
+#include <android/log.h>
+#endif
 #include <sys/resource.h>
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
@@ -115,6 +118,14 @@ static bool bind_sym(void* handle, Fn& fn, const char* name) {
     return fn != nullptr;
 }
 
+static void log_host_err(const char* msg) {
+#ifdef __ANDROID__
+    __android_log_print(ANDROID_LOG_ERROR, "StormSaturnCore", "%s", msg ? msg : "unknown error");
+#else
+    std::fprintf(stderr, "[StormSaturnCore] %s\n", msg ? msg : "unknown error");
+#endif
+}
+
 static bool load_core_api(LibretroCoreApi& api, const char* cores_dir, int core_id) {
     const char* fname = core_filename_for_id(core_id);
     if (!fname) return false;
@@ -123,6 +134,19 @@ static bool load_core_api(LibretroCoreApi& api, const char* cores_dir, int core_
         : std::string(fname);
 
     void* h = open_dynlib(full_path);
+#ifndef _WIN32
+    if (!h) {
+        const char* err1 = dlerror();
+        std::string msg = "dlopen failed for " + full_path + ": " + (err1 ? err1 : "null");
+        log_host_err(msg.c_str());
+        h = open_dynlib(fname);
+        if (!h) {
+            const char* err2 = dlerror();
+            std::string msg2 = "fallback dlopen failed for " + std::string(fname) + ": " + (err2 ? err2 : "null");
+            log_host_err(msg2.c_str());
+        }
+    }
+#endif
     if (!h) return false;
 
     api = LibretroCoreApi{};
@@ -1692,14 +1716,21 @@ STORM_SATURN_API int storm_saturn_load_game(StormSaturnContext* ctx, const char*
 
     storm::unload_game_and_core_locked(ctx);
 
+    int bios_sync_rc = STORM_ERR_BIOS_MISSING;
     if (ctx->cfg.system_dir[0]) {
-        storm_saturn_sync_bios_aliases(ctx->cfg.system_dir);
+        bios_sync_rc = storm_saturn_sync_bios_aliases(ctx->cfg.system_dir);
+    }
+    if ((ctx->cfg.core_id == STORM_SATURN_CORE_EMIR || ctx->cfg.core_id == STORM_SATURN_CORE_BEETLE) &&
+        bios_sync_rc == STORM_ERR_BIOS_MISSING) {
+        storm::log_host_err("BIOS missing for real-BIOS Saturn core (Emir/Beetle)");
+        return STORM_ERR_BIOS_MISSING;
     }
     if (ctx->cfg.save_dir[0]) {
         storm::storm_mkdir_utf8(ctx->cfg.save_dir);
     }
 
     if (!storm::load_core_api(ctx->api, ctx->cfg.cores_dir, ctx->cfg.core_id)) {
+        storm::log_host_err("Failed to load core shared library");
         return STORM_ERR_CORE_LOAD;
     }
 
@@ -1747,7 +1778,12 @@ STORM_SATURN_API int storm_saturn_load_game(StormSaturnContext* ctx, const char*
     }
 
     if (!ctx->api.retro_load_game(&ginfo)) {
+        std::string err = std::string("retro_load_game returned false for disc: ") + disc_path;
+        storm::log_host_err(err.c_str());
         storm::unload_game_and_core_locked(ctx);
+        if (bios_sync_rc == STORM_ERR_BIOS_MISSING && !ctx->cfg.hle_bios_fallback) {
+            return STORM_ERR_BIOS_MISSING;
+        }
         return STORM_ERR_ROM_LOAD;
     }
 

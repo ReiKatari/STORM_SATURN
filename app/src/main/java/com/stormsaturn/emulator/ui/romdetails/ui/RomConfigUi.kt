@@ -653,15 +653,15 @@ private fun RomConfigContent(
             ConfigSection(title = stringResource(R.string.saturn_depth_3d_title)) {
                 ConfigRow(
                     title = stringResource(R.string.saturn_depth_3d_title),
-                    value = romConfig.depth3dMode?.displayName
-                        ?: useGlobalWithValue(romConfig.globalDepth3dMode.displayName),
+                    value = romConfig.depth3dMode?.localizedName(context)
+                        ?: useGlobalWithValue(romConfig.globalDepth3dMode.localizedName(context)),
                     showDivider = false,
                     onClick = {
                         depth3dModeDialogState.show(
                             title = context.getString(R.string.saturn_depth_3d_title),
                             items = listOf(null) + SaturnDepth3dMode.entries,
                             labelOf = {
-                                it?.displayName ?: useGlobalWithValue(romConfig.globalDepth3dMode.displayName)
+                                it?.localizedName(context) ?: useGlobalWithValue(romConfig.globalDepth3dMode.localizedName(context))
                             },
                             selected = romConfig.depth3dMode,
                             onSelect = { onConfigUpdate(RomConfigUpdateEvent.Depth3dModeUpdate(it)) },

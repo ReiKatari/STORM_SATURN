@@ -83,10 +83,11 @@ public enum SaturnVideoFilter : int
 
 public enum SaturnFsrQuality : int
 {
-    Quality          = 0,
-    Balanced         = 1,
-    Performance      = 2,
-    UltraPerformance = 3,
+    UltraQuality = 0,
+    Quality      = 1,
+    Balanced     = 2,
+    Performance  = 3,
+    Custom       = 4,
 }
 
 public enum Saturn3DMode : int

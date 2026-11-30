@@ -1,12 +1,35 @@
 package com.stormsaturn.emulator.sgw
 
 import android.content.Context
+import android.provider.OpenableColumns
+import androidx.documentfile.provider.DocumentFile
 import com.stormsaturn.emulator.domain.model.SaturnRegion
 import com.stormsaturn.emulator.domain.model.rom.Rom
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 data class SgwCatalogMatchResult(
     val installedRomByItemKey: Map<String, Rom> = emptyMap(),
+    val installedRecordByItemKey: Map<String, SgwInstalledRecord> = emptyMap(),
+    val updatesByItemKey: Map<String, SgwGameUpdateInfo> = emptyMap(),
+    val updatesByRomUri: Map<String, SgwGameUpdateInfo> = emptyMap(),
+)
+
+internal data class LocalRomSnapshot(
+    val uriString: String,
+    val name: String,
+    val fileName: String,
+    val productId: String = "",
+    val gameCode: String = "",
+    val regionCode: String = "",
+    val region: SaturnRegion = SaturnRegion.AUTO,
+    val retroAchievementsHash: String = "",
+    val isTranslatedRus: Boolean = false,
+    val fileSizeBytes: Long = 0L,
+)
+
+internal data class SgwSnapshotMatchResult(
+    val installedSnapshotByItemKey: Map<String, LocalRomSnapshot> = emptyMap(),
     val installedRecordByItemKey: Map<String, SgwInstalledRecord> = emptyMap(),
     val updatesByItemKey: Map<String, SgwGameUpdateInfo> = emptyMap(),
     val updatesByRomUri: Map<String, SgwGameUpdateInfo> = emptyMap(),
@@ -34,6 +57,12 @@ object SgwGameUpdateChecker {
         "tallinn",
     )
 
+    private val cachedUriFileSizes = ConcurrentHashMap<String, Long>()
+
+    fun invalidateCachedSize(romUri: String) {
+        cachedUriFileSizes.remove(romUri)
+    }
+
     fun findUpdatesForRoms(
         context: Context,
         roms: List<Rom>,
@@ -45,12 +74,14 @@ object SgwGameUpdateChecker {
     /**
      * Strict 1-to-1 per-edition matching with strict translation branch isolation:
      * 1. Original ROMs (!localIsRus) can ONLY match and update against Original catalog entries (!item.hasRussian).
-     *    An original 1.0 ROM is NEVER offered a Russian translation (e.g. 1.4) as an update.
+     *    An original 1.0 ROM is NEVER offered a Russian translation (e.g. 1.5) as an update.
      * 2. STORM TEAM Russian translations can ONLY match and update against STORM TEAM Russian entries.
+     *    Copied untracked SGW files (`[MOD - M. RUS]`, `(1G+1M)`) are recognized as STORM TEAM when
+     *    no third-party translator tag is present and matched by exact release byte size when available.
      * 3. Other Russian translations can ONLY match and update against non-STORM-TEAM Russian entries
      *    from the same translator branch.
      * 4. If the website lists multiple editions/versions and the device has 1, ONLY that 1 matching edition
-     *    is marked as Installed.
+     *    is marked as Installed or Update.
      */
     fun matchLocalRomsToCatalog(
         context: Context,
@@ -58,45 +89,114 @@ object SgwGameUpdateChecker {
         storeItems: List<SgwStoreItem>,
     ): SgwCatalogMatchResult {
         if (roms.isEmpty() || storeItems.isEmpty()) return SgwCatalogMatchResult()
-
-        val installedRomByItemKey = LinkedHashMap<String, Rom>()
-        val installedRecordByItemKey = LinkedHashMap<String, SgwInstalledRecord>()
-        val updatesByItemKey = LinkedHashMap<String, SgwGameUpdateInfo>()
-        val updatesByRomUri = LinkedHashMap<String, SgwGameUpdateInfo>()
-
         val trackedAll = SgwInstalledIndexStore.getAll(context)
         val trackedByUri = trackedAll.associateBy { it.romUri }
         val trackedByFileName = trackedAll.associateBy { it.fileName.lowercase() }
 
-        for (rom in roms) {
+        val romByUri = HashMap<String, Rom>(roms.size)
+        val snapshots = roms.map { rom ->
             val uriStr = rom.uri.toString()
+            romByUri[uriStr] = rom
+            val tracked = trackedByUri[uriStr] ?: trackedByFileName[rom.fileName.lowercase()]
+            val fileSize = tracked?.fileSizeBytes?.takeIf { it > 0L } ?: resolveSafFileSize(context, rom)
+            LocalRomSnapshot(
+                uriString = uriStr,
+                name = rom.name,
+                fileName = rom.fileName,
+                productId = rom.productId,
+                gameCode = rom.gameCode,
+                regionCode = rom.regionCode,
+                region = rom.region,
+                retroAchievementsHash = rom.retroAchievementsHash,
+                isTranslatedRus = rom.isTranslatedRus,
+                fileSizeBytes = fileSize,
+            )
+        }
+
+        val snapRes = matchSnapshotsToCatalog(snapshots, storeItems, trackedAll)
+        val installedRomByItemKey = LinkedHashMap<String, Rom>(snapRes.installedSnapshotByItemKey.size)
+        snapRes.installedSnapshotByItemKey.forEach { (itemKey, snap) ->
+            romByUri[snap.uriString]?.let { rom ->
+                installedRomByItemKey[itemKey] = rom
+            }
+        }
+        return SgwCatalogMatchResult(
+            installedRomByItemKey = installedRomByItemKey,
+            installedRecordByItemKey = snapRes.installedRecordByItemKey,
+            updatesByItemKey = snapRes.updatesByItemKey,
+            updatesByRomUri = snapRes.updatesByRomUri,
+        )
+    }
+
+    internal fun matchSnapshotsToCatalog(
+        snapshots: List<LocalRomSnapshot>,
+        storeItems: List<SgwStoreItem>,
+        trackedAll: List<SgwInstalledRecord> = emptyList(),
+    ): SgwSnapshotMatchResult {
+        if (snapshots.isEmpty() || storeItems.isEmpty()) return SgwSnapshotMatchResult()
+
+        val installedSnapshotByItemKey = LinkedHashMap<String, LocalRomSnapshot>()
+        val installedRecordByItemKey = LinkedHashMap<String, SgwInstalledRecord>()
+        val updatesByItemKey = LinkedHashMap<String, SgwGameUpdateInfo>()
+        val updatesByRomUri = LinkedHashMap<String, SgwGameUpdateInfo>()
+
+        val trackedByUri = trackedAll.associateBy { it.romUri }
+        val trackedByFileName = trackedAll.associateBy { it.fileName.lowercase() }
+
+        for (snap in snapshots) {
+            val uriStr = snap.uriString
             val tracked = trackedByUri[uriStr]
-                ?: trackedByFileName[rom.fileName.lowercase()]
-            val localRegions = extractLocalRomRegions(rom)
+                ?: trackedByFileName[snap.fileName.lowercase()]
+            val localRegions = extractLocalRomRegions(snap)
             val localIsRus = tracked?.isRussian
-                ?: (rom.isTranslatedRus || SgwVersionComparator.hasRussianHint(rom.fileName, rom.name))
-            val localExplicitTranslator = extractLocalTranslatorNorm(rom, tracked)
+                ?: (snap.isTranslatedRus || SgwVersionComparator.hasRussianHint(snap.fileName, snap.name))
+            val localExplicitTranslator = extractLocalTranslatorNorm(snap, tracked)
+            val hasSgwStormModSig = SgwVersionComparator.hasSgwStormModSignature(snap.fileName, snap.name)
+            val hasExplicitNonStormTracker = tracked != null &&
+                tracked.isRussian &&
+                !tracked.isStormTeam &&
+                tracked.translator.isNotBlank() &&
+                !SgwVersionComparator.hasStormTeamHint(tracked.translator)
+            val hasExplicitThirdParty = localExplicitTranslator.isNotEmpty() && localExplicitTranslator != "storm team"
+            val inferredUnbrandedStormTeam = localIsRus &&
+                !hasExplicitNonStormTracker &&
+                !hasExplicitThirdParty &&
+                hasSgwStormModSig
+
             val localIsStormTeamBase = localIsRus && (
                 tracked?.isStormTeam == true ||
-                    SgwVersionComparator.hasStormTeamHint(rom.fileName, rom.name, tracked?.translator)
+                    SgwVersionComparator.hasStormTeamHint(snap.fileName, snap.name, tracked?.translator) ||
+                    inferredUnbrandedStormTeam
                 )
-            val localVer = SgwVersionComparator.cleanVersionString(tracked?.installedVersion)
-                .ifEmpty { SgwVersionComparator.extractVersionFromFileName(rom.fileName) }
-            val localBuild = tracked?.installedTranslationBuild?.takeIf { it > 0 }
-                ?: SgwVersionComparator.extractBuildNumber(rom.fileName)
-            val localSerial = normalizeSerial(rom.productId.ifBlank { rom.gameCode })
-            val localFileSize = resolveLocalFileSize(rom, tracked)
+            val baseLocalVer = SgwVersionComparator.cleanVersionString(tracked?.installedVersion)
+                .ifEmpty { SgwVersionComparator.extractVersionFromFileName(snap.fileName) }
+            val baseLocalBuild = tracked?.installedTranslationBuild?.takeIf { it > 0 }
+                ?: SgwVersionComparator.extractBuildNumber(snap.fileName)
+
+            val localHexSerial = normalizeSerial(
+                SgwVersionComparator.extractEightHexSerial(snap.fileName, snap.name, snap.retroAchievementsHash),
+            )
+            val localRawSerial = normalizeSerial(snap.productId.ifBlank { snap.gameCode })
+            val localCodeName = normalizeSerial(
+                SgwVersionComparator.extractSaturnCodeName(snap.fileName, snap.name, snap.productId),
+            )
+            val localEdition = SgwVersionComparator.extractEditionQualifier(snap.fileName, snap.name)
+            val localFileSize = tracked?.fileSizeBytes?.takeIf { it > 0L } ?: snap.fileSizeBytes
 
             val compatibleItems = storeItems.filter { item ->
-                isRomTitleOrIdCompatible(rom, tracked, localSerial, item)
+                isRomTitleOrIdCompatible(
+                    snap = snap,
+                    tracked = tracked,
+                    localHexSerial = localHexSerial,
+                    localRawSerial = localRawSerial,
+                    localEdition = localEdition,
+                    item = item,
+                )
             }
             if (compatibleItems.isEmpty()) continue
 
-            // 1. Pick the SINGLE best exact-edition installed match (never outdated)
             var bestInstalledItem: SgwStoreItem? = null
             var bestInstalledScore = Int.MIN_VALUE
-
-            // 2. Pick the SINGLE best update candidate for this ROM
             var bestUpdateInfo: SgwGameUpdateInfo? = null
             var bestUpdateScore = Int.MIN_VALUE
 
@@ -104,18 +204,38 @@ object SgwGameUpdateChecker {
                 val itemRegions = SgwVersionComparator.extractCanonicalRegions(item.regions, "${item.title} ${item.rawTitle}")
                 val regionCompat = regionCompatibility(localRegions, itemRegions)
                 val idMatch = tracked != null && tracked.gameId > 0 && tracked.gameId == item.gameId
-                val itemSerial = normalizeSerial(item.serialId)
-                val serialMatch = localSerial.length >= 5 && itemSerial == localSerial
 
-                // Legacy migration: if a pre-1.2.1 tracked SGW install recorded isRussian=true for this exact
-                // STORM TEAM gameId before isStormTeam/translator fields existed, treat it as STORM TEAM.
+                val itemHexSerial = normalizeSerial(
+                    SgwVersionComparator.extractEightHexSerial(item.serialId, item.rawTitle),
+                )
+                val itemRawSerial = normalizeSerial(item.serialId)
+                val serialMatch = (localHexSerial.length == 8 && itemHexSerial == localHexSerial) ||
+                    (localRawSerial.length >= 5 && itemRawSerial == localRawSerial)
+                val itemCodeName = normalizeSerial(
+                    item.codeName.ifBlank { SgwVersionComparator.extractSaturnCodeName(item.rawTitle) },
+                )
+                val codeNameMatch = localCodeName.length >= 4 && itemCodeName == localCodeName
+
+                val latestTr = item.latestTranslation
+                val matchedRelease = if (localFileSize > 0L) {
+                    item.translations.firstOrNull { it.fileSizeBytes > 0L && it.fileSizeBytes == localFileSize }
+                } else {
+                    null
+                }
+                val sizeMatchesLatest = localFileSize > 0L && (
+                    (latestTr != null && latestTr.fileSizeBytes > 0L && latestTr.fileSizeBytes == localFileSize) ||
+                        (item.fileSizeBytes > 0L && item.fileSizeBytes == localFileSize)
+                    )
+
                 val legacyTrackedStormTeam = idMatch &&
                     tracked != null &&
                     tracked.isRussian &&
                     tracked.translator.isBlank() &&
                     localExplicitTranslator.isEmpty() &&
                     item.isStormTeam
-                val localIsStormTeam = localIsStormTeamBase || legacyTrackedStormTeam
+                val matchedReleaseIsStorm = matchedRelease != null &&
+                    (matchedRelease.author.contains("STORM", ignoreCase = true) || item.isStormTeam)
+                val localIsStormTeam = localIsStormTeamBase || legacyTrackedStormTeam || matchedReleaseIsStorm
 
                 // STRICT BRANCH ISOLATION:
                 // Original <-> Original ONLY; STORM TEAM RUS <-> STORM TEAM RUS ONLY; Other RUS <-> Other RUS ONLY.
@@ -123,26 +243,38 @@ object SgwGameUpdateChecker {
                     continue
                 }
 
-                val remoteVer = resolveComparableRemoteVersion(item, localIsRus)
-                val sizeExact = localFileSize > 0L && item.fileSizeBytes > 0L && localFileSize == item.fileSizeBytes
+                val effectiveLocalVer = if (matchedRelease != null && matchedRelease.version.isNotBlank()) {
+                    SgwVersionComparator.cleanVersionString(matchedRelease.version)
+                } else {
+                    baseLocalVer
+                }
+                val effectiveLocalBuild = if (matchedRelease != null && matchedRelease.internalBuild > 0) {
+                    matchedRelease.internalBuild
+                } else {
+                    baseLocalBuild
+                }
 
-                // Evaluate whether this specific site item is an UPDATE for this ROM
+                val remoteVer = resolveComparableRemoteVersion(item, localIsRus)
+
                 val updateCandidate = evaluateUpdateForEdition(
-                    rom = rom,
+                    snap = snap,
                     item = item,
                     tracked = tracked,
                     idMatch = idMatch,
                     regionCompat = regionCompat,
                     localIsRus = localIsRus,
                     localIsStormTeam = localIsStormTeam,
-                    localVer = localVer,
-                    localBuild = localBuild,
-                    sizeExact = sizeExact,
+                    localVer = effectiveLocalVer,
+                    localBuild = effectiveLocalBuild,
+                    sizeMatchesLatest = sizeMatchesLatest,
+                    matchedOldRelease = matchedRelease?.takeIf { latestTr != null && isOlderThanLatest(it, latestTr) },
                 )
                 if (updateCandidate != null) {
                     var uScore = 0
                     if (idMatch) uScore += 500
-                    if (serialMatch) uScore += 200
+                    if (serialMatch) uScore += 300
+                    if (codeNameMatch) uScore += 80
+                    if (matchedRelease != null) uScore += 220
                     uScore += regionCompat * 100
                     if (updateCandidate.updateKind == SgwUpdateKind.TRANSLATION_UPDATE) uScore += 180
                     if (updateCandidate.updateKind == SgwUpdateKind.CATALOG_VERSION) uScore += 140
@@ -156,17 +288,17 @@ object SgwGameUpdateChecker {
                     continue
                 }
 
-                // Otherwise check if this item is the EXACT installed edition
                 if (!idMatch && regionCompat < 0) continue
 
-                // If both local and remote have explicit versions and remote != local, do not claim another version is installed
-                if (localVer.isNotEmpty() && remoteVer.isNotEmpty()) {
-                    val cmp = SgwVersionComparator.compareVersions(remoteVer, localVer)
-                    if (cmp != 0 && !idMatch) continue
-                } else if (localVer.isEmpty() && remoteVer.isNotEmpty() &&
-                    SgwVersionComparator.compareVersions(remoteVer, "1.0") != 0 && !idMatch && !sizeExact
-                ) {
-                    continue
+                if (!sizeMatchesLatest && !idMatch) {
+                    if (effectiveLocalVer.isNotEmpty() && remoteVer.isNotEmpty()) {
+                        val cmp = SgwVersionComparator.compareVersions(remoteVer, effectiveLocalVer)
+                        if (cmp != 0) continue
+                    } else if (effectiveLocalVer.isEmpty() && remoteVer.isNotEmpty() &&
+                        SgwVersionComparator.compareVersions(remoteVer, "1.0") != 0
+                    ) {
+                        continue
+                    }
                 }
 
                 var iScore = 0
@@ -177,12 +309,13 @@ object SgwGameUpdateChecker {
                     iScore += 400
                 }
                 if (serialMatch) iScore += 300
-                if (localVer.isNotEmpty() && remoteVer.isNotEmpty() &&
-                    SgwVersionComparator.compareVersions(remoteVer, localVer) == 0
+                if (codeNameMatch) iScore += 80
+                if (effectiveLocalVer.isNotEmpty() && remoteVer.isNotEmpty() &&
+                    SgwVersionComparator.compareVersions(remoteVer, effectiveLocalVer) == 0
                 ) {
                     iScore += 250
                 }
-                if (sizeExact) iScore += 200
+                if (sizeMatchesLatest) iScore += 350
                 iScore += regionCompat * 120
                 if (item.isStormTeam && localIsStormTeam) iScore += 80
 
@@ -193,7 +326,7 @@ object SgwGameUpdateChecker {
             }
 
             if (bestInstalledItem != null) {
-                installedRomByItemKey.putIfAbsent(bestInstalledItem.key, rom)
+                installedSnapshotByItemKey.putIfAbsent(bestInstalledItem.key, snap)
                 if (tracked != null) {
                     installedRecordByItemKey.putIfAbsent(bestInstalledItem.key, tracked)
                 }
@@ -201,15 +334,14 @@ object SgwGameUpdateChecker {
 
             if (bestUpdateInfo != null) {
                 val targetKey = bestUpdateInfo.storeItem.key
-                // Never show both Installed and Update on the exact same card
-                installedRomByItemKey.remove(targetKey)
+                installedSnapshotByItemKey.remove(targetKey)
                 updatesByItemKey[targetKey] = bestUpdateInfo
                 updatesByRomUri[uriStr] = bestUpdateInfo
             }
         }
 
-        return SgwCatalogMatchResult(
-            installedRomByItemKey = installedRomByItemKey,
+        return SgwSnapshotMatchResult(
+            installedSnapshotByItemKey = installedSnapshotByItemKey,
             installedRecordByItemKey = installedRecordByItemKey,
             updatesByItemKey = updatesByItemKey,
             updatesByRomUri = updatesByRomUri,
@@ -225,23 +357,15 @@ object SgwGameUpdateChecker {
         val itemIsRus = item.hasRussian
         val itemIsStormTeam = item.isStormTeam || SgwVersionComparator.hasStormTeamHint(item.effectiveTranslator)
 
-        // Rule 1: Original ROMs can ONLY match/update Original catalog entries.
         if (!localIsRus) {
             return !itemIsRus && !itemIsStormTeam
         }
-
-        // Rule 2: Translated ROMs can NEVER match/update Original catalog entries.
         if (!itemIsRus) {
             return false
         }
-
-        // Rule 3: STORM TEAM translations can ONLY match/update STORM TEAM translations,
-        // and non-STORM-TEAM translations can NEVER update to STORM TEAM translations.
         if (localIsStormTeam != itemIsStormTeam) {
             return false
         }
-
-        // Rule 4: For non-STORM-TEAM Russian translations, require translator match when both are known.
         if (!localIsStormTeam && localExplicitTranslatorNorm.isNotEmpty()) {
             val itemTranslatorNorm = SgwVersionComparator.normalizeTranslatorName(item.effectiveTranslator)
             if (itemTranslatorNorm.isNotEmpty() &&
@@ -256,11 +380,11 @@ object SgwGameUpdateChecker {
         return true
     }
 
-    private fun extractLocalTranslatorNorm(rom: Rom, tracked: SgwInstalledRecord?): String {
+    private fun extractLocalTranslatorNorm(snap: LocalRomSnapshot, tracked: SgwInstalledRecord?): String {
         val fromTracked = SgwVersionComparator.normalizeTranslatorName(tracked?.translator)
         if (fromTracked.isNotEmpty()) return fromTracked
 
-        val combined = SgwVersionComparator.normalizeTranslatorName("${rom.fileName} ${rom.name}")
+        val combined = SgwVersionComparator.normalizeTranslatorName("${snap.fileName} ${snap.name}")
         if (combined.contains("storm team") || combined.contains("stormteam")) {
             return "storm team"
         }
@@ -272,8 +396,20 @@ object SgwGameUpdateChecker {
         return ""
     }
 
+    private fun isOlderThanLatest(candidate: SgwTranslationRelease, latest: SgwTranslationRelease): Boolean {
+        if (candidate.id > 0 && candidate.id == latest.id) return false
+        if (latest.isCurrent && !candidate.isCurrent) return true
+        val verCmp = SgwVersionComparator.compareVersions(latest.version, candidate.version)
+        if (verCmp > 0) return true
+        if (verCmp < 0) return false
+        if (latest.internalBuild > 0 && candidate.internalBuild > 0 && latest.internalBuild > candidate.internalBuild) {
+            return true
+        }
+        return latest.id > candidate.id && candidate.id > 0
+    }
+
     private fun evaluateUpdateForEdition(
-        rom: Rom,
+        snap: LocalRomSnapshot,
         item: SgwStoreItem,
         tracked: SgwInstalledRecord?,
         idMatch: Boolean,
@@ -282,9 +418,9 @@ object SgwGameUpdateChecker {
         localIsStormTeam: Boolean,
         localVer: String,
         localBuild: Int,
-        sizeExact: Boolean,
+        sizeMatchesLatest: Boolean,
+        matchedOldRelease: SgwTranslationRelease?,
     ): SgwGameUpdateInfo? {
-        // Never suggest an update from a conflicting region unless exact tracked gameId matches
         if (!idMatch && regionCompat < 0) return null
 
         val choices = buildDownloadChoices(item)
@@ -296,26 +432,28 @@ object SgwGameUpdateChecker {
 
         // Case 1: Russian translation ROM -> newer translation in the EXACT same translator branch
         if (localIsRus && item.hasRussian) {
-            // Double guard: STORM TEAM must match STORM TEAM
             val itemIsStorm = item.isStormTeam || SgwVersionComparator.hasStormTeamHint(item.effectiveTranslator)
             if (localIsStormTeam != itemIsStorm) return null
 
+            if (sizeMatchesLatest) return null
+
             val remoteEffectiveTr = remoteTrVer.ifEmpty { catalogVer }
+            val newerByMatchedOldRel = matchedOldRelease != null
             val newerByBuild = latestTr != null && latestTr.internalBuild > 0 && localBuild > 0 &&
                 latestTr.internalBuild > localBuild
-            val newerByVer = !sizeExact && remoteEffectiveTr.isNotEmpty() &&
+            val newerByVer = remoteEffectiveTr.isNotEmpty() &&
                 SgwVersionComparator.isRemoteNewer(localVer, remoteEffectiveTr)
-            val newerByReleaseId = !sizeExact && latestTr != null &&
+            val newerByReleaseId = latestTr != null &&
                 tracked != null && tracked.translationReleaseId > 0 &&
                 latestTr.id > tracked.translationReleaseId &&
                 (remoteEffectiveTr.isEmpty() || SgwVersionComparator.compareVersions(remoteEffectiveTr, localVer) >= 0)
 
-            if (newerByBuild || newerByVer || newerByReleaseId) {
+            if (newerByMatchedOldRel || newerByBuild || newerByVer || newerByReleaseId) {
                 val displayLocal = localVer.ifEmpty { if (localBuild > 0) "build $localBuild" else "1.0" }
                 val displayRemote = remoteEffectiveTr.ifEmpty { "build ${latestTr?.internalBuild ?: 1}" }
                 return SgwGameUpdateInfo(
-                    romUri = rom.uri.toString(),
-                    romName = rom.name,
+                    romUri = snap.uriString,
+                    romName = snap.name,
                     storeItem = item,
                     currentVersion = displayLocal,
                     latestVersion = displayRemote,
@@ -329,10 +467,10 @@ object SgwGameUpdateChecker {
 
         // Case 2: Original ROM -> newer original version ONLY (never to any translation)
         if (!localIsRus && !item.hasRussian && !item.isStormTeam) {
-            if (!sizeExact && catalogVer.isNotEmpty() && SgwVersionComparator.isRemoteNewer(localVer, catalogVer)) {
+            if (!sizeMatchesLatest && catalogVer.isNotEmpty() && SgwVersionComparator.isRemoteNewer(localVer, catalogVer)) {
                 return SgwGameUpdateInfo(
-                    romUri = rom.uri.toString(),
-                    romName = rom.name,
+                    romUri = snap.uriString,
+                    romName = snap.name,
                     storeItem = item,
                     currentVersion = localVer.ifEmpty { "1.0" },
                     latestVersion = catalogVer,
@@ -357,14 +495,31 @@ object SgwGameUpdateChecker {
     }
 
     private fun isRomTitleOrIdCompatible(
-        rom: Rom,
+        snap: LocalRomSnapshot,
         tracked: SgwInstalledRecord?,
-        localSerial: String,
+        localHexSerial: String,
+        localRawSerial: String,
+        localEdition: String,
         item: SgwStoreItem,
     ): Boolean {
         if (tracked != null && tracked.gameId > 0 && tracked.gameId == item.gameId) return true
-        val itemSerial = normalizeSerial(item.serialId)
-        if (localSerial.length >= 5 && itemSerial == localSerial) return true
+
+        val itemHexSerial = normalizeSerial(
+            SgwVersionComparator.extractEightHexSerial(item.serialId, item.rawTitle),
+        )
+        val itemEdition = SgwVersionComparator.extractEditionQualifier(item.title, item.rawTitle)
+
+        if (localHexSerial.length == 8 && itemHexSerial.length == 8) {
+            if (localHexSerial != itemHexSerial) return false
+            if (localEdition.isNotEmpty() && itemEdition.isNotEmpty() && localEdition != itemEdition) return false
+            return true
+        }
+
+        val itemRawSerial = normalizeSerial(item.serialId)
+        if (localRawSerial.length >= 5 && itemRawSerial == localRawSerial) {
+            if (localEdition.isNotEmpty() && itemEdition.isNotEmpty() && localEdition != itemEdition) return false
+            return true
+        }
 
         val altTitles = buildList {
             add(item.rawTitle)
@@ -376,13 +531,19 @@ object SgwGameUpdateChecker {
                 tr.game?.title?.let { add(it) }
             }
         }
-        return SgwVersionComparator.titlesMatch(rom.name, rom.fileName, item.title, altTitles)
+        if (!SgwVersionComparator.titlesMatch(snap.name, snap.fileName, item.title, altTitles)) {
+            return false
+        }
+        if ((localEdition.isNotEmpty() || itemEdition.isNotEmpty()) && localEdition != itemEdition) {
+            return false
+        }
+        return true
     }
 
-    private fun extractLocalRomRegions(rom: Rom): Set<String> {
+    private fun extractLocalRomRegions(snap: LocalRomSnapshot): Set<String> {
         val result = LinkedHashSet<String>()
-        result.addAll(SgwVersionComparator.extractCanonicalRegions(emptyList(), "${rom.fileName} ${rom.name}"))
-        val rc = rom.regionCode.trim().uppercase()
+        result.addAll(SgwVersionComparator.extractCanonicalRegions(emptyList(), "${snap.fileName} ${snap.name}"))
+        val rc = snap.regionCode.trim().uppercase()
         if (rc.isNotEmpty()) {
             SgwVersionComparator.canonicalRegion(rc)?.let { result.add(it) }
             if (result.isEmpty()) {
@@ -399,7 +560,7 @@ object SgwGameUpdateChecker {
             }
         }
         if (result.isEmpty()) {
-            when (rom.region) {
+            when (snap.region) {
                 SaturnRegion.NORTH_AMERICA -> result.add("US")
                 SaturnRegion.EUROPE -> result.add("EU")
                 SaturnRegion.JAPAN -> result.add("JP")
@@ -423,13 +584,33 @@ object SgwGameUpdateChecker {
         return -1
     }
 
-    private fun resolveLocalFileSize(rom: Rom, tracked: SgwInstalledRecord?): Long {
-        if (tracked != null && tracked.fileSizeBytes > 0L) return tracked.fileSizeBytes
-        if (rom.uri.scheme == "file") {
-            val f = rom.uri.path?.let(::File)
-            if (f != null && f.isFile) return f.length()
+    private fun resolveSafFileSize(context: Context, rom: Rom): Long {
+        val key = rom.uri.toString()
+        cachedUriFileSizes[key]?.let { return it }
+        val fileLen = if (rom.uri.scheme == "file") {
+            rom.uri.path?.let(::File)?.takeIf { it.isFile }?.length()
+        } else {
+            null
         }
-        return 0L
+        val resolved = fileLen?.takeIf { it > 0L }
+            ?: runCatching {
+                context.contentResolver.query(rom.uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) {
+                        val idx = c.getColumnIndex(OpenableColumns.SIZE)
+                        if (idx >= 0 && !c.isNull(idx)) c.getLong(idx) else null
+                    } else {
+                        null
+                    }
+                }
+            }.getOrNull()?.takeIf { it > 0L }
+            ?: runCatching {
+                DocumentFile.fromSingleUri(context, rom.uri)?.length()?.takeIf { it > 0L }
+            }.getOrNull()
+            ?: 0L
+        if (resolved > 0L) {
+            cachedUriFileSizes[key] = resolved
+        }
+        return resolved
     }
 
     fun buildDownloadChoices(item: SgwStoreItem): List<SgwDownloadSourceChoice> {

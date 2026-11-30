@@ -28,6 +28,7 @@ namespace StormSaturn.UI.Views.Library;
 public sealed class SaturnLibraryView : Grid
 {
     private readonly WrapPanel _chipsPanel;
+    private readonly WrapPanel _modChipsPanel;
     private readonly WrapPanel _cardsWrap;
     private readonly StackPanel _listPanel;
     private readonly ScrollViewer _scroll;
@@ -37,12 +38,14 @@ public sealed class SaturnLibraryView : Grid
     private readonly TextBlock _playHeroLabel;
     private readonly TextBlock _addFolderLabel;
     private readonly List<(SaturnLibraryFilter Filter, string LocKey, Color Accent, Border Chip, TextBlock Label)> _chips = [];
+    private readonly List<(string ModFilter, Border Chip, TextBlock Label)> _modChips = [];
+    private string _lastModChipsKey = string.Empty;
     private readonly List<(SaturnLibraryViewMode Mode, string LocKey, Border Btn, TextBlock Label)> _viewBtns = [];
 
     public SaturnLibraryView()
     {
         Margin = new Thickness(16, 0, 16, 0);
-        RowDefinitions = new RowDefinitions("Auto,Auto,*");
+        RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*");
 
         // Continue Playing Hero Bar
         _continueTitle = new TextBlock { Text = LocalizationService.T("ContinuePlaying"), FontSize = 16, FontWeight = FontWeight.Black, Foreground = StormThemeBrushes.PrimaryText };
@@ -93,6 +96,10 @@ public sealed class SaturnLibraryView : Grid
         Children.Add(barGrid);
         Grid.SetRow(barGrid, 1);
 
+        _modChipsPanel = new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 6), IsVisible = false };
+        Children.Add(_modChipsPanel);
+        Grid.SetRow(_modChipsPanel, 2);
+
         // Library Content
         _cardsWrap = new WrapPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
         _listPanel = new StackPanel { Spacing = 6, IsVisible = false };
@@ -105,7 +112,7 @@ public sealed class SaturnLibraryView : Grid
             Content = hostStack
         };
         Children.Add(_scroll);
-        Grid.SetRow(_scroll, 2);
+        Grid.SetRow(_scroll, 3);
 
         StormSaturnUiState.Instance.Library.LibraryChanged += () => Dispatcher.UIThread.Post(RefreshGames);
         StormSaturnUiState.Instance.FilterChanged += RefreshGames;
@@ -137,6 +144,7 @@ public sealed class SaturnLibraryView : Grid
         _addFolderLabel.Text = LocalizationService.T("AddFolderBtn");
         foreach (var (_, key, _, _, lbl) in _chips) lbl.Text = LocalizationService.T(key);
         foreach (var (_, key, _, lbl) in _viewBtns) lbl.Text = LocalizationService.T(key);
+        _lastModChipsKey = string.Empty;
         RefreshContinueBar();
         RefreshGames();
     }
@@ -196,13 +204,69 @@ public sealed class SaturnLibraryView : Grid
     private void UpdateChipStyles()
     {
         var active = StormSaturnUiState.Instance.ActiveFilter;
+        string? activeMod = StormSaturnUiState.Instance.ActiveModFilter;
         foreach (var (f, _, acc, chip, lbl) in _chips)
         {
-            bool sel = f == active;
+            bool sel = f == active && (f != SaturnLibraryFilter.All || string.IsNullOrEmpty(activeMod));
             chip.Background = sel ? new SolidColorBrush(Color.FromArgb(80, acc.R, acc.G, acc.B)) : StormThemeBrushes.RowSurface;
             chip.BorderBrush = sel ? new SolidColorBrush(acc) : StormThemeBrushes.SubtleBorder;
             lbl.Foreground = sel ? StormThemeBrushes.PrimaryText : StormThemeBrushes.BodyText;
         }
+        foreach (var (modFilter, chip, lbl) in _modChips)
+        {
+            bool sel = string.Equals(modFilter, activeMod, StringComparison.OrdinalIgnoreCase);
+            bool isRus = modFilter == RomModTagExtractor.AnyModSentinel || RomModTagExtractor.IsRussianModTag(modFilter);
+            Color acc = Color.Parse(isRus ? "#10B981" : "#F59E0B");
+            chip.Background = sel ? new SolidColorBrush(Color.FromArgb(80, acc.R, acc.G, acc.B)) : StormThemeBrushes.RowSurface;
+            chip.BorderBrush = sel ? new SolidColorBrush(acc) : new SolidColorBrush(Color.FromArgb(100, acc.R, acc.G, acc.B));
+            lbl.Foreground = sel ? StormThemeBrushes.PrimaryText : StormThemeBrushes.BodyText;
+        }
+    }
+
+    private void RebuildModChipsIfNeeded()
+    {
+        var (totalModCount, options) = StormSaturnUiState.Instance.Library.GetAvailableModOptions();
+        string key = $"{LocalizationService.CurrentLanguage}|{totalModCount}|{string.Join(",", options.Select(o => $"{o.Tag}:{o.Count}"))}";
+        if (key == _lastModChipsKey) return;
+        _lastModChipsKey = key;
+
+        _modChipsPanel.Children.Clear();
+        _modChips.Clear();
+        if (options.Count == 0)
+        {
+            _modChipsPanel.IsVisible = false;
+            return;
+        }
+
+        _modChipsPanel.IsVisible = true;
+        AddModChip(RomModTagExtractor.AnyModSentinel, $"{LocalizationService.T("FilterModsAll")} ({totalModCount})");
+        foreach (var (tag, count) in options)
+        {
+            AddModChip(tag, $"{tag} ({count})");
+        }
+    }
+
+    private void AddModChip(string modFilter, string label)
+    {
+        var lbl = new TextBlock { Text = label, FontSize = 10.5, FontWeight = FontWeight.SemiBold, Foreground = StormThemeBrushes.BodyText, VerticalAlignment = VerticalAlignment.Center };
+        var chip = new Border
+        {
+            Height = 27,
+            Padding = new Thickness(10, 0),
+            Margin = new Thickness(0, 0, 6, 4),
+            CornerRadius = new CornerRadius(14),
+            BorderThickness = new Thickness(1),
+            Cursor = new Cursor(StandardCursorType.Hand),
+            Child = lbl
+        };
+        chip.PointerPressed += (_, _) =>
+        {
+            AuroraTactileFeedbackService.Instance.PlayClick();
+            StormSaturnUiState.Instance.SetModFilter(modFilter);
+            UpdateChipStyles();
+        };
+        _modChipsPanel.Children.Add(chip);
+        _modChips.Add((modFilter, chip, lbl));
     }
 
     private void UpdateViewBtnStyles()
@@ -234,6 +298,8 @@ public sealed class SaturnLibraryView : Grid
 
     private void RefreshGames()
     {
+        RebuildModChipsIfNeeded();
+        UpdateChipStyles();
         var games = StormSaturnUiState.Instance.GetFilteredGames();
         var s = StormSaturnUiState.Instance.Settings;
         var mode = s.LibraryViewMode;
@@ -245,6 +311,9 @@ public sealed class SaturnLibraryView : Grid
 
         if (games.Count == 0)
         {
+            string emptyTitle = !string.IsNullOrWhiteSpace(StormSaturnUiState.Instance.ActiveModFilter)
+                ? LocalizationService.T("FilterModEmpty")
+                : LocalizationService.T("LibraryEmptyTitle");
             var empty = new AuroraGlassCard
             {
                 Width = 520,
@@ -255,7 +324,7 @@ public sealed class SaturnLibraryView : Grid
                     Spacing = 8,
                     Children =
                     {
-                        new TextBlock { Text = LocalizationService.T("LibraryEmptyTitle"), FontSize = 16, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.PrimaryText },
+                        new TextBlock { Text = emptyTitle, FontSize = 16, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.PrimaryText },
                         new TextBlock { Text = LocalizationService.T("LibraryEmptyDesc"), FontSize = 12, Foreground = StormThemeBrushes.SecondaryText, TextWrapping = TextWrapping.Wrap }
                     }
                 }
@@ -512,7 +581,15 @@ public sealed class SaturnLibraryView : Grid
         }
         if (s.ShowMultiDiscBadge && game.IsMultiDisc) wrap.Children.Add(MakeBadge(LocalizationService.FormatDiscsBadge(game.DiscTotal), "#06B6D4"));
         if (s.ShowRaBadge && (!string.IsNullOrWhiteSpace(game.RaHash) || game.RaGameId > 0)) wrap.Children.Add(MakeBadge("RA", "#EAB308"));
-        if (s.ShowRusBadge && game.IsRussianTranslation) wrap.Children.Add(MakeBadge("RUS", "#10B981"));
+        string? modTag = RomModTagExtractor.PrimaryModTag(game);
+        if (!string.IsNullOrEmpty(modTag))
+        {
+            wrap.Children.Add(MakeBadge(modTag, RomModTagExtractor.IsRussianModTag(modTag) ? "#059669" : "#D97706"));
+        }
+        else if (s.ShowRusBadge && game.IsRussianTranslation)
+        {
+            wrap.Children.Add(MakeBadge("RUS", "#10B981"));
+        }
         if (s.ShowCartBadge && !string.IsNullOrEmpty(game.CartBadgeText)) wrap.Children.Add(MakeBadge(game.CartBadgeText, "#8B5CF6"));
         if (s.ShowSgwUpdateBadge && StormSaturnUiState.Instance.GetUpdateForGame(game) != null) wrap.Children.Add(MakeBadge(LocalizationService.T("BadgeSgwUpdate"), "#F97316"));
         return wrap;

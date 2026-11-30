@@ -172,8 +172,8 @@ public sealed class SaturnSettings
     public SaturnVideoFilter VideoFilter { get; set; } = SaturnVideoFilter.DitherBlend;
     public string SlangpShaderPath { get; set; } = string.Empty;
     public bool EnableLibrashader { get; set; } = false;
-    public int FsrSharpness { get; set; } = 65;
-    public SaturnFsrQuality FsrQualityMode { get; set; } = SaturnFsrQuality.Quality;
+    public int FsrSharpness { get; set; } = 50;
+    public SaturnFsrQuality FsrQualityMode { get; set; } = SaturnFsrQuality.UltraQuality;
     public bool FrameGeneration { get; set; } = false;
     public Saturn3DMode Depth3DMode { get; set; } = Saturn3DMode.Off;
     public int Depth3DStrength { get; set; } = 45;
