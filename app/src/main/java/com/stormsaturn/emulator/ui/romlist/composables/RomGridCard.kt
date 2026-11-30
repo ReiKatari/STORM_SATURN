@@ -14,12 +14,12 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Icon
-import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.SystemUpdateAlt
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -36,6 +37,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.domain.model.rom.Rom
+import com.stormsaturn.emulator.sgw.SgwUpdateKind
+import com.stormsaturn.emulator.ui.common.StormCoverPlatformPill
+import com.stormsaturn.emulator.ui.common.resolveRomVersionLabel
 import com.stormsaturn.emulator.ui.theme.AppThemeManager
 import com.stormsaturn.emulator.ui.theme.WatermelonColors
 import com.stormsaturn.emulator.ui.theme.WatermelonMono
@@ -78,13 +82,14 @@ fun RomGridCard(
     boxArtUrl: String? = null,
     boxArtLoading: Boolean = false,
     showAchievementBadge: Boolean,
-    sgwUpdateKind: com.stormsaturn.emulator.sgw.SgwUpdateKind? = null,
+    sgwUpdateKind: SgwUpdateKind? = null,
     onSgwUpdateClick: (() -> Unit)? = null,
     onClick: () -> Unit,
     onLongPress: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = watermelon
+    val context = LocalContext.current
     val cardStyle = AppThemeManager.cardStyleState.value
     val cornerRadius = when (cardStyle) {
         "3d_boxart" -> 5.dp
@@ -110,6 +115,8 @@ fun RomGridCard(
         label = "press",
     )
     var artLoaded by remember(rom.uri) { mutableStateOf(false) }
+    val showUpdateBadge = sgwUpdateKind != null && sgwUpdateKind != SgwUpdateKind.TRANSLATION_AVAILABLE
+    val topBadgeGap = if (showUpdateBadge) 21.dp else 7.dp
 
     Box(
         modifier = modifier
@@ -151,7 +158,6 @@ fun RomGridCard(
         Box(Modifier.aspectRatio(SaturnBoxArtAspectRatio).fillMaxWidth().border(borderWidth, borderColor, shape))
 
         if (cardStyle == "3d_boxart") {
-            // Sega Saturn jewel case spine + ridges on left edge
             Box(
                 Modifier
                     .fillMaxHeight()
@@ -173,122 +179,115 @@ fun RomGridCard(
             )
         }
 
-        // Top-left Saturn badges: Region + SATURN + Multi-Disc + RUS + RAM + RA
-        val leftSpineInset = if (cardStyle == "3d_boxart") 15.dp else 6.dp
-        Column(
+        // Top-Start Saturn badges: Platform + Region (exact STORM DS parity)
+        val leftSpineInset = if (cardStyle == "3d_boxart") 15.dp else 7.dp
+        Row(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(start = leftSpineInset, top = 6.dp, end = 6.dp, bottom = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+                .padding(start = leftSpineInset, end = 7.dp, top = topBadgeGap, bottom = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                val regionBadge = resolveRomRegionBadge(rom)
-                val suppressDuplicateRusRegion = rom.isTranslatedRus && regionBadge?.second == "RUS"
-                if (regionBadge != null && !suppressDuplicateRusRegion) {
-                    RegionBadge(flag = regionBadge.first, code = regionBadge.second)
-                }
-                PlatformBadge(text = "SATURN")
-                if (rom.isMultiDisc) {
-                    SaturnPillBadge(
-                        text = "${rom.discCount}D",
-                        bg = Color(0xFF0E7490).copy(alpha = 0.90f),
-                        border = Color(0xFF22D3EE).copy(alpha = 0.70f),
-                        fg = Color(0xFFE0F2FE),
-                    )
-                }
+            StormCoverPlatformPill(text = "Saturn")
+            val regionBadge = if (rom.isTranslatedRus) "🇷🇺" to "RUS" else resolveRomRegionBadge(rom)
+            if (regionBadge != null) {
+                RegionBadge(flag = regionBadge.first, code = regionBadge.second)
             }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
+        }
+
+        // Top-Center SGW Update pill (exact STORM DS parity)
+        if (showUpdateBadge) {
+            val badgeShape = RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .clip(badgeShape)
+                    .background(Color(0xD90A101C))
+                    .border(0.85.dp, colors.green.copy(alpha = 0.85f), badgeShape)
+                    .clickable(enabled = onSgwUpdateClick != null) { onSgwUpdateClick?.invoke() }
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
             ) {
-                if (showAchievementBadge) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color(0xFF0F172A).copy(alpha = 0.88f))
-                            .border(0.7.dp, WatermelonColors.gold.copy(alpha = 0.75f), RoundedCornerShape(4.dp))
-                            .padding(horizontal = 4.dp, vertical = 2.dp),
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Filled.EmojiEvents,
-                                contentDescription = "Achievements",
-                                tint = WatermelonColors.gold,
-                                modifier = Modifier.size(10.dp),
-                            )
-                            Spacer(Modifier.width(2.dp))
-                            Text(
-                                text = "RA",
-                                style = TextStyle(
-                                    fontSize = 8.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = WatermelonColors.gold,
-                                ),
-                            )
-                        }
-                    }
-                }
-                if (rom.isTranslatedRus) {
-                    SaturnPillBadge(
-                        text = "RUS",
-                        bg = Color(0xFF065F46).copy(alpha = 0.92f),
-                        border = Color(0xFF34D399).copy(alpha = 0.80f),
-                        fg = Color(0xFFD1FAE5),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.SystemUpdateAlt,
+                        contentDescription = null,
+                        tint = colors.green,
+                        modifier = Modifier.size(9.dp),
                     )
-                }
-                val ramLabel = rom.recommendedCartridge.shortLabel
-                if (ramLabel.isNotEmpty()) {
-                    SaturnPillBadge(
-                        text = ramLabel,
-                        bg = Color(0xFF3B0764).copy(alpha = 0.88f),
-                        border = Color(0xFFC084FC).copy(alpha = 0.70f),
-                        fg = Color(0xFFF3E8FF),
+                    Text(
+                        text = stringResource(R.string.sgw_badge_update),
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 8.5.sp,
+                        lineHeight = 10.sp,
+                        maxLines = 1,
                     )
                 }
             }
         }
 
-        if (rom.isFavorite || sgwUpdateKind != null) {
-            Row(
+        // Top-End stack: Favorite Star + Version Pill + RA Badge (exact STORM DS parity)
+        val gridVersionLabel = remember(rom.fileName, rom.name) { resolveRomVersionLabel(rom) }
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(start = 7.dp, end = 7.dp, top = topBadgeGap, bottom = 7.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            if (rom.isFavorite) {
+                Icon(
+                    imageVector = Icons.Filled.Star,
+                    contentDescription = null,
+                    tint = WatermelonColors.favoriteStar,
+                    modifier = Modifier.size(13.dp),
+                )
+            }
+            Box(
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Color(0xD90F172A))
+                    .border(0.7.dp, Color(0x9900E5FF), RoundedCornerShape(4.dp))
+                    .padding(horizontal = 4.dp, vertical = 1.dp),
             ) {
-                if (sgwUpdateKind != null) {
-                    val badgeText = stringResource(
-                        if (sgwUpdateKind == com.stormsaturn.emulator.sgw.SgwUpdateKind.TRANSLATION_AVAILABLE) {
-                            R.string.sgw_badge_rus
-                        } else {
-                            R.string.sgw_badge_update
-                        },
-                    )
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(colors.green)
-                            .clickable(enabled = onSgwUpdateClick != null) { onSgwUpdateClick?.invoke() }
-                            .padding(horizontal = 5.dp, vertical = 2.dp),
-                    ) {
+                Text(
+                    text = gridVersionLabel,
+                    color = Color(0xFF00E5FF),
+                    fontFamily = WatermelonMono,
+                    fontSize = 8.5.sp,
+                    lineHeight = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+            }
+            if (showAchievementBadge) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(Color(0xD90F172A))
+                        .border(0.7.dp, WatermelonColors.gold.copy(alpha = 0.70f), RoundedCornerShape(4.dp))
+                        .padding(horizontal = 4.dp, vertical = 1.5.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Filled.EmojiEvents,
+                            contentDescription = "Achievements",
+                            tint = WatermelonColors.gold,
+                            modifier = Modifier.size(10.dp),
+                        )
+                        Spacer(Modifier.width(2.dp))
                         Text(
-                            text = badgeText,
-                            color = MaterialTheme.colors.onPrimary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 9.sp,
+                            text = "RA",
+                            style = TextStyle(
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = WatermelonColors.gold,
+                            ),
                         )
                     }
-                }
-                if (rom.isFavorite) {
-                    Icon(
-                        imageVector = Icons.Filled.Star,
-                        contentDescription = null,
-                        tint = WatermelonColors.favoriteStar,
-                        modifier = Modifier.size(13.dp),
-                    )
                 }
             }
         }
@@ -310,7 +309,7 @@ fun RomGridCard(
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
-                val hours = formatHoursLabel(rom.totalPlayTime)
+                val hours = formatHoursLabel(context, rom.totalPlayTime)
                 if (hours.isNotEmpty()) {
                     Text(
                         text = hours,
@@ -335,31 +334,6 @@ fun RomGridCard(
         if (isFocused) {
             Box(Modifier.aspectRatio(SaturnBoxArtAspectRatio).fillMaxWidth().border(3.dp, colors.red, shape))
         }
-    }
-}
-
-@Composable
-fun SaturnPillBadge(
-    text: String,
-    bg: Color,
-    border: Color,
-    fg: Color,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(bg)
-            .border(0.7.dp, border, RoundedCornerShape(4.dp))
-            .padding(horizontal = 4.dp, vertical = 1.5.dp),
-    ) {
-        Text(
-            text = text,
-            color = fg,
-            fontSize = 7.5.sp,
-            fontWeight = FontWeight.ExtraBold,
-            maxLines = 1,
-        )
     }
 }
 

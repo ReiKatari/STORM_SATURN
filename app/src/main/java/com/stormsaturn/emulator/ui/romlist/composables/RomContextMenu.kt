@@ -15,22 +15,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Icon
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
-import androidx.compose.ui.graphics.FilterQuality
-import coil.compose.AsyncImage
-import androidx.compose.material.icons.filled.FileDownload
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.CleaningServices
-import androidx.compose.material.icons.filled.DiscFull
-import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarOutline
@@ -43,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -50,14 +47,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import coil.compose.AsyncImage
 import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.domain.model.rom.Rom
 import com.stormsaturn.emulator.ui.theme.SpaceGrotesk
 import com.stormsaturn.emulator.ui.theme.WatermelonColors
 import com.stormsaturn.emulator.ui.theme.WatermelonMono
 import com.stormsaturn.emulator.ui.theme.watermelon
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun RomContextMenu(
@@ -69,7 +67,7 @@ fun RomContextMenu(
     onImportSaveFile: (Rom) -> Unit,
     onLaunchRom: (Rom) -> Unit = {},
     onPickCustomCover: ((Rom) -> Unit)? = null,
-    onClearCustomCover: ((Rom) -> Unit)? = null
+    onClearCustomCover: ((Rom) -> Unit)? = null,
 ) {
     if (rom == null) return
     val colors = watermelon
@@ -90,167 +88,170 @@ fun RomContextMenu(
             onDismiss = {
                 showTechnicalInfo = false
                 onDismiss()
-            }
+            },
         )
         return
     }
 
     Dialog(onDismissRequest = onDismiss) {
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material.LocalElevationOverlay provides null) {
-        Surface(
-            shape = RoundedCornerShape(17.dp),
-            color = colors.surface,
-            elevation = 22.dp,
-            modifier = Modifier.widthIn(max = 345.dp),
-        ) {
-            Column(modifier = Modifier.padding(vertical = 8.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 10.dp),
+            Surface(
+                shape = RoundedCornerShape(17.dp),
+                color = colors.surface,
+                elevation = 22.dp,
+                modifier = Modifier.widthIn(max = 345.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(vertical = 8.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(colors.surface2)
-                            .border(1.dp, colors.line, RoundedCornerShape(9.dp)),
-                        contentAlignment = Alignment.Center,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 10.dp),
                     ) {
-                        AsyncImage(
-                            model = romIconRequest(context, rom),
-                            contentDescription = null,
-                            filterQuality = FilterQuality.None,
-                            modifier = Modifier.fillMaxSize(),
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(colors.surface2)
+                                .border(1.dp, colors.line, RoundedCornerShape(9.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            AsyncImage(
+                                model = romIconRequest(context, rom),
+                                contentDescription = null,
+                                filterQuality = FilterQuality.None,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                        Spacer(Modifier.width(11.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = romDisplayName(rom),
+                                color = colors.text,
+                                fontFamily = SpaceGrotesk,
+                                fontSize = 15.sp,
+                                lineHeight = 18.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            val hours = formatHoursLabel(context, rom.totalPlayTime)
+                            Text(
+                                text = if (hours.isNotEmpty()) "${romPlatformLabel(rom)} · $hours" else romPlatformLabel(rom),
+                                color = colors.text3,
+                                fontFamily = WatermelonMono,
+                                fontSize = 9.5.sp,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
                     }
-                    Spacer(Modifier.width(11.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = romDisplayName(rom),
-                            color = colors.text,
-                            fontFamily = SpaceGrotesk,
-                            fontSize = 15.sp,
-                            lineHeight = 18.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        val hours = formatHoursLabel(rom.totalPlayTime)
-                        Text(
-                            text = if (hours.isNotEmpty()) "${romPlatformLabel(rom)} · $hours" else romPlatformLabel(rom),
-                            color = colors.text3,
-                            fontFamily = WatermelonMono,
-                            fontSize = 9.5.sp,
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                    }
-                }
-                val isRu = remember { java.util.Locale.getDefault().language.startsWith("ru") }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
-                Spacer(Modifier.height(6.dp))
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
+                    Spacer(Modifier.height(6.dp))
 
-                // Group 1: Launch and Game Profile
-                ContextMenuGroup(title = stringResource(R.string.ui_ctx_group_launch)) {
-                    ContextItem(
-                        icon = Icons.Filled.PlayArrow,
-                        iconTint = colors.red,
-                        label = stringResource(R.string.play),
-                        subtitle = stringResource(R.string.ui_ctx_launch_sub),
-                        onClick = {
-                            onLaunchRom(rom)
-                            onDismiss()
-                        },
-                    )
-                    ContextItem(
-                        icon = if (rom.isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                        iconTint = if (rom.isFavorite) WatermelonColors.favoriteStar else colors.text2,
-                        label = stringResource(
-                            if (rom.isFavorite) R.string.rom_action_unfavorite
-                            else R.string.rom_action_favorite,
-                        ),
-                        subtitle = stringResource(R.string.ui_ctx_pin_sub),
-                        onClick = {
-                            onToggleFavorite(rom)
-                        },
-                    )
-                    ContextItem(
-                        icon = Icons.Filled.Info,
-                        iconTint = colors.green,
-                        label = stringResource(R.string.rom_action_details),
-                        subtitle = stringResource(R.string.ui_ctx_config_sub),
-                        onClick = {
-                            onShowDetails(rom)
-                            onDismiss()
-                        },
-                    )
-                }
-
-                Spacer(Modifier.height(4.dp))
-
-                // Group 2: Cover and Save Data
-                ContextMenuGroup(title = stringResource(R.string.ui_ctx_group_data)) {
-                    ContextItem(
-                        icon = Icons.Filled.Share,
-                        iconTint = colors.text2,
-                        label = stringResource(R.string.rom_action_send_save_file),
-                        subtitle = stringResource(R.string.ui_ctx_share_sav_sub),
-                        onClick = {
-                            onSendSaveFile(rom)
-                            onDismiss()
-                        },
-                    )
-                    ContextItem(
-                        icon = Icons.Filled.FileDownload,
-                        iconTint = colors.text2,
-                        label = stringResource(R.string.rom_action_import_save_file),
-                        subtitle = stringResource(R.string.ui_ctx_restore_sav_sub),
-                        onClick = {
-                            onImportSaveFile(rom)
-                            onDismiss()
-                        },
-                    )
-                    if (onPickCustomCover != null) {
+                    // Group 1: Launch and Game Profile
+                    ContextMenuGroup(title = stringResource(R.string.ui_ctx_group_launch)) {
                         ContextItem(
-                            icon = Icons.Filled.Image,
-                            iconTint = colors.text2,
-                            label = stringResource(R.string.custom_cover_pick),
-                            subtitle = stringResource(R.string.ui_ctx_set_cover_sub),
-                            onClick = {
-                                onPickCustomCover(rom)
-                                onDismiss()
-                            },
-                        )
-                    }
-                    if (hasCustomCover && onClearCustomCover != null) {
-                        ContextItem(
-                            icon = Icons.Filled.Delete,
+                            icon = Icons.Filled.PlayArrow,
                             iconTint = colors.red,
-                            label = stringResource(R.string.custom_cover_reset),
-                            subtitle = stringResource(R.string.ui_ctx_reset_cover_sub),
+                            label = stringResource(R.string.play),
+                            subtitle = stringResource(R.string.ui_ctx_launch_sub),
                             onClick = {
-                                onClearCustomCover(rom)
+                                onLaunchRom(rom)
+                                onDismiss()
+                            },
+                        )
+                        ContextItem(
+                            icon = if (rom.isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                            iconTint = if (rom.isFavorite) WatermelonColors.favoriteStar else colors.text2,
+                            label = stringResource(
+                                if (rom.isFavorite) R.string.rom_action_unfavorite
+                                else R.string.rom_action_favorite,
+                            ),
+                            subtitle = stringResource(R.string.ui_ctx_pin_sub),
+                            onClick = {
+                                onToggleFavorite(rom)
+                            },
+                        )
+                        ContextItem(
+                            icon = Icons.Filled.Info,
+                            iconTint = colors.green,
+                            label = stringResource(R.string.rom_action_details),
+                            subtitle = stringResource(R.string.ui_ctx_config_sub),
+                            onClick = {
+                                onShowDetails(rom)
                                 onDismiss()
                             },
                         )
                     }
-                }
 
-                Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(4.dp))
 
-                // Group 3: Technical Specs & Export
-                ContextMenuGroup(title = stringResource(R.string.ui_ctx_group_export)) {
-                    ContextItem(
-                        icon = Icons.Filled.Info,
-                        iconTint = colors.green,
-                        label = stringResource(R.string.rom_technical_info_title),
-                        subtitle = stringResource(R.string.ui_ctx_specs_sub),
-                        onClick = {
-                            showTechnicalInfo = true
-                        },
-                    )
+                    // Group 2: Cover and Save Data
+                    ContextMenuGroup(title = stringResource(R.string.ui_ctx_group_data)) {
+                        ContextItem(
+                            icon = Icons.Filled.Share,
+                            iconTint = colors.text2,
+                            label = stringResource(R.string.rom_action_send_save_file),
+                            subtitle = stringResource(R.string.ui_ctx_share_sav_sub),
+                            onClick = {
+                                onSendSaveFile(rom)
+                                onDismiss()
+                            },
+                        )
+                        ContextItem(
+                            icon = Icons.Filled.FileDownload,
+                            iconTint = colors.text2,
+                            label = stringResource(R.string.rom_action_import_save_file),
+                            subtitle = stringResource(R.string.ui_ctx_restore_sav_sub),
+                            onClick = {
+                                onImportSaveFile(rom)
+                                onDismiss()
+                            },
+                        )
+                        if (onPickCustomCover != null) {
+                            ContextItem(
+                                icon = Icons.Filled.Image,
+                                iconTint = colors.text2,
+                                label = stringResource(R.string.custom_cover_pick),
+                                subtitle = stringResource(R.string.ui_ctx_set_cover_sub),
+                                onClick = {
+                                    onPickCustomCover(rom)
+                                    onDismiss()
+                                },
+                            )
+                        }
+                        if (hasCustomCover && onClearCustomCover != null) {
+                            ContextItem(
+                                icon = Icons.Filled.Delete,
+                                iconTint = colors.red,
+                                label = stringResource(R.string.custom_cover_reset),
+                                subtitle = stringResource(R.string.ui_ctx_reset_cover_sub),
+                                onClick = {
+                                    onClearCustomCover(rom)
+                                    onDismiss()
+                                },
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(4.dp))
+
+                    // Group 3: Technical Specs & Export
+                    ContextMenuGroup(title = stringResource(R.string.ui_ctx_group_export)) {
+                        ContextItem(
+                            icon = Icons.Filled.Info,
+                            iconTint = colors.green,
+                            label = stringResource(R.string.rom_technical_info_title),
+                            subtitle = stringResource(R.string.ui_ctx_specs_sub),
+                            onClick = {
+                                showTechnicalInfo = true
+                            },
+                        )
+                    }
                 }
             }
-        }
         }
     }
 }
@@ -311,7 +312,7 @@ private fun ContextItem(
                 imageVector = icon,
                 contentDescription = null,
                 tint = if (enabled) iconTint else colors.green,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(18.dp),
             )
         }
         Spacer(Modifier.width(10.dp))

@@ -597,7 +597,6 @@ class RomListViewModel @Inject constructor(
         if (sortingMode != SortingMode.ALPHABETICALLY) return emptyMap()
         val map = LinkedHashMap<Char, Int>()
         var firstRomIndex = -1
-        var firstSymbolIndex = -1
 
         entries.forEachIndexed { index, entry ->
             // Folders aren't part of the alphabet; they get a dedicated folder icon at the top.
@@ -607,28 +606,22 @@ class RomListViewModel @Inject constructor(
             val normalized = java.text.Normalizer.normalize(rawName, java.text.Normalizer.Form.NFKD)
                 .replace(Regex("\\p{Mn}+"), "")
             val firstRaw = normalized.firstOrNull() ?: return@forEachIndexed
-            val upper = when {
+            val asciiUpper = when {
                 firstRaw in 'a'..'z' -> ('A' + (firstRaw - 'a'))
                 firstRaw in 'A'..'Z' -> firstRaw
-                firstRaw in '0'..'9' -> firstRaw
                 else -> firstRaw.uppercaseChar()
             }
             val key = when {
-                upper in '0'..'9' -> upper
-                upper in 'A'..'Z' -> upper
-                upper.isLetter() -> upper
-                else -> {
-                    if (firstSymbolIndex == -1) firstSymbolIndex = index
-                    '#'
-                }
+                asciiUpper in 'A'..'Z' -> asciiUpper
+                asciiUpper.isLetter() -> asciiUpper
+                else -> '#'
             }
             map.putIfAbsent(key, index)
         }
 
         if (firstRomIndex != -1) {
             val resultMap = LinkedHashMap<Char, Int>()
-            // Always pin '#' at the top for symbols / jump-to-top, followed by digits 0-9 and letters (A-Z / Cyrillic)
-            resultMap['#'] = if (firstSymbolIndex != -1) firstSymbolIndex else firstRomIndex
+            resultMap['#'] = firstRomIndex
             map.forEach { (k, v) ->
                 if (k != '#') resultMap[k] = v
             }

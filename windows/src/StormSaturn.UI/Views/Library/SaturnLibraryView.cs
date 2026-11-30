@@ -1,6 +1,7 @@
 // Copyright (c) 2026 STORM TEAM. All rights reserved.
 // Licensed under the Mozilla Public License, Version 2.0 (MPL-2.0).
 
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -397,6 +398,7 @@ public sealed class SaturnLibraryView : Grid
             BorderBrush = ReferenceEquals(StormSaturnUiState.Instance.SelectedGame, game) ? StormThemeBrushes.Accent : StormThemeBrushes.SubtleBorder,
             BorderThickness = new Thickness(ReferenceEquals(StormSaturnUiState.Instance.SelectedGame, game) ? 1.8 : 1),
             Cursor = new Cursor(StandardCursorType.Hand),
+            ContextMenu = BuildGameContextMenu(game),
             Child = content
         };
 
@@ -404,7 +406,7 @@ public sealed class SaturnLibraryView : Grid
         {
             if (e.GetCurrentPoint(card).Properties.IsRightButtonPressed)
             {
-                StormSaturnUiState.Instance.RequestGameDetails(game);
+                StormSaturnUiState.Instance.SelectGame(game);
                 return;
             }
             StormSaturnUiState.Instance.SelectGame(game);
@@ -428,7 +430,7 @@ public sealed class SaturnLibraryView : Grid
 
         var detailsBtn = new AuroraVolumetricButton { Height = 28, Padding = new Thickness(10, 0) };
         detailsBtn.Content = new TextBlock { Text = LocalizationService.T("BtnInfoCore"), FontSize = 11, VerticalAlignment = VerticalAlignment.Center };
-        detailsBtn.Click += (_, _) => StormSaturnUiState.Instance.RequestGameDetails(game);
+        detailsBtn.Click += (_, _) => StormSaturnUiState.Instance.RequestGameDetails(game, 0);
         grid.Children.Add(detailsBtn);
         Grid.SetColumn(detailsBtn, 2);
 
@@ -438,15 +440,62 @@ public sealed class SaturnLibraryView : Grid
         grid.Children.Add(playBtn);
         Grid.SetColumn(playBtn, 3);
 
-        return new Border
+        var rowBorder = new Border
         {
             Padding = new Thickness(12, 8),
             CornerRadius = new CornerRadius(10),
             Background = StormThemeBrushes.RowSurface,
             BorderBrush = StormThemeBrushes.SubtleBorder,
             BorderThickness = new Thickness(1),
+            ContextMenu = BuildGameContextMenu(game),
             Child = grid
         };
+        rowBorder.PointerPressed += (_, e) =>
+        {
+            StormSaturnUiState.Instance.SelectGame(game);
+            if (!e.GetCurrentPoint(rowBorder).Properties.IsRightButtonPressed && e.ClickCount >= 2)
+            {
+                StormSaturnUiState.Instance.StartEmulation(game);
+            }
+        };
+        return rowBorder;
+    }
+
+    private static ContextMenu BuildGameContextMenu(SaturnGameRecord game)
+    {
+        var cm = new ContextMenu();
+        cm.Items.Add(CreateMenuItem(LocalizationService.T("LaunchGame"), () => StormSaturnUiState.Instance.StartEmulation(game)));
+        cm.Items.Add(CreateMenuItem(
+            LocalizationService.T(game.IsFavorite ? "CtxRemoveFavorite" : "CtxAddFavorite"),
+            () => StormSaturnUiState.Instance.ToggleFavorite(game)));
+        cm.Items.Add(new Separator());
+        cm.Items.Add(CreateMenuItem(LocalizationService.T("CtxGameInfo"), () => StormSaturnUiState.Instance.RequestGameDetails(game, 0)));
+        cm.Items.Add(CreateMenuItem(LocalizationService.T("CtxGameConfig"), () => StormSaturnUiState.Instance.RequestGameDetails(game, 1)));
+        cm.Items.Add(CreateMenuItem(LocalizationService.T("CtxGameCheats"), () => StormSaturnUiState.Instance.RequestGameDetails(game, 2)));
+        cm.Items.Add(CreateMenuItem(LocalizationService.T("CtxGameSaves"), () => StormSaturnUiState.Instance.RequestGameDetails(game, 4)));
+        if (!string.IsNullOrWhiteSpace(game.FilePath) && File.Exists(game.FilePath))
+        {
+            cm.Items.Add(new Separator());
+            cm.Items.Add(CreateMenuItem(LocalizationService.T("CtxOpenFolder"), () =>
+            {
+                try
+                {
+                    if (OperatingSystem.IsWindows())
+                    {
+                        Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{game.FilePath}\"") { UseShellExecute = true });
+                    }
+                }
+                catch { }
+            }));
+        }
+        return cm;
+    }
+
+    private static MenuItem CreateMenuItem(string header, Action onClick)
+    {
+        var item = new MenuItem { Header = header };
+        item.Click += (_, _) => onClick();
+        return item;
     }
 
     private static WrapPanel BuildBadgesWrap(SaturnGameRecord game, SaturnSettings s)

@@ -15,8 +15,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -27,6 +30,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.URLDecoder
 import java.text.Normalizer
+import java.util.Collections
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -41,6 +45,10 @@ class BoxArtRepository @Inject constructor(
 ) {
     companion object {
         private const val TAG = "BoxArtRepository"
+        private const val BASE_URL_SATURN_GITHUB_BOXARTS =
+            "https://raw.githubusercontent.com/libretro-thumbnails/Sega_-_Saturn/master/Named_Boxarts/"
+        private const val GITHUB_TREE_URL_SATURN =
+            "https://api.github.com/repos/libretro-thumbnails/Sega_-_Saturn/git/trees/master?recursive=1"
         private const val BASE_URL_SATURN_BOXARTS =
             "https://thumbnails.libretro.com/Sega%20-%20Saturn/Named_Boxarts/"
         private const val BASE_URL_SATURN_SNAPS =
@@ -56,11 +64,15 @@ class BoxArtRepository @Inject constructor(
     private val cacheDir: File by lazy {
         File(StormSaturnApplication.resolveSaturnRootDir(context), "covers/boxart").apply { mkdirs() }
     }
-    private val indexFile: File by lazy { File(cacheDir, "saturn_boxarts_index_v1.txt") }
+    private val indexFile: File by lazy { File(cacheDir, "saturn_boxarts_index_v2.txt") }
     private val matchesFile: File by lazy { File(cacheDir, "saturn_matches_v2.json") }
+    private val sgwWinnersFile: File by lazy { File(cacheDir, "sgw_cover_winners_v1.json") }
 
     private val mutex = Mutex()
     private val memoryCache = ConcurrentHashMap<String, String>()
+    private val sgwWinners = ConcurrentHashMap<String, String>()
+    private val sgwWinnersLock = Any()
+    private val failedCoverUrls = Collections.synchronizedSet(HashSet<String>())
     private val indexLock = Any()
     @Volatile private var indexEntries: List<IndexEntry>? = null
     private val exactIndexMap = HashMap<String, MutableList<IndexEntry>>()
@@ -70,6 +82,8 @@ class BoxArtRepository @Inject constructor(
     @Volatile private var isDirty = false
     private val dirtyVersion = AtomicLong(0L)
     private val persistQueued = AtomicBoolean(false)
+    private val _indexReady = MutableStateFlow(false)
+    val indexReady: StateFlow<Boolean> = _indexReady.asStateFlow()
     private val httpClient by lazy {
         SharedOkHttpClient.instance.newBuilder()
             .readTimeout(45, TimeUnit.SECONDS)
@@ -82,6 +96,7 @@ class BoxArtRepository @Inject constructor(
 
     private data class IndexEntry(
         val fullUrl: String,
+        val alternateUrl: String?,
         val normalized: String,
         val tokens: Set<String>,
         val regionTags: Set<String>,
@@ -91,6 +106,7 @@ class BoxArtRepository @Inject constructor(
     init {
         scope.launch {
             loadMatches()
+            loadSgwWinners()
             loadIndex()
         }
     }
@@ -263,12 +279,98 @@ class BoxArtRepository @Inject constructor(
         title: String,
         rawTitle: String,
         regions: List<String>,
-    ): String? = withContext(Dispatchers.IO) {
-        val entries = indexEntries ?: loadIndex() ?: return@withContext null
-        val candidates = listOf(title, rawTitle).filter { it.isNotBlank() }.distinct()
-        if (candidates.isEmpty()) return@withContext null
+    ): String? = resolveCoverCandidatesForStoreEntry(title, rawTitle, regions).firstOrNull()
+
+    suspend fun resolveCoverCandidatesForStoreEntry(
+        title: String,
+        rawTitle: String,
+        regions: List<String>,
+    ): List<String> = withContext(Dispatchers.IO) {
+        val entries = indexEntries ?: loadIndex() ?: return@withContext emptyList()
+        val rawCandidates = buildList {
+            if (title.isNotBlank()) add(title)
+            if (rawTitle.isNotBlank() && rawTitle != title) add(rawTitle)
+            listOf(title, rawTitle).forEach { raw ->
+                if (raw.isBlank()) return@forEach
+                val stripped = raw
+                    .replace(PAREN_OR_BRACKET_REGEX, "")
+                    .replace(Regex("""\s+(?:v|ver|version)?\s*\d+(?:\.\d+)+\s*$""", RegexOption.IGNORE_CASE), "")
+                    .trim()
+                if (stripped.length >= 2) add(stripped)
+            }
+        }.distinct()
+        if (rawCandidates.isEmpty()) return@withContext emptyList()
         val preferredRegions = extractRegionsFromTags(regions, "$title $rawTitle")
-        findBestMatch(candidates, preferredRegions, entries)?.fullUrl
+        val match = findBestMatch(rawCandidates, preferredRegions, entries) ?: return@withContext emptyList()
+        listOfNotNull(match.fullUrl, match.alternateUrl)
+            .distinct()
+            .filterNot(::isCoverUrlFailed)
+    }
+
+    fun ensureIndexLoaded() {
+        if (!_indexReady.value && indexEntries == null) {
+            scope.launch {
+                loadIndex()
+            }
+        }
+    }
+
+    fun getCachedSgwCoverWinner(entryKey: String): String? {
+        val url = sgwWinners[entryKey] ?: return null
+        return if (isCoverUrlFailed(url)) null else url
+    }
+
+    fun recordSgwCoverWinner(entryKey: String, url: String) {
+        if (url.isBlank()) return
+        failedCoverUrls.remove(url)
+        val previous = sgwWinners.put(entryKey, url)
+        if (previous != url) {
+            scope.launch {
+                saveSgwWinners()
+            }
+        }
+    }
+
+    fun recordFailedCoverUrl(url: String) {
+        if (url.isBlank()) return
+        failedCoverUrls.add(url)
+        sgwWinners.entries.removeIf { it.value == url }
+    }
+
+    fun isCoverUrlFailed(url: String): Boolean = failedCoverUrls.contains(url)
+
+    private fun loadSgwWinners() {
+        synchronized(sgwWinnersLock) {
+            runCatching {
+                if (sgwWinnersFile.isFile) {
+                    val json = JSONObject(sgwWinnersFile.readText())
+                    val keys = json.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        val v = json.optString(k, "")
+                        if (v.isNotBlank()) {
+                            sgwWinners[k] = v
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun saveSgwWinners() {
+        synchronized(sgwWinnersLock) {
+            runCatching {
+                sgwWinnersFile.parentFile?.mkdirs()
+                val json = JSONObject()
+                sgwWinners.forEach { (k, v) -> json.put(k, v) }
+                val tmp = File(sgwWinnersFile.parentFile, "${sgwWinnersFile.name}.tmp")
+                tmp.writeText(json.toString())
+                if (!tmp.renameTo(sgwWinnersFile)) {
+                    tmp.copyTo(sgwWinnersFile, overwrite = true)
+                    tmp.delete()
+                }
+            }
+        }
     }
 
     suspend fun getAllCachedMatches(): Map<String, String> = withContext(Dispatchers.IO) {
@@ -395,8 +497,12 @@ class BoxArtRepository @Inject constructor(
                 } else {
                     "BOX" to line
                 }
-                val isBox = prefix == "BOX"
-                val baseUrl = if (prefix == "SNAP") BASE_URL_SATURN_SNAPS else BASE_URL_SATURN_BOXARTS
+                val isBox = prefix == "GHBOX" || prefix == "BOX"
+                val (baseUrl, altBaseUrl) = when (prefix) {
+                    "GHBOX" -> BASE_URL_SATURN_GITHUB_BOXARTS to BASE_URL_SATURN_BOXARTS
+                    "SNAP" -> BASE_URL_SATURN_SNAPS to BASE_URL_SATURN_GITHUB_BOXARTS
+                    else -> BASE_URL_SATURN_BOXARTS to BASE_URL_SATURN_GITHUB_BOXARTS
+                }
                 val decoded = runCatching { URLDecoder.decode(encoded, "UTF-8") }.getOrDefault(encoded)
                 val withoutExt = decoded.removeSuffix(".png")
                 val cleanName = withoutExt.substringBefore(" (")
@@ -405,6 +511,7 @@ class BoxArtRepository @Inject constructor(
                     val regionTags = extractRegionsFromText(withoutExt)
                     val entry = IndexEntry(
                         fullUrl = baseUrl + encoded,
+                        alternateUrl = altBaseUrl + encoded,
                         normalized = normalized,
                         tokens = normalized.split(' ').filter { it.isNotEmpty() }.toSet(),
                         regionTags = regionTags,
@@ -421,25 +528,59 @@ class BoxArtRepository @Inject constructor(
             exactIndexMap.clear()
             exactIndexMap.putAll(newExactMap)
             indexEntries = entries
+            _indexReady.value = entries.size >= 100
         }
         return entries
     }
 
     private fun downloadIndex(): String? {
         return runCatching {
+            val ghLines = downloadGitHubTreeIndex(GITHUB_TREE_URL_SATURN, "GHBOX")
+            if (ghLines.size >= 100) {
+                return@runCatching ghLines.joinToString("\n")
+            }
             val boxLines = downloadRepoIndex(BASE_URL_SATURN_BOXARTS, "BOX")
             val snapLines = if (boxLines.size < 200) downloadRepoIndex(BASE_URL_SATURN_SNAPS, "SNAP") else emptyList()
-            val combined = boxLines + snapLines
-            if (combined.size < 50) return null
+            val combined = ghLines + boxLines + snapLines
+            if (combined.size < 50) return@runCatching null
             combined.joinToString("\n")
         }.getOrNull()
+    }
+
+    private fun downloadGitHubTreeIndex(treeApiUrl: String, prefix: String): List<String> {
+        return runCatching {
+            val request = Request.Builder()
+                .url(treeApiUrl)
+                .header("User-Agent", "STORM_SATURN/1.3.0")
+                .header("Accept", "application/vnd.github+json")
+                .build()
+            httpClient.newCall(request).execute().use { response ->
+                val body = response.body
+                if (!response.isSuccessful || body == null) return@runCatching emptyList()
+                val json = JSONObject(body.string())
+                val tree = json.optJSONArray("tree") ?: return@runCatching emptyList()
+                val out = ArrayList<String>(tree.length())
+                for (i in 0 until tree.length()) {
+                    val obj = tree.optJSONObject(i) ?: continue
+                    val path = obj.optString("path", "")
+                    if (!path.startsWith("Named_Boxarts/") || !path.endsWith(".png", ignoreCase = true)) {
+                        continue
+                    }
+                    val fileName = path.removePrefix("Named_Boxarts/")
+                    if (fileName.isBlank() || fileName.contains('/')) continue
+                    val encoded = android.net.Uri.encode(fileName)
+                    out.add("$prefix|$encoded")
+                }
+                out
+            }
+        }.getOrDefault(emptyList())
     }
 
     private fun downloadRepoIndex(baseUrl: String, prefix: String): List<String> {
         return runCatching {
             val request = Request.Builder()
                 .url(baseUrl)
-                .header("User-Agent", "STORM_SATURN/1.2.0")
+                .header("User-Agent", "STORM_SATURN/1.3.0")
                 .build()
             httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@runCatching emptyList()

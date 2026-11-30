@@ -30,9 +30,15 @@ class SgwStoreActivity : ComponentActivity() {
         setContent {
             StormTheme {
                 val state by viewModel.uiState.collectAsState()
+                val boxArtIndexReady by viewModel.boxArtIndexReady.collectAsState()
                 SgwStoreScreen(
                     state = state,
                     highlightedRomUri = highlightedRomUri,
+                    boxArtIndexReady = boxArtIndexReady,
+                    imageHttpClient = viewModel.imageHttpClient,
+                    resolveCoverCandidates = viewModel::resolveCoverCandidates,
+                    onCoverLoadSuccess = viewModel::onCoverLoadSuccess,
+                    onCoverLoadError = viewModel::onCoverLoadError,
                     onBack = { finish() },
                     onRefresh = { viewModel.refreshCatalog(forceRefresh = true) },
                     onSearchQueryChanged = { viewModel.setSearchQuery(it) },

@@ -14,6 +14,26 @@ data class SgwCatalogMatchResult(
 
 object SgwGameUpdateChecker {
 
+    private val KNOWN_THIRD_PARTY_TRANSLATORS = listOf(
+        "rgr",
+        "kudos",
+        "vector",
+        "piramida",
+        "exclusive",
+        "paradox",
+        "megera",
+        "medved",
+        "golden leon",
+        "chief net",
+        "magic team",
+        "shedevr",
+        "lis",
+        "rusbox",
+        "pscd",
+        "consolgames",
+        "tallinn",
+    )
+
     fun findUpdatesForRoms(
         context: Context,
         roms: List<Rom>,
@@ -23,11 +43,14 @@ object SgwGameUpdateChecker {
     }
 
     /**
-     * Strict 1-to-1 per-edition matching between installed ROMs and STORM GAMES WORLD catalog entries.
-     * - If the website lists 3 editions/versions of a game and the phone only has 1, ONLY that 1 matching
-     *   edition is marked as Installed.
-     * - If a newer site version or translation version exists (e.g. 1.4 -> 1.5), that edition is marked as
-     *   Update Available instead of Installed.
+     * Strict 1-to-1 per-edition matching with strict translation branch isolation:
+     * 1. Original ROMs (!localIsRus) can ONLY match and update against Original catalog entries (!item.hasRussian).
+     *    An original 1.0 ROM is NEVER offered a Russian translation (e.g. 1.4) as an update.
+     * 2. STORM TEAM Russian translations can ONLY match and update against STORM TEAM Russian entries.
+     * 3. Other Russian translations can ONLY match and update against non-STORM-TEAM Russian entries
+     *    from the same translator branch.
+     * 4. If the website lists multiple editions/versions and the device has 1, ONLY that 1 matching edition
+     *    is marked as Installed.
      */
     fun matchLocalRomsToCatalog(
         context: Context,
@@ -52,6 +75,11 @@ object SgwGameUpdateChecker {
             val localRegions = extractLocalRomRegions(rom)
             val localIsRus = tracked?.isRussian
                 ?: (rom.isTranslatedRus || SgwVersionComparator.hasRussianHint(rom.fileName, rom.name))
+            val localExplicitTranslator = extractLocalTranslatorNorm(rom, tracked)
+            val localIsStormTeamBase = localIsRus && (
+                tracked?.isStormTeam == true ||
+                    SgwVersionComparator.hasStormTeamHint(rom.fileName, rom.name, tracked?.translator)
+                )
             val localVer = SgwVersionComparator.cleanVersionString(tracked?.installedVersion)
                 .ifEmpty { SgwVersionComparator.extractVersionFromFileName(rom.fileName) }
             val localBuild = tracked?.installedTranslationBuild?.takeIf { it > 0 }
@@ -78,7 +106,23 @@ object SgwGameUpdateChecker {
                 val idMatch = tracked != null && tracked.gameId > 0 && tracked.gameId == item.gameId
                 val itemSerial = normalizeSerial(item.serialId)
                 val serialMatch = localSerial.length >= 5 && itemSerial == localSerial
-                val rusMatch = localIsRus == item.hasRussian
+
+                // Legacy migration: if a pre-1.2.1 tracked SGW install recorded isRussian=true for this exact
+                // STORM TEAM gameId before isStormTeam/translator fields existed, treat it as STORM TEAM.
+                val legacyTrackedStormTeam = idMatch &&
+                    tracked != null &&
+                    tracked.isRussian &&
+                    tracked.translator.isBlank() &&
+                    localExplicitTranslator.isEmpty() &&
+                    item.isStormTeam
+                val localIsStormTeam = localIsStormTeamBase || legacyTrackedStormTeam
+
+                // STRICT BRANCH ISOLATION:
+                // Original <-> Original ONLY; STORM TEAM RUS <-> STORM TEAM RUS ONLY; Other RUS <-> Other RUS ONLY.
+                if (!isBranchCompatible(localIsRus, localIsStormTeam, localExplicitTranslator, item)) {
+                    continue
+                }
+
                 val remoteVer = resolveComparableRemoteVersion(item, localIsRus)
                 val sizeExact = localFileSize > 0L && item.fileSizeBytes > 0L && localFileSize == item.fileSizeBytes
 
@@ -90,6 +134,7 @@ object SgwGameUpdateChecker {
                     idMatch = idMatch,
                     regionCompat = regionCompat,
                     localIsRus = localIsRus,
+                    localIsStormTeam = localIsStormTeam,
                     localVer = localVer,
                     localBuild = localBuild,
                     sizeExact = sizeExact,
@@ -101,7 +146,7 @@ object SgwGameUpdateChecker {
                     uScore += regionCompat * 100
                     if (updateCandidate.updateKind == SgwUpdateKind.TRANSLATION_UPDATE) uScore += 180
                     if (updateCandidate.updateKind == SgwUpdateKind.CATALOG_VERSION) uScore += 140
-                    if (item.isStormTeam) uScore += 60
+                    if (item.isStormTeam && localIsStormTeam) uScore += 60
                     val verPartsBonus = SgwVersionComparator.compareVersions(updateCandidate.latestVersion, "1.0").coerceIn(-10, 50)
                     uScore += verPartsBonus
                     if (uScore > bestUpdateScore) {
@@ -113,12 +158,15 @@ object SgwGameUpdateChecker {
 
                 // Otherwise check if this item is the EXACT installed edition
                 if (!idMatch && regionCompat < 0) continue
-                if (!idMatch && !rusMatch) continue
 
-                // If both local and remote have explicit versions and remote is OLDER than local, do not claim older version is installed
+                // If both local and remote have explicit versions and remote != local, do not claim another version is installed
                 if (localVer.isNotEmpty() && remoteVer.isNotEmpty()) {
                     val cmp = SgwVersionComparator.compareVersions(remoteVer, localVer)
                     if (cmp != 0 && !idMatch) continue
+                } else if (localVer.isEmpty() && remoteVer.isNotEmpty() &&
+                    SgwVersionComparator.compareVersions(remoteVer, "1.0") != 0 && !idMatch && !sizeExact
+                ) {
+                    continue
                 }
 
                 var iScore = 0
@@ -136,8 +184,7 @@ object SgwGameUpdateChecker {
                 }
                 if (sizeExact) iScore += 200
                 iScore += regionCompat * 120
-                if (rusMatch) iScore += 80
-                if (item.isStormTeam && localIsRus) iScore += 25
+                if (item.isStormTeam && localIsStormTeam) iScore += 80
 
                 if (iScore > bestInstalledScore) {
                     bestInstalledScore = iScore
@@ -169,6 +216,62 @@ object SgwGameUpdateChecker {
         )
     }
 
+    internal fun isBranchCompatible(
+        localIsRus: Boolean,
+        localIsStormTeam: Boolean,
+        localExplicitTranslatorNorm: String,
+        item: SgwStoreItem,
+    ): Boolean {
+        val itemIsRus = item.hasRussian
+        val itemIsStormTeam = item.isStormTeam || SgwVersionComparator.hasStormTeamHint(item.effectiveTranslator)
+
+        // Rule 1: Original ROMs can ONLY match/update Original catalog entries.
+        if (!localIsRus) {
+            return !itemIsRus && !itemIsStormTeam
+        }
+
+        // Rule 2: Translated ROMs can NEVER match/update Original catalog entries.
+        if (!itemIsRus) {
+            return false
+        }
+
+        // Rule 3: STORM TEAM translations can ONLY match/update STORM TEAM translations,
+        // and non-STORM-TEAM translations can NEVER update to STORM TEAM translations.
+        if (localIsStormTeam != itemIsStormTeam) {
+            return false
+        }
+
+        // Rule 4: For non-STORM-TEAM Russian translations, require translator match when both are known.
+        if (!localIsStormTeam && localExplicitTranslatorNorm.isNotEmpty()) {
+            val itemTranslatorNorm = SgwVersionComparator.normalizeTranslatorName(item.effectiveTranslator)
+            if (itemTranslatorNorm.isNotEmpty() &&
+                itemTranslatorNorm != localExplicitTranslatorNorm &&
+                !itemTranslatorNorm.contains(localExplicitTranslatorNorm) &&
+                !localExplicitTranslatorNorm.contains(itemTranslatorNorm)
+            ) {
+                return false
+            }
+        }
+
+        return true
+    }
+
+    private fun extractLocalTranslatorNorm(rom: Rom, tracked: SgwInstalledRecord?): String {
+        val fromTracked = SgwVersionComparator.normalizeTranslatorName(tracked?.translator)
+        if (fromTracked.isNotEmpty()) return fromTracked
+
+        val combined = SgwVersionComparator.normalizeTranslatorName("${rom.fileName} ${rom.name}")
+        if (combined.contains("storm team") || combined.contains("stormteam")) {
+            return "storm team"
+        }
+        for (known in KNOWN_THIRD_PARTY_TRANSLATORS) {
+            if (Regex("""(?<![a-z0-9])${Regex.escape(known)}(?![a-z0-9])""").containsMatchIn(combined)) {
+                return known
+            }
+        }
+        return ""
+    }
+
     private fun evaluateUpdateForEdition(
         rom: Rom,
         item: SgwStoreItem,
@@ -176,6 +279,7 @@ object SgwGameUpdateChecker {
         idMatch: Boolean,
         regionCompat: Int,
         localIsRus: Boolean,
+        localIsStormTeam: Boolean,
         localVer: String,
         localBuild: Int,
         sizeExact: Boolean,
@@ -190,8 +294,12 @@ object SgwGameUpdateChecker {
         val remoteTrVer = SgwVersionComparator.cleanVersionString(item.effectiveTranslationVersion)
         val catalogVer = SgwVersionComparator.cleanVersionString(item.version)
 
-        // Case 1: Local ROM is Russian (or tracked translation) and site has a newer translation version (e.g. 1.4 -> 1.5)
-        if (item.hasRussian && (localIsRus || (tracked?.translationReleaseId ?: 0) > 0)) {
+        // Case 1: Russian translation ROM -> newer translation in the EXACT same translator branch
+        if (localIsRus && item.hasRussian) {
+            // Double guard: STORM TEAM must match STORM TEAM
+            val itemIsStorm = item.isStormTeam || SgwVersionComparator.hasStormTeamHint(item.effectiveTranslator)
+            if (localIsStormTeam != itemIsStorm) return null
+
             val remoteEffectiveTr = remoteTrVer.ifEmpty { catalogVer }
             val newerByBuild = latestTr != null && latestTr.internalBuild > 0 && localBuild > 0 &&
                 latestTr.internalBuild > localBuild
@@ -219,8 +327,8 @@ object SgwGameUpdateChecker {
             return null
         }
 
-        // Case 2: Non-Russian ROM and same-edition non-Russian catalog item has a newer game version
-        if (!localIsRus && !item.hasRussian) {
+        // Case 2: Original ROM -> newer original version ONLY (never to any translation)
+        if (!localIsRus && !item.hasRussian && !item.isStormTeam) {
             if (!sizeExact && catalogVer.isNotEmpty() && SgwVersionComparator.isRemoteNewer(localVer, catalogVer)) {
                 return SgwGameUpdateInfo(
                     romUri = rom.uri.toString(),
@@ -234,21 +342,6 @@ object SgwGameUpdateChecker {
                 )
             }
             return null
-        }
-
-        // Case 3: Local ROM is NOT Russian yet, and SGW has a Russian translation edition
-        if (!localIsRus && item.hasRussian) {
-            val trVer = remoteTrVer.ifEmpty { catalogVer }.ifEmpty { "1.0" }
-            return SgwGameUpdateInfo(
-                romUri = rom.uri.toString(),
-                romName = rom.name,
-                storeItem = item,
-                currentVersion = localVer.ifEmpty { "1.0" },
-                latestVersion = trVer,
-                updateKind = SgwUpdateKind.TRANSLATION_AVAILABLE,
-                changelog = item.translationNotes.ifBlank { latestTr?.changelog.orEmpty() },
-                downloadChoices = choices,
-            )
         }
 
         return null

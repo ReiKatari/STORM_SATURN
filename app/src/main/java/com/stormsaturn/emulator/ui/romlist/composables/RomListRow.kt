@@ -17,13 +17,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
-import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.SystemUpdateAlt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -41,6 +41,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.domain.model.rom.Rom
+import com.stormsaturn.emulator.sgw.SgwUpdateKind
+import com.stormsaturn.emulator.ui.common.StormColorPill
+import com.stormsaturn.emulator.ui.common.StormCoverPlatformPill
+import com.stormsaturn.emulator.ui.common.rememberStormPillPalette
+import com.stormsaturn.emulator.ui.common.resolveRomVersionLabel
 import com.stormsaturn.emulator.ui.theme.*
 import kotlin.time.Duration
 
@@ -53,7 +58,7 @@ fun RomListRow(
     boxArtLoading: Boolean = false,
     allowConfiguration: Boolean,
     showAchievementBadge: Boolean,
-    sgwUpdateKind: com.stormsaturn.emulator.sgw.SgwUpdateKind? = null,
+    sgwUpdateKind: SgwUpdateKind? = null,
     onSgwUpdateClick: (() -> Unit)? = null,
     onClick: () -> Unit,
     onLongPress: () -> Unit,
@@ -84,7 +89,9 @@ fun RomListRow(
         label = "press",
     )
 
-    Row(
+    val showUpdateBadge = sgwUpdateKind != null && sgwUpdateKind != SgwUpdateKind.TRANSLATION_AVAILABLE
+
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
@@ -101,189 +108,229 @@ fun RomListRow(
                 indication = null,
                 onClick = onClick,
                 onLongClick = onLongPress,
-            )
-            .padding(horizontal = 10.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            ),
     ) {
-        Box(
+        Row(
             modifier = Modifier
-                .width(50.dp)
-                .aspectRatio(SaturnBoxArtAspectRatio)
-                .clip(RoundedCornerShape(6.dp)),
+                .fillMaxWidth()
+                .padding(
+                    start = 10.dp,
+                    end = 10.dp,
+                    top = if (showUpdateBadge) 15.dp else 7.dp,
+                    bottom = 7.dp,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            WatermelonRomArt(
-                rom = rom,
-                boxArtUrl = boxArtUrl,
-                raCoverUrl = coverUrl,
-                initialsFontSize = 18.sp,
-                boxArtLoading = boxArtLoading,
-                modifier = Modifier.fillMaxSize(),
-            )
-            if (rom.isFavorite) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(2.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.65f))
-                        .padding(2.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Star,
-                        contentDescription = null,
-                        tint = WatermelonColors.favoriteStar,
-                        modifier = Modifier.size(10.dp),
-                    )
-                }
-            }
-        }
-
-        Spacer(Modifier.width(12.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = romDisplayName(rom),
-                color = colors.text,
-                fontFamily = SpaceGrotesk,
-                fontSize = 13.5.sp,
-                lineHeight = 17.5.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            val subtitle = buildSubtitle(rom, context)
-            if (subtitle.isNotEmpty()) {
-                Text(
-                    text = subtitle,
-                    color = colors.text3,
-                    fontFamily = Manrope,
-                    fontSize = 11.5.sp,
-                    lineHeight = 14.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.5.dp),
+            // 1. Column 1: Box Art with fixed-position badges (STORM DS parity)
+            val pills = rememberStormPillPalette()
+            Box(
+                modifier = Modifier
+                    .width(54.dp)
+                    .aspectRatio(SaturnBoxArtAspectRatio)
+                    .clip(RoundedCornerShape(7.dp)),
+            ) {
+                WatermelonRomArt(
+                    rom = rom,
+                    boxArtUrl = boxArtUrl,
+                    raCoverUrl = coverUrl,
+                    initialsFontSize = 18.sp,
+                    boxArtLoading = boxArtLoading,
+                    modifier = Modifier.fillMaxSize(),
                 )
-            }
-        }
-
-        Spacer(Modifier.width(10.dp))
-
-        val regionBadge = resolveRomRegionBadge(rom)
-        Column(
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                StormCoverPlatformPill(
+                    text = "Saturn",
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(3.dp),
+                )
+                if (rom.isFavorite) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(2.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.65f))
+                            .padding(2.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Star,
+                            contentDescription = null,
+                            tint = WatermelonColors.favoriteStar,
+                            modifier = Modifier.size(10.dp),
+                        )
+                    }
+                }
                 if (showAchievementBadge) {
                     Box(
                         modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(2.dp)
                             .clip(RoundedCornerShape(3.dp))
-                            .background(Color(0xFF0F172A).copy(alpha = 0.85f))
-                            .border(0.7.dp, WatermelonColors.gold.copy(alpha = 0.70f), RoundedCornerShape(3.dp))
-                            .padding(horizontal = 3.5.dp, vertical = 1.dp),
+                            .background(Color.Black.copy(alpha = 0.70f))
+                            .padding(horizontal = 2.5.dp, vertical = 1.dp),
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Filled.EmojiEvents,
-                                contentDescription = "Achievements",
-                                tint = WatermelonColors.gold,
-                                modifier = Modifier.size(9.dp),
-                            )
-                            Spacer(Modifier.width(1.5.dp))
-                            Text(
-                                text = "RA",
-                                style = TextStyle(
-                                    fontSize = 7.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = WatermelonColors.gold,
-                                ),
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Filled.EmojiEvents,
+                            contentDescription = null,
+                            tint = WatermelonColors.gold,
+                            modifier = Modifier.size(9.5.dp),
+                        )
                     }
                 }
-                if (rom.isTranslatedRus) {
-                    SaturnPillBadge(
-                        text = "RUS",
-                        bg = Color(0xFF065F46).copy(alpha = 0.92f),
-                        border = Color(0xFF34D399).copy(alpha = 0.80f),
-                        fg = Color(0xFFD1FAE5),
-                    )
-                }
-                if (rom.isMultiDisc) {
-                    SaturnPillBadge(
-                        text = "${rom.discCount}D",
-                        bg = Color(0xFF0E7490).copy(alpha = 0.90f),
-                        border = Color(0xFF22D3EE).copy(alpha = 0.70f),
-                        fg = Color(0xFFE0F2FE),
-                    )
-                }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                val suppressDuplicateRusRegion = rom.isTranslatedRus && regionBadge?.second == "RUS"
-                if (regionBadge != null && !suppressDuplicateRusRegion) {
-                    RegionBadge(flag = regionBadge.first, code = regionBadge.second)
-                }
-                PlatformBadge(text = "SATURN", fontSize = 8.sp)
-            }
-            val ramLabel = rom.recommendedCartridge.shortLabel
-            if (ramLabel.isNotEmpty()) {
-                SaturnPillBadge(
-                    text = ramLabel,
-                    bg = Color(0xFF3B0764).copy(alpha = 0.88f),
-                    border = Color(0xFFC084FC).copy(alpha = 0.70f),
-                    fg = Color(0xFFF3E8FF),
-                )
-            }
-            val hours = formatHoursLabel(rom.totalPlayTime)
-            if (hours.isNotEmpty()) {
+
+            Spacer(Modifier.width(12.dp))
+
+            // 2. Column 2: Title & Subtitle
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = hours,
-                    color = colors.text3,
-                    fontFamily = WatermelonMono,
-                    fontSize = 9.sp,
-                    lineHeight = 11.sp,
-                    modifier = Modifier.padding(top = 1.dp),
+                    text = romDisplayName(rom),
+                    color = colors.text,
+                    fontFamily = SpaceGrotesk,
+                    fontSize = 13.5.sp,
+                    lineHeight = 17.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(),
                 )
+                val subtitle = buildSubtitle(rom, context)
+                if (subtitle.isNotEmpty()) {
+                    Text(
+                        text = subtitle,
+                        color = colors.text3,
+                        fontFamily = Manrope,
+                        fontSize = 11.5.sp,
+                        lineHeight = 14.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.5.dp),
+                    )
+                }
+            }
+
+            Spacer(Modifier.width(10.dp))
+
+            // 3. Column 3: Color-coded Pills (RA + Version, Region, Playtime) - exact STORM DS parity
+            val regionBadge = if (rom.isTranslatedRus) "🇷🇺" to "RUS" else resolveRomRegionBadge(rom)
+            val versionLabel = remember(rom.fileName, rom.name) { resolveRomVersionLabel(rom) }
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (showAchievementBadge) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(Color(0xFF0F172A).copy(alpha = 0.85f))
+                                .border(0.7.dp, WatermelonColors.gold.copy(alpha = 0.70f), RoundedCornerShape(4.dp))
+                                .padding(horizontal = 3.5.dp, vertical = 1.dp),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Filled.EmojiEvents,
+                                    contentDescription = "Achievements",
+                                    tint = WatermelonColors.gold,
+                                    modifier = Modifier.size(9.dp),
+                                )
+                                Spacer(Modifier.width(1.5.dp))
+                                Text(
+                                    text = "RA",
+                                    style = TextStyle(
+                                        fontSize = 7.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = WatermelonColors.gold,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                    StormColorPill(
+                        text = versionLabel,
+                        bg = pills.cyanBg,
+                        textColor = pills.cyanText,
+                        fontSize = 9.sp,
+                        mono = true,
+                        horizontalPadding = 5.dp,
+                        verticalPadding = 1.5.dp,
+                    )
+                }
+                if (regionBadge != null) {
+                    StormColorPill(
+                        text = "${regionBadge.first} ${regionBadge.second}",
+                        bg = pills.blueBg,
+                        textColor = pills.blueText,
+                        fontSize = 8.5.sp,
+                        horizontalPadding = 5.dp,
+                        verticalPadding = 1.5.dp,
+                    )
+                }
+                val hours = formatHoursLabel(context, rom.totalPlayTime)
+                if (hours.isNotEmpty()) {
+                    Text(
+                        text = hours,
+                        color = colors.text3,
+                        fontFamily = WatermelonMono,
+                        fontSize = 9.sp,
+                        lineHeight = 11.sp,
+                        modifier = Modifier.padding(top = 1.dp),
+                    )
+                }
+            }
+
+            // 4. Column 4: Config Action
+            if (allowConfiguration) {
+                IconButton(
+                    onClick = onConfigClick,
+                    modifier = Modifier.size(34.dp).padding(start = 2.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.MoreVert,
+                        contentDescription = stringResource(R.string.rom_config),
+                        tint = colors.text3,
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
             }
         }
 
-        if (sgwUpdateKind != null) {
-            val badgeText = stringResource(
-                if (sgwUpdateKind == com.stormsaturn.emulator.sgw.SgwUpdateKind.TRANSLATION_AVAILABLE) {
-                    R.string.sgw_badge_rus
-                } else {
-                    R.string.sgw_badge_update
-                },
-            )
+        // Top-Center SGW Update pill (exact STORM DS parity)
+        if (showUpdateBadge) {
+            val badgeShape = RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp)
             Box(
                 modifier = Modifier
-                    .padding(end = 6.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(colors.green)
+                    .align(Alignment.TopCenter)
+                    .clip(badgeShape)
+                    .background(colors.surface2.copy(alpha = 0.94f))
+                    .background(colors.green.copy(alpha = 0.16f))
+                    .border(0.85.dp, colors.green.copy(alpha = 0.70f), badgeShape)
                     .clickable(enabled = onSgwUpdateClick != null) { onSgwUpdateClick?.invoke() }
-                    .padding(horizontal = 7.dp, vertical = 3.dp),
+                    .padding(horizontal = 8.dp, vertical = 1.5.dp),
             ) {
-                Text(
-                    text = badgeText,
-                    color = MaterialTheme.colors.onPrimary,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 10.sp,
-                )
-            }
-        }
-
-        if (allowConfiguration) {
-            IconButton(
-                onClick = onConfigClick,
-                modifier = Modifier.size(34.dp).padding(start = 2.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.MoreVert,
-                    contentDescription = stringResource(R.string.rom_config),
-                    tint = colors.text3,
-                    modifier = Modifier.size(19.dp),
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.SystemUpdateAlt,
+                        contentDescription = null,
+                        tint = colors.green,
+                        modifier = Modifier.size(9.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.sgw_badge_update),
+                        color = colors.green,
+                        fontFamily = Manrope,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 8.5.sp,
+                        lineHeight = 10.sp,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }
@@ -351,13 +398,24 @@ fun FolderListRow(
 }
 
 private fun buildSubtitle(rom: Rom, context: android.content.Context): String {
+    if (rom.developerName.isNotBlank()) {
+        val code = rom.productId.ifBlank { rom.gameCode }.trim()
+        return if (code.isNotBlank()) "${rom.developerName} · $code" else rom.developerName
+    }
     val parts = mutableListOf<String>()
-    if (rom.productId.isNotBlank()) parts += rom.productId
-    if (rom.format.isNotBlank()) parts += rom.format
-    if (rom.developerName.isNotBlank()) parts += rom.developerName
+    rom.lastPlayed?.let { lastPlayed ->
+        val rel = DateUtils.getRelativeTimeSpanString(
+            lastPlayed.time,
+            System.currentTimeMillis(),
+            DateUtils.MINUTE_IN_MILLIS,
+        ).toString()
+        parts += context.getString(R.string.rom_last_played_format, rel)
+    }
     if (rom.totalPlayTime != Duration.ZERO) {
         parts += context.getString(R.string.rom_total_play_time_format, formatPlayTime(context, rom.totalPlayTime))
     }
-    if (parts.isEmpty()) parts += rom.fileName
-    return parts.joinToString(" | ")
+    if (parts.isEmpty()) {
+        parts += rom.fileName
+    }
+    return parts.joinToString(" • ")
 }

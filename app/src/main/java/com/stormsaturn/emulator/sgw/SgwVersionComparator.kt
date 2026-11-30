@@ -23,6 +23,10 @@ object SgwVersionComparator {
         """(?:^|[\s._\-\[\(\{+,/])(?:rus|ru|russian|rusub|m\.?\s*rus|перевод|русификатор|storm[\s._-]*team)(?:$|[\s._\-\]\)\}+,/])""",
         RegexOption.IGNORE_CASE,
     )
+    private val STORM_TEAM_HINT_REGEX = Regex(
+        """(?:^|[\s._\-\[\(\{+,/])(?:storm[\s._-]*team|stormteam)(?:$|[\s._\-\]\)\}+,/])""",
+        RegexOption.IGNORE_CASE,
+    )
     private val CYRILLIC_REGEX = Regex("""[\u0400-\u04FF]""")
     private val BRACKET_OR_PAREN_REGEX = Regex("""[\(\[]([^\)\]]+)[\)\]]""")
 
@@ -85,6 +89,18 @@ object SgwVersionComparator {
         return RUS_HINT_REGEX.containsMatchIn(fileName) ||
             RUS_HINT_REGEX.containsMatchIn(title) ||
             CYRILLIC_REGEX.containsMatchIn(fileName)
+    }
+
+    fun hasStormTeamHint(vararg texts: String?): Boolean {
+        return texts.any { raw ->
+            !raw.isNullOrBlank() && STORM_TEAM_HINT_REGEX.containsMatchIn(raw)
+        }
+    }
+
+    fun normalizeTranslatorName(raw: String?): String {
+        val text = raw?.trim().orEmpty()
+        if (text.isEmpty()) return ""
+        return NON_ALNUM_REGEX.replace(text.lowercase(Locale.ROOT), " ").trim()
     }
 
     fun extractVersionFromFileName(fileName: String): String {

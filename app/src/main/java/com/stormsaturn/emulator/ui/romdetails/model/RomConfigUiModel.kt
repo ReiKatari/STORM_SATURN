@@ -7,6 +7,8 @@ import java.util.UUID
 data class RomConfigUiModel(
     val customName: String? = null,
     val layoutId: UUID? = null,
+    val layoutName: String? = null,
+    val globalLayoutName: String? = null,
     val inputMode: RomInputMode = RomInputMode.GLOBAL,
     val coreEngine: SaturnCoreEngine? = null,
     val globalCoreEngine: SaturnCoreEngine = SaturnCoreEngine.EMIR,
@@ -47,4 +49,7 @@ data class RomConfigUiModel(
     val depth3dStrength: Int? = null,
     val globalDepth3dStrength: Int = 35,
     val customVulkanDriverName: String? = null,
+    val globalVulkanDriverDisplayName: String? = null,
+    val availableVulkanDrivers: List<Pair<String?, String>> = emptyList(),
+    val isCustomVulkanDriverSupported: Boolean = true,
 )

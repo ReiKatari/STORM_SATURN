@@ -92,6 +92,8 @@ public sealed class SgwSaturnInstalledMeta
     public string Version { get; set; } = string.Empty;
     public string InternalBuild { get; set; } = string.Empty;
     public bool IsTranslation { get; set; }
+    public bool IsStormTeam { get; set; }
+    public string Translator { get; set; } = string.Empty;
     public DateTime InstalledAtUtc { get; set; } = DateTime.UtcNow;
 }
 
@@ -172,7 +174,7 @@ public sealed class SgwStoreService
             ConnectCallback = ConnectWithSgwSmartDnsAsync,
         };
         _http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(90) };
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("STORM_SATURN/1.2.0 (Windows; Desktop)");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("STORM_SATURN/1.3.0 (Windows; Desktop)");
     }
 
     private static async ValueTask<Stream> ConnectWithSgwSmartDnsAsync(
@@ -610,8 +612,14 @@ public sealed class SgwStoreService
             string localRegion = SaturnLibraryService.ResolveCanonicalRegion(game.Region, game.FileName);
             bool localIsRus = game.IsRussianTranslation ||
                 (meta?.IsTranslation == true) ||
-                game.FileName.Contains("RUS", StringComparison.OrdinalIgnoreCase) ||
-                game.FileName.Contains("STORM", StringComparison.OrdinalIgnoreCase);
+                HasRussianMarker(game.FileName) ||
+                HasRussianMarker(game.Title);
+            bool localIsStormTeamBase = localIsRus && (
+                (meta?.IsStormTeam == true) ||
+                HasStormTeamMarker(game.FileName) ||
+                HasStormTeamMarker(game.Title) ||
+                HasStormTeamMarker(meta?.Translator));
+            string localTranslatorNorm = NormalizeTranslatorName(meta?.Translator);
             string localVer = ExtractLocalVersion(game, meta);
 
             var compatible = catalog.Where(item =>
@@ -633,7 +641,23 @@ public sealed class SgwStoreService
                 bool idMatch = meta != null && meta.GameId > 0 && meta.GameId == item.GameId;
                 bool serialMatch = localSerial.Length >= 5 && NormalizeSerialKey(item.SerialId) == localSerial;
                 int regCompat = ComputeRegionCompatibility(localRegion, item);
-                bool rusMatch = localIsRus == item.IsRussianTranslation;
+                bool itemIsStorm = item.IsStormTeam || HasStormTeamMarker(item.TranslationAuthor);
+                bool legacyTrackedStorm = idMatch &&
+                    meta != null &&
+                    meta.IsTranslation &&
+                    string.IsNullOrWhiteSpace(meta.Translator) &&
+                    itemIsStorm;
+                bool localIsStormTeam = localIsStormTeamBase || legacyTrackedStorm;
+
+                // STRICT BRANCH ISOLATION:
+                // 1. Original ROMs can ONLY match/update Original entries (never a translation).
+                // 2. STORM TEAM Russian translations can ONLY match/update STORM TEAM Russian entries.
+                // 3. Other Russian translations can ONLY match/update non-STORM-TEAM Russian entries.
+                if (!IsBranchCompatible(localIsRus, localIsStormTeam, localTranslatorNorm, item))
+                {
+                    continue;
+                }
+
                 string remoteVer = localIsRus || item.IsRussianTranslation
                     ? (!string.IsNullOrWhiteSpace(item.CleanTranslationVersion) ? item.CleanTranslationVersion : item.CleanGameVersion)
                     : item.CleanGameVersion;
@@ -664,7 +688,7 @@ public sealed class SgwStoreService
                             );
                         }
                     }
-                    else if (!localIsRus && !item.IsRussianTranslation)
+                    else if (!localIsRus && !item.IsRussianTranslation && !itemIsStorm)
                     {
                         if (!sizeExact && IsRemoteVersionNewer(localVer, remoteVer))
                         {
@@ -679,25 +703,12 @@ public sealed class SgwStoreService
                             );
                         }
                     }
-                    else if (!localIsRus && item.IsRussianTranslation)
-                    {
-                        string curDisp = string.IsNullOrWhiteSpace(localVer) ? "1.0" : localVer;
-                        string remDisp = string.IsNullOrWhiteSpace(remoteVer) ? "1.0" : remoteVer;
-                        upd = new SgwSaturnUpdateInfo(
-                            game,
-                            item,
-                            SgwUpdateKind.TranslationAvailable,
-                            curDisp,
-                            remDisp,
-                            $"{item.TranslationAuthor} ({remDisp})"
-                        );
-                    }
                 }
 
                 if (upd != null)
                 {
                     int uScore = (idMatch ? 500 : 0) + (serialMatch ? 200 : 0) + regCompat * 100 +
-                        (upd.Kind == SgwUpdateKind.VersionUpdate ? 180 : 80) + (item.IsStormTeam ? 60 : 0);
+                        (upd.Kind == SgwUpdateKind.VersionUpdate ? 180 : 80) + (itemIsStorm && localIsStormTeam ? 60 : 0);
                     if (uScore > bestUpdateScore)
                     {
                         bestUpdateScore = uScore;
@@ -708,15 +719,19 @@ public sealed class SgwStoreService
 
                 // Otherwise evaluate exact 1-to-1 installed edition match
                 if (!idMatch && regCompat < 0) continue;
-                if (!idMatch && !rusMatch) continue;
                 if (!idMatch && !string.IsNullOrWhiteSpace(localVer) && !string.IsNullOrWhiteSpace(remoteVer) &&
                     TryCompareVersions(remoteVer, localVer, out int cmpVer) && cmpVer != 0)
                 {
                     continue;
                 }
+                if (!idMatch && !sizeExact && string.IsNullOrWhiteSpace(localVer) && !string.IsNullOrWhiteSpace(remoteVer) &&
+                    TryCompareVersions(remoteVer, "1.0", out int cmpDefault) && cmpDefault != 0)
+                {
+                    continue;
+                }
 
                 int iScore = (idMatch ? 1000 : 0) + (serialMatch ? 300 : 0) + (sizeExact ? 200 : 0) +
-                    regCompat * 120 + (rusMatch ? 80 : 0) + (item.IsStormTeam && localIsRus ? 25 : 0);
+                    regCompat * 120 + (itemIsStorm && localIsStormTeam ? 80 : 0);
                 if (!string.IsNullOrWhiteSpace(localVer) && !string.IsNullOrWhiteSpace(remoteVer) &&
                     TryCompareVersions(remoteVer, localVer, out int exactCmp) && exactCmp == 0)
                 {
@@ -771,6 +786,66 @@ public sealed class SgwStoreService
     {
         if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
         return raw.Trim().Replace("-", string.Empty).Replace(" ", string.Empty).ToUpperInvariant();
+    }
+
+    private static bool HasRussianMarker(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+        if (Regex.IsMatch(raw, @"[\u0400-\u04FF]")) return true;
+        return Regex.IsMatch(
+            raw,
+            @"(?:^|[\s._\-\[\(\{+,/])(?:rus|ru|russian|rusub|storm[\s._-]*team)(?:$|[\s._\-\]\)\}+,/])",
+            RegexOptions.IgnoreCase);
+    }
+
+    private static bool HasStormTeamMarker(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+        return Regex.IsMatch(
+            raw,
+            @"(?:^|[\s._\-\[\(\{+,/])(?:storm[\s._-]*team|stormteam)(?:$|[\s._\-\]\)\}+,/])",
+            RegexOptions.IgnoreCase);
+    }
+
+    private static string NormalizeTranslatorName(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
+        return Regex.Replace(raw.Trim().ToLowerInvariant(), @"[^a-z0-9\u0400-\u04FF]+", " ").Trim();
+    }
+
+    private static bool IsBranchCompatible(
+        bool localIsRus,
+        bool localIsStormTeam,
+        string localTranslatorNorm,
+        SgwSaturnItem item)
+    {
+        bool itemIsRus = item.IsRussianTranslation;
+        bool itemIsStorm = item.IsStormTeam || HasStormTeamMarker(item.TranslationAuthor);
+
+        if (!localIsRus)
+        {
+            return !itemIsRus && !itemIsStorm;
+        }
+        if (!itemIsRus)
+        {
+            return false;
+        }
+        if (localIsStormTeam != itemIsStorm)
+        {
+            return false;
+        }
+        if (!localIsStormTeam && !string.IsNullOrEmpty(localTranslatorNorm))
+        {
+            string itemTranslatorNorm = NormalizeTranslatorName(item.TranslationAuthor);
+            if (!string.IsNullOrEmpty(itemTranslatorNorm) &&
+                itemTranslatorNorm != localTranslatorNorm &&
+                !itemTranslatorNorm.Contains(localTranslatorNorm, StringComparison.Ordinal) &&
+                !localTranslatorNorm.Contains(itemTranslatorNorm, StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static int ComputeRegionCompatibility(string localRegion, SgwSaturnItem item)
@@ -1580,6 +1655,8 @@ public sealed class SgwStoreService
         lock (_metaLock)
         {
             var map = LoadInstalledMetaMap();
+            bool isRus = item.IsTranslationRelease || item.IsRussianTranslation;
+            bool isStorm = isRus && (item.IsStormTeam || HasStormTeamMarker(item.TranslationAuthor));
             map[path] = new SgwSaturnInstalledMeta
             {
                 FilePath = path,
@@ -1587,7 +1664,9 @@ public sealed class SgwStoreService
                 ReleaseId = item.TranslationReleaseId,
                 Version = item.CleanVersion,
                 InternalBuild = item.InternalBuild,
-                IsTranslation = item.IsTranslationRelease,
+                IsTranslation = isRus,
+                IsStormTeam = isStorm,
+                Translator = item.TranslationAuthor ?? string.Empty,
                 InstalledAtUtc = DateTime.UtcNow
             };
             try

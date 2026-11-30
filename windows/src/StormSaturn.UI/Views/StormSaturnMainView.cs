@@ -326,9 +326,9 @@ public sealed class StormSaturnMainView : Grid
         _modalHost.Show(card);
     }
 
-    private void ShowGameDetails(StormSaturn.Core.Configuration.SaturnGameRecord game)
+    private void ShowGameDetails(StormSaturn.Core.Configuration.SaturnGameRecord game, int initialTab = 0)
     {
-        var modal = new GameDetailsModal(game);
+        var modal = new GameDetailsModal(game, initialTab);
         modal.CloseRequested += () => _modalHost.Dismiss();
         _modalHost.Show(modal);
     }

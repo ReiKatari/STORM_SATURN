@@ -172,6 +172,8 @@ data class SgwInstalledRecord(
     val installedTranslationBuild: Int = 0,
     val platformName: String = "Sega Saturn",
     val isRussian: Boolean = false,
+    val isStormTeam: Boolean = false,
+    val translator: String = "",
     val fileSizeBytes: Long = 0L,
     val installedAtEpochMs: Long = 0L,
 )

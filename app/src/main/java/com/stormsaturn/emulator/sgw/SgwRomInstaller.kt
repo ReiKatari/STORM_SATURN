@@ -198,6 +198,14 @@ object SgwRomInstaller {
                     SgwVersionComparator.extractVersionFromFileName(finalWrittenName)
                 }
             }
+            val installedIsRussian = choice.translationRelease != null || item.hasRussian ||
+                SgwVersionComparator.hasRussianHint(finalWrittenName, item.title)
+            val installedTranslator = choice.translationRelease?.author?.takeIf { it.isNotBlank() }
+                ?: item.effectiveTranslator
+            val installedIsStormTeam = installedIsRussian && (
+                item.isStormTeam ||
+                    SgwVersionComparator.hasStormTeamHint(installedTranslator, finalWrittenName, item.title)
+                )
             SgwInstalledIndexStore.upsert(
                 context = context,
                 record = SgwInstalledRecord(
@@ -208,8 +216,9 @@ object SgwRomInstaller {
                     installedVersion = installedVer,
                     installedTranslationBuild = installedBuild,
                     platformName = item.platformName,
-                    isRussian = choice.translationRelease != null || item.hasRussian ||
-                        SgwVersionComparator.hasRussianHint(finalWrittenName, item.title),
+                    isRussian = installedIsRussian,
+                    isStormTeam = installedIsStormTeam,
+                    translator = installedTranslator,
                     fileSizeBytes = expectedSize,
                     installedAtEpochMs = System.currentTimeMillis(),
                 ),

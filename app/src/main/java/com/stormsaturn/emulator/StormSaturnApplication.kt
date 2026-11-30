@@ -47,6 +47,7 @@ class StormSaturnApplication : Application(), Configuration.Provider {
         var appContext: Context? = null
             private set
         const val NOTIFICATION_CHANNEL_ID_BACKGROUND_TASKS = "channel_cheat_importing"
+        const val NOTIFICATION_CHANNEL_ID_APP_UPDATES = "channel_app_updates"
         private const val NOTIFICATION_ID_HARDCORE_OFFLINE_LOSS = 2002
         private val isInitializingStorage = AtomicBoolean(false)
         @Volatile
@@ -212,7 +213,15 @@ class StormSaturnApplication : Application(), Configuration.Provider {
         )
             .setName(getString(R.string.notification_channel_background_tasks))
             .build()
-        NotificationManagerCompat.from(this).createNotificationChannel(defaultChannel)
+        val updatesChannel = NotificationChannelCompat.Builder(
+            NOTIFICATION_CHANNEL_ID_APP_UPDATES,
+            NotificationManagerCompat.IMPORTANCE_DEFAULT,
+        )
+            .setName(getString(R.string.notification_channel_app_updates))
+            .build()
+        val manager = NotificationManagerCompat.from(this)
+        manager.createNotificationChannel(defaultChannel)
+        manager.createNotificationChannel(updatesChannel)
     }
 
     private fun applyTheme() {

@@ -131,7 +131,7 @@ fun WatermelonLibraryHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp)
-                .padding(start = 14.dp, end = 4.dp),
+                .padding(start = 12.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (searchOpen) {
@@ -262,7 +262,7 @@ fun WatermelonLibraryHeader(
                     )
                 }
                 Box {
-                    IconButton(onClick = { overflowOpen = true }, modifier = Modifier.size(40.dp)) {
+                    IconButton(onClick = { overflowOpen = true }, modifier = Modifier.size(36.dp)) {
                         Icon(Icons.Filled.MoreVert, contentDescription = null, tint = colors.text2, modifier = Modifier.size(19.dp))
                     }
                     DropdownMenu(expanded = overflowOpen, onDismissRequest = { overflowOpen = false }) {
@@ -1343,8 +1343,8 @@ fun AlphabetIndexBar(
             val ch = letters.getOrNull(letterIdx) ?: return
             if (ch != hoverChar) {
                 hoverChar = ch
-                if (ch == '#') {
-                    onLetterTouched(alphabetIndex['#'] ?: 0, '#')
+                if (ch == '#' || letterIdx <= 0) {
+                    onLetterTouched(0, '#')
                 } else {
                     alphabetIndex[ch]?.let { idx -> onLetterTouched(idx, ch) }
                 }
@@ -1427,7 +1427,6 @@ fun AlphabetIndexBar(
                             .focusProperties { canFocus = false },
                         contentAlignment = Alignment.Center,
                     ) {
-                        val charFontSize = if (letters.size > 28) 7.5.sp else 8.5.sp
                         Text(
                             text = ch.toString(),
                             modifier = Modifier.graphicsLayer {
@@ -1435,8 +1434,8 @@ fun AlphabetIndexBar(
                                 scaleY = scale
                             },
                             fontFamily = WatermelonMono,
-                            fontSize = charFontSize,
-                            lineHeight = 10.sp,
+                            fontSize = 8.5.sp,
+                            lineHeight = 11.sp,
                             color = if (highlighted) colors.green else colors.text3,
                             fontWeight = if (highlighted) FontWeight.Bold else FontWeight.SemiBold,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,

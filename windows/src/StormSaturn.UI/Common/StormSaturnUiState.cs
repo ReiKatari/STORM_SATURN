@@ -74,7 +74,7 @@ public sealed class StormSaturnUiState
     public event Action? FullscreenToggled;
     public event Action<bool>? FullscreenChanged;
     public event Action<bool>? UpdateCheckRequested;
-    public event Action<SaturnGameRecord>? GameDetailsRequested;
+    public event Action<SaturnGameRecord, int>? GameDetailsRequested;
     public event Action<bool>? HiddenToTrayChanged;
     public event Action? SettingsSaved;
     public event Action<string>? StatusNotification;
@@ -392,7 +392,7 @@ public sealed class StormSaturnUiState
     public void RequestToggleFullscreen() => FullscreenToggled?.Invoke();
     public void SetFullscreen(bool active) { IsFullscreen = active; FullscreenChanged?.Invoke(active); }
     public void RequestUpdateCheck(bool manual = true) => UpdateCheckRequested?.Invoke(manual);
-    public void RequestGameDetails(SaturnGameRecord game) => GameDetailsRequested?.Invoke(game);
+    public void RequestGameDetails(SaturnGameRecord game, int initialTab = 0) => GameDetailsRequested?.Invoke(game, initialTab);
 
     public SgwSaturnUpdateInfo? GetUpdateForGame(SaturnGameRecord? game)
     {

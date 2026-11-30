@@ -10,13 +10,31 @@ class RomDetailsUiMapper(
     private val context: Context,
     private val layoutsRepository: LayoutsRepository,
 ) {
-    fun mapRomConfigToUi(
+    suspend fun mapRomConfigToUi(
         romConfig: RomConfig,
         settingsRepository: SettingsRepository,
     ): RomConfigUiModel {
+        val installedDrivers = runCatching { settingsRepository.getInstalledVulkanDrivers() }.getOrDefault(emptyList())
+        val driverOptions = buildList<Pair<String?, String>> {
+            add(null to "")
+            add("__SYSTEM__" to "")
+            installedDrivers.forEach { d ->
+                add(d.driverName to d.displayName)
+            }
+        }
+        val globalDriverLabel = if (settingsRepository.getVulkanDriverMode() == com.stormsaturn.emulator.domain.model.VulkanDriverMode.CUSTOM) {
+            settingsRepository.getCustomVulkanDriverDisplayName()
+        } else {
+            null
+        }
+        val isAdreno = runCatching {
+            com.stormsaturn.emulator.impl.AdrenoVulkanDriverSupport.supportsCustomDrivers(context)
+        }.getOrDefault(true)
         return RomConfigUiModel(
             customName = romConfig.customName,
             layoutId = romConfig.layoutId,
+            layoutName = romConfig.layoutId?.let { layoutsRepository.getLayout(it)?.name },
+            globalLayoutName = layoutsRepository.getGlobalLayoutPlaceholder().name,
             inputMode = romConfig.inputMode,
             coreEngine = romConfig.coreEngine,
             globalCoreEngine = settingsRepository.getSaturnCoreEngine(),
@@ -57,6 +75,9 @@ class RomDetailsUiMapper(
             depth3dStrength = romConfig.depth3dStrength,
             globalDepth3dStrength = settingsRepository.getDepth3dStrength(),
             customVulkanDriverName = romConfig.customVulkanDriverName,
+            globalVulkanDriverDisplayName = globalDriverLabel,
+            availableVulkanDrivers = driverOptions,
+            isCustomVulkanDriverSupported = isAdreno,
         )
     }
 }

@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
 import javax.inject.Inject
 
 enum class SgwCatalogFilter {
@@ -32,7 +33,9 @@ data class SgwStoreUiState(
     val errorMessage: String? = null,
     val searchQuery: String = "",
     val filter: SgwCatalogFilter = SgwCatalogFilter.SATURN,
+    val allCatalogItems: List<SgwStoreItem> = emptyList(),
     val items: List<SgwStoreItem> = emptyList(),
+    val allUpdateItems: List<SgwGameUpdateInfo> = emptyList(),
     val updateItems: List<SgwGameUpdateInfo> = emptyList(),
     val totalCatalogCount: Int = 0,
     val saturnCount: Int = 0,
@@ -68,6 +71,9 @@ class SgwStoreViewModel @Inject constructor(
     private var downloadJob: Job? = null
     @Volatile
     private var downloadCancelled = false
+
+    val imageHttpClient: OkHttpClient = SgwApiClient.imageClient
+    val boxArtIndexReady: StateFlow<Boolean> = boxArtRepository.indexReady
 
     val uiState: StateFlow<SgwStoreUiState> = combine(
         rawCatalog,
@@ -124,7 +130,9 @@ class SgwStoreViewModel @Inject constructor(
             errorMessage = error,
             searchQuery = query,
             filter = activeFilter,
+            allCatalogItems = catalog,
             items = filteredItems,
+            allUpdateItems = updatesListAll,
             updateItems = filteredUpdates,
             totalCatalogCount = catalog.size,
             saturnCount = saturnCount,
@@ -143,7 +151,38 @@ class SgwStoreViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, SgwStoreUiState())
 
     init {
+        boxArtRepository.ensureIndexLoaded()
         refreshCatalog(forceRefresh = false)
+    }
+
+    private fun coverEntryKey(entry: SgwStoreItem): String {
+        return "${entry.key}_${entry.codeName}"
+    }
+
+    suspend fun resolveCoverCandidates(entry: SgwStoreItem): List<String> {
+        val entryKey = coverEntryKey(entry)
+        boxArtRepository.getCachedSgwCoverWinner(entryKey)?.let { cachedWinner ->
+            return listOf(cachedWinner)
+        }
+
+        val candidates = LinkedHashSet<String>()
+        entry.coverUrl?.trim()?.takeIf { it.isNotBlank() && !boxArtRepository.isCoverUrlFailed(it) }
+            ?.let { candidates.add(it) }
+        val libretro = boxArtRepository.resolveCoverCandidatesForStoreEntry(
+            title = entry.title,
+            rawTitle = entry.rawTitle,
+            regions = entry.regions,
+        )
+        candidates.addAll(libretro)
+        return candidates.toList()
+    }
+
+    fun onCoverLoadSuccess(entry: SgwStoreItem, url: String) {
+        boxArtRepository.recordSgwCoverWinner(coverEntryKey(entry), url)
+    }
+
+    fun onCoverLoadError(entry: SgwStoreItem, url: String) {
+        boxArtRepository.recordFailedCoverUrl(url)
     }
 
     private fun matchesQuery(item: SgwStoreItem, normQuery: String): Boolean {

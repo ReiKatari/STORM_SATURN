@@ -403,7 +403,7 @@ fun RomBrowserScreen(
                 onLetterTouched = { idx, letter ->
                     if (userRefreshPending) return@AlphabetIndexBar
                     coroutineScope.launch {
-                        if (letter == '#' && idx <= 0) {
+                        if (letter == '#' || idx <= 0) {
                             userHasScrolledManually = false
                             pinToTop = true
                             snapToTop()
