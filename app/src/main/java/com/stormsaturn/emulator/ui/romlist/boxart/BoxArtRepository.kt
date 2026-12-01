@@ -448,7 +448,7 @@ class BoxArtRepository @Inject constructor(
             val ext = encoded.substringBefore('?').substringAfterLast('.', "webp")
                 .lowercase(Locale.ROOT)
                 .takeIf { it in setOf("png", "jpg", "jpeg", "webp") } ?: "webp"
-            val req = Request.Builder().url(encoded).header("User-Agent", "STORM_SATURN/1.7.0").build()
+            val req = Request.Builder().url(encoded).header("User-Agent", "STORM_SATURN/1.8.0").build()
             httpClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@withContext false
                 val bytes = resp.body?.bytes() ?: return@withContext false
@@ -523,6 +523,17 @@ class BoxArtRepository @Inject constructor(
                 }
             }
         }
+    }
+
+    suspend fun getCachedMatchForUri(uri: String): String? = withContext(Dispatchers.IO) {
+        if (!isMatchesLoaded) loadMatches()
+        val value = memoryCache[uri] ?: return@withContext null
+        if (value == NO_MATCH) return@withContext null
+        if (value.startsWith("file://", ignoreCase = true)) {
+            val path = value.removePrefix("file://").substringBefore('?')
+            return@withContext if (File(path).let { it.isFile && it.length() > 0 }) value else null
+        }
+        value
     }
 
     suspend fun getAllCachedMatches(): Map<String, String> = withContext(Dispatchers.IO) {
@@ -714,7 +725,7 @@ class BoxArtRepository @Inject constructor(
         return runCatching {
             val request = Request.Builder()
                 .url(treeApiUrl)
-                .header("User-Agent", "STORM_SATURN/1.7.0")
+                .header("User-Agent", "STORM_SATURN/1.8.0")
                 .header("Accept", "application/vnd.github+json")
                 .build()
             httpClient.newCall(request).execute().use { response ->
@@ -743,7 +754,7 @@ class BoxArtRepository @Inject constructor(
         return runCatching {
             val request = Request.Builder()
                 .url(baseUrl)
-                .header("User-Agent", "STORM_SATURN/1.7.0")
+                .header("User-Agent", "STORM_SATURN/1.8.0")
                 .build()
             httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@runCatching emptyList()

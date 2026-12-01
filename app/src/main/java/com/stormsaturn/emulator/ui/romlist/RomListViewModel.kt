@@ -72,62 +72,7 @@ class RomListViewModel @Inject constructor(
     val sgwUpdatesByUri: StateFlow<Map<String, com.stormsaturn.emulator.sgw.SgwGameUpdateInfo>> = _sgwUpdatesByUri.asStateFlow()
 
     private val _boxArtByUri = MutableStateFlow<Map<String, String>>(emptyMap())
-
-    init {
-        QuickResumeStore.ensureQuickSavesLoaded(context)
-        viewModelScope.launch(Dispatchers.IO) {
-            val cached = runCatching { boxArtRepository.getAllCachedMatches() }.getOrDefault(emptyMap())
-            if (cached.isNotEmpty()) {
-                _boxArtByUri.update { current -> cached + current.filterValues { it.isNotEmpty() } }
-            }
-            boxArtRepository.coverUpdates.collect { (uri, url) ->
-                if (uri.isEmpty()) {
-                    _boxArtByUri.update { current -> current.filterValues { it.isNotEmpty() } }
-                    val toRetry = romsWithParents.value.map { it.rom }.take(60)
-                    toRetry.forEach { requestBoxArt(it) }
-                } else {
-                    _boxArtByUri.update { current ->
-                        if (url != null) current + (uri to url) else current - uri
-                    }
-                }
-            }
-        }
-
-        viewModelScope.launch(Dispatchers.IO) {
-            boxArtRepository.indexReady
-                .collect { ready ->
-                    if (ready && pendingBoxArtRoms.isNotEmpty()) {
-                        val toRetry = pendingBoxArtRoms.keys.toList().mapNotNull { pendingBoxArtRoms.remove(it) }
-                        toRetry.forEach { requestBoxArt(it) }
-                    }
-                }
-        }
-
-        viewModelScope.launch(Dispatchers.IO) {
-            combine(
-                settingsRepository.observeBoxArtEnabled(),
-                settingsRepository.observeRaCoverEnabled(),
-                boxArtRepository.indexReady,
-                romsWithParents,
-            ) { boxEnabled, raEnabled, _, romList ->
-                Triple(boxEnabled, raEnabled, romList)
-            }.collect { (boxEnabled, raEnabled, romList) ->
-                if ((boxEnabled || raEnabled) && romList.isNotEmpty()) {
-                    com.stormsaturn.emulator.ui.romlist.composables.clearFailedCoverUrls()
-                    synchronized(raCoverRequestsInFlight) {
-                        raCoverAttemptedHashes.clear()
-                    }
-                    if (boxEnabled) {
-                        _boxArtByUri.update { current -> current.filterValues { it.isNotEmpty() } }
-                        if (!boxArtRepository.indexReady.value) {
-                            boxArtRepository.forceRetryIndexDownload()
-                        }
-                    }
-                    romList.forEach { requestBoxArt(it.rom) }
-                }
-            }
-        }
-    }
+    val boxArtByUri: StateFlow<Map<String, String>> = _boxArtByUri.asStateFlow()
 
     val isRaCoverEnabled: StateFlow<Boolean> = settingsRepository.observeRaCoverEnabled()
         .stateIn(viewModelScope, SharingStarted.Eagerly, settingsRepository.isRaCoverEnabled())
@@ -135,114 +80,11 @@ class RomListViewModel @Inject constructor(
     val isRaBadgesEnabled: StateFlow<Boolean> = settingsRepository.observeRaBadgesEnabled()
         .stateIn(viewModelScope, SharingStarted.Eagerly, settingsRepository.isRaBadgesEnabled())
 
-    val boxArtByUri: StateFlow<Map<String, String>> = _boxArtByUri.asStateFlow()
-
     private val boxArtRequestsInFlight = mutableSetOf<String>()
     private val pendingBoxArtRoms = java.util.concurrent.ConcurrentHashMap<String, Rom>()
     private val raCoverRequestsInFlight = mutableSetOf<String>()
     private val raCoverAttemptedHashes = mutableSetOf<String>()
     private val boxArtSemaphore = Semaphore(12)
-
-    fun requestBoxArt(rom: Rom) {
-        val isRaEnabled = settingsRepository.isRaCoverEnabled()
-        val isBoxArtEnabled = settingsRepository.isBoxArtEnabled()
-
-        if (!isRaEnabled && !isBoxArtEnabled) {
-            val key = rom.uri.toString()
-            if (!_boxArtByUri.value.containsKey(key)) {
-                val shouldCheckCustom: Boolean
-                synchronized(boxArtRequestsInFlight) {
-                    shouldCheckCustom = boxArtRequestsInFlight.add(key)
-                }
-                if (shouldCheckCustom) {
-                    viewModelScope.launch(Dispatchers.IO) {
-                        try {
-                            val localFile = runCatching { boxArtRepository.getCustomCoverFile(rom) }.getOrNull()
-                            if (localFile != null && localFile.isFile && localFile.length() > 0L) {
-                                _boxArtByUri.update { it + (key to "file://${localFile.absolutePath}?t=${localFile.lastModified()}") }
-                            }
-                        } finally {
-                            synchronized(boxArtRequestsInFlight) {
-                                boxArtRequestsInFlight.remove(key)
-                            }
-                        }
-                    }
-                }
-            }
-            return
-        }
-
-        if (isRaEnabled && rom.retroAchievementsHash.isNotBlank()) {
-            val raHash = rom.retroAchievementsHash
-            if (!raCoverByHash.value.containsKey(raHash)) {
-                val shouldFetchRa: Boolean
-                synchronized(raCoverRequestsInFlight) {
-                    shouldFetchRa = !raCoverAttemptedHashes.contains(raHash) && raCoverRequestsInFlight.add(raHash)
-                }
-                if (shouldFetchRa) {
-                    viewModelScope.launch(Dispatchers.IO) {
-                        try {
-                            retroAchievementsRepository.getUserGameData(raHash, false)
-                            synchronized(raCoverRequestsInFlight) {
-                                raCoverAttemptedHashes.add(raHash)
-                            }
-                        } catch (e: kotlinx.coroutines.CancellationException) {
-                            throw e
-                        } catch (_: Throwable) {
-                            synchronized(raCoverRequestsInFlight) {
-                                raCoverAttemptedHashes.add(raHash)
-                            }
-                        } finally {
-                            synchronized(raCoverRequestsInFlight) {
-                                raCoverRequestsInFlight.remove(raHash)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        if (isBoxArtEnabled) {
-            val key = rom.uri.toString()
-            if (!_boxArtByUri.value.containsKey(key)) {
-                val shouldFetchBoxArt: Boolean
-                synchronized(boxArtRequestsInFlight) {
-                    shouldFetchBoxArt = boxArtRequestsInFlight.add(key)
-                }
-                if (shouldFetchBoxArt) {
-                    viewModelScope.launch(Dispatchers.IO) {
-                        try {
-                            val result = boxArtSemaphore.withPermit {
-                                runCatching { boxArtRepository.lookupBoxArt(rom) }.getOrNull()
-                            }
-                            when (result) {
-                                is com.stormsaturn.emulator.ui.romlist.boxart.BoxArtRepository.BoxArtLookupResult.Found -> {
-                                    pendingBoxArtRoms.remove(key)
-                                    _boxArtByUri.update { it + (key to result.url) }
-                                }
-                                com.stormsaturn.emulator.ui.romlist.boxart.BoxArtRepository.BoxArtLookupResult.NotFound -> {
-                                    pendingBoxArtRoms.remove(key)
-                                    _boxArtByUri.update { it + (key to "") }
-                                }
-                                com.stormsaturn.emulator.ui.romlist.boxart.BoxArtRepository.BoxArtLookupResult.IndexPending, null -> {
-                                    if (!boxArtRepository.indexReady.value) {
-                                        pendingBoxArtRoms[key] = rom
-                                        if (boxArtRepository.indexReady.value) {
-                                            pendingBoxArtRoms.remove(key)?.let { requestBoxArt(it) }
-                                        }
-                                    }
-                                }
-                            }
-                        } finally {
-                            synchronized(boxArtRequestsInFlight) {
-                                boxArtRequestsInFlight.remove(key)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
 
     private val _sortingMode = MutableStateFlow(settingsRepository.getRomSortingMode())
     private val _sortingOrder = MutableStateFlow(settingsRepository.getRomSortingOrder())
@@ -259,16 +101,6 @@ class RomListViewModel @Inject constructor(
     /** True when the user is logged into RetroAchievements. Badge is hidden when false. */
     private val _isRaAuthenticated = MutableStateFlow(retroAchievementsRepository.isUserAuthenticatedSync())
     val isRaAuthenticated: StateFlow<Boolean> = _isRaAuthenticated.asStateFlow()
-
-    fun refreshAuthenticationState() {
-        viewModelScope.launch {
-            _isRaAuthenticated.value = retroAchievementsRepository.isUserAuthenticated()
-        }
-    }
-
-    init {
-        refreshAuthenticationState()
-    }
 
     /**
      * (rom.retroAchievementsHash -> RA badge URL) for every game whose RA data is cached locally.
@@ -310,6 +142,66 @@ class RomListViewModel @Inject constructor(
     val directoryStatusUi = _directoryStatusUi.asStateFlow()
 
     init {
+        QuickResumeStore.ensureQuickSavesLoaded(context)
+        refreshAuthenticationState()
+
+        viewModelScope.launch(Dispatchers.IO) {
+            val cached = runCatching { boxArtRepository.getAllCachedMatches() }.getOrDefault(emptyMap())
+            if (cached.isNotEmpty()) {
+                _boxArtByUri.update { current -> cached + current.filterValues { it.isNotEmpty() } }
+            }
+            boxArtRepository.coverUpdates.collect { (uri, url) ->
+                if (uri.isEmpty()) {
+                    _boxArtByUri.update { current -> current.filterValues { it.isNotEmpty() } }
+                    val toRetry = romsWithParents.value.map { it.rom }.take(60)
+                    toRetry.forEach { requestBoxArt(it) }
+                } else {
+                    _boxArtByUri.update { current ->
+                        if (url != null) current + (uri to url) else current - uri
+                    }
+                }
+            }
+        }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            boxArtRepository.indexReady
+                .collect { ready ->
+                    if (ready && pendingBoxArtRoms.isNotEmpty()) {
+                        val toRetry = pendingBoxArtRoms.keys.toList().mapNotNull { pendingBoxArtRoms.remove(it) }
+                        toRetry.forEach { requestBoxArt(it) }
+                    }
+                }
+        }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            combine(
+                settingsRepository.observeBoxArtEnabled(),
+                settingsRepository.observeRaCoverEnabled(),
+                boxArtRepository.indexReady,
+                romsWithParents,
+            ) { boxEnabled, raEnabled, _, romList ->
+                Triple(boxEnabled, raEnabled, romList)
+            }
+                .distinctUntilChanged { old, new ->
+                    old.first == new.first && old.second == new.second && old.third.size == new.third.size
+                }
+                .collect { (boxEnabled, raEnabled, romList) ->
+                    if ((boxEnabled || raEnabled) && romList.isNotEmpty()) {
+                        com.stormsaturn.emulator.ui.romlist.composables.clearFailedCoverUrls()
+                        synchronized(raCoverRequestsInFlight) {
+                            raCoverAttemptedHashes.clear()
+                        }
+                        if (boxEnabled) {
+                            _boxArtByUri.update { current -> current.filterValues { it.isNotEmpty() } }
+                            if (!boxArtRepository.indexReady.value) {
+                                boxArtRepository.forceRetryIndexDownload()
+                            }
+                        }
+                        romList.forEach { requestBoxArt(it.rom) }
+                    }
+                }
+        }
+
         viewModelScope.launch {
             settingsRepository.observeRomSearchDirectories()
                 .distinctUntilChanged()
@@ -343,9 +235,6 @@ class RomListViewModel @Inject constructor(
                     rootDirectories.value = roots
                     _hasSearchDirectories.tryEmit(roots.isNotEmpty())
                 }
-        }
-
-        viewModelScope.launch(Dispatchers.IO) {
         }
 
         viewModelScope.launch(Dispatchers.IO) {
@@ -449,6 +338,113 @@ class RomListViewModel @Inject constructor(
                 buildDirectoryStatusUi(roots, statuses)
             }.collect { statusUi ->
                 _directoryStatusUi.value = statusUi
+            }
+        }
+    }
+
+    fun refreshAuthenticationState() {
+        viewModelScope.launch {
+            _isRaAuthenticated.value = retroAchievementsRepository.isUserAuthenticated()
+        }
+    }
+
+    fun requestBoxArt(rom: Rom) {
+        val isRaEnabled = settingsRepository.isRaCoverEnabled()
+        val isBoxArtEnabled = settingsRepository.isBoxArtEnabled()
+
+        if (!isRaEnabled && !isBoxArtEnabled) {
+            val key = rom.uri.toString()
+            if (!_boxArtByUri.value.containsKey(key)) {
+                val shouldCheckCustom: Boolean
+                synchronized(boxArtRequestsInFlight) {
+                    shouldCheckCustom = boxArtRequestsInFlight.add(key)
+                }
+                if (shouldCheckCustom) {
+                    viewModelScope.launch(Dispatchers.IO) {
+                        try {
+                            val localFile = runCatching { boxArtRepository.getCustomCoverFile(rom) }.getOrNull()
+                            if (localFile != null && localFile.isFile && localFile.length() > 0L) {
+                                _boxArtByUri.update { it + (key to "file://${localFile.absolutePath}?t=${localFile.lastModified()}") }
+                            }
+                        } finally {
+                            synchronized(boxArtRequestsInFlight) {
+                                boxArtRequestsInFlight.remove(key)
+                            }
+                        }
+                    }
+                }
+            }
+            return
+        }
+
+        if (isRaEnabled && rom.retroAchievementsHash.isNotBlank()) {
+            val raHash = rom.retroAchievementsHash
+            if (!raCoverByHash.value.containsKey(raHash)) {
+                val shouldFetchRa: Boolean
+                synchronized(raCoverRequestsInFlight) {
+                    shouldFetchRa = !raCoverAttemptedHashes.contains(raHash) && raCoverRequestsInFlight.add(raHash)
+                }
+                if (shouldFetchRa) {
+                    viewModelScope.launch(Dispatchers.IO) {
+                        try {
+                            retroAchievementsRepository.getUserGameData(raHash, false)
+                            synchronized(raCoverRequestsInFlight) {
+                                raCoverAttemptedHashes.add(raHash)
+                            }
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (_: Throwable) {
+                            synchronized(raCoverRequestsInFlight) {
+                                raCoverAttemptedHashes.add(raHash)
+                            }
+                        } finally {
+                            synchronized(raCoverRequestsInFlight) {
+                                raCoverRequestsInFlight.remove(raHash)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (isBoxArtEnabled) {
+            val key = rom.uri.toString()
+            if (!_boxArtByUri.value.containsKey(key)) {
+                val shouldFetchBoxArt: Boolean
+                synchronized(boxArtRequestsInFlight) {
+                    shouldFetchBoxArt = boxArtRequestsInFlight.add(key)
+                }
+                if (shouldFetchBoxArt) {
+                    viewModelScope.launch(Dispatchers.IO) {
+                        try {
+                            val result = boxArtSemaphore.withPermit {
+                                runCatching { boxArtRepository.lookupBoxArt(rom) }.getOrNull()
+                            }
+                            when (result) {
+                                is com.stormsaturn.emulator.ui.romlist.boxart.BoxArtRepository.BoxArtLookupResult.Found -> {
+                                    pendingBoxArtRoms.remove(key)
+                                    _boxArtByUri.update { it + (key to result.url) }
+                                }
+                                com.stormsaturn.emulator.ui.romlist.boxart.BoxArtRepository.BoxArtLookupResult.NotFound -> {
+                                    pendingBoxArtRoms.remove(key)
+                                    _boxArtByUri.update { it + (key to "") }
+                                }
+                                com.stormsaturn.emulator.ui.romlist.boxart.BoxArtRepository.BoxArtLookupResult.IndexPending, null -> {
+                                    if (!boxArtRepository.indexReady.value) {
+                                        pendingBoxArtRoms[key] = rom
+                                        if (boxArtRepository.indexReady.value) {
+                                            pendingBoxArtRoms.remove(key)?.let { requestBoxArt(it) }
+                                        }
+                                    }
+                                }
+                            }
+                        } finally {
+                            synchronized(boxArtRequestsInFlight) {
+                                boxArtRequestsInFlight.remove(key)
+                            }
+                        }
+                    }
+                }
             }
         }
     }

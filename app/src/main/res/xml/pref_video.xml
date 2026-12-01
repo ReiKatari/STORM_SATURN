@@ -234,6 +234,15 @@
             android:entries="@array/fps_counter_position_options"
             android:entryValues="@array/fps_counter_position_values"
             android:defaultValue="hidden" />
+
+        <ListPreference
+            android:key="resolution_hud_position"
+            android:title="@string/resolution_hud_position_title"
+            android:summary="%s"
+            app:iconSpaceReserved="false"
+            android:entries="@array/resolution_hud_position_options"
+            android:entryValues="@array/resolution_hud_position_values"
+            android:defaultValue="hidden" />
     </PreferenceCategory>
 
     <PreferenceCategory

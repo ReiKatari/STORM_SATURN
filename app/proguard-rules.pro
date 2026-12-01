@@ -12,6 +12,9 @@
 # Keep domain models & DTOs serialized with Gson / kotlinx.serialization
 -keep class com.stormsaturn.emulator.domain.model.** { *; }
 -keep class com.stormsaturn.emulator.impl.dtos.** { *; }
+-keep class com.stormsaturn.emulator.impl.FileSystemRomsRepository$* { *; }
+-keep class com.stormsaturn.emulator.impl.SettingsBackupManager$* { *; }
+-keep class com.stormsaturn.emulator.impl.compat.** { *; }
 -keep class com.stormsaturn.emulator.sgw.** { *; }
 -keepclassmembers class com.stormsaturn.emulator.sgw.** {
     *** Companion;

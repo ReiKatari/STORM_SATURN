@@ -100,6 +100,14 @@ object SgwSmartDns : Dns {
         throw UnknownHostException("Unable to resolve host: $hostname")
     }
 
+    private val sharedConnectionPool = ConnectionPool(16, 5, TimeUnit.MINUTES)
+    private val sharedDispatcher: Dispatcher by lazy {
+        Dispatcher().apply {
+            maxRequests = 64
+            maxRequestsPerHost = 16
+        }
+    }
+
     fun createFastHttpClient(
         connectTimeoutSec: Long = 10L,
         readTimeoutSec: Long = 30L,
@@ -107,14 +115,10 @@ object SgwSmartDns : Dns {
         callTimeoutSec: Long = 0L,
         maxRequestsPerHost: Int = 16,
     ): OkHttpClient {
-        val dispatcher = Dispatcher().apply {
-            maxRequests = 64
-            this.maxRequestsPerHost = maxRequestsPerHost
-        }
         return OkHttpClient.Builder()
             .dns(this)
-            .dispatcher(dispatcher)
-            .connectionPool(ConnectionPool(16, 5, TimeUnit.MINUTES))
+            .dispatcher(sharedDispatcher)
+            .connectionPool(sharedConnectionPool)
             .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
             .retryOnConnectionFailure(true)
             .connectTimeout(connectTimeoutSec, TimeUnit.SECONDS)

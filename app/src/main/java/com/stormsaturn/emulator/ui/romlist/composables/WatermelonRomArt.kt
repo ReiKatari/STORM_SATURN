@@ -335,7 +335,7 @@ fun WatermelonRomArt(
     ) {
         if (boxArtUrl.isNullOrBlank()) {
             value = withContext(Dispatchers.IO) {
-                boxArtRepository?.getAllCachedMatches()?.get(rom.uri.toString())
+                boxArtRepository?.getCachedMatchForUri(rom.uri.toString())
                     ?.takeIf { isLibretroEnabled || it.startsWith("file://", ignoreCase = true) }
             }
         } else {

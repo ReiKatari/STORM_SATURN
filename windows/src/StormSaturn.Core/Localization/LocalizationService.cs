@@ -10,12 +10,12 @@ namespace StormSaturn.Core.Localization;
 public sealed record SaturnLanguageInfo(string Code, string NativeName, string EnglishName);
 
 /// <summary>
-/// Full 10-language localization service for STORM SATURN 1.7.0.
+/// Full 10-language localization service for STORM SATURN 1.8.0.
 /// Enforces zero em-dashes and zero unexplained abbreviations across all UI strings.
 /// </summary>
 public static class LocalizationService
 {
-    public const string AppVersion = "1.7.0";
+    public const string AppVersion = "1.8.0";
 
     private static readonly Regex s_sizeSuffixRegex = new(@"^\s*([\d.,]+)\s*(KB|MB|GB|TB)\s*$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 

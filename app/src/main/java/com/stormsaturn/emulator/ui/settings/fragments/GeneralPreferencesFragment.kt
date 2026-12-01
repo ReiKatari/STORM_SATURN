@@ -260,6 +260,16 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
             restoreLauncher.launch(null)
             true
         }
+
+        if (isLaunchedInGame()) {
+            listOf(
+                "manage_setting_snapshots",
+                "backup_settings",
+                "restore_settings",
+                "settings_import_json",
+                "settings_reset_defaults",
+            ).forEach { key -> lockPreferenceInGame(key) }
+        }
     }
 
     private fun updateManagePauseMenuSummary() {
@@ -451,7 +461,7 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
 
                 val rootJson = org.json.JSONObject()
                 rootJson.put("app", "STORM SATURN")
-                val vName = (runCatching { appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName }.getOrNull() ?: "1.7.0").removePrefix("v").removePrefix("V")
+                val vName = (runCatching { appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName }.getOrNull() ?: "1.8.0").removePrefix("v").removePrefix("V")
                 rootJson.put("version", vName)
                 rootJson.put("timestamp", System.currentTimeMillis())
 

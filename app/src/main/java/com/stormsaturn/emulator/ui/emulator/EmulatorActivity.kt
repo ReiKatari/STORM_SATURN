@@ -130,6 +130,8 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
 
     @Volatile private var nativeHandle: Long = 0L
     @Volatile private var running = AtomicBoolean(false)
+    @Volatile private var isDestroying = false
+    private val nativeResourcesReleased = AtomicBoolean(false)
     @Volatile private var emuThread: Thread? = null
     @Volatile private var pendingVkRender = AtomicBoolean(false)
     private val renderSurfaceLock = Any()
@@ -218,11 +220,30 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         hideSystemBars()
 
         val rom = intent.parcelable<RomParcelable>(KEY_ROM)?.rom
-        if (rom == null) {
-            Toast.makeText(this, R.string.rom_launch_failed, Toast.LENGTH_SHORT).show()
-            finish()
-            return
+        if (rom != null) {
+            initializeSessionWithRom(rom)
+        } else {
+            val fallbackUri = intent.getStringExtra(KEY_URI)?.let(android.net.Uri::parse) ?: intent.data
+            if (fallbackUri == null) {
+                Toast.makeText(this, R.string.rom_launch_failed, Toast.LENGTH_SHORT).show()
+                finish()
+                return
+            }
+            lifecycleScope.launch {
+                val resolved = viewModel.resolveRomByUri(fallbackUri)
+                if (resolved == null || isFinishing || isDestroyed) {
+                    if (!isFinishing && !isDestroyed) {
+                        Toast.makeText(this@EmulatorActivity, R.string.rom_launch_failed, Toast.LENGTH_SHORT).show()
+                        finish()
+                    }
+                    return@launch
+                }
+                initializeSessionWithRom(resolved)
+            }
         }
+    }
+
+    private fun initializeSessionWithRom(rom: Rom) {
         activeRom = rom
         activeLayoutIdState = settingsRepository.getSelectedLayoutId()
         soundEnabledState = settingsRepository.isSoundEnabled()
@@ -883,9 +904,11 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
 
                 // Configure RetroArch shader & post-process
                 effectiveConfig.rendererConfiguration.retroArchShader.presetPath?.let { preset ->
-                    val shaderFile = File(File(rootDir, "shaders/retroarch-shaders"), preset)
-                    if (shaderFile.isFile) {
-                        NativeSaturnCore.nativeSetRetroArchShader(shaderFile.absolutePath)
+                    val resolvedShader = com.stormsaturn.emulator.ui.settings.RetroArchShaderDialogs
+                        .resolvePresetFilePath(this@EmulatorActivity, preset)
+                        ?: File(File(rootDir, "shaders/retroarch-shaders"), preset).takeIf { it.isFile }?.absolutePath
+                    if (!resolvedShader.isNullOrBlank()) {
+                        NativeSaturnCore.nativeSetRetroArchShader(resolvedShader)
                     }
                 }
                 NativeSaturnCore.nativeSetPostProcess(
@@ -924,6 +947,12 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
 
             registerOrUnregisterGyro(effectiveConfig.depth3dMode)
             viewModel.startRetroAchievements(nativeHandle, discPath, rom, effectiveConfig.coreEngine)
+            if (com.stormsaturn.emulator.ui.quickresume.QuickResumeRequest.consumeFor(rom.uri)) {
+                val quickSlot = viewModel.activeQuickSlot.value.coerceAtLeast(1)
+                if (viewModel.getQuickSaveFile(rom, quickSlot).isFile) {
+                    performQuickLoad(quickSlot)
+                }
+            }
             StormSaturnForegroundService.start(this@EmulatorActivity, rom.config.customName ?: rom.name)
             sessionStartMs = System.currentTimeMillis()
             startEmulationLoop()
@@ -1094,77 +1123,110 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     private fun startEmulationLoop() {
         if (!running.compareAndSet(false, true)) return
         emuThread = Thread({
-            var nextFrameDeadlineNs = System.nanoTime()
-            var targetFps = 59.826f
-            var lastFpsSyncMs = 0L
-            while (running.get()) {
-                processPendingVulkanSurfaceLifecycle()
+            try {
+                var nextFrameDeadlineNs = System.nanoTime()
+                var targetFps = 59.826f
+                var lastFpsSyncMs = 0L
+                while (running.get()) {
+                    processPendingVulkanSurfaceLifecycle()
 
-                val h = nativeHandle
-                if (h == 0L || viewModel.isPaused.value || activityPaused) {
-                    Thread.sleep(16L)
-                    nextFrameDeadlineNs = System.nanoTime()
-                    continue
-                }
-                NativeSaturnCore.nativeRunFrame(h)
-                val cfg = activeConfig
-                if (useVulkan) {
-                    synchronized(renderSurfaceLock) {
-                        if (vulkanInitialized && !activityPaused && !pendingVkDestroy.get()) {
-                            pendingVkRender.set(true)
-                            if (pendingVkRender.getAndSet(false)) {
-                                NativeSaturnCore.nativeVkRender(
-                                    h,
-                                    toNativeFilterMode(cfg?.rendererConfiguration?.videoFiltering),
-                                    cfg?.aspectRatio?.nativeAspectMode ?: 0,
-                                )
+                    val h = nativeHandle
+                    if (h == 0L || viewModel.isPaused.value || activityPaused) {
+                        Thread.sleep(16L)
+                        nextFrameDeadlineNs = System.nanoTime()
+                        continue
+                    }
+                    NativeSaturnCore.nativeRunFrame(h)
+                    val cfg = activeConfig
+                    if (useVulkan) {
+                        synchronized(renderSurfaceLock) {
+                            if (vulkanInitialized && !activityPaused && !pendingVkDestroy.get()) {
+                                pendingVkRender.set(true)
+                                if (pendingVkRender.getAndSet(false)) {
+                                    NativeSaturnCore.nativeVkRender(
+                                        h,
+                                        toNativeFilterMode(cfg?.rendererConfiguration?.videoFiltering),
+                                        cfg?.aspectRatio?.nativeAspectMode ?: 0,
+                                    )
+                                }
+                            }
+                        }
+                    } else if (glesInitialized) {
+                        binding.glSurfaceMain.requestRender()
+                    }
+                    val now = System.currentTimeMillis()
+                    if (now - lastHudUpdateMs >= 500L) {
+                        lastHudUpdateMs = now
+                        binding.root.post {
+                            if (!isFinishing && !isDestroyed && nativeHandle == h && h != 0L) {
+                                updateHudMetrics(h)
                             }
                         }
                     }
-                } else if (glesInitialized) {
-                    binding.glSurfaceMain.requestRender()
-                }
-                val now = System.currentTimeMillis()
-                if (now - lastHudUpdateMs >= 500L) {
-                    lastHudUpdateMs = now
-                    binding.root.post { updateHudMetrics(h) }
-                }
-                if (now - lastFpsSyncMs >= 1000L) {
-                    lastFpsSyncMs = now
-                    val info = runCatching { NativeSaturnCore.nativeGetVideoInfo(h) }.getOrNull()
-                    val fps = info?.getOrNull(2)
-                    if (fps != null && fps in 45f..65f) {
-                        targetFps = fps
-                    }
-                }
-
-                if (!viewModel.fastForwardActive.value) {
-                    val periodNs = (1_000_000_000.0 / targetFps.toDouble()).toLong()
-                    nextFrameDeadlineNs += periodNs
-                    val nowNs = System.nanoTime()
-                    val remainingNs = nextFrameDeadlineNs - nowNs
-                    if (remainingNs > 2_000_000L) {
-                        val sleepMs = (remainingNs - 1_500_000L) / 1_000_000L
-                        if (sleepMs > 0L) {
-                            Thread.sleep(sleepMs)
+                    if (now - lastFpsSyncMs >= 1000L) {
+                        lastFpsSyncMs = now
+                        val info = runCatching { NativeSaturnCore.nativeGetVideoInfo(h) }.getOrNull()
+                        val fps = info?.getOrNull(2)
+                        if (fps != null && fps in 45f..65f) {
+                            targetFps = fps
                         }
-                    } else if (remainingNs < -periodNs * 4L) {
-                        nextFrameDeadlineNs = nowNs
                     }
-                } else {
-                    nextFrameDeadlineNs = System.nanoTime()
+
+                    if (!viewModel.fastForwardActive.value) {
+                        val periodNs = (1_000_000_000.0 / targetFps.toDouble()).toLong()
+                        nextFrameDeadlineNs += periodNs
+                        val nowNs = System.nanoTime()
+                        val remainingNs = nextFrameDeadlineNs - nowNs
+                        if (remainingNs > 2_000_000L) {
+                            val sleepMs = (remainingNs - 1_500_000L) / 1_000_000L
+                            if (sleepMs > 0L) {
+                                Thread.sleep(sleepMs)
+                            }
+                        } else if (remainingNs < -periodNs * 4L) {
+                            nextFrameDeadlineNs = nowNs
+                        }
+                    } else {
+                        nextFrameDeadlineNs = System.nanoTime()
+                    }
+                }
+                processPendingVulkanSurfaceLifecycle()
+            } finally {
+                if (isDestroying && !running.get()) {
+                    releaseNativeResourcesIfNeeded()
                 }
             }
-            processPendingVulkanSurfaceLifecycle()
         }, "StormSaturnEmuThread").apply { start() }
     }
 
+    private fun parseResolutionHudPosition(raw: String?): FpsCounterPosition = when (raw?.trim()?.lowercase()) {
+        "top_left" -> FpsCounterPosition.TOP_LEFT
+        "top_right" -> FpsCounterPosition.TOP_RIGHT
+        "bottom_left" -> FpsCounterPosition.BOTTOM_LEFT
+        "bottom_right" -> FpsCounterPosition.BOTTOM_RIGHT
+        else -> FpsCounterPosition.HIDDEN
+    }
+
     private fun applyHudPosition() {
-        val pos = settingsRepository.getFpsCounterPosition()
-        val showHud = pos != FpsCounterPosition.HIDDEN
-        binding.textFps.isVisible = showHud
-        binding.textResolution.isVisible = showHud
-        if (!showHud) return
+        val fpsPos = settingsRepository.getFpsCounterPosition()
+        val prefs = PreferenceManager.getDefaultSharedPreferences(this)
+        val rawResPref = prefs.getString("resolution_hud_position", null)
+        // Separate Resolution HUD setting with clean fallback avoids overlap if FPS is active
+        val resPos = if (rawResPref != null) {
+            parseResolutionHudPosition(rawResPref)
+        } else {
+            FpsCounterPosition.HIDDEN
+        }
+        val effectiveResPos = if (resPos != FpsCounterPosition.HIDDEN && resPos == fpsPos) {
+            if (fpsPos == FpsCounterPosition.TOP_LEFT) FpsCounterPosition.TOP_RIGHT else FpsCounterPosition.TOP_LEFT
+        } else {
+            resPos
+        }
+
+        val showFps = fpsPos != FpsCounterPosition.HIDDEN
+        val showRes = effectiveResPos != FpsCounterPosition.HIDDEN
+        binding.textFps.isVisible = showFps
+        binding.textResolution.isVisible = showRes
+        if (!showFps && !showRes) return
 
         val container = binding.layoutHudContainer
         val cs = ConstraintSet()
@@ -1178,60 +1240,58 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             cs.clear(id, ConstraintSet.END)
         }
         val m = (10 * resources.displayMetrics.density).toInt()
-        when (pos) {
-            FpsCounterPosition.TOP_LEFT -> {
-                cs.connect(fpsId, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP, m)
-                cs.connect(fpsId, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START, m)
-                cs.connect(resId, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP, m)
-                cs.connect(resId, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END, m)
+        fun connectBadge(viewId: Int, pos: FpsCounterPosition) {
+            when (pos) {
+                FpsCounterPosition.TOP_LEFT -> {
+                    cs.connect(viewId, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP, m)
+                    cs.connect(viewId, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START, m)
+                }
+                FpsCounterPosition.TOP_CENTER -> {
+                    cs.connect(viewId, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP, m)
+                    cs.connect(viewId, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START, m)
+                    cs.connect(viewId, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END, m)
+                }
+                FpsCounterPosition.TOP_RIGHT -> {
+                    cs.connect(viewId, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP, m)
+                    cs.connect(viewId, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END, m)
+                }
+                FpsCounterPosition.BOTTOM_LEFT -> {
+                    cs.connect(viewId, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM, m)
+                    cs.connect(viewId, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START, m)
+                }
+                FpsCounterPosition.BOTTOM_CENTER -> {
+                    cs.connect(viewId, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM, m)
+                    cs.connect(viewId, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START, m)
+                    cs.connect(viewId, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END, m)
+                }
+                FpsCounterPosition.BOTTOM_RIGHT -> {
+                    cs.connect(viewId, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM, m)
+                    cs.connect(viewId, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END, m)
+                }
+                FpsCounterPosition.HIDDEN -> Unit
             }
-            FpsCounterPosition.TOP_CENTER -> {
-                cs.connect(fpsId, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP, m)
-                cs.connect(fpsId, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START, m)
-                cs.connect(fpsId, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END, m)
-                cs.connect(resId, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP, m)
-                cs.connect(resId, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END, m)
-            }
-            FpsCounterPosition.TOP_RIGHT -> {
-                cs.connect(fpsId, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP, m)
-                cs.connect(fpsId, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END, m)
-                cs.connect(resId, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP, m)
-                cs.connect(resId, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START, m)
-            }
-            FpsCounterPosition.BOTTOM_LEFT -> {
-                cs.connect(fpsId, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM, m)
-                cs.connect(fpsId, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START, m)
-                cs.connect(resId, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP, m)
-                cs.connect(resId, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END, m)
-            }
-            FpsCounterPosition.BOTTOM_CENTER -> {
-                cs.connect(fpsId, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM, m)
-                cs.connect(fpsId, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START, m)
-                cs.connect(fpsId, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END, m)
-                cs.connect(resId, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP, m)
-                cs.connect(resId, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END, m)
-            }
-            FpsCounterPosition.BOTTOM_RIGHT -> {
-                cs.connect(fpsId, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM, m)
-                cs.connect(fpsId, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END, m)
-                cs.connect(resId, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP, m)
-                cs.connect(resId, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START, m)
-            }
-            FpsCounterPosition.HIDDEN -> Unit
         }
+        if (showFps) connectBadge(fpsId, fpsPos)
+        if (showRes) connectBadge(resId, effectiveResPos)
         cs.applyTo(container)
     }
 
     private fun updateHudMetrics(handle: Long) {
-        if (!binding.textFps.isVisible) return
+        val showFps = binding.textFps.isVisible
+        val showRes = binding.textResolution.isVisible
+        if (!showFps && !showRes) return
         val info = runCatching { NativeSaturnCore.nativeGetVideoInfo(handle) }.getOrNull() ?: return
         val w = info.getOrNull(0)?.toInt()?.coerceAtLeast(1) ?: 320
         val h = info.getOrNull(1)?.toInt()?.coerceAtLeast(1) ?: 240
         val fps = info.getOrNull(2)?.coerceAtLeast(0f) ?: 0f
-        val backend = if (useVulkan) "Vulkan" else "GLES"
-        val scale = activeConfig?.rendererConfiguration?.resolutionScaling ?: 1
-        binding.textFps.text = getString(R.string.saturn_hud_fps_fmt, fps)
-        binding.textResolution.text = "$backend | ${w}x$h (${scale}x)"
+        if (showFps) {
+            binding.textFps.text = getString(R.string.saturn_hud_fps_fmt, fps)
+        }
+        if (showRes) {
+            val backend = if (useVulkan) "Vulkan" else "GLES"
+            val scale = activeConfig?.rendererConfiguration?.resolutionScaling ?: 1
+            binding.textResolution.text = "$backend | ${w}x$h (${scale}x)"
+        }
     }
 
     private fun refreshRuntimeConfigurationAfterChildReturn() {
@@ -1500,11 +1560,13 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     }
 
     override fun onDestroy() {
+        isDestroying = true
         translatorManager?.onDestroy()
         translatorManager = null
         super.onDestroy()
         running.set(false)
-        runCatching { emuThread?.join(1500L) }
+        val thread = emuThread
+        runCatching { thread?.join(2500L) }
         emuThread = null
         activeRom?.let { rom ->
             if (sessionStartMs > 0L) {
@@ -1513,6 +1575,13 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         }
         viewModel.raBridge.stopSession()
         StormSaturnForegroundService.stop(this)
+        if (thread?.isAlive != true) {
+            releaseNativeResourcesIfNeeded()
+        }
+    }
+
+    private fun releaseNativeResourcesIfNeeded() {
+        if (!nativeResourcesReleased.compareAndSet(false, true)) return
         NativeSaturnCore.nativeAudioStop()
         if (useVulkan) {
             synchronized(renderSurfaceLock) {

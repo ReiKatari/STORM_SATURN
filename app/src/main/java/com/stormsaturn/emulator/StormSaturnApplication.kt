@@ -145,8 +145,8 @@ class StormSaturnApplication : Application(), Configuration.Provider {
         registerOrientationLockCallbacks()
         runCatching { createNotificationChannels() }
         runCatching { applyTheme() }
+        runCatching { giveLibrashaderACacheDirectory() }
         ioScope.launch {
-            runCatching { giveLibrashaderACacheDirectory() }
             runCatching { RomDisplayNameManager.init(this@StormSaturnApplication) }
             runCatching { appLogFileRecorder.start() }
             runCatching { settingsBackupManager.initializeMirror() }
@@ -159,11 +159,13 @@ class StormSaturnApplication : Application(), Configuration.Provider {
     private fun registerOrientationLockCallbacks() {
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: android.app.Activity, savedInstanceState: android.os.Bundle?) {
+                if (activity is com.stormsaturn.emulator.ui.quickresume.QuickResumeActivity) return
                 runCatching { AppThemeManager.applyOrientationLock(activity) }
             }
 
             override fun onActivityStarted(activity: android.app.Activity) = Unit
             override fun onActivityResumed(activity: android.app.Activity) {
+                if (activity is com.stormsaturn.emulator.ui.quickresume.QuickResumeActivity) return
                 runCatching { AppThemeManager.applyOrientationLock(activity) }
             }
 

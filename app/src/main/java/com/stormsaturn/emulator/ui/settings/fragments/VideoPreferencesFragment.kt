@@ -232,6 +232,29 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             true
         }
 
+        val fpsCounterPref = findPreference<ListPreference>("fps_counter_position")
+        val resolutionHudPref = findPreference<ListPreference>("resolution_hud_position")
+        if (fpsCounterPref != null && resolutionHudPref != null) {
+            fpsCounterPref.setOnPreferenceChangeListener { _, newValue ->
+                val newPos = newValue as? String ?: return@setOnPreferenceChangeListener true
+                if (newPos != "hidden" && newPos == resolutionHudPref.value) {
+                    val fallback = if (newPos == "top_left") "top_right" else "top_left"
+                    resolutionHudPref.value = fallback
+                    Toast.makeText(requireContext(), R.string.video_prefs_resolution_position_changed, Toast.LENGTH_SHORT).show()
+                }
+                true
+            }
+            resolutionHudPref.setOnPreferenceChangeListener { _, newValue ->
+                val newPos = newValue as? String ?: return@setOnPreferenceChangeListener true
+                if (newPos != "hidden" && newPos == fpsCounterPref.value) {
+                    val fallback = if (newPos == "top_left") "top_right" else "top_left"
+                    fpsCounterPref.value = fallback
+                    Toast.makeText(requireContext(), R.string.video_prefs_fps_position_changed, Toast.LENGTH_SHORT).show()
+                }
+                true
+            }
+        }
+
         // Reset Enhancements
         findPreference<Preference>("video_reset_enhancements")?.apply {
             isEnabled = !launchedInGame

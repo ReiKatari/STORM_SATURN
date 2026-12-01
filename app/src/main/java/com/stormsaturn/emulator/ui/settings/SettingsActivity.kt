@@ -291,6 +291,7 @@ class SettingsActivity :
         binding.textSettingsTitle.text = title
         binding.textSettingsSubtitle.text = subtitle
         binding.imgSettingsIcon.setImageResource(iconRes)
+        externalSettingsTitle.value = title
 
         val isInGame = intent.getBooleanExtra(KEY_IN_GAME, false)
         binding.btnReturnToGame.visibility = if (isInGame) View.VISIBLE else View.GONE

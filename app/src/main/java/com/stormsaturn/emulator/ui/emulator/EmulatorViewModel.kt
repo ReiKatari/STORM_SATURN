@@ -86,6 +86,10 @@ class EmulatorViewModel @Inject constructor(
     private val _integrationEvent = MutableSharedFlow<RAIntegrationEvent>(extraBufferCapacity = 32)
     val integrationEvent: Flow<RAIntegrationEvent> = _integrationEvent.asSharedFlow()
 
+    suspend fun resolveRomByUri(uri: android.net.Uri): Rom? = withContext(Dispatchers.IO) {
+        runCatching { romsRepository.getRomAtUri(uri) }.getOrNull()
+    }
+
     suspend fun resolveDiscLocalPath(rom: Rom): String? = withContext(Dispatchers.IO) {
         val proc = romFileProcessorFactory.getRomFileProcessorForDocument(rom.uri) ?: return@withContext null
         val realUri = proc.getRealRomUri(rom) ?: return@withContext null

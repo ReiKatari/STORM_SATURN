@@ -57,7 +57,7 @@ public static class StormSaturnToolsDownloader
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(3) };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("STORM-SATURN-Windows/1.7.0");
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("STORM-SATURN-Windows/1.8.0");
             http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
 
             progress?.Report(new DownloadProgress("metadata", 0, -1));

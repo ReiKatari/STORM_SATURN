@@ -33,25 +33,25 @@ class StormSaturnParityRegressionTest {
     @Test
     fun normalizeStormGamesWorldDownloadUrl_handlesRelativeAndLoopbackUrls() {
         val rel = StormUpdateMirrorClient.normalizeStormGamesWorldDownloadUrl(
-            rawDownloadUrl = "/uploads/programs/storm_saturn/STORM_SATURN_1.7.0.apk",
-            fileName = "STORM_SATURN_1.7.0.apk",
+            rawDownloadUrl = "/uploads/programs/storm_saturn/STORM_SATURN_1.8.0.apk",
+            fileName = "STORM_SATURN_1.8.0.apk",
             isAltHost = false,
         )
-        assertEquals("https://stormgamesworld.ru/uploads/programs/storm_saturn/STORM_SATURN_1.7.0.apk", rel)
+        assertEquals("https://stormgamesworld.ru/uploads/programs/storm_saturn/STORM_SATURN_1.8.0.apk", rel)
 
         val local = StormUpdateMirrorClient.normalizeStormGamesWorldDownloadUrl(
-            rawDownloadUrl = "http://0.0.0.0:3000/uploads/programs/storm_saturn/STORM_SATURN_1.7.0.apk",
-            fileName = "STORM_SATURN_1.7.0.apk",
+            rawDownloadUrl = "http://0.0.0.0:3000/uploads/programs/storm_saturn/STORM_SATURN_1.8.0.apk",
+            fileName = "STORM_SATURN_1.8.0.apk",
             isAltHost = false,
         )
-        assertEquals("https://stormgamesworld.ru/uploads/programs/storm_saturn/STORM_SATURN_1.7.0.apk", local)
+        assertEquals("https://stormgamesworld.ru/uploads/programs/storm_saturn/STORM_SATURN_1.8.0.apk", local)
 
         val alt = StormUpdateMirrorClient.normalizeStormGamesWorldDownloadUrl(
-            rawDownloadUrl = "STORM_SATURN_1.7.0.apk",
-            fileName = "STORM_SATURN_1.7.0.apk",
+            rawDownloadUrl = "STORM_SATURN_1.8.0.apk",
+            fileName = "STORM_SATURN_1.8.0.apk",
             isAltHost = true,
         )
-        assertEquals("https://storm-games.world/uploads/programs/storm_saturn/STORM_SATURN_1.7.0.apk", alt)
+        assertEquals("https://storm-games.world/uploads/programs/storm_saturn/STORM_SATURN_1.8.0.apk", alt)
     }
 
     @Test
@@ -107,5 +107,23 @@ class StormSaturnParityRegressionTest {
             assertFalse("C2 must not intersect BUTTONS at ${width}x$height", intersects(geom.combo2, faceButtonsRect))
             assertTrue("C1/C2 must sit above BUTTONS/DPAD top edge", geom.combo2.y + geom.combo2.height <= controlsTop)
         }
+    }
+
+    @Test
+    fun romListViewModel_declaresAllFieldsBeforeInitBlocks() {
+        val candidates = listOf(
+            java.io.File("src/main/java/com/stormsaturn/emulator/ui/romlist/RomListViewModel.kt"),
+            java.io.File("app/src/main/java/com/stormsaturn/emulator/ui/romlist/RomListViewModel.kt"),
+        )
+        val file = candidates.firstOrNull { it.isFile }
+            ?: error("Could not locate RomListViewModel.kt from ${java.io.File(".").absolutePath}")
+        val lines = file.readLines()
+        val firstInitIdx = lines.indexOfFirst { it.startsWith("    init {") }
+        assertTrue("Expected init block in RomListViewModel", firstInitIdx > 0)
+        val fieldRegex = Regex("""^\s{4}(?:private\s+|internal\s+|protected\s+|override\s+)?(?:val|var)\s+(\w+)\s*[:=]""")
+        val lateFields = lines.drop(firstInitIdx).mapIndexedNotNull { offset, line ->
+            fieldRegex.find(line)?.groupValues?.getOrNull(1)?.let { name -> "L${firstInitIdx + offset + 1}:$name" }
+        }
+        assertTrue("No fields may be declared after init block (caused 1.8.0 startup NPE): $lateFields", lateFields.isEmpty())
     }
 }
