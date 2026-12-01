@@ -31,10 +31,21 @@ class SaturnRomCache(
         return File(cacheRoot, hash).apply { mkdirs() }
     }
 
+    companion object {
+        private const val COMPLETE_MARKER = ".storm_extract_complete"
+    }
+
+    fun isExtractionComplete(dir: File): Boolean =
+        File(dir, COMPLETE_MARKER).isFile && findPrimaryDiscInDir(dir) != null
+
+    fun markExtractionComplete(dir: File) {
+        runCatching { File(dir, COMPLETE_MARKER).writeText("ok") }
+    }
+
     fun findPrimaryDiscInDir(dir: File): File? {
         if (!dir.isDirectory) return null
-        val priority = listOf("m3u", "chd", "cue", "ccd", "mds", "iso")
-        val allFiles = dir.walkTopDown().filter { it.isFile }.toList()
+        val priority = listOf("m3u", "chd", "cue", "ccd", "mds", "iso", "bin", "img")
+        val allFiles = dir.walkTopDown().filter { it.isFile && it.name != COMPLETE_MARKER }.toList()
         for (ext in priority) {
             val match = allFiles.firstOrNull { it.extension.equals(ext, ignoreCase = true) }
             if (match != null) return match

@@ -1,5 +1,8 @@
 package com.stormsaturn.emulator.ui.settings
 
+import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
+import com.stormsaturn.emulator.extensions.showImmersive
+
 import android.app.Dialog
 import android.os.Bundle
 import android.widget.Toast

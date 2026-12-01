@@ -61,7 +61,14 @@ class CompressedSaturnRomFileProcessor(
 
     override suspend fun getRealRomUri(rom: Rom): Uri? {
         val cacheDir = romCache.getCacheDirForKey(rom.uri.toString())
-        romCache.findPrimaryDiscInDir(cacheDir)?.let { return Uri.fromFile(it) }
+        if (romCache.isExtractionComplete(cacheDir)) {
+            romCache.findPrimaryDiscInDir(cacheDir)?.let { return Uri.fromFile(it) }
+        } else {
+            // Remove incomplete partial extraction leftovers before re-extracting
+            cacheDir.listFiles()?.forEach { child ->
+                runCatching { child.deleteRecursively() }
+            }
+        }
 
         val tempArchive = File(cacheDir, "source_archive.${kind.name.lowercase(Locale.US)}")
         try {
@@ -78,7 +85,9 @@ class CompressedSaturnRomFileProcessor(
             tempArchive.delete()
         }
 
-        return romCache.findPrimaryDiscInDir(cacheDir)?.let { Uri.fromFile(it) }
+        val disc = romCache.findPrimaryDiscInDir(cacheDir) ?: return null
+        romCache.markExtractionComplete(cacheDir)
+        return Uri.fromFile(disc)
     }
 
     private fun safeDestination(destDir: File, entryName: String): File? {

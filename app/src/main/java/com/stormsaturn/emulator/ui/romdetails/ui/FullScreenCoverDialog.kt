@@ -1,5 +1,7 @@
 package com.stormsaturn.emulator.ui.romdetails.ui
 
+import com.stormsaturn.emulator.extensions.ApplyImmersiveDialogWindow
+
 import com.stormsaturn.emulator.R
 import android.content.ContentValues
 import android.content.Context
@@ -167,6 +169,7 @@ fun FullScreenCoverDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        ApplyImmersiveDialogWindow()
         Box(
             modifier = Modifier
                 .fillMaxSize()

@@ -1,5 +1,7 @@
 package com.stormsaturn.emulator.ui.romdetails.ui
 
+import com.stormsaturn.emulator.extensions.ApplyImmersiveDialogWindow
+
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -790,6 +792,7 @@ private fun RomConfigContent(
                 )
             },
             confirmButton = {
+                ApplyImmersiveDialogWindow()
                 TextButton(
                     onClick = {
                         showResetConfirmDialog = false

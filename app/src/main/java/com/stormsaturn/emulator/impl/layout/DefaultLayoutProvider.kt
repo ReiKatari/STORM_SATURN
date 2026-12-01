@@ -119,8 +119,19 @@ class DefaultLayoutProvider(
         )
         controls += centeredStrip(centerX, coreBarY, utilSize, utilGap, coreStrip)
 
+        val extraStrip = listOf(
+            LayoutComponent.BUTTON_QUICK_SAVE,
+            LayoutComponent.BUTTON_QUICK_LOAD,
+            LayoutComponent.BUTTON_REWIND,
+            LayoutComponent.BUTTON_FAST_FORWARD_TOGGLE,
+            LayoutComponent.BUTTON_DISC_SWAP,
+            LayoutComponent.BUTTON_TOGGLE_ANALOG_STICK,
+            LayoutComponent.BUTTON_TRANSLATE,
+        )
+        controls += centeredStrip(centerX, extraBarY, utilSize, utilGap, extraStrip)
+
         val shoulderGapY = min(dpadY, faceButtonsY) - lrHeight - dp(12f)
-        val effShoulderY = max(shoulderGapY, coreBarY + utilSize + dp(8f))
+        val effShoulderY = max(shoulderGapY, extraBarY + utilSize + dp(8f))
         controls += PositionedLayoutComponent(Rect(safeLeft, effShoulderY, lrWidth, lrHeight), LayoutComponent.BUTTON_L)
         val rightRLeft = width - safeRight - lrWidth
         controls += PositionedLayoutComponent(Rect(rightRLeft, effShoulderY, lrWidth, lrHeight), LayoutComponent.BUTTON_R)
@@ -131,7 +142,21 @@ class DefaultLayoutProvider(
             startY
         }
 
+        val comboY = min(dpadY, faceButtonsY) - comboHeight - dp(8f)
+        controls += PositionedLayoutComponent(
+            Rect(centerX - comboWidth - dp(4f), comboY.coerceAtLeast(effShoulderY + lrHeight + dp(4f)), comboWidth, comboHeight),
+            LayoutComponent.BUTTON_COMBO_1,
+        )
+        controls += PositionedLayoutComponent(
+            Rect(centerX + dp(4f), comboY.coerceAtLeast(effShoulderY + lrHeight + dp(4f)), comboWidth, comboHeight),
+            LayoutComponent.BUTTON_COMBO_2,
+        )
+
         controls += PositionedLayoutComponent(Rect(safeLeft, dpadY, dpadSize, dpadSize), LayoutComponent.DPAD)
+        controls += PositionedLayoutComponent(
+            Rect(safeLeft, dpadY, dpadSize, dpadSize),
+            LayoutComponent.ANALOG_STICK,
+        )
 
         val faceButtonsX = width - safeRight - faceButtonsWidth
         controls += PositionedLayoutComponent(Rect(faceButtonsX, faceButtonsY, faceButtonsWidth, faceButtonsHeight), LayoutComponent.BUTTONS)
@@ -181,8 +206,20 @@ class DefaultLayoutProvider(
         )
         controls += centeredStrip(centerX, safeTop, utilSize, utilGap, coreStrip)
 
+        val extraStrip = listOf(
+            LayoutComponent.BUTTON_QUICK_SAVE,
+            LayoutComponent.BUTTON_QUICK_LOAD,
+            LayoutComponent.BUTTON_REWIND,
+            LayoutComponent.BUTTON_FAST_FORWARD_TOGGLE,
+            LayoutComponent.BUTTON_DISC_SWAP,
+            LayoutComponent.BUTTON_TOGGLE_ANALOG_STICK,
+            LayoutComponent.BUTTON_TRANSLATE,
+        )
+        controls += centeredStrip(centerX, safeTop + utilSize + dp(6f), utilSize, utilGap, extraStrip)
+
         val dpadY = bottomAnchor - dpadSize
         controls += PositionedLayoutComponent(Rect(safeLeft, dpadY, dpadSize, dpadSize), LayoutComponent.DPAD)
+        controls += PositionedLayoutComponent(Rect(safeLeft, dpadY, dpadSize, dpadSize), LayoutComponent.ANALOG_STICK)
 
         val faceButtonsX = width - safeRight - faceButtonsWidth
         val faceButtonsY = bottomAnchor - faceButtonsHeight

@@ -246,18 +246,20 @@ class BoxArtRepository @Inject constructor(
             return@withContext customUrl
         }
 
+        val sgwFallback = findSgwWinnerForRom(rom)
         val cached = memoryCache[key]
-        if (cached != null) return@withContext if (cached == NO_MATCH) null else cached
+        if (cached != null) {
+            return@withContext if (cached == NO_MATCH) sgwFallback else encodeUrlSpaces(cached)
+        }
 
         if (!isMatchesLoaded) {
             loadMatches()
-            memoryCache[key]?.let { return@withContext if (it == NO_MATCH) null else it }
+            memoryCache[key]?.let {
+                return@withContext if (it == NO_MATCH) sgwFallback else encodeUrlSpaces(it)
+            }
         }
 
-        val entries = indexEntries ?: run {
-            loadIndex()
-            return@withContext null
-        }
+        val entries = indexEntries ?: loadIndex() ?: return@withContext sgwFallback
 
         val candidates = buildList {
             if (rom.name.isNotBlank()) add(rom.name)
@@ -268,8 +270,9 @@ class BoxArtRepository @Inject constructor(
 
         val preferredRegions = extractRomPreferredRegions(rom)
         val match = findBestMatch(candidates, preferredRegions, entries)
-        if (entries.size < 200) return@withContext match?.fullUrl
-        val matchValue = match?.fullUrl ?: NO_MATCH
+        val resolvedUrl = match?.fullUrl?.let(::encodeUrlSpaces) ?: sgwFallback
+        if (entries.size < 200) return@withContext resolvedUrl
+        val matchValue = resolvedUrl ?: NO_MATCH
         memoryCache[key] = matchValue
         schedulePersistMatches()
         if (matchValue == NO_MATCH) null else matchValue
@@ -315,16 +318,74 @@ class BoxArtRepository @Inject constructor(
         }
     }
 
+    private fun encodeUrlSpaces(url: String): String = url.trim().replace(" ", "%20")
+
+    private fun findSgwWinnerForRom(rom: Rom): String? {
+        if (sgwWinners.isEmpty()) return null
+        val normTitle = normalize(rom.name.substringBefore(" (").substringBefore(" [").ifBlank { rom.name })
+        val normFile = normalize(rom.fileName.substringBeforeLast('.').substringBefore(" (").substringBefore(" ["))
+        for ((k, rawUrl) in sgwWinners) {
+            val url = encodeUrlSpaces(rawUrl)
+            if (isCoverUrlFailed(url)) continue
+            val normKey = normalize(k.substringBefore(" (").substringBefore(" ["))
+            if (normKey.isNotBlank() && (normKey == normTitle || normKey == normFile)) {
+                return url
+            }
+            val urlFileStem = runCatching {
+                URLDecoder.decode(url.substringAfterLast('/'), "UTF-8").substringBeforeLast('.')
+            }.getOrDefault("")
+            val normUrl = normalize(urlFileStem)
+            if (normUrl.isNotBlank() && (normUrl == normTitle || normUrl == normFile)) {
+                return url
+            }
+        }
+        return null
+    }
+
+    suspend fun saveCoverFromUrl(romUri: Uri, fileName: String, coverUrl: String): Boolean = withContext(Dispatchers.IO) {
+        if (coverUrl.isBlank()) return@withContext false
+        runCatching {
+            val sanKey = fileName.substringBeforeLast('.').ifBlank { fileName }
+                .replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().ifBlank { "game" }
+            val primaryDir = File(StormSaturnApplication.resolveSaturnRootDir(context), "covers").apply { mkdirs() }
+            val existing = listOf("png", "jpg", "jpeg", "webp")
+                .map { File(primaryDir, "$sanKey.$it") }
+                .firstOrNull { it.isFile && it.length() > 0 }
+            if (existing != null) return@withContext true
+
+            val encoded = encodeUrlSpaces(coverUrl)
+            val ext = encoded.substringBefore('?').substringAfterLast('.', "webp")
+                .lowercase(Locale.ROOT)
+                .takeIf { it in setOf("png", "jpg", "jpeg", "webp") } ?: "webp"
+            val req = Request.Builder().url(encoded).header("User-Agent", "STORM_SATURN/1.5.0").build()
+            httpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@withContext false
+                val bytes = resp.body?.bytes() ?: return@withContext false
+                if (bytes.size < 256) return@withContext false
+                val targetFile = File(primaryDir, "$sanKey.$ext")
+                FileOutputStream(targetFile).use { it.write(bytes) }
+                val cacheBust = "file://${targetFile.absolutePath}?t=${targetFile.lastModified()}"
+                loadMatches()
+                val romKey = romUri.toString()
+                memoryCache[romKey] = cacheBust
+                schedulePersistMatches()
+                _coverUpdates.emit(romKey to cacheBust)
+                true
+            }
+        }.getOrDefault(false)
+    }
+
     fun getCachedSgwCoverWinner(entryKey: String): String? {
-        val url = sgwWinners[entryKey] ?: return null
+        val url = sgwWinners[entryKey]?.let(::encodeUrlSpaces) ?: return null
         return if (isCoverUrlFailed(url)) null else url
     }
 
     fun recordSgwCoverWinner(entryKey: String, url: String) {
         if (url.isBlank()) return
-        failedCoverUrls.remove(url)
-        val previous = sgwWinners.put(entryKey, url)
-        if (previous != url) {
+        val normalizedUrl = encodeUrlSpaces(url)
+        failedCoverUrls.remove(normalizedUrl)
+        val previous = sgwWinners.put(entryKey, normalizedUrl)
+        if (previous != normalizedUrl) {
             scope.launch {
                 saveSgwWinners()
             }
@@ -349,7 +410,7 @@ class BoxArtRepository @Inject constructor(
                         val k = keys.next()
                         val v = json.optString(k, "")
                         if (v.isNotBlank()) {
-                            sgwWinners[k] = v
+                            sgwWinners[k] = encodeUrlSpaces(v)
                         }
                     }
                 }
@@ -551,7 +612,7 @@ class BoxArtRepository @Inject constructor(
         return runCatching {
             val request = Request.Builder()
                 .url(treeApiUrl)
-                .header("User-Agent", "STORM_SATURN/1.4.0")
+                .header("User-Agent", "STORM_SATURN/1.5.0")
                 .header("Accept", "application/vnd.github+json")
                 .build()
             httpClient.newCall(request).execute().use { response ->
@@ -580,7 +641,7 @@ class BoxArtRepository @Inject constructor(
         return runCatching {
             val request = Request.Builder()
                 .url(baseUrl)
-                .header("User-Agent", "STORM_SATURN/1.4.0")
+                .header("User-Agent", "STORM_SATURN/1.5.0")
                 .build()
             httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@runCatching emptyList()

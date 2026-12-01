@@ -16,9 +16,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceGroupAdapter
+import androidx.preference.SeekBarPreference
 import androidx.preference.TwoStatePreference
 import androidx.recyclerview.widget.RecyclerView
 import com.stormsaturn.emulator.ui.settings.dialogs.SettingsChoiceDialogContent
@@ -28,6 +30,53 @@ import com.stormsaturn.emulator.ui.settings.dialogs.SettingsSeekBarDialogContent
 import com.stormsaturn.emulator.ui.settings.dialogs.showSettingsComposeDialog
 
 abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
+
+    protected fun syncListPreferenceFromPrefs(key: String, defaultValue: String): ListPreference? {
+        val pref = findPreference<ListPreference>(key) ?: return null
+        val prefs = preferenceManager.sharedPreferences ?: return pref
+        val value = prefs.getString(key, defaultValue) ?: defaultValue
+        if (pref.value != value) {
+            pref.value = value
+        }
+        return pref
+    }
+
+    protected fun syncSwitchPreferenceFromPrefs(key: String, defaultValue: Boolean): TwoStatePreference? {
+        val pref = findPreference<TwoStatePreference>(key) ?: return null
+        val prefs = preferenceManager.sharedPreferences ?: return pref
+        val checked = if (prefs.contains(key)) prefs.getBoolean(key, defaultValue) else defaultValue
+        if (pref.isChecked != checked) {
+            pref.isChecked = checked
+        }
+        return pref
+    }
+
+    protected fun syncSeekBarPreferenceFromPrefs(key: String, defaultValue: Int): SeekBarPreference? {
+        val pref = findPreference<SeekBarPreference>(key) ?: return null
+        val prefs = preferenceManager.sharedPreferences ?: return pref
+        val value = if (prefs.contains(key)) prefs.getInt(key, defaultValue) else defaultValue
+        if (pref.value != value) {
+            pref.value = value
+        }
+        return pref
+    }
+
+    protected fun isLaunchedInGame(): Boolean {
+        return activity?.intent?.getBooleanExtra(com.stormsaturn.emulator.ui.settings.SettingsActivity.KEY_IN_GAME, false) == true
+    }
+
+    protected fun lockPreferenceInGame(key: String) {
+        val pref = findPreference<Preference>(key) ?: return
+        pref.isEnabled = false
+        val lockNotice = getString(com.stormsaturn.emulator.R.string.video_setting_cannot_change_ingame)
+        val current = pref.summary?.toString()
+        pref.summaryProvider = null
+        pref.summary = when {
+            current.isNullOrBlank() || current == "%s" -> lockNotice
+            current.contains(lockNotice) -> current
+            else -> "$current ($lockNotice)"
+        }
+    }
 
     protected fun hideDependentsWhenInactive(
         switchKey: String,

@@ -1,5 +1,7 @@
 package com.stormsaturn.emulator.ui.cheats.ui
 
+import com.stormsaturn.emulator.extensions.ApplyImmersiveDialogWindow
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -141,6 +143,7 @@ private fun List(
                     )
                 },
                 confirmButton = {
+                    ApplyImmersiveDialogWindow()
                     TextButton(
                         onClick = {
                             showDisableAllConfirmDialog = false

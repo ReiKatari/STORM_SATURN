@@ -1,5 +1,7 @@
 package com.stormsaturn.emulator.ui.settings.vulkandriver
 
+import com.stormsaturn.emulator.extensions.ApplyImmersiveDialogWindow
+
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -362,6 +364,7 @@ fun VulkanDriverManagerScreen(
                 )
             },
             confirmButton = {
+                ApplyImmersiveDialogWindow()
                 Button(
                     onClick = { viewModel.confirmDeleteDriver() },
                     colors = ButtonDefaults.buttonColors(backgroundColor = colors.red, contentColor = Color.White),
@@ -400,6 +403,7 @@ fun VulkanDriverManagerScreen(
                 )
             },
             confirmButton = {
+                ApplyImmersiveDialogWindow()
                 Button(
                     onClick = { viewModel.confirmAdreno8xxInstall() },
                     colors = ButtonDefaults.buttonColors(

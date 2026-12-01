@@ -1,5 +1,7 @@
 package com.stormsaturn.emulator.ui.romlist.composables
 
+import com.stormsaturn.emulator.extensions.ApplyImmersiveDialogWindow
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -164,6 +166,7 @@ fun RomTechnicalInfoDialog(
     }
 
     Dialog(onDismissRequest = onDismiss) {
+        ApplyImmersiveDialogWindow()
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material.LocalElevationOverlay provides null) {
             Surface(
                 shape = RoundedCornerShape(18.dp),

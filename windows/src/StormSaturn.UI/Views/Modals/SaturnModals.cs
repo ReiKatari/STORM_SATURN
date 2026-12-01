@@ -330,9 +330,9 @@ public sealed class GameDetailsModal : AuroraGlassCard
         stack.Children.Add(coreBox);
 
         var cartHint = string.IsNullOrWhiteSpace(_game.CartBadgeText) ? s.Cartridge.ToString() : _game.CartBadgeText;
-        stack.Children.Add(CreateMetaRow("Recommended Cartridge:", cartHint));
-        stack.Children.Add(CreateMetaRow("3D Control Pad:", _game.Supports3DPad ? "Yes" : "Standard 6-Button"));
-        stack.Children.Add(CreateMetaRow("Resolution Scale:", $"{s.ResolutionScale}x"));
+        stack.Children.Add(CreateMetaRow($"{LocalizationService.T("DetailsRecommendedCart")}:", cartHint));
+        stack.Children.Add(CreateMetaRow($"{LocalizationService.T("Details3dControlPad")}:", _game.Supports3DPad ? LocalizationService.T("CommonYes") : LocalizationService.T("DetailsStandard6Btn")));
+        stack.Children.Add(CreateMetaRow($"{LocalizationService.T("DetailsResolutionScale")}:", $"{s.ResolutionScale}x"));
         string d3dName = LocalizationService.T(s.Depth3DMode switch { Saturn3DMode.GyroParallax => "D3dParallax", Saturn3DMode.Anaglyph => "D3dAnaglyph", Saturn3DMode.SbsXr => "D3dSbsXr", Saturn3DMode.SbsFull => "D3dSbsFull", Saturn3DMode.Interlaced => "D3dInterlaced", Saturn3DMode.CardboardVr => "D3dCardboard", Saturn3DMode.ReverseInterlaced => "D3dReverseInterlaced", _ => "D3dOff" });
         stack.Children.Add(CreateMetaRow($"{LocalizationService.T("Depth3DTitle")}:", d3dName));
 

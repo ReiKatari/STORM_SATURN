@@ -1,5 +1,8 @@
 package com.stormsaturn.emulator.ui.common
 
+import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
+import com.stormsaturn.emulator.extensions.showImmersive
+
 import android.app.Dialog
 import android.content.DialogInterface
 import android.os.Bundle
@@ -46,7 +49,7 @@ class TextInputDialog : DialogFragment() {
                     onConfirmListener?.invoke(text)
                 }
                 .setNegativeButton(R.string.cancel, null)
-                .show()
+                .create().showImmersive()
 
         binding.editText.doOnTextChanged { text, _, _, _ ->
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = (text?.length ?: 0) > 0

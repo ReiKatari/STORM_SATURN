@@ -1,5 +1,7 @@
 package com.stormsaturn.emulator.ui.romlist.composables
 
+import com.stormsaturn.emulator.extensions.ApplyImmersiveDialogWindow
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -94,6 +96,7 @@ fun RomContextMenu(
     }
 
     Dialog(onDismissRequest = onDismiss) {
+        ApplyImmersiveDialogWindow()
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material.LocalElevationOverlay provides null) {
             Surface(
                 shape = RoundedCornerShape(17.dp),

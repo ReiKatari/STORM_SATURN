@@ -1,5 +1,8 @@
 package com.stormsaturn.emulator.ui.settings.fragments
 
+import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
+import com.stormsaturn.emulator.extensions.showImmersive
+
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
@@ -99,7 +102,7 @@ class RomsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
                     }
                 }
                 .setNegativeButton(android.R.string.cancel, null)
-                .show()
+                .create().showImmersive()
             true
         }
     }
@@ -224,7 +227,7 @@ class RomsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
                         settingsBackupManager.requestMirrorWrite()
                     }
                 }
-                .show()
+                .create().showImmersive()
         }
     }
 }

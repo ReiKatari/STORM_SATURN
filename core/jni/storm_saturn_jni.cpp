@@ -54,6 +54,12 @@ static std::vector<uint32_t> g_vk_frame_staging;
 static std::mutex g_gl_frame_mu;
 static std::vector<uint32_t> g_gl_frame_staging;
 
+static std::mutex g_custom_vp_mu;
+static int g_custom_vp_x = 0;
+static int g_custom_vp_y = 0;
+static int g_custom_vp_w = 0;
+static int g_custom_vp_h = 0;
+
 static bool snapshot_frame_rgba(StormSaturnContext* ctx,
                                 std::vector<uint32_t>& staging,
                                 int& out_w, int& out_h,
@@ -162,12 +168,47 @@ static void compute_viewport(int surf_w, int surf_h, int frame_w, int frame_h, f
         out_w = out_h = 1;
         return;
     }
-    if (aspect_mode == 1) { // Stretch full
+
+    {
+        std::lock_guard<std::mutex> vp_lock(g_custom_vp_mu);
+        if (g_custom_vp_w > 0 && g_custom_vp_h > 0) {
+            out_x = std::clamp(g_custom_vp_x, 0, surf_w - 1);
+            out_y = std::clamp(g_custom_vp_y, 0, surf_h - 1);
+            out_w = std::clamp(g_custom_vp_w, 1, surf_w - out_x);
+            out_h = std::clamp(g_custom_vp_h, 1, surf_h - out_y);
+            return;
+        }
+    }
+
+    // Matches Kotlin SaturnAspectRatio ordinals:
+    // 0 = RATIO_4_3, 1 = RATIO_16_9, 2 = RATIO_16_10, 3 = INTEGER, 4 = STRETCH, 5 = CUSTOM
+    if (aspect_mode == 4) { // STRETCH full surface
         out_x = 0; out_y = 0; out_w = surf_w; out_h = surf_h;
         return;
     }
-    float target_aspect = (aspect_mode == 2) ? (16.0f / 9.0f)
-                        : ((frame_aspect > 0.1f) ? frame_aspect : (static_cast<float>(frame_w) / std::max(1.0f, static_cast<float>(frame_h))));
+
+    const float base_aspect = (frame_aspect > 0.1f)
+        ? frame_aspect
+        : (static_cast<float>(std::max(1, frame_w)) / static_cast<float>(std::max(1, frame_h)));
+    float target_aspect = base_aspect;
+    if (aspect_mode == 1) {
+        target_aspect = 16.0f / 9.0f;
+    } else if (aspect_mode == 2) {
+        target_aspect = 16.0f / 10.0f;
+    }
+
+    if (aspect_mode == 3 && frame_w > 0 && frame_h > 0 && surf_w >= frame_w && surf_h >= frame_h) {
+        int ideal_w = std::max(frame_w, static_cast<int>(static_cast<float>(frame_h) * target_aspect + 0.5f));
+        int scale = std::min(surf_w / std::max(1, ideal_w), surf_h / std::max(1, frame_h));
+        if (scale >= 1) {
+            out_w = std::min(surf_w, ideal_w * scale);
+            out_h = std::min(surf_h, frame_h * scale);
+            out_x = (surf_w - out_w) / 2;
+            out_y = (surf_h - out_h) / 2;
+            return;
+        }
+    }
+
     float surf_aspect = static_cast<float>(surf_w) / static_cast<float>(surf_h);
     if (surf_aspect > target_aspect) {
         out_h = surf_h;
@@ -834,6 +875,22 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeGlesResize(JNIEnv*, jo
 }
 
 JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeSetViewportRect(JNIEnv*, jobject, jint x, jint y, jint width, jint height) {
+    std::lock_guard<std::mutex> lock(g_custom_vp_mu);
+    if (width > 0 && height > 0) {
+        g_custom_vp_x = x;
+        g_custom_vp_y = y;
+        g_custom_vp_w = width;
+        g_custom_vp_h = height;
+    } else {
+        g_custom_vp_x = 0;
+        g_custom_vp_y = 0;
+        g_custom_vp_w = 0;
+        g_custom_vp_h = 0;
+    }
+}
+
+JNIEXPORT void JNICALL
 Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeGlesRender(JNIEnv*, jobject, jlong handle, jint filterMode, jint aspectMode) {
     auto* ctx = reinterpret_cast<StormSaturnContext*>(handle);
     if (!ctx) return;
@@ -850,7 +907,9 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeGlesRender(JNIEnv*, jo
     }
     int vx = 0, vy = 0, vw = sw, vh = sh;
     compute_viewport(sw, sh, fw, fh, aspect, aspectMode, vx, vy, vw, vh);
-    storm::gles_render(g_gl_frame_staging.data(), fw, fh, vx, vy, vw, vh, filterMode);
+    // Convert top-left layout coordinates to OpenGL bottom-left origin
+    int gl_y = std::max(0, sh - (vy + vh));
+    storm::gles_render(g_gl_frame_staging.data(), fw, fh, vx, gl_y, vw, vh, filterMode);
 }
 
 JNIEXPORT void JNICALL

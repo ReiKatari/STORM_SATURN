@@ -1,5 +1,7 @@
 package com.stormsaturn.emulator.ui.emulator.ui
 
+import com.stormsaturn.emulator.extensions.ApplyImmersiveDialogWindow
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,6 +34,7 @@ fun DiscSwapperDialog(
 ) {
     val colors = watermelon
     Dialog(onDismissRequest = onDismiss) {
+        ApplyImmersiveDialogWindow()
         Column(
             modifier = Modifier
                 .fillMaxWidth()

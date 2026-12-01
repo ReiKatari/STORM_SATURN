@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.view.Gravity
 import android.widget.FrameLayout
 import android.widget.ProgressBar
+import com.stormsaturn.emulator.extensions.installImmersiveGuard
 import com.stormsaturn.emulator.ui.Theme
 import com.stormsaturn.emulator.ui.theme.AppThemeManager
 import com.stormsaturn.emulator.ui.theme.CyberpunkWatermelonColors
@@ -84,5 +85,6 @@ class LoadingDialog(context: Context) : Dialog(context) {
         setCancelable(false)
         setCanceledOnTouchOutside(false)
         window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        window?.installImmersiveGuard()
     }
 }

@@ -23,6 +23,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import dagger.hilt.android.AndroidEntryPoint
 import com.stormsaturn.emulator.domain.model.Background
+import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
+import com.stormsaturn.emulator.extensions.installImmersiveGuard
 import com.stormsaturn.emulator.parcelables.BackgroundParcelable
 import com.stormsaturn.emulator.ui.backgrounds.ui.BackgroundListScreen
 import com.stormsaturn.emulator.ui.backgrounds.ui.BackgroundPreviewScreen
@@ -41,9 +43,8 @@ class BackgroundsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         com.stormsaturn.emulator.ui.theme.AppThemeManager.applyEdgeToEdgeTheme(this)
-        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
-        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         super.onCreate(savedInstanceState)
+        window.installImmersiveGuard()
 
         val initialBackgroundId = intent.getStringExtra(KEY_INITIAL_BACKGROUND_ID)?.let {
             runCatching { UUID.fromString(it) }.getOrNull()

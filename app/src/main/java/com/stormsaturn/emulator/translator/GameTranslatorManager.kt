@@ -1,5 +1,8 @@
 package com.stormsaturn.emulator.translator
 
+import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
+import com.stormsaturn.emulator.extensions.showImmersive
+
 import android.app.Activity
 import android.content.Context
 import android.content.SharedPreferences
@@ -473,7 +476,8 @@ class GameTranslatorManager(
             }
         }
         bottomSheetDialog.setContentView(composeView)
-        bottomSheetDialog.show()
+        bottomSheetDialog.window?.applyImmersiveFullscreen()
+        bottomSheetDialog.showImmersive()
     }
 
     fun openRegionEditor() {

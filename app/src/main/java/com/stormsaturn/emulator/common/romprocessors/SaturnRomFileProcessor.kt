@@ -80,7 +80,7 @@ open class SaturnRomFileProcessor(
         if (existingPath != null && File(existingPath).isFile) {
             return Uri.fromFile(File(existingPath))
         }
-        // Fallback: stage image (and any CUE/M3U sibling tracks) into cache if SAF path could not be mapped directly
+        // Fallback: stage image (and any CUE/M3U/CCD/MDS sibling tracks) into cache if SAF path could not be mapped directly
         val stageDir = romCache.getCacheDirForKey(rom.uri.toString())
         val stagedFile = File(stageDir, rom.fileName.ifBlank { "disc.iso" })
         if (!stagedFile.isFile || stagedFile.length() == 0L) {
@@ -88,38 +88,90 @@ open class SaturnRomFileProcessor(
                 stagedFile.outputStream().use { output -> input.copyTo(output) }
             } ?: return null
         }
-        stageReferencedDiscSiblings(rom, stagedFile, stageDir)
+        val visited = HashSet<String>()
+        stageReferencedDiscSiblings(rom, stagedFile, stageDir, visited)
         return Uri.fromFile(stagedFile)
     }
 
-    private fun stageReferencedDiscSiblings(rom: Rom, stagedFile: File, stageDir: File) {
-        val treeUri = rom.parentTreeUri ?: return
+    private fun resolveParentDocumentDir(rom: Rom): DocumentFile? {
+        val treeUri = rom.parentTreeUri ?: return null
+        val rootDoc = runCatching { DocumentFile.fromTreeUri(context, treeUri) }.getOrNull() ?: return null
+        val treeDocId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull() ?: return rootDoc
+        val romDocId = runCatching {
+            if (DocumentsContract.isDocumentUri(context, rom.uri)) DocumentsContract.getDocumentId(rom.uri) else null
+        }.getOrNull() ?: return rootDoc
+
+        if (romDocId == treeDocId || !romDocId.startsWith(treeDocId)) return rootDoc
+        val relTail = romDocId.removePrefix(treeDocId).trimStart('/')
+        val dirSegments = relTail.split('/').dropLast(1).filter { it.isNotBlank() }
+        var cur: DocumentFile? = rootDoc
+        for (seg in dirSegments) {
+            cur = cur?.findFile(seg) ?: return rootDoc
+        }
+        return cur ?: rootDoc
+    }
+
+    private fun stageReferencedDiscSiblings(
+        rom: Rom,
+        stagedFile: File,
+        stageDir: File,
+        visitedSheets: MutableSet<String>,
+    ) {
         val ext = stagedFile.extension.lowercase(Locale.US)
-        if (ext != "cue" && ext != "m3u") return
+        if (ext !in setOf("cue", "m3u", "ccd", "mds")) return
+        val canonicalKey = runCatching { stagedFile.canonicalPath }.getOrDefault(stagedFile.absolutePath)
+        if (!visitedSheets.add(canonicalKey)) return
+
         val referencedNames = LinkedHashSet<String>()
-        val text = runCatching { stagedFile.readText(Charsets.UTF_8) }.getOrNull() ?: return
-        if (ext == "cue") {
-            val fileRegex = Regex("""FILE\s+"([^"]+)"""", RegexOption.IGNORE_CASE)
-            fileRegex.findAll(text).forEach { m ->
-                m.groupValues.getOrNull(1)?.trim()?.takeIf { it.isNotBlank() }?.let { referencedNames.add(it) }
+        when (ext) {
+            "cue" -> {
+                val text = runCatching { stagedFile.readText(Charsets.UTF_8) }.getOrNull() ?: return
+                val quotedRegex = Regex("""FILE\s+"([^"]+)"(?:\s+\S+)?""", RegexOption.IGNORE_CASE)
+                quotedRegex.findAll(text).forEach { m ->
+                    m.groupValues.getOrNull(1)?.trim()?.takeIf { it.isNotBlank() }?.let { referencedNames.add(it) }
+                }
+                val unquotedRegex = Regex("""^\s*FILE\s+([^\s"]\S*)(?:\s+\S+)?""", setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE))
+                unquotedRegex.findAll(text).forEach { m ->
+                    m.groupValues.getOrNull(1)?.trim()?.takeIf { it.isNotBlank() }?.let { referencedNames.add(it) }
+                }
             }
-        } else {
-            text.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.forEach { line ->
-                referencedNames.add(line)
+            "m3u" -> {
+                val text = runCatching { stagedFile.readText(Charsets.UTF_8) }.getOrNull() ?: return
+                text.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.forEach { line ->
+                    referencedNames.add(line)
+                }
+            }
+            "ccd" -> {
+                val base = stagedFile.nameWithoutExtension
+                referencedNames.add("$base.img")
+                referencedNames.add("$base.sub")
+            }
+            "mds" -> {
+                val base = stagedFile.nameWithoutExtension
+                referencedNames.add("$base.mdf")
             }
         }
         if (referencedNames.isEmpty()) return
-        val parentDoc = runCatching { DocumentFile.fromTreeUri(context, treeUri) }.getOrNull() ?: return
+        val parentDoc = resolveParentDocumentDir(rom) ?: return
         val children by lazy { parentDoc.listFiles() }
         for (ref in referencedNames) {
             val cleanRef = ref.replace('\\', '/').substringAfterLast('/').trim()
             if (cleanRef.isEmpty()) continue
             val dest = File(stageDir, cleanRef)
-            if (dest.isFile && dest.length() > 0L) continue
-            val child = children.firstOrNull { it.name.equals(cleanRef, ignoreCase = true) } ?: continue
-            runCatching {
-                uriHandler.getUriInputStream(child.uri)?.use { inp ->
-                    dest.outputStream().use { out -> inp.copyTo(out) }
+            if (!dest.isFile || dest.length() == 0L) {
+                val child = children.firstOrNull { it.name.equals(cleanRef, ignoreCase = true) }
+                if (child != null) {
+                    runCatching {
+                        uriHandler.getUriInputStream(child.uri)?.use { inp ->
+                            dest.outputStream().use { out -> inp.copyTo(out) }
+                        }
+                    }
+                }
+            }
+            if (dest.isFile && dest.length() > 0L) {
+                val refExt = dest.extension.lowercase(Locale.US)
+                if (refExt in setOf("cue", "m3u", "ccd", "mds")) {
+                    stageReferencedDiscSiblings(rom, dest, stageDir, visitedSheets)
                 }
             }
         }
@@ -197,12 +249,19 @@ open class SaturnRomFileProcessor(
         if (parts.size == 2) {
             val volume = parts[0]
             val relPath = parts[1]
-            if (volume.equals("primary", ignoreCase = true)) {
-                val candidate = File(Environment.getExternalStorageDirectory(), relPath)
-                if (candidate.exists()) return candidate.absolutePath
+            val candidate = if (volume.equals("primary", ignoreCase = true)) {
+                File(Environment.getExternalStorageDirectory(), relPath)
             } else if (volume.isNotBlank()) {
-                val candidate = File("/storage/$volume/$relPath")
-                if (candidate.exists()) return candidate.absolutePath
+                File("/storage/$volume/$relPath")
+            } else {
+                null
+            }
+            if (candidate != null && candidate.isFile && candidate.canRead()) {
+                val readable = runCatching {
+                    candidate.inputStream().use { it.read() }
+                    true
+                }.getOrDefault(false)
+                if (readable) return candidate.absolutePath
             }
         }
         return null

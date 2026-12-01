@@ -241,7 +241,7 @@ fun RomGridCard(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     StormCoverPlatformPill(text = "Saturn")
-                    val regionBadge = if (rom.isTranslatedRus) "🇷🇺" to "RUS" else resolveRomRegionBadge(rom)
+                    val regionBadge = resolveRomRegionBadge(rom)
                     if (regionBadge != null) {
                         RegionBadge(flag = regionBadge.first, code = regionBadge.second)
                     }

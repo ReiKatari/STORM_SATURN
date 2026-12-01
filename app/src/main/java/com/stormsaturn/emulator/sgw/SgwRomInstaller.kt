@@ -190,6 +190,10 @@ object SgwRomInstaller {
                 runCatching { QuickResumeStore.record(context, newRomUri.toString(), item.title.ifBlank { replacingRom.name }) }
                 runCatching { boxArtRepository?.migrateCover(replacingRom, newRomUri, finalWrittenName) }
             }
+            val sgwCover = item.coverUrl
+            if (boxArtRepository != null && !sgwCover.isNullOrBlank()) {
+                runCatching { boxArtRepository.saveCoverFromUrl(newRomUri, finalWrittenName, sgwCover) }
+            }
 
             val installedBuild = choice.translationRelease?.internalBuild
                 ?: SgwVersionComparator.extractBuildNumber(finalWrittenName)

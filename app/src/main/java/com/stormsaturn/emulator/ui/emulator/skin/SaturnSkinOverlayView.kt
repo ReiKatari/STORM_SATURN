@@ -305,7 +305,17 @@ private fun DrawScope.drawSaturn3dConsoleFrame(
     val vy = viewport.y.toFloat()
     val vw = viewport.width.toFloat()
     val vh = viewport.height.toFloat()
-    val alpha = (palette.translucentAlpha * brightness).coerceIn(0.2f, 1f)
+    val isTranslucentShell = palette.translucentAlpha < 0.99f
+    // Solid hardware skins stay 100% opaque outside screenRect (no game bleed-through);
+    // brightness modulates luminance on solid shells and opacity on skeleton/frosted-glass shells.
+    val alpha = if (isTranslucentShell) (palette.translucentAlpha * brightness).coerceIn(0.25f, 0.95f) else 1f
+    val luma = brightness.coerceIn(0.35f, 1.1f)
+    fun shade(c: Color): Color = Color(
+        red = (c.red * luma).coerceIn(0f, 1f),
+        green = (c.green * luma).coerceIn(0f, 1f),
+        blue = (c.blue * luma).coerceIn(0f, 1f),
+        alpha = alpha,
+    )
     val isPortrait = size.height >= size.width
 
     // 1. Paint full 3D console shell OUTSIDE screenRect only (ClipOp.Difference guarantees zero video occlusion)
@@ -318,9 +328,9 @@ private fun DrawScope.drawSaturn3dConsoleFrame(
     ) {
         val shellBrush = Brush.linearGradient(
             colors = listOf(
-                palette.bodyPrimary.copy(alpha = alpha),
-                palette.bodySecondary.copy(alpha = alpha),
-                palette.bodyPrimary.copy(alpha = alpha * 0.92f),
+                shade(palette.bodyPrimary),
+                shade(palette.bodySecondary),
+                shade(palette.bodyPrimary.copy(alpha = 0.94f)),
             ),
             start = Offset.Zero,
             end = Offset(size.width, size.height),
@@ -362,28 +372,21 @@ private fun DrawScope.drawSaturn3dConsoleFrame(
         }
     }
 
-    // 2. Sculpted 3D Display Bezel around the Saturn CRT/LCD frame (drawn just outside viewport)
-    val outerRimPad = min(size.minDimension * 0.025f, 12f)
+    // 2. Sculpted recessed 3D hardware bezel around the Saturn display cutout (STORM DS/3DS style)
+    val outerRimPad = min(size.minDimension * 0.020f, 10f)
     drawRoundRect(
-        color = palette.screenRim.copy(alpha = 0.92f * alpha),
+        color = palette.screenRim.copy(alpha = 0.95f * alpha),
         topLeft = Offset((vx - outerRimPad).coerceAtLeast(0f), (vy - outerRimPad).coerceAtLeast(0f)),
         size = Size(vw + outerRimPad * 2f, vh + outerRimPad * 2f),
-        cornerRadius = CornerRadius(outerRimPad * 1.4f, outerRimPad * 1.4f),
+        cornerRadius = CornerRadius(outerRimPad * 1.15f, outerRimPad * 1.15f),
         style = Stroke(width = outerRimPad),
     )
     drawRoundRect(
-        color = palette.trimHighlight.copy(alpha = 0.40f * alpha),
-        topLeft = Offset(vx - 1.5f, vy - 1.5f),
-        size = Size(vw + 3f, vh + 3f),
-        cornerRadius = CornerRadius(6f, 6f),
-        style = Stroke(width = 2f),
-    )
-    drawRoundRect(
-        color = palette.bezelAccent.copy(alpha = 0.65f * alpha),
-        topLeft = Offset((vx - outerRimPad * 1.2f).coerceAtLeast(0f), (vy - outerRimPad * 1.2f).coerceAtLeast(0f)),
-        size = Size(vw + outerRimPad * 2.4f, vh + outerRimPad * 2.4f),
-        cornerRadius = CornerRadius(outerRimPad * 1.6f, outerRimPad * 1.6f),
-        style = Stroke(width = 2f),
+        color = palette.trimHighlight.copy(alpha = 0.28f * alpha),
+        topLeft = Offset(vx - 1f, vy - 1f),
+        size = Size(vw + 2f, vh + 2f),
+        cornerRadius = CornerRadius(4f, 4f),
+        style = Stroke(width = 1.5f),
     )
 }
 

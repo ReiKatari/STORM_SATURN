@@ -6,6 +6,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
+import com.stormsaturn.emulator.extensions.installImmersiveGuard
 import com.stormsaturn.emulator.ui.theme.AppThemeManager
 import com.stormsaturn.emulator.ui.theme.StormTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -18,6 +20,7 @@ class SgwStoreActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         AppThemeManager.applyEdgeToEdgeTheme(this)
         super.onCreate(savedInstanceState)
+        window.installImmersiveGuard()
 
         val initialFilterName = intent?.getStringExtra(EXTRA_INITIAL_FILTER)
         if (initialFilterName == SgwCatalogFilter.UPDATES.name) {
@@ -50,6 +53,18 @@ class SgwStoreActivity : ComponentActivity() {
                     onDismissStatus = { viewModel.clearStatusMessage() },
                 )
             }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        window.applyImmersiveFullscreen()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            window.applyImmersiveFullscreen()
         }
     }
 

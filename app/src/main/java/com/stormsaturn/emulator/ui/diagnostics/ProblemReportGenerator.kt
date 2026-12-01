@@ -1,5 +1,8 @@
 package com.stormsaturn.emulator.ui.diagnostics
 
+import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
+import com.stormsaturn.emulator.extensions.showImmersive
+
 import android.app.ActivityManager
 import android.content.ClipData
 import android.content.Context
@@ -68,7 +71,7 @@ object ProblemReportGenerator {
                 generateAndShare(activity, lastRom)
             }
             .setNegativeButton(R.string.cancel, null)
-            .show()
+            .create().showImmersive()
     }
 
     fun generateAndShare(activity: AppCompatActivity, lastRom: Rom? = null) {

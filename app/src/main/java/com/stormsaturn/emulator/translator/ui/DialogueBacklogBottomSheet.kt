@@ -1,5 +1,11 @@
 package com.stormsaturn.emulator.translator.ui
 
+import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
+import com.stormsaturn.emulator.extensions.showImmersive
+
+import com.stormsaturn.emulator.extensions.ApplyImmersiveDialogWindow
+import com.stormsaturn.emulator.ui.common.WatermelonSwitch
+
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -85,7 +91,8 @@ object DialogueBacklogBottomSheet {
         bottomSheetDialog.setContentView(composeView)
         bottomSheetDialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
         bottomSheetDialog.behavior.skipCollapsed = true
-        bottomSheetDialog.show()
+        bottomSheetDialog.window?.applyImmersiveFullscreen()
+        bottomSheetDialog.showImmersive()
     }
 }
 
@@ -507,6 +514,7 @@ fun DialogueBacklogContent(
                 )
             },
             confirmButton = {
+                ApplyImmersiveDialogWindow()
                 TextButton(
                     onClick = {
                         glossaryManager.deleteEntry(entry.sourceTerm, isGameSpecific = isGame)
@@ -848,6 +856,7 @@ fun AddOrEditGlossaryTermDialog(
     val accentGreen = colors.green
 
     Dialog(onDismissRequest = onDismiss) {
+        ApplyImmersiveDialogWindow()
         Card(
             shape = RoundedCornerShape(16.dp),
             backgroundColor = cardDark,
@@ -970,13 +979,9 @@ fun AddOrEditGlossaryTermDialog(
                         color = textPrimary,
                         fontSize = 14.sp
                     )
-                    Switch(
+                    WatermelonSwitch(
                         checked = caseSensitive,
                         onCheckedChange = { caseSensitive = it },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = accentCyan,
-                            checkedTrackColor = accentCyan.copy(alpha = 0.5f)
-                        )
                     )
                 }
 
@@ -995,13 +1000,9 @@ fun AddOrEditGlossaryTermDialog(
                             color = textPrimary,
                             fontSize = 14.sp
                         )
-                        Switch(
+                        WatermelonSwitch(
                             checked = isGameSpecific,
                             onCheckedChange = { isGameSpecific = it },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color(0xFFA855F7),
-                                checkedTrackColor = Color(0xFFA855F7).copy(alpha = 0.5f)
-                            )
                         )
                     }
                 }

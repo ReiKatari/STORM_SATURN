@@ -1,5 +1,8 @@
 package com.stormsaturn.emulator.ui.inputsetup
 
+import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
+import com.stormsaturn.emulator.extensions.showImmersive
+
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -193,6 +196,6 @@ class InputSetupActivity : AppCompatActivity() {
                 Toast.makeText(this, R.string.v780_input_clear_all_success, Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton(R.string.cancel, null)
-            .show()
+            .create().showImmersive()
     }
 }

@@ -47,6 +47,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
+import com.stormsaturn.emulator.extensions.installImmersiveGuard
+import com.stormsaturn.emulator.extensions.showImmersive
 import com.stormsaturn.emulator.ui.theme.LocalWatermelonColors
 import com.stormsaturn.emulator.ui.theme.StormTheme
 import com.stormsaturn.emulator.ui.theme.SpaceGrotesk
@@ -67,10 +69,7 @@ fun showSettingsComposeDialog(
     dialog.window?.apply {
         setBackgroundDrawable(ColorDrawable(AndroidColor.TRANSPARENT))
         setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        applyImmersiveFullscreen()
-    }
-    dialog.setOnShowListener {
-        dialog.window?.applyImmersiveFullscreen()
+        installImmersiveGuard()
     }
 
     val lifecycleOwner = context as? LifecycleOwner
@@ -102,8 +101,8 @@ fun showSettingsComposeDialog(
     }
 
     dialog.setContentView(composeView)
-    dialog.show()
-    dialog.window?.applyImmersiveFullscreen()
+    dialog.showImmersive()
+    dialog.window?.installImmersiveGuard()
     return dialog
 }
 

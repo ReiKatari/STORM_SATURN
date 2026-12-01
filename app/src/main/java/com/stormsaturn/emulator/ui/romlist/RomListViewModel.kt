@@ -92,6 +92,24 @@ class RomListViewModel @Inject constructor(
                 }
             }
         }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            combine(
+                settingsRepository.observeBoxArtEnabled(),
+                settingsRepository.observeRaCoverEnabled(),
+                boxArtRepository.indexReady,
+                romsWithParents,
+            ) { boxEnabled, raEnabled, _, romList ->
+                Triple(boxEnabled, raEnabled, romList)
+            }.collect { (boxEnabled, raEnabled, romList) ->
+                if ((boxEnabled || raEnabled) && romList.isNotEmpty()) {
+                    if (boxEnabled) {
+                        _boxArtByUri.update { current -> current.filterValues { it.isNotEmpty() } }
+                    }
+                    romList.take(80).forEach { requestBoxArt(it.rom) }
+                }
+            }
+        }
     }
 
     val isRaCoverEnabled: StateFlow<Boolean> = settingsRepository.observeRaCoverEnabled()
@@ -153,7 +171,11 @@ class RomListViewModel @Inject constructor(
                             val url = boxArtSemaphore.withPermit {
                                 runCatching { boxArtRepository.getBoxArtUrl(rom) }.getOrNull()
                             }
-                            _boxArtByUri.update { it + (key to (url ?: "")) }
+                            if (!url.isNullOrBlank()) {
+                                _boxArtByUri.update { it + (key to url) }
+                            } else if (boxArtRepository.indexReady.value) {
+                                _boxArtByUri.update { it + (key to "") }
+                            }
                         } finally {
                             synchronized(boxArtRequestsInFlight) {
                                 boxArtRequestsInFlight.remove(key)

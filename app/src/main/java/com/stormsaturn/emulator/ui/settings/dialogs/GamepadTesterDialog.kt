@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
+import com.stormsaturn.emulator.extensions.installImmersiveGuard
+import com.stormsaturn.emulator.extensions.showImmersive
 import com.stormsaturn.emulator.ui.theme.LocalWatermelonColors
 import com.stormsaturn.emulator.ui.theme.StormTheme
 import com.stormsaturn.emulator.ui.theme.SpaceGrotesk
@@ -139,9 +141,8 @@ fun showGamepadTesterDialog(
     dialog.window?.apply {
         setBackgroundDrawable(ColorDrawable(AndroidColor.TRANSPARENT))
         setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        applyImmersiveFullscreen()
+        installImmersiveGuard()
     }
-    dialog.setOnShowListener { dialog.window?.applyImmersiveFullscreen() }
 
     val composeView = ComposeView(context).apply {
         setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindowOrReleasedFromPool)
@@ -157,8 +158,8 @@ fun showGamepadTesterDialog(
     }
 
     dialog.setContentView(composeView)
-    dialog.show()
-    dialog.window?.applyImmersiveFullscreen()
+    dialog.showImmersive()
+    dialog.window?.installImmersiveGuard()
     return dialog
 }
 

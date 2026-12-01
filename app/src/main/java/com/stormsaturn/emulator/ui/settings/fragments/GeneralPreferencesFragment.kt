@@ -1,5 +1,8 @@
 package com.stormsaturn.emulator.ui.settings.fragments
 
+import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
+import com.stormsaturn.emulator.extensions.showImmersive
+
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -52,7 +55,7 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
                             AlertDialog.Builder(ctx)
                                 .setMessage(R.string.settings_backup_success)
                                 .setPositiveButton(android.R.string.ok, null)
-                                .show()
+                                .create().showImmersive()
                         }
                     }
                     .onFailure {
@@ -79,7 +82,7 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
                                 .setPositiveButton(android.R.string.ok) { _, _ ->
                                     activity?.recreate()
                                 }
-                                .show()
+                                .create().showImmersive()
                         }
                     }
                     .onFailure {
@@ -215,7 +218,7 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
                             .setPositiveButton(android.R.string.ok) { _, _ ->
                                 activity?.recreate()
                             }
-                            .show()
+                            .create().showImmersive()
                     } else {
                         Toast.makeText(ctx, R.string.settings_restore_error, Toast.LENGTH_SHORT).show()
                     }
@@ -237,7 +240,7 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
                     Toast.makeText(requireContext(), R.string.v792_general_pause_menu_reset_done, Toast.LENGTH_SHORT).show()
                 }
                 .setNegativeButton(android.R.string.cancel, null)
-                .show()
+                .create().showImmersive()
             true
         }
 
@@ -448,7 +451,7 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
 
                 val rootJson = org.json.JSONObject()
                 rootJson.put("app", "STORM SATURN")
-                val vName = (runCatching { appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName }.getOrNull() ?: "1.4.0").removePrefix("v").removePrefix("V")
+                val vName = (runCatching { appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName }.getOrNull() ?: "1.5.0").removePrefix("v").removePrefix("V")
                 rootJson.put("version", vName)
                 rootJson.put("timestamp", System.currentTimeMillis())
 
@@ -595,7 +598,7 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
                         .setPositiveButton(android.R.string.ok) { _, _ ->
                             activity?.recreate()
                         }
-                        .show()
+                        .create().showImmersive()
                 }.onFailure {
                     Toast.makeText(ctx, getString(R.string.v780_settings_import_error), Toast.LENGTH_SHORT).show()
                 }
@@ -611,7 +614,7 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
                 resetMainSettingsToDefaults()
             }
             .setNegativeButton(android.R.string.cancel, null)
-            .show()
+            .create().showImmersive()
     }
 
     private fun resetMainSettingsToDefaults() {

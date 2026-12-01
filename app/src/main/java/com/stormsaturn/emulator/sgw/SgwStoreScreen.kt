@@ -1,5 +1,7 @@
 package com.stormsaturn.emulator.sgw
 
+import com.stormsaturn.emulator.extensions.ApplyImmersiveDialogWindow
+
 import android.text.format.Formatter
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
@@ -947,6 +949,7 @@ fun SgwStoreScreen(
                 }
             },
             confirmButton = {
+                ApplyImmersiveDialogWindow()
                 Box(
                     modifier = Modifier
                         .padding(end = 8.dp, bottom = 6.dp)
@@ -1017,6 +1020,7 @@ fun SgwStoreScreen(
                 }
             },
             confirmButton = {
+                ApplyImmersiveDialogWindow()
                 Box(
                     modifier = Modifier
                         .padding(end = 8.dp, bottom = 6.dp)

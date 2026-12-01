@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -124,6 +125,61 @@ static void log_host_err(const char* msg) {
 #else
     std::fprintf(stderr, "[StormSaturnCore] %s\n", msg ? msg : "unknown error");
 #endif
+}
+
+static bool has_real_bios_files(const char* system_dir) {
+    if (!system_dir || !system_dir[0]) return false;
+    static const char* const kBiosNames[] = {
+        "sega_101.bin",
+        "mpr-17933.bin",
+        "saturn_bios.bin",
+        "kronos/saturn_bios.bin",
+    };
+    for (const char* rel : kBiosNames) {
+        std::string full = storm_join_path(system_dir, rel);
+        if (storm_file_size_utf8(full.c_str()) >= 524288u) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Seeds Ymir SMPC persistent state (25-byte struct) when missing or when SMEM/STE clock-set flag is zero,
+// bypassing the first-boot Sega Saturn BIOS Date/Time setup loop while syncing the current host timestamp.
+static void ensure_smpc_nvram_initialized(const char* save_dir) {
+    if (!save_dir || !save_dir[0]) return;
+    static const char* const kSmpcFiles[] = {
+        "smpc.bin",
+        "smpc-jp.bin",
+        "smpc-us_eu.bin",
+        "smpc-asia.bin",
+    };
+    for (size_t i = 0; i < sizeof(kSmpcFiles) / sizeof(kSmpcFiles[0]); ++i) {
+        std::string path = storm_join_path(save_dir, kSmpcFiles[i]);
+        const bool primary = (i == 0);
+        std::vector<uint8_t> buf;
+        bool exists = storm_file_exists_utf8(path.c_str()) && storm_read_file_bytes(path.c_str(), buf);
+        if (!primary && !exists) continue;
+        if (exists && buf.size() == 25u && buf[8] != 0u && buf[7] != 0u) {
+            continue;
+        }
+        std::vector<uint8_t> init_buf(25u, 0u);
+        if (exists && buf.size() == 25u) {
+            init_buf = buf;
+        } else {
+            // Version = 1 (uint32 LE)
+            init_buf[0] = 0x01u;
+        }
+        if (init_buf[7] == 0u) {
+            init_buf[7] = 0x05u; // Initialized Saturn BIOS SMEM state
+        }
+        init_buf[8] = 0x01u; // STE = 1 (RTC clock already set)
+        uint64_t now_ts = static_cast<uint64_t>(std::time(nullptr));
+        for (size_t b = 0; b < 8u; ++b) {
+            init_buf[17u + b] = static_cast<uint8_t>((now_ts >> (b * 8u)) & 0xFFu);
+        }
+        storm_write_file_bytes(path.c_str(), init_buf.data(), init_buf.size());
+    }
 }
 
 static bool load_core_api(LibretroCoreApi& api, const char* cores_dir, int core_id) {
@@ -728,17 +784,23 @@ static void apply_config_to_core_vars(StormSaturnContext* ctx) {
     const bool eff_threaded_vdp = cfg.threaded_vdp || (ctx->storm_compiler_enabled && !sc_battery);
     const int eff_overclock = ctx->hardcore_mode ? 100 : std::clamp(ctx->sh2_overclock_pct, 50, 200);
     const bool eff_sh2_cache = cfg.sh2_cache_emulation && !(ctx->storm_compiler_enabled && ctx->perf_mode == STORM_PERF_PERFORMANCE);
+    const bool has_real_bios = has_real_bios_files(cfg.system_dir);
+    const bool force_hle = (cfg.hle_bios_fallback != 0) && !has_real_bios;
 
     ctx->core_vars["ymir_threaded_vdp1"] = eff_threaded_vdp ? "enabled" : "disabled";
     ctx->core_vars["ymir_threaded_vdp2"] = eff_threaded_vdp ? "enabled" : "disabled";
     ctx->core_vars["ymir_transparent_meshes"] = cfg.transparent_mesh ? "enabled" : "disabled";
     ctx->core_vars["ymir_region"] = ymir_region_str;
+    ctx->core_vars["ymir_rtc_mode"] = "host";
+    ctx->core_vars["ymir_cdblock_lle"] = "disabled";
     ctx->core_vars["ymir_sh2_cache"] = eff_sh2_cache ? "enabled" : "disabled";
     ctx->core_vars["ymir_deinterlace"] = cfg.deinterlace ? "enabled" : "disabled";
     ctx->core_vars["ymir_video_deinterlace"] = cfg.deinterlace ? "enabled" : "disabled";
     ctx->core_vars["ymir_threaded_deinterlacer"] = (eff_threaded_vdp && cfg.deinterlace) ? "enabled" : "disabled";
 
     ctx->core_vars["beetle_saturn_region"] = beetle_region_str;
+    ctx->core_vars["beetle_saturn_autortc"] = "enabled";
+    ctx->core_vars["beetle_saturn_autortc_lang"] = "english";
     ctx->core_vars["beetle_saturn_initial_scanline"] = std::to_string(std::clamp(cfg.first_scanline, 0, 40));
     ctx->core_vars["beetle_saturn_last_scanline"] = std::to_string(std::clamp(cfg.last_scanline, 210, 239));
     ctx->core_vars["beetle_saturn_horizontal_overscan"] = (cfg.overscan_crop > 0) ? "60" : "0";
@@ -746,7 +808,8 @@ static void apply_config_to_core_vars(StormSaturnContext* ctx) {
     ctx->core_vars["beetle_saturn_mesh_transparency"] = cfg.transparent_mesh ? "enabled" : "disabled";
     ctx->core_vars["beetle_saturn_cpucache_emumode"] = eff_sh2_cache ? "full" : "auto";
 
-    ctx->core_vars["yabasanshiro_force_hle_bios"] = cfg.hle_bios_fallback ? "enabled" : "disabled";
+    ctx->core_vars["yabasanshiro_force_hle_bios"] = force_hle ? "enabled" : "disabled";
+    ctx->core_vars["yabasanshiro_system_language"] = "english";
     ctx->core_vars["yabasanshiro_polygon_mode"] = cfg.transparent_mesh ? "gpu_tesselation" : "perspective_correction";
     ctx->core_vars["yabasanshiro_resolution_mode"] = res_mode_yab;
     ctx->core_vars["yabasanshiro_frameskip"] = cfg.frame_skip > 0 ? "enabled" : "disabled";
@@ -756,13 +819,13 @@ static void apply_config_to_core_vars(StormSaturnContext* ctx) {
 
     ctx->core_vars["kronos_resolution_mode"] = res_mode_kronos;
     ctx->core_vars["kronos_meshmode"] = cfg.transparent_mesh ? "enabled" : "disabled";
-    ctx->core_vars["kronos_force_hle_bios"] = cfg.hle_bios_fallback ? "enabled" : "disabled";
+    ctx->core_vars["kronos_force_hle_bios"] = force_hle ? "enabled" : "disabled";
     ctx->core_vars["kronos_skipframe"] = std::to_string(std::clamp(cfg.frame_skip, 0, 5));
     ctx->core_vars["kronos_usecache"] = eff_sh2_cache ? "enabled" : "disabled";
     ctx->core_vars["kronos_multithread"] = eff_threaded_vdp ? "enabled" : "disabled";
     ctx->core_vars["kronos_sh2coretype"] = ctx->storm_compiler_enabled ? "kronos" : "interpreter";
 
-    ctx->core_vars["yabause_force_hle_bios"] = cfg.hle_bios_fallback ? "enabled" : "disabled";
+    ctx->core_vars["yabause_force_hle_bios"] = force_hle ? "enabled" : "disabled";
     ctx->core_vars["yabause_frameskip"] = cfg.frame_skip > 0 ? "enabled" : "disabled";
     ctx->core_vars["yabause_numthreads"] = eff_threaded_vdp ? (sc_perf ? "4" : "2") : "1";
 
@@ -827,8 +890,16 @@ static void apply_config_to_core_vars(StormSaturnContext* ctx) {
                 ctx->core_vars[k] = pick_best_advertised_value(vals, {"auto", "auto detect", "autodetect"}, nullptr);
             }
         } else if (kl.find("hle") != std::string::npos && kl.find("bios") != std::string::npos) {
-            ctx->core_vars[k] = pick_best_advertised_value(vals, {cfg.hle_bios_fallback ? "enabled" : "disabled",
-                                                                  cfg.hle_bios_fallback ? "on" : "off"}, nullptr);
+            ctx->core_vars[k] = pick_best_advertised_value(vals, {force_hle ? "enabled" : "disabled",
+                                                                  force_hle ? "on" : "off"}, nullptr);
+        } else if (kl == "ymir_rtc_mode") {
+            ctx->core_vars[k] = pick_best_advertised_value(vals, {"host", "virtual"}, nullptr);
+        } else if (kl == "ymir_cdblock_lle") {
+            ctx->core_vars[k] = pick_best_advertised_value(vals, {"disabled", "off"}, nullptr);
+        } else if (kl == "beetle_saturn_autortc") {
+            ctx->core_vars[k] = pick_best_advertised_value(vals, {"enabled", "on"}, nullptr);
+        } else if (kl == "beetle_saturn_autortc_lang" || kl == "yabasanshiro_system_language") {
+            ctx->core_vars[k] = pick_best_advertised_value(vals, {"english", "japanese"}, nullptr);
         } else if (kl == "ymir_threaded_deinterlacer") {
             ctx->core_vars[k] = pick_best_advertised_value(vals, {(eff_threaded_vdp && cfg.deinterlace) ? "enabled" : "disabled"}, nullptr);
         } else if (kl.find("deinterlace") != std::string::npos) {
@@ -872,8 +943,23 @@ static void apply_config_to_core_vars(StormSaturnContext* ctx) {
 // Libretro Callbacks
 // -----------------------------------------------------------------------------
 static void RETRO_CALLCONV storm_retro_log(enum retro_log_level level, const char* fmt, ...) {
-    (void)level;
-    (void)fmt;
+    if (!fmt) return;
+#ifdef __ANDROID__
+    if (level < RETRO_LOG_INFO) return;
+    int prio = (level >= RETRO_LOG_ERROR) ? ANDROID_LOG_ERROR
+             : (level == RETRO_LOG_WARN) ? ANDROID_LOG_WARN
+             : ANDROID_LOG_INFO;
+    va_list ap;
+    va_start(ap, fmt);
+    __android_log_vprint(prio, "StormSaturnCore", fmt, ap);
+    va_end(ap);
+#else
+    if (level < RETRO_LOG_ERROR) return;
+    va_list ap;
+    va_start(ap, fmt);
+    std::vfprintf(stderr, fmt, ap);
+    va_end(ap);
+#endif
 }
 
 static bool RETRO_CALLCONV storm_retro_env(unsigned cmd, void* data) {
@@ -1725,8 +1811,13 @@ STORM_SATURN_API int storm_saturn_load_game(StormSaturnContext* ctx, const char*
         storm::log_host_err("BIOS missing for real-BIOS Saturn core (Emir/Beetle)");
         return STORM_ERR_BIOS_MISSING;
     }
+    if (ctx->cfg.core_id == STORM_SATURN_CORE_YABAUSE && storm::storm_ext_lower(disc_path) == ".chd") {
+        storm::log_host_err("Yabause libretro core does not support CHD images; convert or use Emir/Beetle/YabaSanshiro");
+        return STORM_ERR_ROM_LOAD;
+    }
     if (ctx->cfg.save_dir[0]) {
         storm::storm_mkdir_utf8(ctx->cfg.save_dir);
+        storm::ensure_smpc_nvram_initialized(ctx->cfg.save_dir);
     }
 
     if (!storm::load_core_api(ctx->api, ctx->cfg.cores_dir, ctx->cfg.core_id)) {
@@ -1777,7 +1868,30 @@ STORM_SATURN_API int storm_saturn_load_game(StormSaturnContext* ctx, const char*
         }
     }
 
-    if (!ctx->api.retro_load_game(&ginfo)) {
+    bool loaded_ok = ctx->api.retro_load_game(&ginfo);
+    std::string generated_iso_cue;
+    if (!loaded_ok && storm::storm_ext_lower(disc_path) == ".iso") {
+        std::string orig(disc_path);
+        const size_t slash = orig.find_last_of("/\\");
+        const std::string dir = (slash == std::string::npos) ? std::string(".") : orig.substr(0, slash);
+        const std::string base = (slash == std::string::npos) ? orig : orig.substr(slash + 1);
+        generated_iso_cue = storm::storm_join_path(dir, "." + base + ".storm_mount.cue");
+        const uint64_t iso_sz = storm::storm_file_size_utf8(disc_path);
+        const char* mode_str = (iso_sz > 0 && (iso_sz % 2352 == 0) && (iso_sz % 2048 != 0))
+            ? "MODE1/2352"
+            : "MODE1/2048";
+        const std::string cue_body = "FILE \"" + base + "\" BINARY\n"
+                                     "  TRACK 01 " + mode_str + "\n"
+                                     "    INDEX 01 00:00:00\n";
+        if (storm::storm_write_file_bytes(generated_iso_cue.c_str(), cue_body.data(), cue_body.size())) {
+            struct retro_game_info cue_ginfo{};
+            cue_ginfo.path = generated_iso_cue.c_str();
+            loaded_ok = ctx->api.retro_load_game(&cue_ginfo);
+            std::remove(generated_iso_cue.c_str());
+        }
+    }
+
+    if (!loaded_ok) {
         std::string err = std::string("retro_load_game returned false for disc: ") + disc_path;
         storm::log_host_err(err.c_str());
         storm::unload_game_and_core_locked(ctx);

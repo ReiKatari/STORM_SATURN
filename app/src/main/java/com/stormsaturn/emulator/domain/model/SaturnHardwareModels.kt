@@ -65,6 +65,14 @@ enum class SaturnRegion(val nativeId: Int, val code: String, val displayName: St
     EUROPE(3, "EUR", "Europe (PAL)"),
     TAIWAN_KOREA(4, "KOR", "Taiwan / Korea");
 
+    fun localizedName(context: Context): String = when (this) {
+        AUTO -> context.getString(R.string.saturn_region_auto)
+        JAPAN -> context.getString(R.string.saturn_region_japan)
+        NORTH_AMERICA -> context.getString(R.string.saturn_region_north_america)
+        EUROPE -> context.getString(R.string.saturn_region_europe)
+        TAIWAN_KOREA -> context.getString(R.string.saturn_region_taiwan_korea)
+    }
+
     companion object {
         fun fromNativeId(id: Int?): SaturnRegion = entries.firstOrNull { it.nativeId == id } ?: AUTO
     }
@@ -78,6 +86,16 @@ enum class SaturnCartridge(val nativeId: Int, val shortLabel: String, val displa
     RAM_4MB(4, "RAM 4MB", "Extended RAM 4 MB"),
     KOF_95(5, "KoF95", "King of Fighters 95 ROM"),
     ULTRAMAN(6, "ULTRA", "Ultraman ROM");
+
+    fun localizedName(context: Context): String = when (this) {
+        AUTO -> context.getString(R.string.saturn_cart_auto)
+        NONE -> context.getString(R.string.saturn_cart_none)
+        BACKUP_RAM -> context.getString(R.string.saturn_cart_backup_ram)
+        RAM_1MB -> context.getString(R.string.saturn_cart_ext_ram_1mb)
+        RAM_4MB -> context.getString(R.string.saturn_cart_ext_ram_4mb)
+        KOF_95 -> context.getString(R.string.saturn_cart_rom_kof95)
+        ULTRAMAN -> context.getString(R.string.saturn_cart_rom_ultraman)
+    }
 
     companion object {
         fun fromNativeId(id: Int?): SaturnCartridge = entries.firstOrNull { it.nativeId == id } ?: AUTO

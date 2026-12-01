@@ -212,12 +212,12 @@ class FileSystemRomsRepository(
         out: MutableList<Rom>,
     ) {
         val children = dir.listFiles()
-        // If directory contains .m3u, track cues/chds referenced inside? Keep both .m3u and single-disc files cleanly;
-        // .bin/.img/.raw/.wav files are tracks referenced by .cue/.ccd/.mds so never add them directly.
-        val hasCueOrMdsInDir = children.any {
-            val ext = it.name?.substringAfterLast('.', "")?.lowercase()
-            ext in setOf("cue", "ccd", "mds")
-        }
+        // Only hide an .iso if there is a .cue/.ccd/.mds sheet with the exact same base stem in the same folder.
+        val sheetStems = children.mapNotNull {
+            val name = it.name ?: return@mapNotNull null
+            val ext = name.substringAfterLast('.', "").lowercase()
+            if (ext in setOf("cue", "ccd", "mds")) name.substringBeforeLast('.').lowercase() else null
+        }.toSet()
 
         for (child in children) {
             if (child.isDirectory) {
@@ -227,8 +227,7 @@ class FileSystemRomsRepository(
             val name = child.name ?: continue
             val ext = name.substringAfterLast('.', "").lowercase()
             if (ext !in SaturnDiscFormats.ALL_SUPPORTED_EXTENSIONS) continue
-            // If an .iso is actually just paired with a .cue in the same folder, prefer the .cue
-            if (ext == "iso" && hasCueOrMdsInDir) continue
+            if (ext == "iso" && name.substringBeforeLast('.').lowercase() in sheetStems) continue
 
             val existing = existingByUri[child.uri.toString()]
             if (existing != null) {

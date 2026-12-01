@@ -1,5 +1,8 @@
 package com.stormsaturn.emulator.ui.romlist
 
+import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
+import com.stormsaturn.emulator.extensions.showImmersive
+
 import android.app.Dialog
 import android.app.SearchManager
 import android.content.Intent
@@ -602,7 +605,7 @@ class RomListActivity : AppCompatActivity() {
             .setMessage(R.string.error_invalid_directory_description)
             .setPositiveButton(R.string.ok, null)
             .setCancelable(true)
-            .show()
+            .create().showImmersive()
     }
 
     override fun onDestroy() {

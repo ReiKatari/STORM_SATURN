@@ -117,6 +117,8 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.di.entrypoint.PlayStatsEntryPoint
+import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
+import com.stormsaturn.emulator.extensions.installImmersiveGuard
 import com.stormsaturn.emulator.domain.model.rom.Rom
 import com.stormsaturn.emulator.domain.repositories.RomsRepository
 import com.stormsaturn.emulator.domain.repositories.SettingsRepository
@@ -182,9 +184,8 @@ class PlayerStatsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         AppThemeManager.applyEdgeToEdgeTheme(this)
-        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
         super.onCreate(savedInstanceState)
+        window.installImmersiveGuard()
 
         setContent {
             StormTheme {
@@ -238,6 +239,16 @@ class PlayerStatsActivity : AppCompatActivity() {
                 )
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        window.applyImmersiveFullscreen()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) window.applyImmersiveFullscreen()
     }
 
     private fun shareExportedFile(file: File, mimeType: String) {

@@ -186,7 +186,7 @@ public sealed class AuroraDualMirrorUpdater
 
     static AuroraDualMirrorUpdater()
     {
-        s_httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("STORM_SATURN-AuroraFluid-Updater/1.4.0 (Windows; Android; Linux)");
+        s_httpClient.DefaultRequestHeaders.UserAgent.ParseAdd("STORM_SATURN-AuroraFluid-Updater/1.5.0 (Windows; Android; Linux)");
     }
 
     public const string DefaultGitHubOwner = "ReiKatari";

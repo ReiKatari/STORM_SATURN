@@ -28,9 +28,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Icon
 import androidx.compose.material.Slider
 import androidx.compose.material.SliderDefaults
-import androidx.compose.material.Switch
-import androidx.compose.material.SwitchDefaults
 import androidx.compose.material.Text
+import com.stormsaturn.emulator.ui.common.WatermelonSwitch
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Devices
@@ -114,13 +113,12 @@ private fun SaturnSkinPickerContent(
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    Switch(
+                    WatermelonSwitch(
                         checked = skinEnabled,
                         onCheckedChange = {
                             skinEnabled = it
                             prefs.edit().putBoolean("console_skin_enabled", it).apply()
                         },
-                        colors = SwitchDefaults.colors(checkedThumbColor = colors.green),
                     )
                 }
 

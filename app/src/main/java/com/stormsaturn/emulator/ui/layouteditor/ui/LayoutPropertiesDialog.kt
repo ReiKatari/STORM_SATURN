@@ -1,5 +1,7 @@
 package com.stormsaturn.emulator.ui.layouteditor.ui
 
+import com.stormsaturn.emulator.extensions.ApplyImmersiveDialogWindow
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -51,6 +53,7 @@ fun LayoutPropertiesDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
+        ApplyImmersiveDialogWindow()
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -238,15 +241,9 @@ fun LayoutPropertiesDialog(
                                     fontSize = 11.sp,
                                 )
                             }
-                            Switch(
+                            com.stormsaturn.emulator.ui.common.WatermelonSwitch(
                                 checked = useCustomOpacity,
                                 onCheckedChange = { useCustomOpacity = it },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = colors.green,
-                                    checkedTrackColor = colors.green.copy(alpha = 0.5f),
-                                    uncheckedThumbColor = colors.text3,
-                                    uncheckedTrackColor = colors.surface,
-                                ),
                             )
                         }
                     }

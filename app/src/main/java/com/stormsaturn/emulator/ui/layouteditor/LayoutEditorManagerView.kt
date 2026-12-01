@@ -1,5 +1,8 @@
 package com.stormsaturn.emulator.ui.layouteditor
 
+import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
+import com.stormsaturn.emulator.extensions.showImmersive
+
 import android.content.Context
 import android.util.AttributeSet
 import android.view.KeyEvent

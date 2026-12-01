@@ -24,9 +24,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.Icon
-import androidx.compose.material.Switch
-import androidx.compose.material.SwitchDefaults
 import androidx.compose.material.Text
+import com.stormsaturn.emulator.ui.common.WatermelonSwitch
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.ChevronRight
@@ -413,15 +412,9 @@ private fun RealCheatCard(
                         )
                     }
                 }
-                Switch(
+                WatermelonSwitch(
                     checked = cheat.enabled,
                     onCheckedChange = { onToggle(it) },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = Color(0xFFFF0055),
-                        uncheckedThumbColor = colors.text.copy(alpha = 0.6f),
-                        uncheckedTrackColor = colors.bg
-                    )
                 )
             }
 

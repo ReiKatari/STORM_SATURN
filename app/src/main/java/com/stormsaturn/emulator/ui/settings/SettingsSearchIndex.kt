@@ -14,6 +14,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import com.stormsaturn.emulator.extensions.installImmersiveGuard
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.ImageView
@@ -226,6 +227,7 @@ class SettingsSearchDialog(
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestWindowFeature(Window.FEATURE_NO_TITLE)
+        window?.installImmersiveGuard()
 
         val isDark = AppThemeManager.isDarkTheme(context)
         val accentColor = AppThemeManager.getAccentColor(context)

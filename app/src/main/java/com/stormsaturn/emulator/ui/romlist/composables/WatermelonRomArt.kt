@@ -306,14 +306,11 @@ fun WatermelonRomArt(
             boxArtRepository?.getCustomCoverFile(rom)
         }
     }
-    var boxArtFailed by remember(rom.uri, boxArtUrl, coverUpdateVersion) { mutableStateOf(boxArtUrl == null || isFailedCoverUrl(boxArtUrl)) }
-    var raFailed by remember(rom.uri, raCoverUrl) { mutableStateOf(raCoverUrl == null || isFailedCoverUrl(raCoverUrl)) }
-    var artLoaded by remember(rom.uri, boxArtUrl, raCoverUrl, customCover, coverUpdateVersion) { mutableStateOf(false) }
 
     LaunchedEffect(boxArtRepository, rom.uri) {
         val targetUri = rom.uri.toString()
         boxArtRepository?.coverUpdates?.collect { (uri, _) ->
-            if (uri == targetUri) {
+            if (uri == targetUri || uri.isEmpty()) {
                 coverUpdateVersion++
             }
         }
@@ -328,8 +325,9 @@ fun WatermelonRomArt(
         rom.uri,
         boxArtUrl,
         isLibretroEnabled,
+        coverUpdateVersion,
     ) {
-        if (boxArtUrl == null && isLibretroEnabled) {
+        if (boxArtUrl.isNullOrBlank() && isLibretroEnabled) {
             value = withContext(Dispatchers.IO) {
                 boxArtRepository?.getAllCachedMatches()?.get(rom.uri.toString())
             }
@@ -338,7 +336,10 @@ fun WatermelonRomArt(
         }
     }
 
-    val effectiveBoxArtUrl = boxArtUrl ?: localCachedBoxArtPath
+    val effectiveBoxArtUrl = boxArtUrl?.takeIf { it.isNotBlank() } ?: localCachedBoxArtPath?.takeIf { it.isNotBlank() }
+    var boxArtFailed by remember(rom.uri, effectiveBoxArtUrl, coverUpdateVersion) { mutableStateOf(effectiveBoxArtUrl == null || isFailedCoverUrl(effectiveBoxArtUrl)) }
+    var raFailed by remember(rom.uri, raCoverUrl) { mutableStateOf(raCoverUrl == null || isFailedCoverUrl(raCoverUrl)) }
+    var artLoaded by remember(rom.uri, effectiveBoxArtUrl, raCoverUrl, customCover, coverUpdateVersion) { mutableStateOf(false) }
     val isLocalFileBoxArt = effectiveBoxArtUrl?.startsWith("file://", ignoreCase = true) == true
     val isRaPlaceholder = raCoverUrl.isNullOrBlank() ||
         raCoverUrl.endsWith("/000000.png") ||

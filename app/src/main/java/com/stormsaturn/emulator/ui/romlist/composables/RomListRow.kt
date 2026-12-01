@@ -209,7 +209,7 @@ fun RomListRow(
             Spacer(Modifier.width(8.dp))
 
             // 3. Column 3: Color-coded Pills (RA + Version, Region, Playtime) - exact STORM DS parity
-            val regionBadge = if (rom.isTranslatedRus) "🇷🇺" to "RUS" else resolveRomRegionBadge(rom)
+            val regionBadge = resolveRomRegionBadge(rom)
             val versionLabel = remember(rom.fileName, rom.name) { resolveRomVersionLabel(rom) }
             Column(
                 horizontalAlignment = Alignment.End,

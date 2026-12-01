@@ -1,5 +1,8 @@
 package com.stormsaturn.emulator.ui.settings.fragments
 
+import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
+import com.stormsaturn.emulator.extensions.showImmersive
+
 import android.net.Uri
 import android.os.Bundle
 import androidx.appcompat.app.AlertDialog
@@ -151,7 +154,7 @@ class SaveFilesPreferencesFragment : BasePreferenceFragment(), PreferenceFragmen
                         settingsBackupManager.requestMirrorWrite()
                     }
                 }
-                .show()
+                .create().showImmersive()
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.stormsaturn.emulator.ui.common.preference
 
+import com.stormsaturn.emulator.extensions.ApplyImmersiveDialogWindow
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
@@ -81,6 +83,7 @@ private fun SingleChoiceDialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
+        ApplyImmersiveDialogWindow()
         Card(
             modifier = Modifier
                 .widthIn(max = 450.dp)

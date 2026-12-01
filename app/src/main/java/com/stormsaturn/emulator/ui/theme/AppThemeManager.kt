@@ -168,6 +168,7 @@ object AppThemeManager {
                 navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             )
         }
+        com.stormsaturn.emulator.extensions.applyImmersiveToActivityWindow(activity)
     }
 
     fun updateTheme(context: Context, themeKey: String) {

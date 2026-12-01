@@ -3,6 +3,7 @@ package com.stormsaturn.emulator.ui.emulator
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -12,7 +13,6 @@ import android.opengl.GLSurfaceView
 import android.os.Build
 import android.os.Bundle
 import android.view.Surface
-import android.view.View
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -21,67 +21,85 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.Icon
 import androidx.compose.material.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ViewCompositionStrategy
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
+import androidx.constraintlayout.widget.ConstraintSet
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
+import androidx.preference.PreferenceManager
 import com.stormsaturn.emulator.NativeCoreLoader
 import com.stormsaturn.emulator.R
-import com.stormsaturn.emulator.bios.StormSaturnToolsDownloader
 import com.stormsaturn.emulator.StormSaturnApplication
+import com.stormsaturn.emulator.bios.SaturnBiosDirectoryResolver
+import com.stormsaturn.emulator.bios.StormSaturnToolsDownloader
+import com.stormsaturn.emulator.common.vibration.TouchVibrator
 import com.stormsaturn.emulator.core.NativeSaturnCore
 import com.stormsaturn.emulator.databinding.ActivityEmulatorBinding
 import com.stormsaturn.emulator.domain.model.*
+import com.stormsaturn.emulator.domain.model.layout.Insets
+import com.stormsaturn.emulator.domain.model.layout.LayoutConfiguration
 import com.stormsaturn.emulator.domain.model.retroachievements.RAEvent
 import com.stormsaturn.emulator.domain.model.rom.Rom
+import com.stormsaturn.emulator.domain.model.ui.Orientation
+import com.stormsaturn.emulator.domain.repositories.LayoutsRepository
 import com.stormsaturn.emulator.domain.repositories.SettingsRepository
+import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
+import com.stormsaturn.emulator.extensions.installImmersiveGuard
 import com.stormsaturn.emulator.extensions.parcelable
+import com.stormsaturn.emulator.impl.layout.UILayoutProvider
 import com.stormsaturn.emulator.parcelables.RomParcelable
 import com.stormsaturn.emulator.translator.GameTranslatorManager
+import com.stormsaturn.emulator.ui.common.views.ButtonThemeManager
 import com.stormsaturn.emulator.ui.emulator.composables.Saturn3DBootScreen
 import com.stormsaturn.emulator.ui.emulator.skin.SaturnSkinOverlayView
 import com.stormsaturn.emulator.ui.emulator.skin.SaturnSkinPickerDialog
-import com.stormsaturn.emulator.ui.emulator.touch.SaturnTouchOverlay
 import com.stormsaturn.emulator.ui.emulator.ui.DiscSwapperDialog
+import com.stormsaturn.emulator.ui.emulator.ui.SaturnCheatsRamOverlay
+import com.stormsaturn.emulator.ui.emulator.ui.SaturnPauseMenuOverlay
+import com.stormsaturn.emulator.ui.emulator.ui.SaturnQuickSlotsOverlay
+import com.stormsaturn.emulator.ui.emulator.ui.SaturnScreenLayoutOverlay
+import com.stormsaturn.emulator.ui.layouteditor.model.LayoutTarget
+import com.stormsaturn.emulator.ui.layouts.LayoutListActivity
+import com.stormsaturn.emulator.ui.romdetails.RomDetailsActivity
 import com.stormsaturn.emulator.ui.settings.SettingsActivity
-import com.stormsaturn.emulator.ui.settings.dialogs.showSaturnBiosCartridgeDialog
+import com.stormsaturn.emulator.ui.settings.dialogs.showButtonColorThemePickerDialog
+import com.stormsaturn.emulator.ui.theme.AppThemeManager
 import com.stormsaturn.emulator.ui.theme.SpaceGrotesk
 import com.stormsaturn.emulator.ui.theme.StormTheme
-import com.stormsaturn.emulator.ui.theme.WatermelonMono
-import com.stormsaturn.emulator.ui.theme.watermelon
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
-import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
+import kotlin.math.min
 
 @AndroidEntryPoint
 class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, SensorEventListener {
@@ -99,6 +117,9 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     }
 
     @Inject lateinit var settingsRepository: SettingsRepository
+    @Inject lateinit var layoutsRepository: LayoutsRepository
+    @Inject lateinit var uiLayoutProvider: UILayoutProvider
+    @Inject lateinit var touchVibrator: TouchVibrator
 
     private val viewModel: EmulatorViewModel by viewModels()
     private lateinit var binding: ActivityEmulatorBinding
@@ -133,9 +154,23 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 if (rom != null && !discPath.isNullOrBlank()) {
                     viewModel.startRetroAchievements(h, discPath, rom, activeConfig?.coreEngine ?: SaturnCoreEngine.EMIR)
                 }
-                showBanner("Hardcore Mode Enabled - Saturn Reset")
+                showBanner(getString(R.string.saturn_hardcore_reset))
             }
         }
+        ButtonThemeManager.init(this)
+        binding.viewLayoutControls.refreshThemeVisuals()
+        AppThemeManager.applyOrientationLock(this)
+        refreshRuntimeConfigurationAfterChildReturn()
+    }
+
+    private val layoutEditorLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        activeLayoutIdState = settingsRepository.getSelectedLayoutId()
+        uiLayoutProvider.notifyConsoleSkinChanged()
+        refreshRuntimeConfigurationAfterChildReturn()
+    }
+
+    private val romSettingsLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        refreshRuntimeConfigurationAfterChildReturn()
     }
 
     private val mediaProjectionLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -151,14 +186,20 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     private var showDiscSwapDialog by mutableStateOf(false)
     private var showSlotsDialog by mutableStateOf(false)
     private var showRamCheatDialog by mutableStateOf(false)
-    private var showDepthDialog by mutableStateOf(false)
-    private var translatorActiveState by mutableStateOf(false)
+    private var showScreenLayoutOverlay by mutableStateOf(false)
+    private var availableLayoutsState by mutableStateOf<List<LayoutConfiguration>>(emptyList())
+    private var activeLayoutIdState by mutableStateOf(LayoutConfiguration.DEFAULT_ID)
+    private var soundEnabledState by mutableStateOf(true)
     private var discCountState by mutableIntStateOf(1)
     private var currentDiscIndexState by mutableIntStateOf(0)
     private var raToastBanner by mutableStateOf<String?>(null)
     private var saturnViewportRect by mutableStateOf<Rect?>(null)
+    private var currentScreenBounds by mutableStateOf<Rect?>(null)
+    @Volatile private var lastHudUpdateMs: Long = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        AppThemeManager.applyOrientationLock(this)
+        ButtonThemeManager.init(this)
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         binding = ActivityEmulatorBinding.inflate(layoutInflater)
@@ -172,14 +213,21 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             return
         }
         activeRom = rom
+        activeLayoutIdState = settingsRepository.getSelectedLayoutId()
+        soundEnabledState = settingsRepository.isSoundEnabled()
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (translatorManager?.hasActiveTranslationOverlay() == true) {
-                    translatorManager?.dismissTranslation()
-                    translatorActiveState = false
-                } else {
-                    togglePauseMenu()
+                when {
+                    translatorManager?.hasActiveTranslationOverlay() == true -> {
+                        translatorManager?.dismissTranslation()
+                        translatorActiveState = false
+                    }
+                    showScreenLayoutOverlay -> showScreenLayoutOverlay = false
+                    showSlotsDialog -> showSlotsDialog = false
+                    showRamCheatDialog -> showRamCheatDialog = false
+                    showDiscSwapDialog -> showDiscSwapDialog = false
+                    else -> togglePauseMenu()
                 }
             }
         })
@@ -188,10 +236,29 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         gyroSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
             ?: sensorManager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
 
+        setupRuntimeControls()
         setupComposeLayers(rom)
+        observeLayoutAndHudState()
         setupTranslator(rom)
         observeRaEvents()
         bootSaturnSession(rom)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        hideSystemBars()
+        binding.root.post {
+            val w = binding.root.width
+            val h = binding.root.height
+            if (w > 0 && h > 0) {
+                uiLayoutProvider.updateUiSize(w, h)
+                uiLayoutProvider.updateCurrentOrientation(
+                    if (w > h) Orientation.LANDSCAPE else Orientation.PORTRAIT,
+                )
+                uiLayoutProvider.updateUiInsets(Insets.Zero)
+            }
+            applyHudPosition()
+        }
     }
 
     private fun setupTranslator(rom: Rom) {
@@ -211,53 +278,191 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     }
 
     private fun hideSystemBars() {
-        window.applyImmersiveFullscreen()
+        window.installImmersiveGuard()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            window.applyImmersiveFullscreen()
+        }
+    }
+
+    private var translatorActiveState by mutableStateOf(false)
+
+    private fun setupRuntimeControls() {
+        val controls = binding.viewLayoutControls
+        controls.touchVibrator = touchVibrator
+        controls.setExtraButtonsVisible(false)
+        controls.setAnalogPadActive(viewModel.analogPadActive.value)
+        controls.listener = object : SaturnRuntimeLayoutView.Listener {
+            override fun onKeyMaskChanged(mask: Int) {
+                currentKeyMask = mask
+                val h = nativeHandle
+                if (h != 0L) NativeSaturnCore.nativeSetKeys(h, 0, mask)
+            }
+
+            override fun onAnalogChanged(lx: Int, ly: Int) {
+                currentAnalogX = lx
+                currentAnalogY = ly
+                val h = nativeHandle
+                if (h != 0L) NativeSaturnCore.nativeSetAnalog(h, 0, lx, ly, 0, 0)
+            }
+
+            override fun onPauseClicked() = togglePauseMenu()
+
+            override fun onQuickSaveClicked() = performQuickSave(viewModel.activeQuickSlot.value)
+
+            override fun onQuickSaveLongPressed() {
+                setEmulationPaused(true)
+                showSlotsDialog = true
+            }
+
+            override fun onQuickLoadClicked() = performQuickLoad(viewModel.activeQuickSlot.value)
+
+            override fun onQuickLoadLongPressed() {
+                setEmulationPaused(true)
+                showSlotsDialog = true
+            }
+
+            override fun onRewindClicked() = performRewindStep()
+
+            override fun onFastForwardToggled(active: Boolean) {
+                val next = viewModel.toggleFastForward(nativeHandle)
+                controls.setFastForwardActive(next)
+                showBanner(getString(if (next) R.string.saturn_fast_forward_on else R.string.saturn_fast_forward_off))
+            }
+
+            override fun onDiscSwapClicked() {
+                setEmulationPaused(true)
+                openDiscSwapper()
+            }
+
+            override fun onTranslateClicked() = triggerScreenTranslation()
+
+            override fun onToggleAnalogClicked() = viewModel.toggleAnalogPad()
+
+            override fun onToggleExtraButtonsChanged(visible: Boolean) = Unit
+
+            override fun onLockRotationClicked() {
+                val curLock = AppThemeManager.getOrientationLock(this@EmulatorActivity)
+                val isPortraitNow = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+                val nextLock = when (curLock) {
+                    AppThemeManager.ORIENTATION_AUTO ->
+                        if (isPortraitNow) AppThemeManager.ORIENTATION_PORTRAIT else AppThemeManager.ORIENTATION_LANDSCAPE
+                    AppThemeManager.ORIENTATION_PORTRAIT -> AppThemeManager.ORIENTATION_LANDSCAPE
+                    else -> AppThemeManager.ORIENTATION_AUTO
+                }
+                PreferenceManager.getDefaultSharedPreferences(this@EmulatorActivity)
+                    .edit()
+                    .putString(AppThemeManager.PREF_SCREEN_ORIENTATION_LOCK, nextLock)
+                    .apply()
+                AppThemeManager.applyOrientationLock(this@EmulatorActivity)
+                controls.setRotationLockedActive(nextLock != AppThemeManager.ORIENTATION_AUTO)
+                val label = when (nextLock) {
+                    AppThemeManager.ORIENTATION_PORTRAIT -> getString(R.string.saturn_orientation_portrait)
+                    AppThemeManager.ORIENTATION_LANDSCAPE -> getString(R.string.saturn_orientation_landscape)
+                    else -> getString(R.string.saturn_orientation_auto)
+                }
+                showBanner(getString(R.string.saturn_rotation_locked_fmt, label))
+            }
+
+            override fun onResetClicked() {
+                val h = nativeHandle
+                if (h != 0L) NativeSaturnCore.nativeReset(h)
+            }
+        }
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private fun observeLayoutAndHudState() {
+        binding.root.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            val w = right - left
+            val h = bottom - top
+            val oldW = oldRight - oldLeft
+            val oldH = oldBottom - oldTop
+            if (w > 0 && h > 0 && (w != oldW || h != oldH)) {
+                uiLayoutProvider.updateUiSize(w, h)
+                uiLayoutProvider.updateCurrentOrientation(
+                    if (w > h) Orientation.LANDSCAPE else Orientation.PORTRAIT,
+                )
+                uiLayoutProvider.updateUiInsets(Insets.Zero)
+            }
+        }
+
+        lifecycleScope.launch {
+            layoutsRepository.getLayouts().collectLatest { list ->
+                availableLayoutsState = list
+            }
+        }
+
+        lifecycleScope.launch {
+            settingsRepository.observeSelectedLayoutId()
+                .flatMapLatest { id ->
+                    activeLayoutIdState = id
+                    layoutsRepository.observeLayout(id)
+                }
+                .collectLatest { cfg ->
+                    uiLayoutProvider.setCurrentLayoutConfiguration(cfg)
+                }
+        }
+
+        lifecycleScope.launch {
+            uiLayoutProvider.currentLayout.collectLatest { pair ->
+                val (_, uiLayout) = pair ?: return@collectLatest
+                binding.viewLayoutControls.instantiateLayout(uiLayout, LayoutTarget.MAIN_SCREEN)
+                currentScreenBounds = binding.viewLayoutControls.getSaturnScreenRect()
+                val cfg = activeConfig
+                if (cfg != null) {
+                    computeViewportRect(cfg)
+                } else {
+                    computeViewportRect(settingsRepository.getEmulatorConfiguration())
+                }
+            }
+        }
+
+        lifecycleScope.launch {
+            combine(
+                settingsRepository.getSoftInputBehaviour(),
+                settingsRepository.getSoftInputOpacity(),
+                settingsRepository.isTouchHapticFeedbackEnabled(),
+            ) { behaviour, opacityPct, haptic ->
+                Triple(behaviour, (opacityPct.coerceIn(10, 100) / 100f), haptic)
+            }.collectLatest { (behaviour, alpha, haptic) ->
+                binding.viewLayoutControls.configureSettings(
+                    softInputBehaviour = behaviour,
+                    inputAlpha = alpha,
+                    hapticEnabled = haptic,
+                )
+            }
+        }
+
+        lifecycleScope.launch {
+            viewModel.analogPadActive.collectLatest { active ->
+                binding.viewLayoutControls.setAnalogPadActive(active)
+            }
+        }
+
+        lifecycleScope.launch {
+            viewModel.fastForwardActive.collectLatest { active ->
+                binding.viewLayoutControls.setFastForwardActive(active)
+            }
+        }
     }
 
     private fun setupComposeLayers(rom: Rom) {
+        binding.layoutConsoleSkin.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+        binding.layoutConsoleSkin.setContent {
+            StormTheme {
+                SaturnSkinOverlayView(screenRect = saturnViewportRect)
+            }
+        }
+
         binding.composeEmulatorOverlay.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
         binding.composeEmulatorOverlay.setContent {
             StormTheme {
-                val analogActive by viewModel.analogPadActive.collectAsState()
-                val depthMode by viewModel.depth3dMode.collectAsState()
-                val depthStrength by viewModel.depth3dStrength.collectAsState()
                 val cfg = activeConfig
-
                 Box(modifier = Modifier.fillMaxSize()) {
-                    SaturnSkinOverlayView(screenRect = saturnViewportRect)
-
-                    SaturnTouchOverlay(
-                        analogPadActive = analogActive,
-                        depth3dMode = depthMode,
-                        depth3dStrength = depthStrength,
-                        translatorActive = translatorActiveState,
-                        onDepth3dStrengthChanged = { s ->
-                            viewModel.updateDepth3dStrength(s, cfg?.fsrMode ?: 0, isEffectiveFrameGen(cfg))
-                        },
-                        onMaskChanged = { mask ->
-                            currentKeyMask = mask
-                            val h = nativeHandle
-                            if (h != 0L) NativeSaturnCore.nativeSetKeys(h, 0, mask)
-                        },
-                        onAnalogChanged = { ax, ay ->
-                            currentAnalogX = ax
-                            currentAnalogY = ay
-                            val h = nativeHandle
-                            if (h != 0L) NativeSaturnCore.nativeSetAnalog(h, 0, ax, ay, 0, 0)
-                        },
-                        onQuickSave = { performQuickSave(viewModel.activeQuickSlot.value) },
-                        onQuickLoad = { performQuickLoad(viewModel.activeQuickSlot.value) },
-                        onRewind = { performRewindStep() },
-                        onFastForwardToggle = {
-                            val active = viewModel.toggleFastForward(nativeHandle)
-                            showBanner(getString(if (active) R.string.saturn_fast_forward_on else R.string.saturn_fast_forward_off))
-                        },
-                        onDiscSwap = { openDiscSwapper() },
-                        onTranslate = { triggerScreenTranslation() },
-                        onPause = { togglePauseMenu() },
-                        onToggleAnalogPad = { viewModel.toggleAnalogPad() },
-                    )
-
                     if (showBootScreenState) {
                         val coreLabel = cfg?.coreEngine?.displayName ?: SaturnCoreEngine.EMIR.displayName
                         Saturn3DBootScreen(
@@ -297,24 +502,80 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 val hardcore by viewModel.hardcoreActive.collectAsState()
                 val activeSlot by viewModel.activeQuickSlot.collectAsState()
                 val depthMode by viewModel.depth3dMode.collectAsState()
+                val depthStrength by viewModel.depth3dStrength.collectAsState()
+                val fastForward by viewModel.fastForwardActive.collectAsState()
 
-                LaunchedEffect(pauseMenuVisible, showDiscSwapDialog, showSlotsDialog, showRamCheatDialog, showDepthDialog) {
-                    val suppressed = pauseMenuVisible || showDiscSwapDialog || showSlotsDialog || showRamCheatDialog || showDepthDialog
+                LaunchedEffect(
+                    pauseMenuVisible,
+                    showDiscSwapDialog,
+                    showSlotsDialog,
+                    showRamCheatDialog,
+                    showScreenLayoutOverlay,
+                ) {
+                    val suppressed = pauseMenuVisible ||
+                        showDiscSwapDialog ||
+                        showSlotsDialog ||
+                        showRamCheatDialog ||
+                        showScreenLayoutOverlay
                     translatorManager?.setTemporarilySuppressedByModal(suppressed)
                 }
 
                 if (pauseMenuVisible) {
-                    PauseMenuModal(
-                        rom = rom,
-                        hardcore = hardcore,
-                        activeSlot = activeSlot,
+                    SaturnPauseMenuOverlay(
+                        gameTitle = rom.config.customName ?: rom.name,
+                        coreLabel = activeConfig?.coreEngine?.displayName ?: SaturnCoreEngine.EMIR.displayName,
+                        sessionStartMs = sessionStartMs.takeIf { it > 0L } ?: System.currentTimeMillis(),
+                        activeQuickSlot = activeSlot,
+                        hardcoreActive = hardcore,
+                        fastForwardActive = fastForward,
+                        soundEnabled = soundEnabledState,
+                        depth3dMode = depthMode,
+                        depth3dStrength = depthStrength,
+                        discCount = discCountState,
                         onResume = { setEmulationPaused(false) },
                         onQuickSave = { performQuickSave(activeSlot) },
                         onQuickLoad = { performQuickLoad(activeSlot) },
-                        onOpenSlots = { showSlotsDialog = true },
-                        onRewind = { performRewindStep() },
-                        onSwapDisc = { openDiscSwapper() },
-                        onTranslate = {
+                        onOpenSaveSlots = { showSlotsDialog = true },
+                        onRewindStep = { performRewindStep() },
+                        onToggleFastForward = {
+                            val next = viewModel.toggleFastForward(nativeHandle)
+                            binding.viewLayoutControls.setFastForwardActive(next)
+                            showBanner(getString(if (next) R.string.saturn_fast_forward_on else R.string.saturn_fast_forward_off))
+                        },
+                        onOpenDiscSwap = { openDiscSwapper() },
+                        onOpenScreenLayout = { showScreenLayoutOverlay = true },
+                        onOpenLayoutEditor = {
+                            layoutEditorLauncher.launch(Intent(this@EmulatorActivity, LayoutListActivity::class.java))
+                        },
+                        onCycleDepth3dMode = {
+                            val entries = SaturnDepth3dMode.entries
+                            val nextMode = entries[(entries.indexOf(depthMode) + 1) % entries.size]
+                            val cfg = activeConfig
+                            viewModel.updateDepth3dMode(nextMode, cfg?.fsrMode ?: 0, isEffectiveFrameGen(cfg))
+                            registerOrUnregisterGyro(nextMode)
+                            showBanner(getString(R.string.saturn_3d_mode_changed_fmt, nextMode.localizedName(this@EmulatorActivity)))
+                        },
+                        onDepth3dStrengthChanged = { s ->
+                            val cfg = activeConfig
+                            viewModel.updateDepth3dStrength(s, cfg?.fsrMode ?: 0, isEffectiveFrameGen(cfg))
+                        },
+                        onOpenSkinPicker = {
+                            SaturnSkinPickerDialog.show(this@EmulatorActivity, settingsRepository)
+                        },
+                        onOpenButtonThemePicker = {
+                            val currentTheme = PreferenceManager.getDefaultSharedPreferences(this@EmulatorActivity)
+                                .getString("button_color_theme", "saturn_model2_jp")
+                            showButtonColorThemePickerDialog(this@EmulatorActivity, currentTheme) { key ->
+                                PreferenceManager.getDefaultSharedPreferences(this@EmulatorActivity)
+                                    .edit()
+                                    .putString("button_color_theme", key)
+                                    .apply()
+                                ButtonThemeManager.init(this@EmulatorActivity)
+                                binding.viewLayoutControls.refreshThemeVisuals()
+                            }
+                        },
+                        onOpenCheatsAndRam = { showRamCheatDialog = true },
+                        onToggleTranslator = {
                             setEmulationPaused(false)
                             binding.root.post { triggerScreenTranslation() }
                         },
@@ -322,13 +583,24 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                             setEmulationPaused(false)
                             binding.root.post { translatorManager?.showQuickEngineSelectorDialog() }
                         },
-                        onOpenCheats = { showRamCheatDialog = true },
-                        onOpenDepth3d = { showDepthDialog = true },
-                        onOpenSkinPicker = { SaturnSkinPickerDialog.show(this@EmulatorActivity, settingsRepository) },
-                        onOpenBios = { showSaturnBiosCartridgeDialog(this@EmulatorActivity, settingsRepository) },
+                        onTakeScreenshot = { performTakeScreenshot() },
+                        onToggleAudio = {
+                            soundEnabledState = !soundEnabledState
+                            NativeSaturnCore.nativeAudioPause(!soundEnabledState || pauseMenuVisible)
+                            showBanner(
+                                getString(
+                                    if (soundEnabledState) R.string.saturn_audio_unmuted else R.string.saturn_audio_muted,
+                                ),
+                            )
+                        },
                         onOpenSettings = {
                             settingsLauncher.launch(Intent(this@EmulatorActivity, SettingsActivity::class.java).apply {
                                 putExtra(SettingsActivity.KEY_IN_GAME, true)
+                            })
+                        },
+                        onOpenRomSettings = {
+                            romSettingsLauncher.launch(Intent(this@EmulatorActivity, RomDetailsActivity::class.java).apply {
+                                putExtra(RomDetailsActivity.KEY_ROM, RomParcelable(rom))
                             })
                         },
                         onReset = {
@@ -357,34 +629,78 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 }
 
                 if (showSlotsDialog) {
-                    QuickSlotsDialog(
+                    SaturnQuickSlotsOverlay(
                         rom = rom,
                         activeSlot = activeSlot,
-                        hardcore = hardcore,
+                        hardcoreActive = hardcore,
+                        resolveSlotFile = { slot -> viewModel.getQuickSaveFile(rom, slot) },
+                        resolveThumbFile = { slot -> viewModel.getQuickSaveThumbFile(rom, slot) },
                         onSelectSlot = { viewModel.setActiveQuickSlot(it) },
-                        onSaveSlot = { slot -> performQuickSave(slot); showSlotsDialog = false },
-                        onLoadSlot = { slot -> performQuickLoad(slot); showSlotsDialog = false },
+                        onSaveToSlot = { slot ->
+                            performQuickSave(slot)
+                            showSlotsDialog = false
+                        },
+                        onLoadFromSlot = { slot ->
+                            performQuickLoad(slot)
+                            showSlotsDialog = false
+                        },
                         onDismiss = { showSlotsDialog = false },
                     )
                 }
 
-                if (showRamCheatDialog) {
-                    RamFinderAndCheatDialog(
-                        handle = nativeHandle,
-                        hardcore = hardcore,
-                        onDisableHardcore = { viewModel.disableHardcoreMode(nativeHandle) },
-                        onDismiss = { showRamCheatDialog = false },
+                if (showScreenLayoutOverlay) {
+                    SaturnScreenLayoutOverlay(
+                        currentAspectRatio = activeConfig?.aspectRatio ?: settingsRepository.getSaturnAspectRatio(),
+                        currentOrientationLock = AppThemeManager.getOrientationLock(this@EmulatorActivity),
+                        availableLayouts = availableLayoutsState,
+                        activeLayoutId = activeLayoutIdState,
+                        onAspectRatioSelected = { ar ->
+                            settingsRepository.setSaturnAspectRatio(ar)
+                            val updatedCfg = (activeConfig ?: return@SaturnScreenLayoutOverlay).copy(aspectRatio = ar)
+                            activeConfig = updatedCfg
+                            computeViewportRect(updatedCfg)
+                        },
+                        onOrientationLockSelected = { lock ->
+                            PreferenceManager.getDefaultSharedPreferences(this@EmulatorActivity)
+                                .edit()
+                                .putString(AppThemeManager.PREF_SCREEN_ORIENTATION_LOCK, lock)
+                                .apply()
+                            AppThemeManager.applyOrientationLock(this@EmulatorActivity)
+                            binding.viewLayoutControls.setRotationLockedActive(lock != AppThemeManager.ORIENTATION_AUTO)
+                        },
+                        onLayoutSelected = { id ->
+                            activeLayoutIdState = id
+                            settingsRepository.setSelectedLayoutId(id)
+                        },
+                        onOpenLayoutEditor = {
+                            showScreenLayoutOverlay = false
+                            layoutEditorLauncher.launch(Intent(this@EmulatorActivity, LayoutListActivity::class.java))
+                        },
+                        onOpenSkinPicker = {
+                            SaturnSkinPickerDialog.show(this@EmulatorActivity, settingsRepository)
+                        },
+                        onOpenButtonThemePicker = {
+                            val currentTheme = PreferenceManager.getDefaultSharedPreferences(this@EmulatorActivity)
+                                .getString("button_color_theme", "saturn_model2_jp")
+                            showButtonColorThemePickerDialog(this@EmulatorActivity, currentTheme) { key ->
+                                PreferenceManager.getDefaultSharedPreferences(this@EmulatorActivity)
+                                    .edit()
+                                    .putString("button_color_theme", key)
+                                    .apply()
+                                ButtonThemeManager.init(this@EmulatorActivity)
+                                binding.viewLayoutControls.refreshThemeVisuals()
+                            }
+                        },
+                        onDismiss = { showScreenLayoutOverlay = false },
                     )
                 }
 
-                if (showDepthDialog) {
-                    Depth3dQuickDialog(
-                        currentMode = depthMode,
-                        onSelectMode = { mode ->
-                            viewModel.updateDepth3dMode(mode, activeConfig?.fsrMode ?: 0, isEffectiveFrameGen(activeConfig))
-                            registerOrUnregisterGyro(mode)
-                        },
-                        onDismiss = { showDepthDialog = false },
+                if (showRamCheatDialog) {
+                    SaturnCheatsRamOverlay(
+                        nativeHandle = nativeHandle,
+                        hardcoreActive = hardcore,
+                        onSwitchToSoftcore = { viewModel.disableHardcoreMode(nativeHandle) },
+                        onDismiss = { showRamCheatDialog = false },
                     )
                 }
             }
@@ -395,8 +711,10 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         lifecycleScope.launch {
             viewModel.raBridge.events.collect { ev ->
                 when (ev) {
-                    is RAEvent.OnAchievementTriggered -> showBanner("Achievement Unlocked! (#${ev.achievementId})")
-                    is RAEvent.OnAchievementPrimed -> showBanner("Challenge Active (#${ev.achievementId})")
+                    is RAEvent.OnAchievementTriggered ->
+                        showBanner(getString(R.string.saturn_ra_unlocked_fmt, ev.achievementId))
+                    is RAEvent.OnAchievementPrimed ->
+                        showBanner(getString(R.string.saturn_ra_challenge_fmt, ev.achievementId))
                     else -> Unit
                 }
             }
@@ -424,6 +742,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
 
             val config = viewModel.loadConfigForRom(rom)
             activeConfig = config
+            soundEnabledState = config.soundEnabled
 
             val vkSupported = withContext(Dispatchers.IO) {
                 NativeCoreLoader.load() && NativeSaturnCore.nativeVkProbeSupport()
@@ -433,10 +752,13 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             withContext(Dispatchers.Main) {
                 configureSurface(config)
                 computeViewportRect(config)
+                applyHudPosition()
             }
 
             val rootDir = StormSaturnApplication.resolveSaturnRootDir(this@EmulatorActivity)
-            val biosDir = File(rootDir, "bios").apply { mkdirs() }
+            val biosDir = withContext(Dispatchers.IO) {
+                SaturnBiosDirectoryResolver.resolveReadableBiosDir(this@EmulatorActivity, settingsRepository)
+            }
             val needsRealBios = config.coreEngine == SaturnCoreEngine.EMIR ||
                 config.coreEngine == SaturnCoreEngine.BEETLE ||
                 !config.hleBiosFallback
@@ -517,6 +839,11 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                     NativeSaturnCore.nativeDestroy(handle)
                     nativeHandle = 0L
                     return@withContext loadRc
+                }
+
+                val bcrFile = SaturnBiosDirectoryResolver.resolveBackupRamFile(this@EmulatorActivity, rom)
+                if (bcrFile.isFile) {
+                    runCatching { NativeSaturnCore.nativeLoadBackupRam(handle, bcrFile.absolutePath) }
                 }
 
                 // Configure RetroArch shader & post-process
@@ -601,11 +928,12 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
 
                 override fun onDrawFrame(gl: GL10?) {
                     val h = nativeHandle
+                    val liveCfg = activeConfig ?: config
                     if (glesInitialized && h != 0L) {
                         NativeSaturnCore.nativeGlesRender(
                             h,
-                            config.rendererConfiguration.videoFiltering.ordinal,
-                            config.aspectRatio.nativeAspectMode,
+                            liveCfg.rendererConfiguration.videoFiltering.ordinal,
+                            liveCfg.aspectRatio.nativeAspectMode,
                         )
                     }
                 }
@@ -618,21 +946,53 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         binding.root.post {
             val totalW = binding.root.width.coerceAtLeast(1)
             val totalH = binding.root.height.coerceAtLeast(1)
-            val targetAspect = config.aspectRatio.ratio ?: (totalW.toFloat() / totalH.toFloat())
-            val w: Int
-            val h: Int
-            if (totalW.toFloat() / totalH.toFloat() > targetAspect) {
-                h = totalH
-                w = (h * targetAspect + 0.5f).toInt().coerceAtLeast(1)
-            } else {
-                w = totalW
-                h = (w / targetAspect + 0.5f).toInt().coerceAtLeast(1)
+            val bounds = currentScreenBounds
+                ?: binding.viewLayoutControls.getSaturnScreenRect()
+                ?: Rect(0, 0, totalW, totalH)
+            val bx = bounds.x.coerceIn(0, totalW - 1)
+            val by = bounds.y.coerceIn(0, totalH - 1)
+            val bw = bounds.width.coerceIn(1, totalW - bx)
+            val bh = bounds.height.coerceIn(1, totalH - by)
+
+            val (w, h) = when (config.aspectRatio) {
+                SaturnAspectRatio.STRETCH -> bw to bh
+                SaturnAspectRatio.INTEGER -> {
+                    val intScale = min(bw / 320, bh / 240)
+                    if (intScale >= 1) {
+                        (320 * intScale) to (240 * intScale)
+                    } else {
+                        fitAspectInside(bw, bh, 4f / 3f)
+                    }
+                }
+                else -> {
+                    val targetAspect = config.aspectRatio.ratio ?: (bw.toFloat() / bh.toFloat())
+                    fitAspectInside(bw, bh, targetAspect)
+                }
             }
-            val x = (totalW - w) / 2
-            val y = (totalH - h) / 2
+            val x = bx + (bw - w) / 2
+            val y = by + (bh - h) / 2
             val rect = Rect(x, y, w, h)
             saturnViewportRect = rect
+            runCatching {
+                NativeSaturnCore.nativeSetViewportRect(rect.x, rect.y, rect.width, rect.height)
+            }
             translatorManager?.updateScreenRect(rect, totalW, totalH)
+            if (!useVulkan && glesInitialized) {
+                binding.glSurfaceMain.requestRender()
+            }
+        }
+    }
+
+    private fun fitAspectInside(bw: Int, bh: Int, targetAspect: Float): Pair<Int, Int> {
+        val boxAspect = bw.toFloat() / bh.toFloat()
+        return if (boxAspect > targetAspect) {
+            val h = bh
+            val w = (h * targetAspect + 0.5f).toInt().coerceIn(1, bw)
+            w to h
+        } else {
+            val w = bw
+            val h = (w / targetAspect + 0.5f).toInt().coerceIn(1, bh)
+            w to h
         }
     }
 
@@ -660,8 +1020,111 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 } else if (!useVulkan && glesInitialized) {
                     binding.glSurfaceMain.requestRender()
                 }
+                val now = System.currentTimeMillis()
+                if (now - lastHudUpdateMs >= 500L) {
+                    lastHudUpdateMs = now
+                    binding.root.post { updateHudMetrics(h) }
+                }
             }
         }, "StormSaturnEmuThread").apply { start() }
+    }
+
+    private fun applyHudPosition() {
+        val pos = settingsRepository.getFpsCounterPosition()
+        val showHud = pos != FpsCounterPosition.HIDDEN
+        binding.textFps.isVisible = showHud
+        binding.textResolution.isVisible = showHud
+        if (!showHud) return
+
+        val container = binding.layoutHudContainer
+        val cs = ConstraintSet()
+        cs.clone(container)
+        val fpsId = R.id.textFps
+        val resId = R.id.textResolution
+        listOf(fpsId, resId).forEach { id ->
+            cs.clear(id, ConstraintSet.TOP)
+            cs.clear(id, ConstraintSet.BOTTOM)
+            cs.clear(id, ConstraintSet.START)
+            cs.clear(id, ConstraintSet.END)
+        }
+        val m = (10 * resources.displayMetrics.density).toInt()
+        when (pos) {
+            FpsCounterPosition.TOP_LEFT -> {
+                cs.connect(fpsId, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP, m)
+                cs.connect(fpsId, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START, m)
+                cs.connect(resId, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP, m)
+                cs.connect(resId, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END, m)
+            }
+            FpsCounterPosition.TOP_CENTER -> {
+                cs.connect(fpsId, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP, m)
+                cs.connect(fpsId, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START, m)
+                cs.connect(fpsId, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END, m)
+                cs.connect(resId, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP, m)
+                cs.connect(resId, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END, m)
+            }
+            FpsCounterPosition.TOP_RIGHT -> {
+                cs.connect(fpsId, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP, m)
+                cs.connect(fpsId, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END, m)
+                cs.connect(resId, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP, m)
+                cs.connect(resId, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START, m)
+            }
+            FpsCounterPosition.BOTTOM_LEFT -> {
+                cs.connect(fpsId, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM, m)
+                cs.connect(fpsId, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START, m)
+                cs.connect(resId, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP, m)
+                cs.connect(resId, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END, m)
+            }
+            FpsCounterPosition.BOTTOM_CENTER -> {
+                cs.connect(fpsId, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM, m)
+                cs.connect(fpsId, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START, m)
+                cs.connect(fpsId, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END, m)
+                cs.connect(resId, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP, m)
+                cs.connect(resId, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END, m)
+            }
+            FpsCounterPosition.BOTTOM_RIGHT -> {
+                cs.connect(fpsId, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM, m)
+                cs.connect(fpsId, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END, m)
+                cs.connect(resId, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP, m)
+                cs.connect(resId, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START, m)
+            }
+            FpsCounterPosition.HIDDEN -> Unit
+        }
+        cs.applyTo(container)
+    }
+
+    private fun updateHudMetrics(handle: Long) {
+        if (!binding.textFps.isVisible) return
+        val info = runCatching { NativeSaturnCore.nativeGetVideoInfo(handle) }.getOrNull() ?: return
+        val w = info.getOrNull(0)?.toInt()?.coerceAtLeast(1) ?: 320
+        val h = info.getOrNull(1)?.toInt()?.coerceAtLeast(1) ?: 240
+        val fps = info.getOrNull(2)?.coerceAtLeast(0f) ?: 0f
+        val backend = if (useVulkan) "Vulkan" else "GLES"
+        val scale = activeConfig?.rendererConfiguration?.resolutionScaling ?: 1
+        binding.textFps.text = getString(R.string.saturn_hud_fps_fmt, fps)
+        binding.textResolution.text = "$backend | ${w}x$h (${scale}x)"
+    }
+
+    private fun refreshRuntimeConfigurationAfterChildReturn() {
+        val rom = activeRom ?: return
+        lifecycleScope.launch {
+            val updated = viewModel.loadConfigForRom(rom)
+            activeConfig = updated
+            soundEnabledState = updated.soundEnabled
+            computeViewportRect(updated)
+            applyHudPosition()
+            val h = nativeHandle
+            if (h != 0L) {
+                NativeSaturnCore.nativeSetPostProcess(
+                    fsrMode = updated.fsrMode,
+                    rcasSharpness = updated.fsrQualityMode.effectiveSharpnessFactor(updated.fsrSharpness),
+                    fsrQuality = updated.fsrQualityMode.nativeId,
+                    frameGenEnabled = isEffectiveFrameGen(updated),
+                    frameGenAlpha = 0.5f,
+                    depth3dMode = updated.depth3dMode.nativeId,
+                    depth3dFactor = updated.depth3dStrength / 100f,
+                )
+            }
+        }
     }
 
     override fun onVulkanSurfaceReady(surface: Surface, width: Int, height: Int) {
@@ -721,7 +1184,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     private fun setEmulationPaused(paused: Boolean) {
         pauseMenuVisible = paused
         viewModel.setPaused(paused)
-        NativeSaturnCore.nativeAudioPause(paused)
+        NativeSaturnCore.nativeAudioPause(paused || !soundEnabledState)
         activeRom?.let {
             StormSaturnForegroundService.update(this, it.config.customName ?: it.name, paused)
         }
@@ -729,7 +1192,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
 
     private fun setEmulationPausedFromTranslator(paused: Boolean) {
         viewModel.setPaused(paused)
-        NativeSaturnCore.nativeAudioPause(paused)
+        NativeSaturnCore.nativeAudioPause(paused || !soundEnabledState)
         activeRom?.let {
             StormSaturnForegroundService.update(this, it.config.customName ?: it.name, paused)
         }
@@ -764,7 +1227,9 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             val rc = NativeSaturnCore.nativeSaveStateFile(h, stateFile.absolutePath)
             if (rc == 0) {
                 captureScreenshotTo(h, viewModel.getQuickSaveThumbFile(rom, slot))
-                withContext(Dispatchers.Main) { showBanner("Saved Slot $slot") }
+                withContext(Dispatchers.Main) {
+                    showBanner(getString(R.string.saturn_saved_slot_fmt, slot))
+                }
             }
         }
     }
@@ -774,21 +1239,21 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         val rom = activeRom ?: return
         if (h == 0L) return
         if (viewModel.hardcoreActive.value) {
-            showBanner("Load State blocked in RA Hardcore Mode")
+            showBanner(getString(R.string.saturn_load_blocked_hardcore))
             return
         }
         val stateFile = viewModel.getQuickSaveFile(rom, slot)
         if (!stateFile.isFile) {
-            showBanner("Slot $slot is empty")
+            showBanner(getString(R.string.saturn_slot_empty_fmt, slot))
             return
         }
         lifecycleScope.launch(Dispatchers.IO) {
             val rc = NativeSaturnCore.nativeLoadStateFile(h, stateFile.absolutePath)
             withContext(Dispatchers.Main) {
                 if (rc == NativeSaturnCore.ERR_HARDCORE_BLOCKED) {
-                    showBanner("Blocked by RA Hardcore Mode")
+                    showBanner(getString(R.string.saturn_load_blocked_hardcore))
                 } else if (rc == 0) {
-                    showBanner("Loaded Slot $slot")
+                    showBanner(getString(R.string.saturn_loaded_slot_fmt, slot))
                 }
             }
         }
@@ -798,15 +1263,35 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         val h = nativeHandle
         if (h == 0L) return
         if (viewModel.hardcoreActive.value) {
-            showBanner("Rewind blocked in RA Hardcore Mode")
+            showBanner(getString(R.string.saturn_rewind_blocked_hardcore))
             return
         }
         val avail = NativeSaturnCore.nativeRewindAvailableFrames(h)
         if (avail <= 0) {
-            showBanner("No rewind frames yet")
+            showBanner(getString(R.string.saturn_rewind_empty))
             return
         }
         NativeSaturnCore.nativeRewindStep(h)
+    }
+
+    private fun performTakeScreenshot() {
+        val h = nativeHandle
+        val rom = activeRom ?: return
+        if (h == 0L) return
+        lifecycleScope.launch(Dispatchers.IO) {
+            val dir = File(StormSaturnApplication.resolveSaturnRootDir(this@EmulatorActivity), "screenshots").apply { mkdirs() }
+            val key = rom.fileName.substringBeforeLast('.').replace(Regex("[^A-Za-z0-9_-]"), "_")
+            val outFile = File(dir, "${key}_${System.currentTimeMillis()}.png")
+            val ok = runCatching {
+                captureScreenshotTo(h, outFile)
+                outFile.isFile && outFile.length() > 0L
+            }.getOrDefault(false)
+            withContext(Dispatchers.Main) {
+                showBanner(
+                    getString(if (ok) R.string.screenshot_saved_toast else R.string.screenshot_failed_toast),
+                )
+            }
+        }
     }
 
     private fun openDiscSwapper() {
@@ -832,6 +1317,12 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
 
     override fun onPause() {
         super.onPause()
+        val h = nativeHandle
+        val rom = activeRom
+        if (h != 0L && rom != null) {
+            val bcrFile = SaturnBiosDirectoryResolver.resolveBackupRamFile(this, rom)
+            runCatching { NativeSaturnCore.nativeSaveBackupRam(h, bcrFile.absolutePath) }
+        }
         translatorManager?.onHostPause()
         sensorManager?.unregisterListener(this)
         if (!useVulkan) binding.glSurfaceMain.onPause()
@@ -842,9 +1333,10 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         super.onResume()
         hideSystemBars()
         if (!useVulkan) binding.glSurfaceMain.onResume()
-        if (!pauseMenuVisible) NativeSaturnCore.nativeAudioPause(false)
+        if (!pauseMenuVisible && soundEnabledState) NativeSaturnCore.nativeAudioPause(false)
         registerOrUnregisterGyro(viewModel.depth3dMode.value)
         translatorManager?.onHostResume()
+        applyHudPosition()
         if (!settingsRepository.isRetroAchievementsHardcoreEnabled() && viewModel.hardcoreActive.value) {
             viewModel.disableHardcoreMode(nativeHandle)
         }
@@ -892,327 +1384,15 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             }
         }
         val h = nativeHandle
+        val rom = activeRom
         nativeHandle = 0L
         if (h != 0L) {
+            if (rom != null) {
+                val bcrFile = SaturnBiosDirectoryResolver.resolveBackupRamFile(this, rom)
+                runCatching { NativeSaturnCore.nativeSaveBackupRam(h, bcrFile.absolutePath) }
+            }
             NativeSaturnCore.nativeUnloadGame(h)
             NativeSaturnCore.nativeDestroy(h)
-        }
-    }
-}
-
-@Composable
-private fun PauseMenuModal(
-    rom: Rom,
-    hardcore: Boolean,
-    activeSlot: Int,
-    onResume: () -> Unit,
-    onQuickSave: () -> Unit,
-    onQuickLoad: () -> Unit,
-    onOpenSlots: () -> Unit,
-    onRewind: () -> Unit,
-    onSwapDisc: () -> Unit,
-    onTranslate: () -> Unit,
-    onOpenTranslatorSettings: () -> Unit,
-    onOpenCheats: () -> Unit,
-    onOpenDepth3d: () -> Unit,
-    onOpenSkinPicker: () -> Unit,
-    onOpenBios: () -> Unit,
-    onOpenSettings: () -> Unit,
-    onReset: () -> Unit,
-    onExit: () -> Unit,
-) {
-    val colors = watermelon
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xB805070D))
-            .clickable(onClick = onResume),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            modifier = Modifier
-                .widthIn(max = 360.dp)
-                .fillMaxWidth(0.9f)
-                .heightIn(max = 580.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(colors.surface)
-                .border(1.dp, colors.line, RoundedCornerShape(20.dp))
-                .clickable(enabled = false) {}
-                .padding(18.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = rom.config.customName ?: rom.name,
-                color = colors.text,
-                fontFamily = SpaceGrotesk,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            if (hardcore) {
-                Text(
-                    text = "RetroAchievements Hardcore Active",
-                    color = Color(0xFFD4A017),
-                    fontFamily = WatermelonMono,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            PauseRow(Icons.Filled.PlayArrow, "Resume Game", onResume, highlight = true)
-            PauseRow(Icons.Filled.Save, "Quick Save (Slot $activeSlot)", onQuickSave)
-            PauseRow(Icons.Filled.Restore, "Quick Load (Slot $activeSlot)", onQuickLoad, enabled = !hardcore)
-            PauseRow(Icons.Filled.GridView, "Save / Load Slots (11 Slots)", onOpenSlots)
-            PauseRow(Icons.Filled.FastRewind, "Rewind", onRewind, enabled = !hardcore)
-            PauseRow(Icons.Filled.Album, stringResource(R.string.saturn_disc_swap_title), onSwapDisc)
-            PauseRow(Icons.Filled.Translate, stringResource(R.string.category_translator), onTranslate)
-            PauseRow(Icons.Filled.SettingsSuggest, stringResource(R.string.translator_quick_settings_title), onOpenTranslatorSettings)
-            PauseRow(Icons.Filled.Code, "Action Replay Cheats & RAM Finder", onOpenCheats)
-            PauseRow(Icons.Filled.ViewInAr, stringResource(R.string.saturn_depth_3d_title), onOpenDepth3d)
-            PauseRow(Icons.Filled.Palette, stringResource(R.string.saturn_console_skin_title), onOpenSkinPicker)
-            PauseRow(Icons.Filled.Memory, stringResource(R.string.saturn_bios_manager_title), onOpenBios)
-            PauseRow(Icons.Filled.Settings, stringResource(R.string.settings), onOpenSettings)
-            PauseRow(Icons.Filled.Refresh, "Reset Saturn", onReset)
-            PauseRow(Icons.Filled.ExitToApp, "Exit to Library", onExit, danger = true)
-        }
-    }
-}
-
-@Composable
-private fun PauseRow(
-    icon: ImageVector,
-    label: String,
-    onClick: () -> Unit,
-    highlight: Boolean = false,
-    danger: Boolean = false,
-    enabled: Boolean = true,
-) {
-    val colors = watermelon
-    val fg = when {
-        !enabled -> colors.text3
-        highlight -> colors.bg
-        danger -> Color(0xFFFF4D6D)
-        else -> colors.text
-    }
-    val bg = if (highlight) colors.green else colors.surface2
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(bg)
-            .border(1.dp, if (highlight) colors.green else colors.line, RoundedCornerShape(12.dp))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(text = label, color = fg, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-@Composable
-private fun QuickSlotsDialog(
-    rom: Rom,
-    activeSlot: Int,
-    hardcore: Boolean,
-    onSelectSlot: (Int) -> Unit,
-    onSaveSlot: (Int) -> Unit,
-    onLoadSlot: (Int) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val colors = watermelon
-    Box(
-        modifier = Modifier.fillMaxSize().background(Color(0xB8000000)).clickable(onClick = onDismiss),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            modifier = Modifier
-                .widthIn(max = 360.dp)
-                .fillMaxWidth(0.9f)
-                .heightIn(max = 520.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(colors.surface)
-                .border(1.dp, colors.line, RoundedCornerShape(18.dp))
-                .clickable(enabled = false) {}
-                .padding(18.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text("Save States (11 Slots)", color = colors.text, fontFamily = SpaceGrotesk, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            for (slot in 1..11) {
-                val selected = slot == activeSlot
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (selected) colors.green.copy(alpha = 0.14f) else colors.surface2)
-                        .border(1.dp, if (selected) colors.green else colors.line, RoundedCornerShape(10.dp))
-                        .clickable { onSelectSlot(slot) }
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Slot $slot", color = colors.text, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    Text(
-                        "SAVE",
-                        color = colors.green,
-                        fontFamily = WatermelonMono,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clickable { onSaveSlot(slot) }.padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
-                    if (!hardcore) {
-                        Text(
-                            "LOAD",
-                            color = Color(0xFF38BDF8),
-                            fontFamily = WatermelonMono,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.clickable { onLoadSlot(slot) }.padding(horizontal = 8.dp, vertical = 4.dp),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun RamFinderAndCheatDialog(
-    handle: Long,
-    hardcore: Boolean,
-    onDisableHardcore: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val colors = watermelon
-    var searchValText by remember { mutableStateOf("0") }
-    var resultsCount by remember { mutableIntStateOf(0) }
-    var resultsPreview by remember { mutableStateOf<List<Pair<Int, Int>>>(emptyList()) }
-
-    Box(
-        modifier = Modifier.fillMaxSize().background(Color(0xB8000000)).clickable(onClick = onDismiss),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            modifier = Modifier
-                .widthIn(max = 360.dp)
-                .fillMaxWidth(0.9f)
-                .clip(RoundedCornerShape(18.dp))
-                .background(colors.surface)
-                .border(1.dp, colors.line, RoundedCornerShape(18.dp))
-                .clickable(enabled = false) {}
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text("RAM Cheat Finder", color = colors.text, fontFamily = SpaceGrotesk, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            if (hardcore) {
-                Text("Disabled while RA Hardcore Mode is active.", color = Color(0xFFF59E0B), fontSize = 12.sp)
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFFEF4444))
-                        .clickable { onDisableHardcore() }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                ) {
-                    Text("Switch to Softcore", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                }
-            } else if (handle != 0L) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(colors.surface2)
-                            .clickable {
-                                resultsCount = NativeSaturnCore.nativeMemSearchReset(handle, 0, 2)
-                                resultsPreview = emptyList()
-                            }
-                            .padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("Reset Search", color = colors.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(colors.green)
-                            .clickable {
-                                val target = searchValText.toIntOrNull() ?: 0
-                                resultsCount = NativeSaturnCore.nativeMemSearchFilter(handle, 0, target)
-                                val raw = NativeSaturnCore.nativeMemSearchGetResults(handle, 10)
-                                val list = mutableListOf<Pair<Int, Int>>()
-                                var i = 0
-                                while (i + 1 < raw.size) {
-                                    list.add(raw[i] to raw[i + 1])
-                                    i += 2
-                                }
-                                resultsPreview = list
-                            }
-                            .padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("Scan == 0", color = colors.bg, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-                Text("Matches: $resultsCount", color = colors.text2, fontFamily = WatermelonMono, fontSize = 11.sp)
-                resultsPreview.forEach { (addr, value) ->
-                    Text(
-                        text = "0x%08X = %d".format(addr, value),
-                        color = colors.text,
-                        fontFamily = WatermelonMono,
-                        fontSize = 11.sp,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Depth3dQuickDialog(
-    currentMode: SaturnDepth3dMode,
-    onSelectMode: (SaturnDepth3dMode) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val colors = watermelon
-    Box(
-        modifier = Modifier.fillMaxSize().background(Color(0xB8000000)).clickable(onClick = onDismiss),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            modifier = Modifier
-                .widthIn(max = 340.dp)
-                .fillMaxWidth(0.88f)
-                .clip(RoundedCornerShape(18.dp))
-                .background(colors.surface)
-                .border(1.dp, colors.line, RoundedCornerShape(18.dp))
-                .clickable(enabled = false) {}
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(stringResource(R.string.saturn_depth_3d_title), color = colors.text, fontFamily = SpaceGrotesk, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            SaturnDepth3dMode.entries.forEach { mode ->
-                val active = mode == currentMode
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (active) colors.green.copy(alpha = 0.16f) else colors.surface2)
-                        .border(1.dp, if (active) colors.green else colors.line, RoundedCornerShape(10.dp))
-                        .clickable {
-                            onSelectMode(mode)
-                            onDismiss()
-                        }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                ) {
-                    Text(
-                        text = stringResource(mode.labelResId),
-                        color = if (active) colors.green else colors.text,
-                        fontSize = 13.sp,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                    )
-                }
-            }
         }
     }
 }

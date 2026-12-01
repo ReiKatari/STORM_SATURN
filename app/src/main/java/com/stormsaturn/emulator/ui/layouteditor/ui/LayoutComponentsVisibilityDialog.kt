@@ -1,5 +1,7 @@
 package com.stormsaturn.emulator.ui.layouteditor.ui
 
+import com.stormsaturn.emulator.extensions.ApplyImmersiveDialogWindow
+
 
 
 import androidx.annotation.StringRes
@@ -22,11 +24,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 
 import androidx.compose.material.Icon
 
-import androidx.compose.material.Switch
-
-import androidx.compose.material.SwitchDefaults
-
 import androidx.compose.material.Text
+
+import com.stormsaturn.emulator.ui.common.WatermelonSwitch
 
 import androidx.compose.material.icons.Icons
 
@@ -153,6 +153,7 @@ fun LayoutComponentsVisibilityDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
 
     ) {
+        ApplyImmersiveDialogWindow()
 
         Box(
 
@@ -518,28 +519,11 @@ fun LayoutComponentsVisibilityDialog(
 
                                         Spacer(Modifier.width(8.dp))
 
-                                        Switch(
-
+                                        WatermelonSwitch(
                                             checked = isChecked,
-
                                             onCheckedChange = { checked ->
-
                                                 onToggleComponent(component, checked)
-
                                             },
-
-                                            colors = SwitchDefaults.colors(
-
-                                                checkedThumbColor = colors.green,
-
-                                                checkedTrackColor = colors.green.copy(alpha = 0.5f),
-
-                                                uncheckedThumbColor = colors.text3,
-
-                                                uncheckedTrackColor = colors.surface,
-
-                                            ),
-
                                         )
 
                                     }

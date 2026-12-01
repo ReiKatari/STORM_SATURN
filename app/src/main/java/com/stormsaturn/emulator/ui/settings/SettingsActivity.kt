@@ -11,6 +11,7 @@ import android.widget.TextView
 import androidx.compose.ui.graphics.toArgb
 import androidx.appcompat.app.AppCompatActivity
 import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
+import com.stormsaturn.emulator.extensions.showImmersive
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.collectAsState
@@ -229,7 +230,7 @@ class SettingsActivity :
     }
 
     fun openSearchDialog() {
-        SettingsSearchDialog(this, this).show()
+        SettingsSearchDialog(this, this).showImmersive()
     }
 
     fun navigateToPreference(fragmentClassName: String, preferenceKey: String?) {

@@ -1,5 +1,8 @@
 package com.stormsaturn.emulator.ui.settings
 
+import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
+import com.stormsaturn.emulator.extensions.showImmersive
+
 import android.content.Context
 import android.net.Uri
 import androidx.activity.result.ActivityResultCallback
@@ -200,7 +203,7 @@ class PreferenceFragmentHelper(
             .setMessage(R.string.error_invalid_directory_description)
             .setPositiveButton(R.string.ok, null)
             .setCancelable(true)
-            .show()
+            .create().showImmersive()
     }
 
     private fun showDirectoryManagementDialog(

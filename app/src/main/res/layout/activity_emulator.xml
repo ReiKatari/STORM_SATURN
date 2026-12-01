@@ -21,7 +21,19 @@
         android:layout_height="match_parent"
         android:visibility="gone" />
 
-    <!-- Procedural 3D Sega Saturn Console Skin + Touch Overlay + Boot Animation + Modals -->
+    <!-- Procedural 3D Sega Saturn Console Skin -->
+    <androidx.compose.ui.platform.ComposeView
+        android:id="@+id/layout_console_skin"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- STORM DS/3DS Runtime Layout & Multi-Touch Virtual Controls -->
+    <com.stormsaturn.emulator.ui.emulator.SaturnRuntimeLayoutView
+        android:id="@+id/view_layout_controls"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- Non-touch Boot Screen & RA Toast Banner -->
     <androidx.compose.ui.platform.ComposeView
         android:id="@+id/compose_emulator_overlay"
         android:layout_width="match_parent"

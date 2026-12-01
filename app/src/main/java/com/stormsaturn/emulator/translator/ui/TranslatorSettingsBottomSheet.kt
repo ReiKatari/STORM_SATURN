@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stormsaturn.emulator.R
+import com.stormsaturn.emulator.extensions.ApplyImmersiveDialogWindow
 import com.stormsaturn.emulator.translator.GameTranslatorManager
 import com.stormsaturn.emulator.translator.model.TranslatorEngineType
 import com.stormsaturn.emulator.translator.model.TranslatorOverlayStyle
@@ -336,6 +337,7 @@ fun TranslatorSettingsContent(
                     backgroundColor = watermelon.surface,
                     shape = RoundedCornerShape(16.dp),
                     title = {
+                        ApplyImmersiveDialogWindow()
                         Text(
                             text = context.getString(R.string.translator_tts_voice_engine_title),
                             color = watermelon.text,
@@ -416,6 +418,7 @@ fun TranslatorSettingsContent(
                     backgroundColor = watermelon.surface,
                     shape = RoundedCornerShape(16.dp),
                     title = {
+                        ApplyImmersiveDialogWindow()
                         Text(
                             text = context.getString(R.string.translator_tts_lang_title),
                             color = watermelon.text,
@@ -489,6 +492,7 @@ fun TranslatorSettingsContent(
                     backgroundColor = watermelon.surface,
                     shape = RoundedCornerShape(16.dp),
                     title = {
+                        ApplyImmersiveDialogWindow()
                         Text(
                             text = context.getString(R.string.translator_engine),
                             color = watermelon.text,
@@ -565,6 +569,7 @@ fun TranslatorSettingsContent(
                     backgroundColor = watermelon.surface,
                     shape = RoundedCornerShape(16.dp),
                     title = {
+                        ApplyImmersiveDialogWindow()
                         Text(
                             text = context.getString(R.string.translator_trigger_mode),
                             color = watermelon.text,
@@ -643,6 +648,7 @@ fun TranslatorSettingsContent(
                     backgroundColor = watermelon.surface,
                     shape = RoundedCornerShape(16.dp),
                     title = {
+                        ApplyImmersiveDialogWindow()
                         Text(
                             text = context.getString(R.string.translator_overlay_style),
                             color = watermelon.text,
@@ -715,6 +721,7 @@ fun TranslatorSettingsContent(
                     backgroundColor = watermelon.surface,
                     shape = RoundedCornerShape(16.dp),
                     title = {
+                        ApplyImmersiveDialogWindow()
                         Text(
                             text = "🎭 ${context.getString(R.string.translator_voice_model_dialog_title)}",
                             color = watermelon.text,
@@ -900,10 +907,9 @@ fun SettingsSwitch(label: String, checked: Boolean, onCheckedChange: (Boolean) -
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(text = label, color = watermelon.text, fontSize = 16.sp)
-        Switch(
+        com.stormsaturn.emulator.ui.common.WatermelonSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(checkedThumbColor = watermelon.green, checkedTrackColor = watermelon.green.copy(alpha = 0.5f))
         )
     }
 }

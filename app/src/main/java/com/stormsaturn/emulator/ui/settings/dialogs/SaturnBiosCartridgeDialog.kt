@@ -10,14 +10,18 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Icon
-import androidx.compose.material.Switch
+import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,15 +35,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.documentfile.provider.DocumentFile
 import com.stormsaturn.emulator.NativeCoreLoader
-import androidx.compose.material.LinearProgressIndicator
-import androidx.compose.material.icons.filled.CloudDownload
 import com.stormsaturn.emulator.R
-import com.stormsaturn.emulator.bios.StormSaturnToolsDownloader
 import com.stormsaturn.emulator.StormSaturnApplication
+import com.stormsaturn.emulator.bios.SaturnBiosDirectoryResolver
+import com.stormsaturn.emulator.bios.StormSaturnToolsDownloader
 import com.stormsaturn.emulator.core.NativeSaturnCore
 import com.stormsaturn.emulator.domain.model.SaturnCartridge
 import com.stormsaturn.emulator.domain.model.SaturnRegion
 import com.stormsaturn.emulator.domain.repositories.SettingsRepository
+import com.stormsaturn.emulator.ui.common.WatermelonCard
+import com.stormsaturn.emulator.ui.common.WatermelonRowSeparator
+import com.stormsaturn.emulator.ui.common.WatermelonSectionLabel
+import com.stormsaturn.emulator.ui.common.WatermelonSwitch
+import com.stormsaturn.emulator.ui.common.bouncingClickable
 import com.stormsaturn.emulator.ui.theme.SpaceGrotesk
 import com.stormsaturn.emulator.ui.theme.WatermelonMono
 import com.stormsaturn.emulator.ui.theme.watermelon
@@ -67,10 +75,50 @@ fun SaturnBiosCartridgeScreenContent(
     embeddedInSettings: Boolean,
     onDismiss: (() -> Unit)?,
 ) {
+    if (embeddedInSettings) {
+        val colors = watermelon
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(colors.bg)
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 92.dp),
+        ) {
+            SaturnBiosCartridgeBody(settingsRepository = settingsRepository)
+        }
+    } else {
+        SettingsDialogScaffold(
+            title = stringResource(R.string.saturn_bios_manager_title),
+            subtitle = stringResource(R.string.saturn_bios_manager_summary),
+            icon = Icons.Filled.Memory,
+            onDismiss = { onDismiss?.invoke() },
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 560.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            ) {
+                SaturnBiosCartridgeBody(settingsRepository = settingsRepository)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SaturnBiosCartridgeBody(
+    settingsRepository: SettingsRepository,
+) {
     val context = LocalContext.current
     val colors = watermelon
     val scope = rememberCoroutineScope()
-    val biosDir = remember { File(StormSaturnApplication.resolveSaturnRootDir(context), "bios").apply { mkdirs() } }
+    val biosDir = remember {
+        SaturnBiosDirectoryResolver.resolveReadableBiosDir(context, settingsRepository)
+    }
+    val fallbackExtDir = remember {
+        File(StormSaturnApplication.resolveSaturnRootDir(context), "bios").apply { mkdirs() }
+    }
 
     var biosState by remember { mutableStateOf(intArrayOf(0, 0, 0, 0, 0, 0, 0, 0)) }
     var hleFallback by remember { mutableStateOf(settingsRepository.isHleBiosFallbackEnabled()) }
@@ -82,9 +130,10 @@ fun SaturnBiosCartridgeScreenContent(
 
     fun refreshBios() {
         scope.launch(Dispatchers.IO) {
+            val activeDir = SaturnBiosDirectoryResolver.resolveReadableBiosDir(context, settingsRepository)
             if (NativeCoreLoader.load()) {
-                runCatching { NativeSaturnCore.nativeSyncBiosAliases(biosDir.absolutePath) }
-                val res = runCatching { NativeSaturnCore.nativeInspectBios(biosDir.absolutePath) }
+                runCatching { NativeSaturnCore.nativeSyncBiosAliases(activeDir.absolutePath) }
+                val res = runCatching { NativeSaturnCore.nativeInspectBios(activeDir.absolutePath) }
                     .getOrDefault(intArrayOf(0, 0, 0, 0, 0, 0, 0, 0))
                 withContext(Dispatchers.Main) {
                     biosState = res
@@ -99,13 +148,13 @@ fun SaturnBiosCartridgeScreenContent(
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch(Dispatchers.IO) {
             val docName = DocumentFile.fromSingleUri(context, uri)?.name ?: "saturn_bios.bin"
-            val dstFile = File(biosDir, docName)
+            val dstFile = File(fallbackExtDir, docName)
             val ok = runCatching {
                 context.contentResolver.openInputStream(uri)?.use { inp ->
                     dstFile.outputStream().use { out -> inp.copyTo(out) }
                 }
                 if (NativeCoreLoader.load()) {
-                    NativeSaturnCore.nativeSyncBiosAliases(biosDir.absolutePath)
+                    NativeSaturnCore.nativeSyncBiosAliases(fallbackExtDir.absolutePath)
                 }
                 true
             }.getOrDefault(false)
@@ -121,53 +170,19 @@ fun SaturnBiosCartridgeScreenContent(
         }
     }
 
-    val containerModifier = if (embeddedInSettings) {
-        Modifier
-            .fillMaxSize()
-            .background(colors.bg)
-            .verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 92.dp)
-    } else {
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(colors.surface)
-            .border(1.dp, colors.line, RoundedCornerShape(18.dp))
-            .padding(20.dp)
-            .verticalScroll(rememberScrollState())
-    }
+    WatermelonSectionLabel(
+        text = stringResource(R.string.saturn_bios_folder_label),
+        modifier = Modifier.padding(top = 4.dp),
+    )
 
-    Column(modifier = containerModifier) {
-        if (!embeddedInSettings) {
-            Text(
-                text = stringResource(R.string.saturn_bios_manager_title),
-                color = colors.text,
-                fontFamily = SpaceGrotesk,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(if (embeddedInSettings) colors.surface else colors.surface2.copy(alpha = 0.45f))
-                .border(1.dp, colors.line, RoundedCornerShape(14.dp))
-                .padding(14.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.saturn_bios_folder_label),
-                color = colors.text2,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-            )
+    WatermelonCard {
+        Column(modifier = Modifier.padding(14.dp)) {
             Text(
                 text = biosDir.absolutePath,
                 color = colors.text3,
                 fontFamily = WatermelonMono,
                 fontSize = 10.5.sp,
-                modifier = Modifier.padding(top = 3.dp, bottom = 10.dp),
+                modifier = Modifier.padding(bottom = 10.dp),
             )
 
             BiosRow(stringResource(R.string.saturn_bios_sega_101), biosState.getOrElse(0) { 0 } > 0, biosState.getOrElse(1) { 0 } > 0)
@@ -179,18 +194,18 @@ fun SaturnBiosCartridgeScreenContent(
 
             Spacer(Modifier.height(10.dp))
 
-            Box(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(colors.green.copy(alpha = 0.22f))
-                    .border(1.dp, colors.green, RoundedCornerShape(10.dp))
-                    .clickable(enabled = !isDownloadingBios) {
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colors.green.copy(alpha = 0.16f))
+                    .border(1.dp, colors.green, RoundedCornerShape(12.dp))
+                    .bouncingClickable(enabled = !isDownloadingBios) {
                         isDownloadingBios = true
                         downloadFraction = 0f
                         downloadStatusText = context.getString(R.string.saturn_bios_downloading_fmt, 0)
                         scope.launch {
-                            val res = StormSaturnToolsDownloader.downloadAndInstall(context, biosDir) { prog ->
+                            val res = StormSaturnToolsDownloader.downloadAndInstall(context, fallbackExtDir) { prog ->
                                 scope.launch(Dispatchers.Main) {
                                     when (prog.stage) {
                                         StormSaturnToolsDownloader.Progress.Stage.FETCHING_META -> {
@@ -220,22 +235,20 @@ fun SaturnBiosCartridgeScreenContent(
                         }
                     }
                     .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    Icon(Icons.Filled.CloudDownload, contentDescription = null, tint = colors.green, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = downloadStatusText ?: stringResource(R.string.saturn_bios_download_pack_btn),
-                        color = colors.green,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
-                    )
-                }
+                Icon(Icons.Filled.CloudDownload, contentDescription = null, tint = colors.green, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = downloadStatusText ?: stringResource(R.string.saturn_bios_download_pack_btn),
+                    color = colors.green,
+                    fontFamily = SpaceGrotesk,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                )
             }
+
             if (isDownloadingBios) {
                 Spacer(Modifier.height(6.dp))
                 LinearProgressIndicator(
@@ -245,124 +258,151 @@ fun SaturnBiosCartridgeScreenContent(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+
             Spacer(Modifier.height(8.dp))
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(colors.green.copy(alpha = 0.12f))
-                    .border(1.dp, colors.green.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-                    .clickable { importLauncher.launch(arrayOf("*/*")) }
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colors.surface2)
+                    .border(1.dp, colors.line, RoundedCornerShape(12.dp))
+                    .bouncingClickable { importLauncher.launch(arrayOf("*/*")) }
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
             ) {
                 Icon(Icons.Filled.FolderOpen, contentDescription = null, tint = colors.green, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.saturn_bios_import_btn), color = colors.green, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text(
+                    text = stringResource(R.string.saturn_bios_import_btn),
+                    color = colors.text,
+                    fontFamily = SpaceGrotesk,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp,
+                )
             }
         }
+    }
 
-        Spacer(Modifier.height(14.dp))
+    WatermelonSectionLabel(text = stringResource(R.string.saturn_hle_bios_title))
 
-        Column(
+    WatermelonCard {
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(if (embeddedInSettings) colors.surface else Color.Transparent)
-                .then(
-                    if (embeddedInSettings) Modifier.border(1.dp, colors.line, RoundedCornerShape(14.dp)).padding(14.dp)
-                    else Modifier
-                ),
+                .clickable {
+                    val next = !hleFallback
+                    hleFallback = next
+                    settingsRepository.setHleBiosFallbackEnabled(next)
+                }
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.saturn_hle_bios_title),
+                    color = colors.text,
+                    fontFamily = SpaceGrotesk,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                )
+                Text(
+                    text = stringResource(R.string.saturn_hle_bios_summary),
+                    color = colors.text3,
+                    fontSize = 11.5.sp,
+                )
+            }
+            WatermelonSwitch(
+                checked = hleFallback,
+                onCheckedChange = {
+                    hleFallback = it
+                    settingsRepository.setHleBiosFallbackEnabled(it)
+                },
+            )
+        }
+    }
+
+    WatermelonSectionLabel(text = stringResource(R.string.saturn_cartridge_title))
+
+    WatermelonCard {
+        SaturnCartridge.entries.forEachIndexed { idx, cart ->
+            if (idx > 0) WatermelonRowSeparator()
+            val active = cart == selectedCart
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(if (active) colors.green.copy(alpha = 0.12f) else Color.Transparent)
+                    .clickable {
+                        selectedCart = cart
+                        settingsRepository.setSaturnCartridge(cart)
+                    }
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.saturn_hle_bios_title), color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                    Text(stringResource(R.string.saturn_hle_bios_summary), color = colors.text3, fontSize = 11.sp)
-                }
-                Switch(
-                    checked = hleFallback,
-                    onCheckedChange = {
-                        hleFallback = it
-                        settingsRepository.setHleBiosFallbackEnabled(it)
-                    },
+                Text(
+                    text = cart.localizedName(context),
+                    color = if (active) colors.green else colors.text,
+                    fontFamily = SpaceGrotesk,
+                    fontSize = 13.5.sp,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    modifier = Modifier.weight(1f),
                 )
-            }
-
-            Spacer(Modifier.height(12.dp))
-            Text(stringResource(R.string.saturn_cartridge_title), color = colors.text2, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(6.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                SaturnCartridge.entries.forEach { cart ->
-                    val active = cart == selectedCart
+                if (active) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (active) colors.green.copy(alpha = 0.18f) else colors.surface2)
-                            .border(1.dp, if (active) colors.green else colors.line, RoundedCornerShape(8.dp))
-                            .clickable {
-                                selectedCart = cart
-                                settingsRepository.setSaturnCartridge(cart)
-                            }
-                            .padding(horizontal = 12.dp, vertical = 9.dp),
-                    ) {
-                        Text(
-                            text = cart.displayName,
-                            color = if (active) colors.green else colors.text,
-                            fontSize = 12.5.sp,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-            Text(stringResource(R.string.saturn_region_title), color = colors.text2, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(6.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                SaturnRegion.entries.forEach { reg ->
-                    val active = reg == selectedRegion
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (active) colors.green else colors.surface2)
-                            .border(1.dp, if (active) colors.green else colors.line, RoundedCornerShape(8.dp))
-                            .clickable {
-                                selectedRegion = reg
-                                settingsRepository.setSaturnRegion(reg)
-                            }
-                            .padding(vertical = 9.dp),
+                            .size(20.dp)
+                            .clip(CircleShape)
+                            .background(colors.green),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = reg.code,
-                            color = if (active) colors.bg else colors.text2,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
+                        Icon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = null,
+                            tint = Color.Black,
+                            modifier = Modifier.size(13.dp),
                         )
                     }
                 }
             }
         }
+    }
 
-        if (!embeddedInSettings && onDismiss != null) {
-            Spacer(Modifier.height(16.dp))
-            Box(
+    WatermelonSectionLabel(text = stringResource(R.string.saturn_region_title))
+
+    WatermelonCard {
+        SaturnRegion.entries.forEachIndexed { idx, reg ->
+            if (idx > 0) WatermelonRowSeparator()
+            val active = reg == selectedRegion
+            Row(
                 modifier = Modifier
-                    .align(Alignment.End)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(colors.green)
-                    .clickable(onClick = onDismiss)
-                    .padding(horizontal = 22.dp, vertical = 10.dp),
-                contentAlignment = Alignment.Center,
+                    .fillMaxWidth()
+                    .background(if (active) colors.green.copy(alpha = 0.12f) else Color.Transparent)
+                    .clickable {
+                        selectedRegion = reg
+                        settingsRepository.setSaturnRegion(reg)
+                    }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(stringResource(R.string.ok), color = colors.bg, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text(
+                    text = reg.localizedName(context),
+                    color = if (active) colors.green else colors.text,
+                    fontFamily = SpaceGrotesk,
+                    fontSize = 13.5.sp,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = reg.code,
+                    color = if (active) colors.green else colors.text3,
+                    fontFamily = WatermelonMono,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                )
             }
         }
     }
@@ -375,26 +415,33 @@ private fun BiosRow(name: String, present: Boolean, valid: Boolean) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 3.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(10.dp))
             .background(colors.surface2)
+            .border(1.dp, colors.line, RoundedCornerShape(10.dp))
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = if (present && valid) Icons.Filled.CheckCircle else Icons.Filled.Warning,
             contentDescription = null,
-            tint = if (present && valid) Color(0xFF10B981) else if (present) Color(0xFFF59E0B) else colors.text3,
+            tint = if (present && valid) colors.green else if (present) Color(0xFFF59E0B) else colors.text3,
             modifier = Modifier.size(16.dp),
         )
         Spacer(Modifier.width(8.dp))
-        Text(text = name, color = colors.text, fontSize = 12.sp, modifier = Modifier.weight(1f))
+        Text(
+            text = name,
+            color = colors.text,
+            fontFamily = SpaceGrotesk,
+            fontSize = 12.sp,
+            modifier = Modifier.weight(1f),
+        )
         Text(
             text = when {
                 present && valid -> stringResource(R.string.saturn_bios_status_ok)
                 present -> stringResource(R.string.saturn_bios_status_bad)
                 else -> stringResource(R.string.saturn_bios_status_missing)
             },
-            color = if (present && valid) Color(0xFF10B981) else colors.text3,
+            color = if (present && valid) colors.green else colors.text3,
             fontFamily = WatermelonMono,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,

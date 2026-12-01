@@ -34,6 +34,8 @@ import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.databinding.ActivityShortcutSetupBinding
 import com.stormsaturn.emulator.domain.model.RomIconFiltering
 import com.stormsaturn.emulator.domain.model.rom.Rom
+import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
+import com.stormsaturn.emulator.extensions.installImmersiveGuard
 import com.stormsaturn.emulator.ui.emulator.EmulatorActivity
 import com.stormsaturn.emulator.ui.romlist.NoRomSearchDirectoriesFragment
 import com.stormsaturn.emulator.ui.romlist.RomIcon
@@ -54,6 +56,7 @@ class ShortcutSetupActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         com.stormsaturn.emulator.ui.theme.AppThemeManager.applyEdgeToEdgeTheme(this)
         super.onCreate(savedInstanceState)
+        window.installImmersiveGuard()
         binding = ActivityShortcutSetupBinding.inflate(layoutInflater)
         setContentView(binding.root)
         setSupportActionBar(binding.toolbar)
@@ -153,5 +156,15 @@ class ShortcutSetupActivity : AppCompatActivity() {
             val iconRect = Rect(77, 77, shortcutBitmap.width - 77, shortcutBitmap.height - 77)
             drawBitmap(iconBitmap, null, iconRect, Paint().apply { isFilterBitmap = romIcon.filtering == RomIconFiltering.LINEAR })
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        window.applyImmersiveFullscreen()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) window.applyImmersiveFullscreen()
     }
 }

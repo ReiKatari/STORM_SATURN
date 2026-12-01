@@ -1,5 +1,7 @@
 package com.stormsaturn.emulator.ui.romdetails.ui
 
+import com.stormsaturn.emulator.extensions.ApplyImmersiveDialogWindow
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -75,6 +77,7 @@ fun RetroAchievementsLoginDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
+        ApplyImmersiveDialogWindow()
         Box(
             modifier = Modifier
                 .widthIn(max = 460.dp)
