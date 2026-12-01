@@ -69,7 +69,6 @@ static bool snapshot_frame_rgba(StormSaturnContext* ctx,
                                 int& out_w, int& out_h,
                                 float& out_fps, float& out_aspect) {
     if (!ctx) return false;
-    std::lock_guard<std::recursive_mutex> core_lock(storm::core_mutex_from_ctx(ctx));
     int fw = 0, fh = 0;
     float fps = 59.826f, aspect = 4.0f / 3.0f;
     if (storm_saturn_get_video_info(ctx, &fw, &fh, &fps, &aspect) != STORM_OK || fw <= 0 || fh <= 0) {

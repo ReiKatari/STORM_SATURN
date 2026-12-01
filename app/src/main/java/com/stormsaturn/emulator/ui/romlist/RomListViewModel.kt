@@ -114,10 +114,16 @@ class RomListViewModel @Inject constructor(
             }.collect { (boxEnabled, raEnabled, romList) ->
                 if ((boxEnabled || raEnabled) && romList.isNotEmpty()) {
                     com.stormsaturn.emulator.ui.romlist.composables.clearFailedCoverUrls()
+                    synchronized(raCoverRequestsInFlight) {
+                        raCoverAttemptedHashes.clear()
+                    }
                     if (boxEnabled) {
                         _boxArtByUri.update { current -> current.filterValues { it.isNotEmpty() } }
+                        if (!boxArtRepository.indexReady.value) {
+                            boxArtRepository.forceRetryIndexDownload()
+                        }
                     }
-                    romList.take(80).forEach { requestBoxArt(it.rom) }
+                    romList.forEach { requestBoxArt(it.rom) }
                 }
             }
         }
@@ -125,6 +131,9 @@ class RomListViewModel @Inject constructor(
 
     val isRaCoverEnabled: StateFlow<Boolean> = settingsRepository.observeRaCoverEnabled()
         .stateIn(viewModelScope, SharingStarted.Eagerly, settingsRepository.isRaCoverEnabled())
+
+    val isRaBadgesEnabled: StateFlow<Boolean> = settingsRepository.observeRaBadgesEnabled()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, settingsRepository.isRaBadgesEnabled())
 
     val boxArtByUri: StateFlow<Map<String, String>> = _boxArtByUri.asStateFlow()
 
@@ -445,7 +454,13 @@ class RomListViewModel @Inject constructor(
     }
 
     fun refreshRoms() {
-        viewModelScope.launch(Dispatchers.IO) {
+        com.stormsaturn.emulator.ui.romlist.composables.clearFailedCoverUrls()
+        synchronized(raCoverRequestsInFlight) {
+            raCoverAttemptedHashes.clear()
+        }
+        if (settingsRepository.isBoxArtEnabled()) {
+            _boxArtByUri.update { current -> current.filterValues { it.isNotEmpty() } }
+            boxArtRepository.forceRetryIndexDownload()
         }
         refreshSavesStatus()
         romsRepository.rescanRoms()

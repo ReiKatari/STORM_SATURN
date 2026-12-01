@@ -104,6 +104,7 @@ class RomListFragment : Fragment() {
                         .collectAsState(initial = RomScanningStatus.NOT_SCANNING)
                     val confirmedAchievementHashes by romListViewModel.confirmedAchievementHashes.collectAsState()
                     val isRaAuthenticated by romListViewModel.isRaAuthenticated.collectAsState()
+                    val isRaBadgesEnabled by romListViewModel.isRaBadgesEnabled.collectAsState()
                     val raCoverByHash by romListViewModel.raCoverByHash.collectAsState()
                     val boxArtByUri by romListViewModel.boxArtByUri.collectAsState()
                     val sgwUpdatesByUri by romListViewModel.sgwUpdatesByUri.collectAsState()
@@ -140,6 +141,7 @@ class RomListFragment : Fragment() {
                         scanningStatus = scanningStatus,
                         confirmedAchievementHashes = confirmedAchievementHashes,
                         isRaAuthenticated = isRaAuthenticated,
+                        isRaBadgesEnabled = isRaBadgesEnabled,
                         sgwUpdatesByUri = sgwUpdatesByUri,
                         onOpenSgwStore = { openUpdatesTab, highlightRomUri ->
                             (activity as? RomListActivity)?.openSgwStore(
@@ -178,6 +180,7 @@ class RomListFragment : Fragment() {
                         onRandomRom = { (activity as? RomListActivity)?.launchRandomRom() },
                         onCheckUpdates = { (activity as? RomListActivity)?.checkForUpdatesManually() },
                         onOpenSettings = { (activity as? RomListActivity)?.openSettings() },
+                        onOpenCoverSettings = { (activity as? RomListActivity)?.openRomsSettings() },
                         onOpenPlayerStats = { (activity as? RomListActivity)?.openPlayerStats() },
                         onReportProblem = { (activity as? RomListActivity)?.reportProblem(topContinueRom) },
                         onDpadDownGateChanged = { gate ->

@@ -724,7 +724,7 @@ bool compute_saturn_ra_hash(const char* disc_path, char out_hash33[33]) {
     return ok != 0 && out_hash33[0] != '\0';
 }
 
-bool inspect_saturn_disc(const char* disc_path, StormSaturnDiscInfo* out_info) {
+bool inspect_saturn_disc(const char* disc_path, StormSaturnDiscInfo* out_info, bool compute_hash) {
     if (!disc_path || !disc_path[0] || !out_info) return false;
     std::memset(out_info, 0, sizeof(*out_info));
     out_info->disc_number = 1;
@@ -813,7 +813,9 @@ bool inspect_saturn_disc(const char* disc_path, StormSaturnDiscInfo* out_info) {
         copy_trunc(out_info->title, sizeof(out_info->title), fn);
     }
 
-    compute_saturn_ra_hash(disc_path, out_info->ra_hash);
+    if (compute_hash) {
+        compute_saturn_ra_hash(disc_path, out_info->ra_hash);
+    }
     return has_ip || out_info->ra_hash[0] != '\0' || out_info->file_size_bytes > 0;
 }
 

@@ -231,6 +231,21 @@ class FileSystemRomsRepository(
 
             val existing = existingByUri[child.uri.toString()]
             if (existing != null) {
+                if (existing.retroAchievementsHash.isBlank()) {
+                    val processor = romFileProcessorFactory.getRomFileProcessorForFileExtension(ext)
+                    val refreshed = processor?.getRomFromUri(child.uri, rootTreeUri)
+                    if (refreshed != null && refreshed.retroAchievementsHash.isNotBlank()) {
+                        out.add(
+                            existing.copy(
+                                retroAchievementsHash = refreshed.retroAchievementsHash,
+                                productId = existing.productId.ifBlank { refreshed.productId },
+                                regionCode = existing.regionCode.ifBlank { refreshed.regionCode },
+                                region = if (existing.region == com.stormsaturn.emulator.domain.model.SaturnRegion.AUTO) refreshed.region else existing.region,
+                            )
+                        )
+                        continue
+                    }
+                }
                 out.add(existing)
                 continue
             }

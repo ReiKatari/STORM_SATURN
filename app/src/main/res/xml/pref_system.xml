@@ -71,15 +71,6 @@
             android:defaultValue="0" />
 
         <ListPreference
-            android:key="saturn_cartridge"
-            android:title="@string/saturn_cartridge_title"
-            android:summary="%s"
-            app:iconSpaceReserved="false"
-            android:entries="@array/saturn_cartridge_options"
-            android:entryValues="@array/saturn_cartridge_values"
-            android:defaultValue="0" />
-
-        <ListPreference
             android:key="saturn_pad_type_p1"
             android:title="@string/saturn_pad_type_title"
             android:summary="%s"
@@ -87,13 +78,6 @@
             android:entries="@array/saturn_pad_type_options"
             android:entryValues="@array/saturn_pad_type_values"
             android:defaultValue="0" />
-
-        <SwitchPreference
-            android:key="saturn_hle_bios_fallback"
-            android:title="@string/saturn_hle_bios_title"
-            android:summary="@string/saturn_hle_bios_summary"
-            app:iconSpaceReserved="false"
-            android:defaultValue="true" />
 
         <SwitchPreference
             android:key="saturn_sh2_cache"
@@ -115,25 +99,5 @@
             android:summary="@string/saturn_show_boot_anim_summary"
             app:iconSpaceReserved="false"
             android:defaultValue="true" />
-    </PreferenceCategory>
-
-    <PreferenceCategory
-        android:title="@string/speed_control"
-        app:iconSpaceReserved="false">
-
-        <ListPreference
-            android:key="fast_forward_speed_multiplier"
-            android:title="@string/fast_forward_speed"
-            android:summary="%s"
-            app:iconSpaceReserved="false"
-            android:entries="@array/fast_forward_speed_multiplier_options"
-            android:entryValues="@array/fast_forward_speed_multiplier_values"
-            android:defaultValue="-1.0" />
-
-        <Preference
-            android:key="rewind_settings"
-            android:title="@string/rewind"
-            app:iconSpaceReserved="false"
-            android:fragment="com.stormsaturn.emulator.ui.settings.fragments.RewindPreferencesFragment" />
     </PreferenceCategory>
 </PreferenceScreen>

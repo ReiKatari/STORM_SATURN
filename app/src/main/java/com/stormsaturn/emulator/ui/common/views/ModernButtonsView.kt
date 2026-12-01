@@ -1,9 +1,14 @@
 package com.stormsaturn.emulator.ui.common.views
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.*
+import android.os.Handler
+import android.os.Looper
 import android.util.AttributeSet
 import android.view.View
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import com.stormsaturn.emulator.domain.model.Input
 import kotlin.math.hypot
 import kotlin.math.min
@@ -86,6 +91,35 @@ class ModernButtonsView @JvmOverloads constructor(
     )
 
     private var pressedInputs: Set<Input> = emptySet()
+    private val buttonScales = mutableMapOf<Input, Float>()
+    private val buttonGlows = mutableMapOf<Input, Float>()
+    private val buttonAnimators = mutableMapOf<Input, ValueAnimator>()
+    private val stickyLockedInputs = mutableSetOf<Input>()
+    private val holdTimerRunnables = mutableMapOf<Input, Runnable>()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val pressInterpolator = DecelerateInterpolator(1.5f)
+    private val releaseInterpolator = OvershootInterpolator(1.4f)
+
+    private fun animateButton(input: Input, pressed: Boolean) {
+        buttonAnimators.remove(input)?.cancel()
+        val startScale = buttonScales[input] ?: 1.0f
+        val targetScale = if (pressed) 0.88f else 1.0f
+        val startGlow = buttonGlows[input] ?: if (pressed) 0f else 1f
+        val targetGlow = if (pressed || input in stickyLockedInputs) 1.0f else 0.0f
+
+        val anim = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = if (pressed) 75L else 125L
+            interpolator = if (pressed) pressInterpolator else releaseInterpolator
+            addUpdateListener { va ->
+                val t = va.animatedFraction
+                buttonScales[input] = startScale + (targetScale - startScale) * t
+                buttonGlows[input] = (startGlow + (targetGlow - startGlow) * t).coerceIn(0f, 1f)
+                invalidate()
+            }
+            start()
+        }
+        buttonAnimators[input] = anim
+    }
 
     private fun computeLayout(w: Float, h: Float): Pair<Float, List<Triple<SaturnFaceButton, Float, Float>>> {
         val baseRadius = (min(w / 3.3f, h / 2.25f) * 0.44f * buttonInnerScale).coerceAtLeast(12f)
@@ -119,10 +153,39 @@ class ModernButtonsView @JvmOverloads constructor(
     }
 
     override fun updatePressedInputs(pressedInputs: Set<Input>) {
-        if (this.pressedInputs != pressedInputs) {
-            this.pressedInputs = pressedInputs
-            invalidate()
+        if (this.pressedInputs == pressedInputs) return
+        val prevPressed = this.pressedInputs
+        this.pressedInputs = pressedInputs
+        for (btn in buttons) {
+            val inp = btn.input
+            val isPressed = inp in pressedInputs
+            val wasPressed = inp in prevPressed
+            if (isPressed && !wasPressed) {
+                stickyLockedInputs.remove(inp)
+                val r = Runnable {
+                    stickyLockedInputs.add(inp)
+                    buttonGlows[inp] = 1.0f
+                    invalidate()
+                }
+                holdTimerRunnables.remove(inp)?.let { mainHandler.removeCallbacks(it) }
+                holdTimerRunnables[inp] = r
+                mainHandler.postDelayed(r, 3000L)
+                animateButton(inp, pressed = true)
+            } else if (!isPressed && wasPressed) {
+                holdTimerRunnables.remove(inp)?.let { mainHandler.removeCallbacks(it) }
+                stickyLockedInputs.remove(inp)
+                animateButton(inp, pressed = false)
+            }
         }
+    }
+
+    override fun onDetachedFromWindow() {
+        holdTimerRunnables.values.forEach { mainHandler.removeCallbacks(it) }
+        holdTimerRunnables.clear()
+        buttonAnimators.values.forEach { it.cancel() }
+        buttonAnimators.clear()
+        stickyLockedInputs.clear()
+        super.onDetachedFromWindow()
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -135,7 +198,7 @@ class ModernButtonsView @JvmOverloads constructor(
         val palette = ButtonThemeManager.paletteFor(style)
         val (baseRadius, coords) = computeLayout(w, h)
 
-        // Subtle Saturn arc backing plate matching STORM DS diamond backing plate feel
+        // Subtle Saturn arc backing plate matching STORM DS backing plate feel
         val platePad = baseRadius * 0.35f
         val plateRect = RectF(platePad, platePad, w - platePad, h - platePad)
         val accentR = Color.red(palette.accentGlow)
@@ -152,21 +215,40 @@ class ModernButtonsView @JvmOverloads constructor(
         val textBaselineOffset = (textPaint.descent() + textPaint.ascent()) / 2f
 
         coords.forEach { (button, bx, by) ->
-            val active = button.input in pressedInputs
-            val r = if (active) baseRadius * 0.90f else baseRadius
+            val scale = buttonScales[button.input] ?: 1.0f
+            val glow = buttonGlows[button.input] ?: 0.0f
+            val active = (button.input in pressedInputs) || (button.input in stickyLockedInputs)
+            val r = baseRadius * scale
 
-            // 1. Soft drop shadow
-            canvas.drawCircle(bx, by + 3.5f, r, shadowPaint)
+            canvas.save()
+
+            // 1. Soft drop shadow shifted slightly down on release, tighter on press
+            val shadowShiftY = 3.5f * (1f - glow * 0.55f)
+            canvas.drawCircle(bx + 1f, by + shadowShiftY, r * 1.03f, shadowPaint)
 
             // 2. Active halo ring
-            if (active) {
-                activeGlowPaint.color = Color.argb(96, accentR, accentG, accentB)
-                canvas.drawCircle(bx, by, r * 1.18f, activeGlowPaint)
+            if (glow > 0.01f) {
+                activeGlowPaint.color = Color.argb((glow * 120f).toInt().coerceIn(0, 255), accentR, accentG, accentB)
+                canvas.drawCircle(bx, by, r * (1.06f + 0.14f * glow), activeGlowPaint)
             }
 
-            // 3. Cap fill (solid beveled feel)
-            buttonBodyPaint.color = if (active) palette.thumbDark else palette.housingBg
+            // 3. 3D RadialGradient beveled cap shading (matching STORM DS depth flip on press)
+            val topColor = if (active) palette.thumbDark else Color.rgb(
+                (Color.red(palette.housingBg) + 28).coerceAtMost(255),
+                (Color.green(palette.housingBg) + 28).coerceAtMost(255),
+                (Color.blue(palette.housingBg) + 28).coerceAtMost(255),
+            )
+            val bottomColor = palette.thumbDark
+            buttonBodyPaint.shader = RadialGradient(
+                bx - r * 0.28f,
+                by - r * 0.32f,
+                r * 1.35f,
+                if (active) bottomColor else topColor,
+                bottomColor,
+                Shader.TileMode.CLAMP,
+            )
             canvas.drawCircle(bx, by, r, buttonBodyPaint)
+            buttonBodyPaint.shader = null
 
             // 4. Inner rim bevel highlight & dark lower bevel
             canvas.drawArc(
@@ -179,15 +261,17 @@ class ModernButtonsView @JvmOverloads constructor(
             )
 
             // 5. Outer contour stroke
-            activeStrokePaint.color = if (active) palette.accentGlow else palette.housingStroke
-            activeStrokePaint.strokeWidth = if (active) 4.5f else 3f
+            activeStrokePaint.color = if (glow > 0.2f) palette.accentGlow else palette.housingStroke
+            activeStrokePaint.strokeWidth = 3f + glow * 1.8f
             canvas.drawCircle(bx, by, r, activeStrokePaint)
 
             // 6. Lettering
-            textPaint.color = if (active) palette.accentGlow else palette.labelText
+            textPaint.color = if (glow > 0.2f) palette.accentGlow else palette.labelText
             val ty = by - textBaselineOffset
             canvas.drawText(button.label, bx, ty + 1.5f, textShadowPaint)
             canvas.drawText(button.label, bx, ty, textPaint)
+
+            canvas.restore()
         }
     }
 }

@@ -92,6 +92,9 @@ class ModernDpadView @JvmOverloads constructor(
     private val directionScales = mutableMapOf<Input, Float>()
     private val directionGlows = mutableMapOf<Input, Float>()
     private val directionAnimators = mutableMapOf<Input, ValueAnimator>()
+    private val pressInterpolator = android.view.animation.DecelerateInterpolator(1.5f)
+    private val releaseInterpolator = android.view.animation.OvershootInterpolator(1.3f)
+    private var prevPressedDpad: Set<Input> = emptySet()
 
     private val stickyLockedInputs = mutableSetOf<Input>()
     private val holdTimerRunnables = mutableMapOf<Input, Runnable>()
@@ -104,45 +107,52 @@ class ModernDpadView @JvmOverloads constructor(
         }
     }
 
+    private fun animateDirection(input: Input, pressed: Boolean) {
+        directionAnimators.remove(input)?.cancel()
+        val startScale = directionScales[input] ?: 1.0f
+        val targetScale = if (pressed) 0.90f else 1.0f
+        val startGlow = directionGlows[input] ?: 0.0f
+        val targetGlow = if (pressed || input in stickyLockedInputs) 1.0f else 0.0f
+
+        val anim = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = if (pressed) 70L else 120L
+            interpolator = if (pressed) pressInterpolator else releaseInterpolator
+            addUpdateListener { va ->
+                val t = va.animatedFraction
+                directionScales[input] = startScale + (targetScale - startScale) * t
+                directionGlows[input] = (startGlow + (targetGlow - startGlow) * t).coerceIn(0f, 1f)
+                invalidate()
+            }
+            start()
+        }
+        directionAnimators[input] = anim
+    }
+
     override fun updatePressedInputs(pressedInputs: Set<Input>) {
+        if (prevPressedDpad == pressedInputs) return
+        val prev = prevPressedDpad
+        prevPressedDpad = pressedInputs
         dpadInputs.forEach { input ->
             val isPressed = input in pressedInputs
-            val isCurrentlyDown = (directionScales[input] ?: 1.0f) < 0.95f
+            val wasPressed = input in prev
 
-            if (isPressed) {
-                if (!isCurrentlyDown) {
-                    directionScales[input] = 0.90f
+            if (isPressed && !wasPressed) {
+                stickyLockedInputs.remove(input)
+                val holdRunnable = Runnable {
+                    stickyLockedInputs.add(input)
                     directionGlows[input] = 1.0f
-
-                    val holdRunnable = Runnable {
-                        stickyLockedInputs.add(input)
-                        invalidate()
-                    }
-                    holdTimerRunnables[input] = holdRunnable
-                    mainHandler.postDelayed(holdRunnable, 3000L)
+                    invalidate()
                 }
-            } else {
-                if (isCurrentlyDown) {
-                    holdTimerRunnables.remove(input)?.let { mainHandler.removeCallbacks(it) }
-
-                    if (input in stickyLockedInputs) {
-                        stickyLockedInputs.remove(input)
-                        directionScales[input] = 1.0f
-                        directionGlows[input] = 0.0f
-                    } else {
-                        directionScales[input] = 1.0f
-                        directionGlows[input] = 0.0f
-                    }
-                } else if (input in stickyLockedInputs) {
-                    directionScales[input] = 1.0f
-                    directionGlows[input] = 1.0f
-                } else {
-                    directionScales[input] = 1.0f
-                    directionGlows[input] = 0.0f
-                }
+                holdTimerRunnables.remove(input)?.let { mainHandler.removeCallbacks(it) }
+                holdTimerRunnables[input] = holdRunnable
+                mainHandler.postDelayed(holdRunnable, 3000L)
+                animateDirection(input, pressed = true)
+            } else if (!isPressed && wasPressed) {
+                holdTimerRunnables.remove(input)?.let { mainHandler.removeCallbacks(it) }
+                stickyLockedInputs.remove(input)
+                animateDirection(input, pressed = false)
             }
         }
-        invalidate()
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -321,6 +331,11 @@ class ModernDpadView @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        holdTimerRunnables.values.forEach { mainHandler.removeCallbacks(it) }
+        holdTimerRunnables.clear()
+        directionAnimators.values.forEach { it.cancel() }
+        directionAnimators.clear()
+        stickyLockedInputs.clear()
         super.onDetachedFromWindow()
         androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
             .unregisterOnSharedPreferenceChangeListener(prefListener)

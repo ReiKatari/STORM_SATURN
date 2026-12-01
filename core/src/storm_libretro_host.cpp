@@ -11,7 +11,12 @@
 #include <ctime>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
+
+#if defined(__aarch64__)
+#include <arm_neon.h>
+#endif
 
 #ifdef _WIN32
 #include <windows.h>
@@ -241,6 +246,36 @@ static bool load_core_api(LibretroCoreApi& api, const char* cores_dir, int core_
         return false;
     }
     return true;
+}
+
+static bool load_core_api_with_fallback(LibretroCoreApi& api, const char* cores_dir, int& core_id, bool has_bios) {
+    if (load_core_api(api, cores_dir, core_id)) {
+        return true;
+    }
+    const int candidates_with_bios[] = {
+        STORM_SATURN_CORE_EMIR,
+        STORM_SATURN_CORE_BEETLE,
+        STORM_SATURN_CORE_YABASANSHIRO,
+        STORM_SATURN_CORE_YABAUSE,
+        STORM_SATURN_CORE_KRONOS,
+    };
+    const int candidates_hle[] = {
+        STORM_SATURN_CORE_YABASANSHIRO,
+        STORM_SATURN_CORE_YABAUSE,
+        STORM_SATURN_CORE_KRONOS,
+    };
+    const int* list = has_bios ? candidates_with_bios : candidates_hle;
+    const size_t count = has_bios
+        ? (sizeof(candidates_with_bios) / sizeof(candidates_with_bios[0]))
+        : (sizeof(candidates_hle) / sizeof(candidates_hle[0]));
+    for (size_t i = 0; i < count; ++i) {
+        if (list[i] == core_id) continue;
+        if (load_core_api(api, cores_dir, list[i])) {
+            core_id = list[i];
+            return true;
+        }
+    }
+    return false;
 }
 
 // -----------------------------------------------------------------------------
@@ -517,16 +552,27 @@ static retro_proc_address_t RETRO_CALLCONV hw_get_proc_address(const char* sym) 
 
 static bool hw_gl_make_current(HwGlContext& ctx) {
     if (!ctx.active) return false;
-    return eglMakeCurrent(static_cast<EGLDisplay>(ctx.native_display),
-                          static_cast<EGLSurface>(ctx.native_surface),
-                          static_cast<EGLSurface>(ctx.native_surface),
-                          static_cast<EGLContext>(ctx.native_context)) == EGL_TRUE;
+    const auto tid = std::this_thread::get_id();
+    if (ctx.bound_thread_id == tid && eglGetCurrentContext() == static_cast<EGLContext>(ctx.native_context)) {
+        return true;
+    }
+    if (eglMakeCurrent(static_cast<EGLDisplay>(ctx.native_display),
+                       static_cast<EGLSurface>(ctx.native_surface),
+                       static_cast<EGLSurface>(ctx.native_surface),
+                       static_cast<EGLContext>(ctx.native_context)) == EGL_TRUE) {
+        ctx.bound_thread_id = tid;
+        return true;
+    }
+    return false;
 }
 
-static void hw_gl_clear_current() {
+static void hw_gl_clear_current(HwGlContext* ctx = nullptr) {
     EGLDisplay dpy = eglGetCurrentDisplay();
     if (dpy != EGL_NO_DISPLAY) {
         eglMakeCurrent(dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    }
+    if (ctx) {
+        ctx->bound_thread_id = std::thread::id{};
     }
 }
 
@@ -577,20 +623,30 @@ static bool hw_gl_init(HwGlContext& ctx, const retro_hw_render_callback& cb, int
     }
 
     const EGLint renderable_bit = (req_major >= 3) ? EGL_OPENGL_ES3_BIT : EGL_OPENGL_ES2_BIT;
-    const EGLint cfg_attribs[] = {
-        EGL_SURFACE_TYPE, EGL_PBUFFER_BIT,
-        EGL_RENDERABLE_TYPE, renderable_bit,
-        EGL_RED_SIZE, 8,
-        EGL_GREEN_SIZE, 8,
-        EGL_BLUE_SIZE, 8,
-        EGL_ALPHA_SIZE, 8,
-        EGL_DEPTH_SIZE, 24,
-        EGL_STENCIL_SIZE, 8,
-        EGL_NONE
+    const EGLint depth_stencil_candidates[3][2] = {
+        { 24, 8 },
+        { 16, 0 },
+        { 0, 0 },
     };
     EGLConfig config = nullptr;
     EGLint num_cfg = 0;
-    if (!eglChooseConfig(dpy, cfg_attribs, &config, 1, &num_cfg) || num_cfg <= 0) {
+    for (const auto& ds : depth_stencil_candidates) {
+        const EGLint cfg_attribs[] = {
+            EGL_SURFACE_TYPE, EGL_PBUFFER_BIT,
+            EGL_RENDERABLE_TYPE, renderable_bit,
+            EGL_RED_SIZE, 8,
+            EGL_GREEN_SIZE, 8,
+            EGL_BLUE_SIZE, 8,
+            EGL_ALPHA_SIZE, 8,
+            EGL_DEPTH_SIZE, ds[0],
+            EGL_STENCIL_SIZE, ds[1],
+            EGL_NONE
+        };
+        if (eglChooseConfig(dpy, cfg_attribs, &config, 1, &num_cfg) && num_cfg > 0) {
+            break;
+        }
+    }
+    if (num_cfg <= 0) {
         return false;
     }
 
@@ -802,6 +858,7 @@ static void apply_config_to_core_vars(StormSaturnContext* ctx) {
     ctx->core_vars["ymir_deinterlace"] = cfg.deinterlace ? "enabled" : "disabled";
     ctx->core_vars["ymir_video_deinterlace"] = cfg.deinterlace ? "enabled" : "disabled";
     ctx->core_vars["ymir_threaded_deinterlacer"] = (eff_threaded_vdp && cfg.deinterlace) ? "enabled" : "disabled";
+    ctx->core_vars["ymir_threaded_deinterlace"] = (eff_threaded_vdp && cfg.deinterlace) ? "enabled" : "disabled";
 
     ctx->core_vars["beetle_saturn_region"] = beetle_region_str;
     ctx->core_vars["beetle_saturn_autortc"] = "enabled";
@@ -812,10 +869,12 @@ static void apply_config_to_core_vars(StormSaturnContext* ctx) {
     ctx->core_vars["beetle_saturn_deinterlacer"] = cfg.deinterlace ? "bob" : "weave";
     ctx->core_vars["beetle_saturn_mesh_transparency"] = cfg.transparent_mesh ? "enabled" : "disabled";
     ctx->core_vars["beetle_saturn_cpucache_emumode"] = eff_sh2_cache ? "full" : "auto";
+    ctx->core_vars["beetle_saturn_cdimagecache"] = "disabled";
 
     ctx->core_vars["yabasanshiro_force_hle_bios"] = force_hle ? "enabled" : "disabled";
     ctx->core_vars["yabasanshiro_system_language"] = "english";
-    ctx->core_vars["yabasanshiro_polygon_mode"] = cfg.transparent_mesh ? "gpu_tesselation" : "perspective_correction";
+    ctx->core_vars["yabasanshiro_polygon_mode"] = "perspective_correction";
+    ctx->core_vars["yabasanshiro_rbg_use_compute_shader"] = "disabled";
     ctx->core_vars["yabasanshiro_resolution_mode"] = res_mode_yab;
     ctx->core_vars["yabasanshiro_frameskip"] = cfg.frame_skip > 0 ? "enabled" : "disabled";
     ctx->core_vars["yabasanshiro_sh2coretype"] = ctx->storm_compiler_enabled ? "dynarec" : "interpreter";
@@ -1216,6 +1275,16 @@ static bool RETRO_CALLCONV storm_retro_env(unsigned cmd, void* data) {
     }
 }
 
+static void publish_front_frame(StormSaturnContext* ctx) {
+    std::lock_guard<std::mutex> flk(ctx->frame_mu);
+    ctx->frame_front_rgba.swap(ctx->frame_rgba);
+    ctx->front_w = ctx->frame_w;
+    ctx->front_h = ctx->frame_h;
+    ctx->front_fps = ctx->frame_fps;
+    ctx->front_aspect = ctx->frame_aspect;
+    pp_bump_frame_seq();
+}
+
 static void RETRO_CALLCONV storm_video_refresh(const void* data, unsigned width, unsigned height, size_t pitch) {
     StormSaturnContext* ctx = tls_active_ctx;
     if (!ctx) return;
@@ -1234,7 +1303,7 @@ static void RETRO_CALLCONV storm_video_refresh(const void* data, unsigned width,
     if (data == RETRO_HW_FRAME_BUFFER_VALID) {
         if (ctx->hw_gl.active) {
             hw_gl_readback_rgba(ctx->hw_gl, w, h, ctx->hw_cb.bottom_left_origin, ctx->frame_rgba);
-            pp_bump_frame_seq();
+            publish_front_frame(ctx);
         }
         return;
     }
@@ -1243,26 +1312,50 @@ static void RETRO_CALLCONV storm_video_refresh(const void* data, unsigned width,
     const uint8_t* src_bytes = static_cast<const uint8_t*>(data);
 
     if (ctx->pixel_format == RETRO_PIXEL_FORMAT_XRGB8888) {
+#if defined(__aarch64__)
+        const uint8x16_t v_alpha = vdupq_n_u8(0xFFu);
+        for (int y = 0; y < h; ++y) {
+            const uint8_t* row_b = src_bytes + static_cast<size_t>(y) * pitch;
+            uint8_t* dst_b = reinterpret_cast<uint8_t*>(ctx->frame_rgba.data() + static_cast<size_t>(y) * w);
+            int x = 0;
+            for (; x + 16 <= w; x += 16) {
+                uint8x16x4_t px = vld4q_u8(row_b + x * 4);
+                uint8x16x4_t out_px;
+                out_px.val[0] = px.val[2];
+                out_px.val[1] = px.val[1];
+                out_px.val[2] = px.val[0];
+                out_px.val[3] = v_alpha;
+                vst4q_u8(dst_b + x * 4, out_px);
+            }
+            const uint32_t* row = reinterpret_cast<const uint32_t*>(row_b);
+            uint32_t* dst = reinterpret_cast<uint32_t*>(dst_b);
+            for (; x < w; ++x) {
+                uint32_t px = row[x];
+                dst[x] = ((px >> 16) & 0xFFu) | (px & 0x0000FF00u) | ((px & 0xFFu) << 16) | 0xFF000000u;
+            }
+        }
+#else
         for (int y = 0; y < h; ++y) {
             const uint32_t* row = reinterpret_cast<const uint32_t*>(src_bytes + static_cast<size_t>(y) * pitch);
             uint32_t* dst = ctx->frame_rgba.data() + static_cast<size_t>(y) * w;
             for (int x = 0; x < w; ++x) {
                 uint32_t px = row[x];
-                uint32_t r = (px >> 16) & 0xFFu;
-                uint32_t g = (px >> 8) & 0xFFu;
-                uint32_t b = px & 0xFFu;
-                dst[x] = r | (g << 8) | (b << 16) | 0xFF000000u;
+                dst[x] = ((px >> 16) & 0xFFu) | (px & 0x0000FF00u) | ((px & 0xFFu) << 16) | 0xFF000000u;
             }
         }
+#endif
     } else if (ctx->pixel_format == RETRO_PIXEL_FORMAT_RGB565) {
         for (int y = 0; y < h; ++y) {
             const uint16_t* row = reinterpret_cast<const uint16_t*>(src_bytes + static_cast<size_t>(y) * pitch);
             uint32_t* dst = ctx->frame_rgba.data() + static_cast<size_t>(y) * w;
             for (int x = 0; x < w; ++x) {
                 uint16_t c = row[x];
-                uint32_t r = ((c >> 11) & 0x1Fu) * 255u / 31u;
-                uint32_t g = ((c >> 5) & 0x3Fu) * 255u / 63u;
-                uint32_t b = (c & 0x1Fu) * 255u / 31u;
+                uint32_t r5 = (c >> 11) & 0x1Fu;
+                uint32_t g6 = (c >> 5) & 0x3Fu;
+                uint32_t b5 = c & 0x1Fu;
+                uint32_t r = (r5 << 3) | (r5 >> 2);
+                uint32_t g = (g6 << 2) | (g6 >> 4);
+                uint32_t b = (b5 << 3) | (b5 >> 2);
                 dst[x] = r | (g << 8) | (b << 16) | 0xFF000000u;
             }
         }
@@ -1272,14 +1365,17 @@ static void RETRO_CALLCONV storm_video_refresh(const void* data, unsigned width,
             uint32_t* dst = ctx->frame_rgba.data() + static_cast<size_t>(y) * w;
             for (int x = 0; x < w; ++x) {
                 uint16_t c = row[x];
-                uint32_t r = ((c >> 10) & 0x1Fu) * 255u / 31u;
-                uint32_t g = ((c >> 5) & 0x1Fu) * 255u / 31u;
-                uint32_t b = (c & 0x1Fu) * 255u / 31u;
+                uint32_t r5 = (c >> 10) & 0x1Fu;
+                uint32_t g5 = (c >> 5) & 0x1Fu;
+                uint32_t b5 = c & 0x1Fu;
+                uint32_t r = (r5 << 3) | (r5 >> 2);
+                uint32_t g = (g5 << 3) | (g5 >> 2);
+                uint32_t b = (b5 << 3) | (b5 >> 2);
                 dst[x] = r | (g << 8) | (b << 16) | 0xFF000000u;
             }
         }
     }
-    pp_bump_frame_seq();
+    publish_front_frame(ctx);
 }
 
 static void RETRO_CALLCONV storm_audio_sample(int16_t left, int16_t right) {
@@ -1576,6 +1672,10 @@ static void unload_game_and_core_locked(StormSaturnContext* ctx) {
     ctx->has_disk_cb = false;
     ctx->has_disk_ext_cb = false;
     ctx->loaded_disc_path.clear();
+    if (!ctx->temp_generated_cue_path.empty()) {
+        std::remove(ctx->temp_generated_cue_path.c_str());
+        ctx->temp_generated_cue_path.clear();
+    }
     ctx->disc_playlist.clear();
     ctx->disc_index = 0;
     ctx->audio.reset();
@@ -1825,7 +1925,8 @@ STORM_SATURN_API int storm_saturn_load_game(StormSaturnContext* ctx, const char*
         storm::ensure_smpc_nvram_initialized(ctx->cfg.save_dir);
     }
 
-    if (!storm::load_core_api(ctx->api, ctx->cfg.cores_dir, ctx->cfg.core_id)) {
+    const bool has_real_bios = (bios_sync_rc != STORM_ERR_BIOS_MISSING) || storm::has_real_bios_files(ctx->cfg.system_dir);
+    if (!storm::load_core_api_with_fallback(ctx->api, ctx->cfg.cores_dir, ctx->cfg.core_id, has_real_bios)) {
         storm::log_host_err("Failed to load core shared library");
         return STORM_ERR_CORE_LOAD;
     }
@@ -1839,7 +1940,7 @@ STORM_SATURN_API int storm_saturn_load_game(StormSaturnContext* ctx, const char*
     while (*raw_ver == 'v' || *raw_ver == 'V') ++raw_ver;
     ctx->core_version = raw_ver;
 
-    storm::inspect_saturn_disc(disc_path, &ctx->disc_info);
+    storm::inspect_saturn_disc(disc_path, &ctx->disc_info, false);
     ctx->disc_info.active_core_id = ctx->cfg.core_id;
     std::snprintf(ctx->disc_info.active_core_name, sizeof(ctx->disc_info.active_core_name), "%s", ctx->core_name.c_str());
     std::snprintf(ctx->disc_info.active_core_version, sizeof(ctx->disc_info.active_core_version), "%s", ctx->core_version.c_str());
@@ -1867,7 +1968,8 @@ STORM_SATURN_API int storm_saturn_load_game(StormSaturnContext* ctx, const char*
     ginfo.path = disc_path;
     std::vector<uint8_t> rom_buf;
     if (!sinfo.need_fullpath) {
-        if (storm::storm_read_file_bytes(disc_path, rom_buf)) {
+        const uint64_t disc_sz = storm::storm_file_size_utf8(disc_path);
+        if (disc_sz > 0 && disc_sz <= 64ULL * 1024ULL * 1024ULL && storm::storm_read_file_bytes(disc_path, rom_buf)) {
             ginfo.data = rom_buf.data();
             ginfo.size = rom_buf.size();
         }
@@ -1892,7 +1994,11 @@ STORM_SATURN_API int storm_saturn_load_game(StormSaturnContext* ctx, const char*
             struct retro_game_info cue_ginfo{};
             cue_ginfo.path = generated_iso_cue.c_str();
             loaded_ok = ctx->api.retro_load_game(&cue_ginfo);
-            std::remove(generated_iso_cue.c_str());
+            if (loaded_ok) {
+                ctx->temp_generated_cue_path = generated_iso_cue;
+            } else {
+                std::remove(generated_iso_cue.c_str());
+            }
         }
     }
 
@@ -1915,6 +2021,13 @@ STORM_SATURN_API int storm_saturn_load_game(StormSaturnContext* ctx, const char*
     if (av.geometry.aspect_ratio > 0.1f) ctx->frame_aspect = av.geometry.aspect_ratio;
     if (av.timing.fps > 1.0) ctx->frame_fps = static_cast<float>(av.timing.fps);
     if (av.timing.sample_rate > 1000.0) ctx->source_sample_rate = av.timing.sample_rate;
+    {
+        std::lock_guard<std::mutex> flk(ctx->frame_mu);
+        ctx->front_w = ctx->frame_w;
+        ctx->front_h = ctx->frame_h;
+        ctx->front_fps = ctx->frame_fps;
+        ctx->front_aspect = ctx->frame_aspect;
+    }
 
     if (ctx->hw_render_requested) {
         int max_w = std::max(ctx->frame_w * std::max(1, ctx->cfg.resolution_scale), static_cast<int>(av.geometry.max_width));
@@ -2027,10 +2140,6 @@ STORM_SATURN_API int storm_saturn_run_frame(StormSaturnContext* ctx) {
 
     ctx->api.retro_run();
 
-    if (ctx->hw_gl.active) {
-        storm::hw_gl_clear_current();
-    }
-
     // RetroAchievements per-frame evaluation
     if (ctx->ra) {
         storm::ra_do_frame(ctx->ra, ctx);
@@ -2065,36 +2174,37 @@ STORM_SATURN_API void storm_saturn_set_fast_forward(StormSaturnContext* ctx, flo
 
 STORM_SATURN_API int storm_saturn_get_video_info(const StormSaturnContext* ctx, int* out_w, int* out_h, float* out_fps, float* out_aspect) {
     if (!ctx) return STORM_ERR_INVALID_ARG;
-    std::lock_guard<std::recursive_mutex> lock(const_cast<StormSaturnContext*>(ctx)->core_mu);
-    if (out_w) *out_w = ctx->frame_w;
-    if (out_h) *out_h = ctx->frame_h;
-    if (out_fps) *out_fps = ctx->frame_fps;
-    if (out_aspect) *out_aspect = ctx->frame_aspect;
+    std::lock_guard<std::mutex> lock(const_cast<StormSaturnContext*>(ctx)->frame_mu);
+    if (out_w) *out_w = ctx->front_w;
+    if (out_h) *out_h = ctx->front_h;
+    if (out_fps) *out_fps = ctx->front_fps;
+    if (out_aspect) *out_aspect = ctx->front_aspect;
     return STORM_OK;
 }
 
 STORM_SATURN_API int storm_saturn_copy_frame(StormSaturnContext* ctx, uint32_t* dst, int dst_stride_px, int pixel_format) {
     if (!ctx || !dst) return STORM_ERR_INVALID_ARG;
-    std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
-    if (ctx->frame_rgba.empty() || ctx->frame_w <= 0 || ctx->frame_h <= 0) return STORM_ERR_GENERIC;
+    std::lock_guard<std::mutex> lock(ctx->frame_mu);
+    if (ctx->frame_front_rgba.empty() || ctx->front_w <= 0 || ctx->front_h <= 0) return STORM_ERR_GENERIC;
 
-    int w = ctx->frame_w;
-    int h = ctx->frame_h;
-    int stride = (dst_stride_px > 0) ? dst_stride_px : w;
+    const int w = ctx->front_w;
+    const int h = ctx->front_h;
+    const int stride = (dst_stride_px > 0) ? dst_stride_px : w;
     if (stride < w) return STORM_ERR_INVALID_ARG;
-    if (ctx->frame_rgba.size() < static_cast<size_t>(w) * static_cast<size_t>(h)) return STORM_ERR_GENERIC;
+    if (ctx->frame_front_rgba.size() < static_cast<size_t>(w) * static_cast<size_t>(h)) return STORM_ERR_GENERIC;
+
+    if (stride == w && pixel_format != STORM_PIXEL_FORMAT_BGRA8888) {
+        std::memcpy(dst, ctx->frame_front_rgba.data(), static_cast<size_t>(w) * static_cast<size_t>(h) * 4u);
+        return STORM_OK;
+    }
 
     for (int y = 0; y < h; ++y) {
-        const uint32_t* src_row = ctx->frame_rgba.data() + static_cast<size_t>(y) * w;
+        const uint32_t* src_row = ctx->frame_front_rgba.data() + static_cast<size_t>(y) * w;
         uint32_t* dst_row = dst + static_cast<size_t>(y) * stride;
         if (pixel_format == STORM_PIXEL_FORMAT_BGRA8888) {
             for (int x = 0; x < w; ++x) {
                 uint32_t px = src_row[x];
-                uint32_t r = px & 0xFFu;
-                uint32_t g = (px >> 8) & 0xFFu;
-                uint32_t b = (px >> 16) & 0xFFu;
-                uint32_t a = (px >> 24) & 0xFFu;
-                dst_row[x] = b | (g << 8) | (r << 16) | (a << 24);
+                dst_row[x] = ((px & 0xFFu) << 16) | (px & 0xFF00FF00u) | ((px >> 16) & 0xFFu);
             }
         } else {
             std::memcpy(dst_row, src_row, static_cast<size_t>(w) * 4u);

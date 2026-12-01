@@ -94,12 +94,16 @@ class MainPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
             val modeStr = getString(if (viewMode == "grid") R.string.v793_view_mode_grid else R.string.v793_view_mode_list)
             val cardStyle = prefs.getString("rom_card_style", "glassmorphism") ?: "glassmorphism"
             val styleStr = getLocalizedEntry(cardStyle, R.array.rom_card_style_values, R.array.rom_card_style_options)
+            val coversOn = prefs.getBoolean("rom_libretro_covers_enabled", false) ||
+                prefs.getBoolean("rom_ra_covers_enabled", false) ||
+                prefs.getBoolean("rom_ra_badges_enabled", false)
+            val coversStatus = "${getString(R.string.menu_covers_and_badges)}: ${getString(if (coversOn) R.string.on else R.string.off)}"
             pref.summary = if (dirs.isNotEmpty()) {
                 val count = dirs.size
                 val foldersStr = resources.getQuantityString(R.plurals.v780_rom_folders_count, count, count)
-                "$foldersStr • $modeStr • $styleStr"
+                "$foldersStr • $modeStr • $styleStr • $coversStatus"
             } else {
-                "$modeStr • $styleStr"
+                "$modeStr • $styleStr • $coversStatus"
             }
         }
 
@@ -126,10 +130,11 @@ class MainPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
             val region = com.stormsaturn.emulator.domain.model.SaturnRegion.fromNativeId(
                 prefs.getString("saturn_region", "0")?.toIntOrNull()
             )
-            val cart = com.stormsaturn.emulator.domain.model.SaturnCartridge.fromStringCode(
-                prefs.getString("saturn_cartridge", "auto")
-            )
-            pref.summary = "${engine.displayName} • ${region.code} • ${cart.displayName}"
+            val rawCart = prefs.getString("saturn_cartridge", "0")
+            val cart = rawCart?.toIntOrNull()?.let {
+                com.stormsaturn.emulator.domain.model.SaturnCartridge.fromNativeId(it)
+            } ?: com.stormsaturn.emulator.domain.model.SaturnCartridge.fromStringCode(rawCart)
+            pref.summary = "${engine.displayName} • ${region.code} • ${cart.localizedName(context)}"
         }
 
         // 5. Video (renderer, resolution scale, filtering, console skin)
@@ -215,9 +220,9 @@ class MainPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
             }
         }
 
-        // 11. About (STORM SATURN 8.6.0 - Android version - CPU ABI - Device model - RAM)
+        // 11. About (STORM SATURN 1.7.0 - Android version - CPU ABI - Device model - RAM)
         findPreference<Preference>("settings_home_about")?.let { pref ->
-            val vName = (runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "8.6.0")
+            val vName = (runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1.7.0")
                 .removePrefix("v").removePrefix("V")
             val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
             val model = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}".trim()

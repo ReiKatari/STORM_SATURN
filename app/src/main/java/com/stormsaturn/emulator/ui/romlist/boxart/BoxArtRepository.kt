@@ -61,12 +61,47 @@ class BoxArtRepository @Inject constructor(
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val cacheDir: File by lazy {
-        File(StormSaturnApplication.resolveSaturnRootDir(context), "covers/boxart").apply { mkdirs() }
-    }
-    private val indexFile: File by lazy { File(cacheDir, "saturn_boxarts_index_v2.txt") }
-    private val matchesFile: File by lazy { File(cacheDir, "saturn_matches_v2.json") }
-    private val sgwWinnersFile: File by lazy { File(cacheDir, "sgw_cover_winners_v1.json") }
+    private val cacheDir: File
+        get() = File(context.filesDir, "covers/boxart").apply { mkdirs() }
+    private val indexFile: File
+        get() {
+            val internal = File(cacheDir, "saturn_boxarts_index_v2.txt")
+            if (!internal.isFile) {
+                runCatching {
+                    val legacy = File(StormSaturnApplication.resolveSaturnRootDir(context), "covers/boxart/saturn_boxarts_index_v2.txt")
+                    if (legacy.isFile && legacy.length() > 0L) {
+                        legacy.copyTo(internal, overwrite = true)
+                    }
+                }
+            }
+            return internal
+        }
+    private val matchesFile: File
+        get() {
+            val internal = File(cacheDir, "saturn_matches_v2.json")
+            if (!internal.isFile) {
+                runCatching {
+                    val legacy = File(StormSaturnApplication.resolveSaturnRootDir(context), "covers/boxart/saturn_matches_v2.json")
+                    if (legacy.isFile && legacy.length() > 0L) {
+                        legacy.copyTo(internal, overwrite = true)
+                    }
+                }
+            }
+            return internal
+        }
+    private val sgwWinnersFile: File
+        get() {
+            val internal = File(cacheDir, "sgw_cover_winners_v1.json")
+            if (!internal.isFile) {
+                runCatching {
+                    val legacy = File(StormSaturnApplication.resolveSaturnRootDir(context), "covers/boxart/sgw_cover_winners_v1.json")
+                    if (legacy.isFile && legacy.length() > 0L) {
+                        legacy.copyTo(internal, overwrite = true)
+                    }
+                }
+            }
+            return internal
+        }
 
     private val mutex = Mutex()
     private val memoryCache = ConcurrentHashMap<String, String>()
@@ -287,11 +322,23 @@ class BoxArtRepository @Inject constructor(
         }
 
         val candidates = buildList {
-            if (rom.name.isNotBlank()) add(rom.name)
+            fun addCleanedVariants(raw: String?) {
+                if (raw.isNullOrBlank()) return
+                add(raw)
+                val noBrackets = raw.replace(PAREN_OR_BRACKET_REGEX, " ").trim()
+                if (noBrackets.isNotBlank()) add(noBrackets)
+                val beforeDash = noBrackets
+                    .replace(Regex("""\s+(?:v|ver|version)?\s*\d+(?:\.\d+)*.*$""", RegexOption.IGNORE_CASE), "")
+                    .replace(Regex("""\s+(?:disc|cd)\s*\d+.*$""", RegexOption.IGNORE_CASE), "")
+                    .replace(Regex("""\s*[-\u2013\u2014]\s*(?:rus|eng|jap|jp|us|eu|mod|hack|rev|trans).*$""", RegexOption.IGNORE_CASE), "")
+                    .trim()
+                if (beforeDash.length >= 2) add(beforeDash)
+            }
+            addCleanedVariants(rom.config.customName)
             val fileBase = rom.fileName.substringBeforeLast('.')
-            if (fileBase.isNotBlank() && fileBase != rom.name) add(fileBase)
-            rom.config.customName?.let { if (it.isNotBlank()) add(it) }
-        }.filter { it.isNotBlank() }
+            addCleanedVariants(fileBase)
+            addCleanedVariants(rom.name)
+        }.distinct()
 
         val preferredRegions = extractRomPreferredRegions(rom)
         val match = findBestMatch(candidates, preferredRegions, entries)
@@ -401,7 +448,7 @@ class BoxArtRepository @Inject constructor(
             val ext = encoded.substringBefore('?').substringAfterLast('.', "webp")
                 .lowercase(Locale.ROOT)
                 .takeIf { it in setOf("png", "jpg", "jpeg", "webp") } ?: "webp"
-            val req = Request.Builder().url(encoded).header("User-Agent", "STORM_SATURN/1.6.0").build()
+            val req = Request.Builder().url(encoded).header("User-Agent", "STORM_SATURN/1.7.0").build()
             httpClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@withContext false
                 val bytes = resp.body?.bytes() ?: return@withContext false
@@ -563,9 +610,20 @@ class BoxArtRepository @Inject constructor(
         return null
     }
 
-    private fun scheduleIndexDownload() {
+    fun forceRetryIndexDownload() {
+        lastIndexDownloadFailure = 0L
+        memoryCache.entries.removeIf { it.value == NO_MATCH }
+        schedulePersistMatches()
+        if (indexEntries == null || (indexEntries?.size ?: 0) < 100) {
+            scheduleIndexDownload(force = true)
+        } else {
+            scope.launch { _coverUpdates.emit("" to null) }
+        }
+    }
+
+    private fun scheduleIndexDownload(force: Boolean = false) {
         val now = System.currentTimeMillis()
-        if (now - lastIndexDownloadFailure < INDEX_RETRY_BACKOFF_MS) return
+        if (!force && now - lastIndexDownloadFailure < INDEX_RETRY_BACKOFF_MS) return
         if (!indexDownloadInFlight.compareAndSet(false, true)) return
         scope.launch {
             try {
@@ -656,7 +714,7 @@ class BoxArtRepository @Inject constructor(
         return runCatching {
             val request = Request.Builder()
                 .url(treeApiUrl)
-                .header("User-Agent", "STORM_SATURN/1.6.0")
+                .header("User-Agent", "STORM_SATURN/1.7.0")
                 .header("Accept", "application/vnd.github+json")
                 .build()
             httpClient.newCall(request).execute().use { response ->
@@ -685,7 +743,7 @@ class BoxArtRepository @Inject constructor(
         return runCatching {
             val request = Request.Builder()
                 .url(baseUrl)
-                .header("User-Agent", "STORM_SATURN/1.6.0")
+                .header("User-Agent", "STORM_SATURN/1.7.0")
                 .build()
             httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@runCatching emptyList()

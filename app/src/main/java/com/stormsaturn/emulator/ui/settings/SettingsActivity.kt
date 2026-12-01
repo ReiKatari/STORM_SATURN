@@ -80,6 +80,7 @@ class SettingsActivity :
 
         const val CUSTOM_FIRMWARE_ENTRY_POINT = "custom_firmware_entry_point"
         const val TRANSLATOR_ENTRY_POINT = "translator"
+        const val ROMS_ENTRY_POINT = "roms"
         const val KEY_RETURN_DIRECT_TO_GAME = "return_direct_to_game"
     }
 
@@ -180,6 +181,7 @@ class SettingsActivity :
             val entryPoint = when (intent.extras?.getString(KEY_ENTRY_POINT)) {
                 CUSTOM_FIRMWARE_ENTRY_POINT -> com.stormsaturn.emulator.ui.settings.fragments.SystemPreferencesFragment::class
                 TRANSLATOR_ENTRY_POINT -> com.stormsaturn.emulator.ui.settings.fragments.TranslatorPreferencesFragment::class
+                ROMS_ENTRY_POINT -> com.stormsaturn.emulator.ui.settings.fragments.RomsPreferencesFragment::class
                 else -> MainPreferencesFragment::class
             }
 

@@ -191,6 +191,30 @@ class SettingsSearchIndex(private val context: Context) {
             }
         }
 
+        // Compose-hosted settings inside SaturnBiosCartridgeFragment (avoid duplicate XML keys)
+        val systemSection = "${context.getString(R.string.category_system)} › ${context.getString(R.string.saturn_bios_manager_title)}"
+        val biosFragment = com.stormsaturn.emulator.ui.settings.fragments.SaturnBiosCartridgeFragment::class.java.name
+        items.add(
+            SearchPreferenceItem(
+                key = "saturn_hle_bios_fallback",
+                title = context.getString(R.string.saturn_hle_bios_title),
+                summary = context.getString(R.string.saturn_hle_bios_summary),
+                sectionTitle = systemSection,
+                fragmentClassName = biosFragment,
+                iconRes = R.drawable.ic_firmware,
+            )
+        )
+        items.add(
+            SearchPreferenceItem(
+                key = "saturn_cartridge",
+                title = context.getString(R.string.saturn_cartridge_title),
+                summary = null,
+                sectionTitle = systemSection,
+                fragmentClassName = biosFragment,
+                iconRes = R.drawable.ic_firmware,
+            )
+        )
+
         return items
     }
 

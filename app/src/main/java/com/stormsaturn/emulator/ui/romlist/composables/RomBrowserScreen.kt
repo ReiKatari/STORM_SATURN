@@ -126,6 +126,7 @@ fun RomBrowserScreen(
     scanningStatus: RomScanningStatus,
     confirmedAchievementHashes: Set<String>,
     isRaAuthenticated: Boolean,
+    isRaBadgesEnabled: Boolean = false,
     sgwUpdatesByUri: Map<String, com.stormsaturn.emulator.sgw.SgwGameUpdateInfo> = emptyMap(),
     onOpenSgwStore: (openUpdatesTab: Boolean, highlightRomUri: String?) -> Unit = { _, _ -> },
     onFolderClick: (RomBrowserEntry.Folder) -> Unit,
@@ -144,6 +145,7 @@ fun RomBrowserScreen(
     onRandomRom: () -> Unit = {},
     onCheckUpdates: () -> Unit = {},
     onOpenSettings: () -> Unit,
+    onOpenCoverSettings: () -> Unit = {},
     onOpenPlayerStats: () -> Unit = {},
     onReportProblem: () -> Unit = {},
     onRomVisible: (Rom) -> Unit = {},
@@ -448,6 +450,7 @@ fun RomBrowserScreen(
                     sgwUpdateCount = sgwUpdatesByUri.size,
                     onOpenSgwStore = { openUpdatesTab -> onOpenSgwStore(openUpdatesTab, null) },
                     onOpenSettings = onOpenSettings,
+                    onOpenCoverSettings = onOpenCoverSettings,
                     onOpenPlayerStats = onOpenPlayerStats,
                     onReportProblem = onReportProblem,
                 )
@@ -637,6 +640,7 @@ fun RomBrowserScreen(
                                                     boxArtByUri = boxArtByUri,
                                                     confirmedAchievementHashes = confirmedAchievementHashes,
                                                     isRaAuthenticated = isRaAuthenticated,
+                                                    isRaBadgesEnabled = isRaBadgesEnabled,
                                                     sgwUpdatesByUri = sgwUpdatesByUri,
                                                     onSgwUpdateClick = { romUri -> onOpenSgwStore(true, romUri) },
                                                     showAlphabetBar = showAlphabetBar,
@@ -665,6 +669,7 @@ fun RomBrowserScreen(
                                                     allowConfiguration = allowConfiguration,
                                                     confirmedAchievementHashes = confirmedAchievementHashes,
                                                     isRaAuthenticated = isRaAuthenticated,
+                                                    isRaBadgesEnabled = isRaBadgesEnabled,
                                                     sgwUpdatesByUri = sgwUpdatesByUri,
                                                     onSgwUpdateClick = { romUri -> onOpenSgwStore(true, romUri) },
                                                     showAlphabetBar = showAlphabetBar,
@@ -785,6 +790,7 @@ fun RomBrowserScreen(
                                             boxArtByUri = boxArtByUri,
                                             confirmedAchievementHashes = confirmedAchievementHashes,
                                             isRaAuthenticated = isRaAuthenticated,
+                                            isRaBadgesEnabled = isRaBadgesEnabled,
                                             sgwUpdatesByUri = sgwUpdatesByUri,
                                             onSgwUpdateClick = { romUri -> onOpenSgwStore(true, romUri) },
                                             showAlphabetBar = showAlphabetBar,
@@ -813,6 +819,7 @@ fun RomBrowserScreen(
                                             allowConfiguration = allowConfiguration,
                                             confirmedAchievementHashes = confirmedAchievementHashes,
                                             isRaAuthenticated = isRaAuthenticated,
+                                            isRaBadgesEnabled = isRaBadgesEnabled,
                                             sgwUpdatesByUri = sgwUpdatesByUri,
                                             onSgwUpdateClick = { romUri -> onOpenSgwStore(true, romUri) },
                                             showAlphabetBar = showAlphabetBar,
@@ -863,6 +870,7 @@ private fun GridContent(
     boxArtByUri: Map<String, String>,
     confirmedAchievementHashes: Set<String>,
     isRaAuthenticated: Boolean,
+    isRaBadgesEnabled: Boolean,
     sgwUpdatesByUri: Map<String, com.stormsaturn.emulator.sgw.SgwGameUpdateInfo> = emptyMap(),
     onSgwUpdateClick: (String) -> Unit = {},
     showAlphabetBar: Boolean,
@@ -954,7 +962,7 @@ private fun GridContent(
                 contentType = { _, _ -> "rom" },
             ) { romIdx, entry ->
                 val entryIndex = folderCount + romIdx
-                LaunchedEffect(entry.rom.uri) {
+                LaunchedEffect(entry.rom.uri, isLibretroEnabled, isRaCoversEnabled) {
                     onRomVisible(entry.rom)
                 }
                 key(displayNameMode) {
@@ -963,7 +971,7 @@ private fun GridContent(
                         coverUrl = coverByHash[entry.rom.retroAchievementsHash],
                         boxArtUrl = boxArtByUri[entry.rom.uri.toString()]?.takeIf { it.isNotEmpty() },
                         boxArtLoading = anyCoversEnabled && (boxArtByUri[entry.rom.uri.toString()] == null),
-                        showAchievementBadge = isRaAuthenticated && ((entry.rom.retroAchievementsHash in confirmedAchievementHashes) || entry.rom.retroAchievementsHash.isNotBlank()),
+                        showAchievementBadge = isRaBadgesEnabled && isRaAuthenticated && ((entry.rom.retroAchievementsHash in confirmedAchievementHashes) || entry.rom.retroAchievementsHash.isNotBlank()),
                         sgwUpdateKind = sgwUpdatesByUri[entry.rom.uri.toString()]?.updateKind,
                         onSgwUpdateClick = { onSgwUpdateClick(entry.rom.uri.toString()) },
                         onClick = { onRomClick(entry.rom) },
@@ -993,6 +1001,7 @@ private fun ListContent(
     allowConfiguration: Boolean,
     confirmedAchievementHashes: Set<String>,
     isRaAuthenticated: Boolean,
+    isRaBadgesEnabled: Boolean,
     sgwUpdatesByUri: Map<String, com.stormsaturn.emulator.sgw.SgwGameUpdateInfo> = emptyMap(),
     onSgwUpdateClick: (String) -> Unit = {},
     showAlphabetBar: Boolean,
@@ -1078,7 +1087,7 @@ private fun ListContent(
                         ).cancelDpadDownIf(index == state.entries.lastIndex),
                     )
                     is RomBrowserEntry.RomItem -> {
-                        LaunchedEffect(entry.rom.uri) {
+                        LaunchedEffect(entry.rom.uri, isLibretroEnabled, isRaCoversEnabled) {
                             onRomVisible(entry.rom)
                         }
                         key(displayNameMode) {
@@ -1088,7 +1097,7 @@ private fun ListContent(
                                 boxArtUrl = boxArtByUri[entry.rom.uri.toString()]?.takeIf { it.isNotEmpty() },
                                 boxArtLoading = anyCoversEnabled && (boxArtByUri[entry.rom.uri.toString()] == null),
                                 allowConfiguration = allowConfiguration,
-                                showAchievementBadge = isRaAuthenticated && ((entry.rom.retroAchievementsHash in confirmedAchievementHashes) || entry.rom.retroAchievementsHash.isNotBlank()),
+                                showAchievementBadge = isRaBadgesEnabled && isRaAuthenticated && ((entry.rom.retroAchievementsHash in confirmedAchievementHashes) || entry.rom.retroAchievementsHash.isNotBlank()),
                                 sgwUpdateKind = sgwUpdatesByUri[entry.rom.uri.toString()]?.updateKind,
                                 onSgwUpdateClick = { onSgwUpdateClick(entry.rom.uri.toString()) },
                                 onClick = { onRomClick(entry.rom) },

@@ -369,43 +369,6 @@ private fun SaturnBiosCartridgeBody(
             }
         }
     }
-
-    WatermelonSectionLabel(text = stringResource(R.string.saturn_region_title))
-
-    WatermelonCard {
-        SaturnRegion.entries.forEachIndexed { idx, reg ->
-            if (idx > 0) WatermelonRowSeparator()
-            val active = reg == selectedRegion
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(if (active) colors.green.copy(alpha = 0.12f) else Color.Transparent)
-                    .clickable {
-                        selectedRegion = reg
-                        settingsRepository.setSaturnRegion(reg)
-                    }
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = reg.localizedName(context),
-                    color = if (active) colors.green else colors.text,
-                    fontFamily = SpaceGrotesk,
-                    fontSize = 13.5.sp,
-                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = reg.code,
-                    color = if (active) colors.green else colors.text3,
-                    fontFamily = WatermelonMono,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-        }
-    }
 }
 
 @Composable

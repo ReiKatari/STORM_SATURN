@@ -81,6 +81,9 @@ class ModernSingleButtonView @JvmOverloads constructor(
     private var buttonGlow = 0.0f
     private var isToggledOn: Boolean = true
     private var animator: ValueAnimator? = null
+    private val pressInterpolator = android.view.animation.DecelerateInterpolator(1.5f)
+    private val releaseInterpolator = android.view.animation.OvershootInterpolator(1.3f)
+    private var wasPressedState = false
 
     fun setToggleState(enabled: Boolean) {
         if (isToggledOn != enabled) {
@@ -93,44 +96,57 @@ class ModernSingleButtonView @JvmOverloads constructor(
     private var holdTimerRunnable: Runnable? = null
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
+    private fun animatePressState(pressed: Boolean) {
+        animator?.cancel()
+        val startScale = buttonScale
+        val targetScale = if (pressed) 0.87f else 1.0f
+        val startGlow = buttonGlow
+        val targetGlow = if (pressed || isStickyLocked) 1.0f else 0.0f
+
+        animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = if (pressed) 75L else 120L
+            interpolator = if (pressed) pressInterpolator else releaseInterpolator
+            addUpdateListener { va ->
+                val t = va.animatedFraction
+                buttonScale = startScale + (targetScale - startScale) * t
+                buttonGlow = (startGlow + (targetGlow - startGlow) * t).coerceIn(0f, 1f)
+                invalidate()
+            }
+            start()
+        }
+    }
+
     override fun updatePressedInputs(pressedInputs: Set<Input>) {
         val isPressed = pressedInputs.isNotEmpty()
-        val isCurrentlyDown = buttonScale < 0.95f
+        if (isPressed == wasPressedState) return
+        wasPressedState = isPressed
 
         if (isPressed) {
-            if (!isCurrentlyDown) {
-                buttonScale = 0.86f
+            isStickyLocked = false
+            holdTimerRunnable?.let { mainHandler.removeCallbacks(it) }
+            val holdRunnable = Runnable {
+                isStickyLocked = true
                 buttonGlow = 1.0f
-
-                val holdRunnable = Runnable {
-                    isStickyLocked = true
-                    invalidate()
-                }
-                holdTimerRunnable = holdRunnable
-                mainHandler.postDelayed(holdRunnable, 3000L)
+                invalidate()
             }
+            holdTimerRunnable = holdRunnable
+            mainHandler.postDelayed(holdRunnable, 3000L)
+            animatePressState(pressed = true)
         } else {
-            if (isCurrentlyDown) {
-                holdTimerRunnable?.let { mainHandler.removeCallbacks(it) }
-                holdTimerRunnable = null
-
-                if (isStickyLocked) {
-                    isStickyLocked = false
-                    buttonScale = 1.0f
-                    buttonGlow = 0.0f
-                } else {
-                    buttonScale = 1.0f
-                    buttonGlow = 0.0f
-                }
-            } else if (isStickyLocked) {
-                buttonScale = 1.0f
-                buttonGlow = 1.0f
-            } else {
-                buttonScale = 1.0f
-                buttonGlow = 0.0f
-            }
+            holdTimerRunnable?.let { mainHandler.removeCallbacks(it) }
+            holdTimerRunnable = null
+            isStickyLocked = false
+            animatePressState(pressed = false)
         }
-        invalidate()
+    }
+
+    override fun onDetachedFromWindow() {
+        holdTimerRunnable?.let { mainHandler.removeCallbacks(it) }
+        holdTimerRunnable = null
+        animator?.cancel()
+        animator = null
+        isStickyLocked = false
+        super.onDetachedFromWindow()
     }
 
     private fun getLabel(): String {

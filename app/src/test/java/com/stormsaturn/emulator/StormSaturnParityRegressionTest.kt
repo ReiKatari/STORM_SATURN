@@ -33,25 +33,25 @@ class StormSaturnParityRegressionTest {
     @Test
     fun normalizeStormGamesWorldDownloadUrl_handlesRelativeAndLoopbackUrls() {
         val rel = StormUpdateMirrorClient.normalizeStormGamesWorldDownloadUrl(
-            rawDownloadUrl = "/uploads/programs/storm_saturn/STORM_SATURN_1.6.0.apk",
-            fileName = "STORM_SATURN_1.6.0.apk",
+            rawDownloadUrl = "/uploads/programs/storm_saturn/STORM_SATURN_1.7.0.apk",
+            fileName = "STORM_SATURN_1.7.0.apk",
             isAltHost = false,
         )
-        assertEquals("https://stormgamesworld.ru/uploads/programs/storm_saturn/STORM_SATURN_1.6.0.apk", rel)
+        assertEquals("https://stormgamesworld.ru/uploads/programs/storm_saturn/STORM_SATURN_1.7.0.apk", rel)
 
         val local = StormUpdateMirrorClient.normalizeStormGamesWorldDownloadUrl(
-            rawDownloadUrl = "http://0.0.0.0:3000/uploads/programs/storm_saturn/STORM_SATURN_1.6.0.apk",
-            fileName = "STORM_SATURN_1.6.0.apk",
+            rawDownloadUrl = "http://0.0.0.0:3000/uploads/programs/storm_saturn/STORM_SATURN_1.7.0.apk",
+            fileName = "STORM_SATURN_1.7.0.apk",
             isAltHost = false,
         )
-        assertEquals("https://stormgamesworld.ru/uploads/programs/storm_saturn/STORM_SATURN_1.6.0.apk", local)
+        assertEquals("https://stormgamesworld.ru/uploads/programs/storm_saturn/STORM_SATURN_1.7.0.apk", local)
 
         val alt = StormUpdateMirrorClient.normalizeStormGamesWorldDownloadUrl(
-            rawDownloadUrl = "STORM_SATURN_1.6.0.apk",
-            fileName = "STORM_SATURN_1.6.0.apk",
+            rawDownloadUrl = "STORM_SATURN_1.7.0.apk",
+            fileName = "STORM_SATURN_1.7.0.apk",
             isAltHost = true,
         )
-        assertEquals("https://storm-games.world/uploads/programs/storm_saturn/STORM_SATURN_1.6.0.apk", alt)
+        assertEquals("https://storm-games.world/uploads/programs/storm_saturn/STORM_SATURN_1.7.0.apk", alt)
     }
 
     @Test

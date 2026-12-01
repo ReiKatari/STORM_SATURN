@@ -36,11 +36,7 @@ public:
             std::fill_n(dst, numFrames * 2, int16_t(0));
             return oboe::DataCallbackResult::Continue;
         }
-        int got = 0;
-        std::unique_lock<std::recursive_mutex> lk(ctx->core_mu, std::try_to_lock);
-        if (lk.owns_lock()) {
-            got = ctx->audio.read_frames(dst, numFrames);
-        }
+        const int got = ctx->audio.read_frames(dst, numFrames);
         if (got < numFrames) {
             std::fill(dst + got * 2, dst + numFrames * 2, int16_t(0));
         }

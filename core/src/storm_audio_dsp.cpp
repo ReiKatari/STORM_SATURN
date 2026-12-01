@@ -1,6 +1,7 @@
 #include "storm_internal.hpp"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 namespace storm {
 
@@ -30,24 +31,22 @@ void AudioDsp::reset() {
         hist_r[i] = 0.0f;
     }
     frac_pos = 0.0f;
-    ring_read = 0;
-    ring_write = 0;
-    ring_count = 0;
+    if (out_ring.size() != kRingCapFrames * 2) {
+        out_ring.assign(kRingCapFrames * 2, 0);
+    }
+    ring_read.store(0u, std::memory_order_relaxed);
+    ring_write.store(0u, std::memory_order_relaxed);
+    ring_flush_seq.fetch_add(1u, std::memory_order_release);
 }
 
 void AudioDsp::flush_ring() {
-    ring_read = 0;
-    ring_write = 0;
-    ring_count = 0;
+    ring_flush_seq.fetch_add(1u, std::memory_order_release);
 }
 
 void AudioDsp::ensure_capacity(size_t max_frames) {
-    size_t needed = max_frames * 2;
-    if (out_ring.size() < needed) {
-        out_ring.assign(needed, 0);
-        ring_read = 0;
-        ring_write = 0;
-        ring_count = 0;
+    (void)max_frames;
+    if (out_ring.size() != kRingCapFrames * 2) {
+        out_ring.assign(kRingCapFrames * 2, 0);
     }
 }
 
@@ -58,7 +57,9 @@ void AudioDsp::push_source_frames(const int16_t* src_interleaved, int src_frames
 
     // Prevent audio queue buildup when fast-forwarding > 2x
     if (fast_forward_mult > 2.0f) {
-        if (ring_count > 4096) {
+        const uint32_t w = ring_write.load(std::memory_order_relaxed);
+        const uint32_t r = ring_read.load(std::memory_order_acquire);
+        if ((w - r) > 4096u) {
             flush_ring();
         }
         return;
@@ -69,8 +70,12 @@ void AudioDsp::push_source_frames(const int16_t* src_interleaved, int src_frames
     const float step = static_cast<float>((safe_src_rate * std::max(0.25f, fast_forward_mult)) / dst_rate);
     const float master = std::clamp(master_volume, 0.0f, 2.0f);
 
-    ensure_capacity(48000);
-    const size_t ring_cap_frames = out_ring.size() / 2;
+    if (out_ring.size() != kRingCapFrames * 2) {
+        out_ring.assign(kRingCapFrames * 2, 0);
+    }
+
+    uint32_t w = ring_write.load(std::memory_order_relaxed);
+    const uint32_t r = ring_read.load(std::memory_order_acquire);
 
     for (int i = 0; i < src_frames; ++i) {
         float sl = static_cast<float>(src_interleaved[i * 2 + 0]) * master;
@@ -80,43 +85,54 @@ void AudioDsp::push_source_frames(const int16_t* src_interleaved, int src_frames
         hist_r[0] = hist_r[1]; hist_r[1] = hist_r[2]; hist_r[2] = hist_r[3]; hist_r[3] = sr;
 
         while (frac_pos < 1.0f) {
-            float out_l = hist_l[2];
-            float out_r = hist_r[2];
-            if (interp_mode == 1) { // Linear
-                out_l = hist_l[1] + (hist_l[2] - hist_l[1]) * frac_pos;
-                out_r = hist_r[1] + (hist_r[2] - hist_r[1]) * frac_pos;
-            } else if (interp_mode == 2) { // Hermite
-                out_l = hermite4(hist_l[0], hist_l[1], hist_l[2], hist_l[3], frac_pos);
-                out_r = hermite4(hist_r[0], hist_r[1], hist_r[2], hist_r[3], frac_pos);
-            }
+            if ((w - r) < static_cast<uint32_t>(kRingCapFrames - 1)) {
+                float out_l = hist_l[2];
+                float out_r = hist_r[2];
+                if (interp_mode == 1) { // Linear
+                    out_l = hist_l[1] + (hist_l[2] - hist_l[1]) * frac_pos;
+                    out_r = hist_r[1] + (hist_r[2] - hist_r[1]) * frac_pos;
+                } else if (interp_mode == 2) { // Hermite
+                    out_l = hermite4(hist_l[0], hist_l[1], hist_l[2], hist_l[3], frac_pos);
+                    out_r = hermite4(hist_r[0], hist_r[1], hist_r[2], hist_r[3], frac_pos);
+                }
 
-            if (ring_count < ring_cap_frames) {
-                out_ring[ring_write * 2 + 0] = clamp_s16(out_l);
-                out_ring[ring_write * 2 + 1] = clamp_s16(out_r);
-                ring_write = (ring_write + 1) % ring_cap_frames;
-                ++ring_count;
-            } else {
-                out_ring[ring_write * 2 + 0] = clamp_s16(out_l);
-                out_ring[ring_write * 2 + 1] = clamp_s16(out_r);
-                ring_write = (ring_write + 1) % ring_cap_frames;
-                ring_read = (ring_read + 1) % ring_cap_frames;
+                const size_t idx = (static_cast<size_t>(w) & kRingMask) * 2u;
+                out_ring[idx + 0] = clamp_s16(out_l);
+                out_ring[idx + 1] = clamp_s16(out_r);
+                ++w;
             }
             frac_pos += step;
         }
         frac_pos -= 1.0f;
     }
+    ring_write.store(w, std::memory_order_release);
 }
 
 int AudioDsp::read_frames(int16_t* dst_interleaved, int max_frames) {
     if (!dst_interleaved || max_frames <= 0 || out_ring.empty()) return 0;
-    const size_t ring_cap_frames = out_ring.size() / 2;
-    const size_t to_read = std::min(static_cast<size_t>(max_frames), ring_count);
-    for (size_t i = 0; i < to_read; ++i) {
-        dst_interleaved[i * 2 + 0] = out_ring[ring_read * 2 + 0];
-        dst_interleaved[i * 2 + 1] = out_ring[ring_read * 2 + 1];
-        ring_read = (ring_read + 1) % ring_cap_frames;
+
+    const uint32_t w = ring_write.load(std::memory_order_acquire);
+    uint32_t r = ring_read.load(std::memory_order_relaxed);
+    const uint32_t fseq = ring_flush_seq.load(std::memory_order_acquire);
+    if (fseq != consumer_flush_seq) {
+        consumer_flush_seq = fseq;
+        r = w;
+        ring_read.store(r, std::memory_order_release);
+        return 0;
     }
-    ring_count -= to_read;
+
+    const uint32_t avail = w - r;
+    const size_t to_read = std::min<size_t>(static_cast<size_t>(max_frames), static_cast<size_t>(avail));
+    if (to_read == 0) return 0;
+
+    const size_t start = static_cast<size_t>(r) & kRingMask;
+    const size_t first_chunk = std::min(to_read, kRingCapFrames - start);
+    std::memcpy(dst_interleaved, out_ring.data() + start * 2u, first_chunk * 2u * sizeof(int16_t));
+    if (to_read > first_chunk) {
+        const size_t second_chunk = to_read - first_chunk;
+        std::memcpy(dst_interleaved + first_chunk * 2u, out_ring.data(), second_chunk * 2u * sizeof(int16_t));
+    }
+    ring_read.store(r + static_cast<uint32_t>(to_read), std::memory_order_release);
     return static_cast<int>(to_read);
 }
 

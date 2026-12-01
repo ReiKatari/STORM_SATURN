@@ -426,6 +426,13 @@ class RomListActivity : AppCompatActivity() {
         startActivity(intent)
     }
 
+    internal fun openRomsSettings() {
+        val intent = Intent(this, SettingsActivity::class.java).apply {
+            putExtra(SettingsActivity.KEY_ENTRY_POINT, SettingsActivity.ROMS_ENTRY_POINT)
+        }
+        startActivity(intent)
+    }
+
     internal fun openSgwStore(initialFilter: String? = null, highlightRomUri: String? = null) {
         val intent = Intent(this, com.stormsaturn.emulator.sgw.SgwStoreActivity::class.java).apply {
             if (!initialFilter.isNullOrBlank()) {

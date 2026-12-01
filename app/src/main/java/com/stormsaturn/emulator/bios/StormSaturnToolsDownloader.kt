@@ -66,9 +66,9 @@ object StormSaturnToolsDownloader {
             val (tag, assetUrl) = resolveLatestZipAsset()
 
             val client = SharedOkHttpClient.instance.newBuilder()
-                .connectTimeout(20, TimeUnit.SECONDS)
-                .readTimeout(60, TimeUnit.SECONDS)
-                .callTimeout(180, TimeUnit.SECONDS)
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(20, TimeUnit.SECONDS)
+                .callTimeout(45, TimeUnit.SECONDS)
                 .followRedirects(true)
                 .followSslRedirects(true)
                 .build()
@@ -186,8 +186,9 @@ object StormSaturnToolsDownloader {
 
     private fun resolveLatestZipAsset(): Pair<String, String> {
         val client = SharedOkHttpClient.instance.newBuilder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
+            .connectTimeout(8, TimeUnit.SECONDS)
+            .readTimeout(10, TimeUnit.SECONDS)
+            .callTimeout(15, TimeUnit.SECONDS)
             .build()
 
         for (apiUrl in listOf(RELEASES_LATEST_API, RELEASES_LIST_API)) {

@@ -5,12 +5,14 @@
 #include "libretro.h"
 
 #include <atomic>
+#include <condition_variable>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <deque>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <unordered_map>
 #include <vector>
 
@@ -29,20 +31,24 @@ std::string storm_join_path(const std::string& dir, const std::string& name);
 
 // CHD / CUE / BIN / ISO / CCD / M3U inspection & RetroAchievements hashing
 bool compute_file_md5_hex(const char* path, char out_hex33[33], uint64_t* out_size = nullptr);
-bool inspect_saturn_disc(const char* disc_path, StormSaturnDiscInfo* out_info);
+bool inspect_saturn_disc(const char* disc_path, StormSaturnDiscInfo* out_info, bool compute_hash = true);
 bool compute_saturn_ra_hash(const char* disc_path, char out_hash33[33]);
 std::vector<std::string> parse_m3u_playlist(const char* m3u_path);
 
-// Audio DSP (4-tap Hermite / Linear / Nearest resampler + stereo ring buffer + fast-forward flush)
+// Audio DSP (4-tap Hermite / Linear / Nearest resampler + lock-free SPSC stereo ring buffer)
 struct AudioDsp {
+    static constexpr size_t kRingCapFrames = 16384;
+    static constexpr size_t kRingMask = kRingCapFrames - 1;
+
     float hist_l[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     float hist_r[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     float frac_pos = 0.0f;
 
-    std::vector<int16_t> out_ring;
-    size_t ring_read = 0;
-    size_t ring_write = 0;
-    size_t ring_count = 0;
+    std::vector<int16_t> out_ring = std::vector<int16_t>(kRingCapFrames * 2, 0);
+    std::atomic<uint32_t> ring_read{0};
+    std::atomic<uint32_t> ring_write{0};
+    std::atomic<uint32_t> ring_flush_seq{0};
+    uint32_t consumer_flush_seq = 0;
 
     void reset();
     void flush_ring();
@@ -53,7 +59,7 @@ struct AudioDsp {
     int read_frames(int16_t* dst_interleaved, int max_frames);
 };
 
-// Zstd compressed snapshot ring buffer for Saturn Rewind
+// Zstd compressed snapshot ring buffer for Saturn Rewind (off-thread compression)
 class RewindRingBuffer {
 public:
     struct CompressedSnapshot {
@@ -61,22 +67,42 @@ public:
         std::vector<uint8_t> zstd_data;
     };
 
+    RewindRingBuffer() = default;
+    ~RewindRingBuffer();
+    RewindRingBuffer(const RewindRingBuffer&) = delete;
+    RewindRingBuffer& operator=(const RewindRingBuffer&) = delete;
+
     void configure(bool enabled, int buffer_mb, int interval);
     void reset();
     bool should_capture_frame();
     void push_state(const uint8_t* state, size_t size);
     bool pop_state(std::vector<uint8_t>& out_state);
-    int available_frames() const { return static_cast<int>(snapshots_.size()); }
-    bool enabled() const { return enabled_; }
-    int interval() const { return interval_; }
+    int available_frames() const;
+    bool enabled() const { return enabled_.load(std::memory_order_relaxed); }
+    int interval() const { return interval_.load(std::memory_order_relaxed); }
 
 private:
-    bool enabled_ = false;
-    int interval_ = 4;
+    void ensure_worker_started_locked();
+    void stop_worker();
+    void worker_loop();
+
+    std::atomic<bool> enabled_{false};
+    std::atomic<int> interval_{4};
     int frame_divider_ = 0;
     size_t max_bytes_ = 64u * 1024u * 1024u;
     size_t total_bytes_ = 0;
     std::deque<CompressedSnapshot> snapshots_;
+
+    void* cctx_ = nullptr;
+    void* dctx_ = nullptr;
+    std::vector<uint8_t> compress_scratch_;
+    std::vector<uint8_t> pending_raw_;
+    bool has_pending_ = false;
+    bool stop_worker_ = false;
+    bool worker_started_ = false;
+    mutable std::mutex mu_;
+    std::condition_variable cv_;
+    std::thread worker_;
 };
 
 // Live RAM Cheat Finder session
@@ -167,6 +193,7 @@ struct HwGlContext {
     void* native_context = nullptr;
     void* native_window = nullptr;
     void* gl_module = nullptr;
+    std::thread::id bound_thread_id{};
     std::vector<uint8_t> readback_scratch;
 };
 
@@ -192,14 +219,21 @@ struct StormSaturnContext {
     bool hw_render_requested = false;
     bool hw_context_initialized = false;
 
+    std::mutex frame_mu;
     std::vector<uint32_t> frame_rgba;
+    std::vector<uint32_t> frame_front_rgba;
     int frame_w = 320;
     int frame_h = 224;
+    int front_w = 320;
+    int front_h = 224;
     float frame_fps = 59.826f;
+    float front_fps = 59.826f;
     float frame_aspect = 4.0f / 3.0f;
+    float front_aspect = 4.0f / 3.0f;
     int rotation_deg = 0;
     unsigned pixel_format = RETRO_PIXEL_FORMAT_XRGB8888;
     bool frame_duped = false;
+    std::string temp_generated_cue_path;
 
     storm::AudioDsp audio{};
     double source_sample_rate = 44100.0;

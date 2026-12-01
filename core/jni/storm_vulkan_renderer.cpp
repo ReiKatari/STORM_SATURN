@@ -75,11 +75,24 @@ static std::string format_vk_version(uint32_t ver) {
 
 struct RgbF { float r, g, b; };
 
+static const float* inv255_lut() {
+    static float lut[256];
+    static bool initialized = false;
+    if (!initialized) {
+        for (int i = 0; i < 256; ++i) {
+            lut[i] = static_cast<float>(i) * (1.0f / 255.0f);
+        }
+        initialized = true;
+    }
+    return lut;
+}
+
 static inline RgbF unpack_rgba(uint32_t px) {
+    const float* lut = inv255_lut();
     return {
-        static_cast<float>(px & 0xFFu) * (1.0f / 255.0f),
-        static_cast<float>((px >> 8) & 0xFFu) * (1.0f / 255.0f),
-        static_cast<float>((px >> 16) & 0xFFu) * (1.0f / 255.0f),
+        lut[px & 0xFFu],
+        lut[(px >> 8) & 0xFFu],
+        lut[(px >> 16) & 0xFFu],
     };
 }
 
@@ -366,6 +379,18 @@ static void fast_edge_aware_upscale_cpu(const uint32_t* src, int sw, int sh, int
     const float sx = static_cast<float>(sw) / static_cast<float>(dw);
     const float sy = static_cast<float>(sh) / static_cast<float>(dh);
 
+    struct XTap { int x0; int x1; float wx; float nwx; };
+    std::vector<XTap> xtabs(static_cast<size_t>(dw));
+    for (int x = 0; x < dw; ++x) {
+        float px = std::clamp((static_cast<float>(x) + 0.5f) * sx - 0.5f, 0.0f, static_cast<float>(sw - 1));
+        int x0 = static_cast<int>(px);
+        int x1 = std::min(x0 + 1, sw - 1);
+        float fx = px - static_cast<float>(x0);
+        float fx2 = fx * fx * (3.0f - 2.0f * fx);
+        float wx = fx + (fx2 - fx) * 0.65f;
+        xtabs[x] = { x0, x1, wx, 1.0f - wx };
+    }
+
     for (int y = 0; y < dh; ++y) {
         float py = std::clamp((static_cast<float>(y) + 0.5f) * sy - 0.5f, 0.0f, static_cast<float>(sh - 1));
         int y0 = static_cast<int>(py);
@@ -373,28 +398,23 @@ static void fast_edge_aware_upscale_cpu(const uint32_t* src, int sw, int sh, int
         float fy = py - static_cast<float>(y0);
         float fy2 = fy * fy * (3.0f - 2.0f * fy);
         float wy = fy + (fy2 - fy) * 0.65f;
+        float nwy = 1.0f - wy;
 
         const uint32_t* row0 = src + static_cast<size_t>(y0) * sw;
         const uint32_t* row1 = src + static_cast<size_t>(y1) * sw;
         RgbF* dst_row = stage.data() + static_cast<size_t>(y) * dw;
 
         for (int x = 0; x < dw; ++x) {
-            float px = std::clamp((static_cast<float>(x) + 0.5f) * sx - 0.5f, 0.0f, static_cast<float>(sw - 1));
-            int x0 = static_cast<int>(px);
-            int x1 = std::min(x0 + 1, sw - 1);
-            float fx = px - static_cast<float>(x0);
-            float fx2 = fx * fx * (3.0f - 2.0f * fx);
-            float wx = fx + (fx2 - fx) * 0.65f;
+            const XTap& xt = xtabs[x];
+            RgbF c00 = unpack_rgba(row0[xt.x0]);
+            RgbF c10 = unpack_rgba(row0[xt.x1]);
+            RgbF c01 = unpack_rgba(row1[xt.x0]);
+            RgbF c11 = unpack_rgba(row1[xt.x1]);
 
-            RgbF c00 = unpack_rgba(row0[x0]);
-            RgbF c10 = unpack_rgba(row0[x1]);
-            RgbF c01 = unpack_rgba(row1[x0]);
-            RgbF c11 = unpack_rgba(row1[x1]);
-
-            float w00 = (1.0f - wx) * (1.0f - wy);
-            float w10 = wx * (1.0f - wy);
-            float w01 = (1.0f - wx) * wy;
-            float w11 = wx * wy;
+            float w00 = xt.nwx * nwy;
+            float w10 = xt.wx * nwy;
+            float w01 = xt.nwx * wy;
+            float w11 = xt.wx * wy;
             dst_row[x] = {
                 c00.r * w00 + c10.r * w10 + c01.r * w01 + c11.r * w11,
                 c00.g * w00 + c10.g * w10 + c01.g * w01 + c11.g * w11,
@@ -918,19 +938,22 @@ public:
         cbai.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
         cbai.commandPool = cmd_pool_;
         cbai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-        cbai.commandBufferCount = 1;
-        if (vk_.allocateCommandBuffers(device_, &cbai, &cmd_buf_) != VK_SUCCESS) {
+        cbai.commandBufferCount = kMaxFramesInFlight;
+        if (vk_.allocateCommandBuffers(device_, &cbai, cmd_buf_) != VK_SUCCESS) {
             destroy_locked();
             return false;
         }
 
         VkSemaphoreCreateInfo sem_ci{ VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO, nullptr, 0 };
         VkFenceCreateInfo fence_ci{ VK_STRUCTURE_TYPE_FENCE_CREATE_INFO, nullptr, VK_FENCE_CREATE_SIGNALED_BIT };
-        if (vk_.createSemaphore(device_, &sem_ci, nullptr, &img_avail_sem_) != VK_SUCCESS ||
-            vk_.createFence(device_, &fence_ci, nullptr, &in_flight_fence_) != VK_SUCCESS) {
-            destroy_locked();
-            return false;
+        for (int f = 0; f < kMaxFramesInFlight; ++f) {
+            if (vk_.createSemaphore(device_, &sem_ci, nullptr, &img_avail_sem_[f]) != VK_SUCCESS ||
+                vk_.createFence(device_, &fence_ci, nullptr, &in_flight_fence_[f]) != VK_SUCCESS) {
+                destroy_locked();
+                return false;
+            }
         }
+        cur_frame_ = 0;
 
         if (!recreate_swapchain_locked()) {
             destroy_locked();
@@ -967,11 +990,16 @@ public:
         const int sh = static_cast<int>(swap_extent_.height);
         if (sw <= 0 || sh <= 0 || vp_w <= 0 || vp_h <= 0 || swapchain_ == VK_NULL_HANDLE) return;
 
-        if (in_flight_fence_ == VK_NULL_HANDLE) {
+        const int fi = cur_frame_;
+        VkFence& fence = in_flight_fence_[fi];
+        VkSemaphore avail_sem = img_avail_sem_[fi];
+        VkCommandBuffer cmd = cmd_buf_[fi];
+
+        if (fence == VK_NULL_HANDLE) {
             need_recreate_ = true;
             return;
         }
-        VkResult wf = vk_.waitForFences(device_, 1, &in_flight_fence_, VK_TRUE, 50000000ULL);
+        VkResult wf = vk_.waitForFences(device_, 1, &fence, VK_TRUE, 50000000ULL);
         if (wf == VK_TIMEOUT) return;
         if (wf != VK_SUCCESS) {
             need_recreate_ = true;
@@ -982,57 +1010,66 @@ public:
         const bool fg_midpoint = post.frame_gen_enabled &&
                                  post.frame_gen_alpha > 0.01f &&
                                  post.frame_gen_alpha < 0.99f;
-
-        const size_t raw_count = static_cast<size_t>(w) * static_cast<size_t>(h);
-        const uint64_t cur_seq = pp_get_frame_seq();
-        if (cached_w_ != w || cached_h_ != h || cur_frame_rgba_.size() != raw_count || last_uploaded_seq_ != cur_seq) {
-            if (cached_w_ != w || cached_h_ != h || cur_frame_rgba_.size() != raw_count) {
-                prev_frame_rgba_.assign(rgba, rgba + raw_count);
-                cur_frame_rgba_.assign(rgba, rgba + raw_count);
-                cached_w_ = w;
-                cached_h_ = h;
-                fsr3_history_valid_ = false;
-            } else {
-                prev_frame_rgba_.swap(cur_frame_rgba_);
-                std::memcpy(cur_frame_rgba_.data(), rgba, raw_count * 4);
-            }
-            last_uploaded_seq_ = cur_seq;
-        }
-
-        const uint32_t* base_rgba = cur_frame_rgba_.data();
-        if (fg_midpoint && prev_frame_rgba_.size() == raw_count && cur_frame_rgba_.size() == raw_count) {
-            synthesize_optical_flow_midpoint(
-                prev_frame_rgba_.data(), cur_frame_rgba_.data(), w, h, post.frame_gen_alpha,
-                fg_luma0_, fg_luma1_, fg_frame_rgba_);
-            base_rgba = fg_frame_rgba_.data();
-        }
+        const bool want_fsr = !librashader_has_preset() && (post.fsr_mode == 1 || post.fsr_mode == 2) && w <= 720 && h <= 576;
+        const bool want_3d = post.depth_3d_mode > 0 && post.depth_3d_factor > 0.01f;
+        const bool need_cpu_history = fg_midpoint || (want_fsr && post.fsr_mode == 2);
 
         int upload_w = w;
         int upload_h = h;
-        const uint32_t* upload_rgba = base_rgba;
+        const uint32_t* upload_rgba = rgba;
         bool native_fsr_used = false;
 
-        if (!librashader_has_preset() && (post.fsr_mode == 1 || post.fsr_mode == 2) && w <= 720 && h <= 576) {
-            float sharp = std::clamp(post.rcas_sharpness + fsr_quality_sharpness_bias(post.fsr_quality), 0.0f, 1.0f);
-            float mult = (post.fsr_quality <= 1) ? 2.0f : 1.5f;
-            int target_w = std::max(w, static_cast<int>(std::lround(static_cast<float>(w) * mult)));
-            int target_h = std::max(h, static_cast<int>(std::lround(static_cast<float>(h) * mult)));
-            if (post.fsr_mode == 1) {
-                run_fsr1_cpu(base_rgba, w, h, target_w, target_h, sharp, fsr_stage_, fsr_out_rgba_);
-            } else {
-                const uint32_t* prev_ptr = (prev_frame_rgba_.size() == raw_count) ? prev_frame_rgba_.data() : nullptr;
-                run_fsr3_cpu(base_rgba, prev_ptr, w, h, target_w, target_h, sharp,
-                             fsr3_history_valid_, fsr3_history_stage_, fsr_stage_, fsr_out_rgba_);
+        if (fg_midpoint || want_fsr || want_3d) {
+            const size_t raw_count = static_cast<size_t>(w) * static_cast<size_t>(h);
+            const uint32_t* base_rgba = rgba;
+            if (need_cpu_history) {
+                const uint64_t cur_seq = pp_get_frame_seq();
+                if (cached_w_ != w || cached_h_ != h || cur_frame_rgba_.size() != raw_count || last_uploaded_seq_ != cur_seq) {
+                    if (cached_w_ != w || cached_h_ != h || cur_frame_rgba_.size() != raw_count) {
+                        prev_frame_rgba_.assign(rgba, rgba + raw_count);
+                        cur_frame_rgba_.assign(rgba, rgba + raw_count);
+                        cached_w_ = w;
+                        cached_h_ = h;
+                        fsr3_history_valid_ = false;
+                    } else {
+                        prev_frame_rgba_.swap(cur_frame_rgba_);
+                        std::memcpy(cur_frame_rgba_.data(), rgba, raw_count * 4);
+                    }
+                    last_uploaded_seq_ = cur_seq;
+                }
+                base_rgba = cur_frame_rgba_.data();
             }
-            upload_w = target_w;
-            upload_h = target_h;
-            upload_rgba = fsr_out_rgba_.data();
-            native_fsr_used = true;
-        }
 
-        if (post.depth_3d_mode > 0 && post.depth_3d_factor > 0.01f) {
-            apply_3d_depth_cpu(upload_rgba, upload_w, upload_h, post, depth_buf_, depth_out_rgba_);
-            upload_rgba = depth_out_rgba_.data();
+            if (fg_midpoint && prev_frame_rgba_.size() == raw_count && cur_frame_rgba_.size() == raw_count) {
+                synthesize_optical_flow_midpoint(
+                    prev_frame_rgba_.data(), cur_frame_rgba_.data(), w, h, post.frame_gen_alpha,
+                    fg_luma0_, fg_luma1_, fg_frame_rgba_);
+                base_rgba = fg_frame_rgba_.data();
+            }
+
+            upload_rgba = base_rgba;
+            if (want_fsr) {
+                float sharp = std::clamp(post.rcas_sharpness + fsr_quality_sharpness_bias(post.fsr_quality), 0.0f, 1.0f);
+                float mult = (post.fsr_quality <= 1) ? 2.0f : 1.5f;
+                int target_w = std::max(w, static_cast<int>(std::lround(static_cast<float>(w) * mult)));
+                int target_h = std::max(h, static_cast<int>(std::lround(static_cast<float>(h) * mult)));
+                if (post.fsr_mode == 1) {
+                    run_fsr1_cpu(base_rgba, w, h, target_w, target_h, sharp, fsr_stage_, fsr_out_rgba_);
+                } else {
+                    const uint32_t* prev_ptr = (prev_frame_rgba_.size() == raw_count) ? prev_frame_rgba_.data() : nullptr;
+                    run_fsr3_cpu(base_rgba, prev_ptr, w, h, target_w, target_h, sharp,
+                                 fsr3_history_valid_, fsr3_history_stage_, fsr_stage_, fsr_out_rgba_);
+                }
+                upload_w = target_w;
+                upload_h = target_h;
+                upload_rgba = fsr_out_rgba_.data();
+                native_fsr_used = true;
+            }
+
+            if (want_3d) {
+                apply_3d_depth_cpu(upload_rgba, upload_w, upload_h, post, depth_buf_, depth_out_rgba_);
+                upload_rgba = depth_out_rgba_.data();
+            }
         }
 
         int dx0 = std::clamp(vp_x, 0, sw - 1);
@@ -1043,12 +1080,12 @@ public:
         uint32_t dst_w = static_cast<uint32_t>(dx1 - dx0);
         uint32_t dst_h = static_cast<uint32_t>(dy1 - dy0);
 
-        if (!ensure_source_image_locked(static_cast<uint32_t>(upload_w), static_cast<uint32_t>(upload_h))) return;
+        if (!ensure_source_image_locked(fi, static_cast<uint32_t>(upload_w), static_cast<uint32_t>(upload_h))) return;
         const bool want_librashader = !native_fsr_used && librashader_has_preset() &&
                                       ensure_shader_out_image_locked(dst_w, dst_h);
 
         uint32_t img_idx = 0;
-        VkResult acq = vk_.acquireNextImageKHR(device_, swapchain_, 50000000ULL, img_avail_sem_, VK_NULL_HANDLE, &img_idx);
+        VkResult acq = vk_.acquireNextImageKHR(device_, swapchain_, 50000000ULL, avail_sem, VK_NULL_HANDLE, &img_idx);
         if (acq == VK_TIMEOUT) return;
         if (acq == VK_ERROR_OUT_OF_DATE_KHR) {
             need_recreate_ = true;
@@ -1062,47 +1099,48 @@ public:
         bool acq_suboptimal = (acq == VK_SUBOPTIMAL_KHR);
 
         size_t bytes = static_cast<size_t>(upload_w) * static_cast<size_t>(upload_h) * 4;
-        if (mapped_ptr_) {
-            std::memcpy(mapped_ptr_, upload_rgba, bytes);
+        if (mapped_ptr_[fi]) {
+            std::memcpy(mapped_ptr_[fi], upload_rgba, bytes);
         }
 
-        vk_.resetCommandBuffer(cmd_buf_, 0);
+        vk_.resetCommandBuffer(cmd, 0);
         VkCommandBufferBeginInfo bi{ VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, nullptr, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, nullptr };
-        vk_.beginCommandBuffer(cmd_buf_, &bi);
+        vk_.beginCommandBuffer(cmd, &bi);
 
         VkImage swap_img = swap_images_[img_idx];
+        VkImage cur_src_img = src_img_[fi];
 
-        transition_image(cmd_buf_, src_img_, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+        transition_image(cmd, cur_src_img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                          0, VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
 
         VkBufferImageCopy region{};
         region.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
         region.imageExtent = { static_cast<uint32_t>(upload_w), static_cast<uint32_t>(upload_h), 1 };
-        vk_.cmdCopyBufferToImage(cmd_buf_, staging_buf_, src_img_, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+        vk_.cmdCopyBufferToImage(cmd, staging_buf_[fi], cur_src_img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
 
-        transition_image(cmd_buf_, swap_img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+        transition_image(cmd, swap_img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                          0, VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
         VkClearColorValue black = {{0.0f, 0.0f, 0.0f, 1.0f}};
         VkImageSubresourceRange range{ VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
-        vk_.cmdClearColorImage(cmd_buf_, swap_img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &range);
+        vk_.cmdClearColorImage(cmd, swap_img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &range);
 
         bool shaded = false;
         if (want_librashader) {
-            transition_image(cmd_buf_, src_img_, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+            transition_image(cmd, cur_src_img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
                              VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT,
                              VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
-            transition_image(cmd_buf_, shader_out_img_, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+            transition_image(cmd, shader_out_img_, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
                              0, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
                              VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
 
             shaded = librashader_apply_vk(
-                instance_, phys_, device_, queue_, vk_.getInstanceProcAddr, cmd_buf_,
-                src_img_, VK_FORMAT_R8G8B8A8_UNORM, static_cast<uint32_t>(upload_w), static_cast<uint32_t>(upload_h),
+                instance_, phys_, device_, queue_, vk_.getInstanceProcAddr, cmd,
+                cur_src_img, VK_FORMAT_R8G8B8A8_UNORM, static_cast<uint32_t>(upload_w), static_cast<uint32_t>(upload_h),
                 shader_out_img_, VK_FORMAT_R8G8B8A8_UNORM, dst_w, dst_h,
                 static_cast<uint32_t>(swap_images_.size()), 0);
 
             if (shaded) {
-                transition_image(cmd_buf_, shader_out_img_, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                transition_image(cmd, shader_out_img_, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                                  VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT,
                                  VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
                 VkImageBlit blit{};
@@ -1112,15 +1150,15 @@ public:
                 blit.dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
                 blit.dstOffsets[0] = { dx0, dy0, 0 };
                 blit.dstOffsets[1] = { dx1, dy1, 1 };
-                vk_.cmdBlitImage(cmd_buf_, shader_out_img_, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                vk_.cmdBlitImage(cmd, shader_out_img_, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                                  swap_img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, VK_FILTER_LINEAR);
             } else {
-                transition_image(cmd_buf_, src_img_, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                transition_image(cmd, cur_src_img, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                                  VK_ACCESS_SHADER_READ_BIT, VK_ACCESS_TRANSFER_READ_BIT,
                                  VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
             }
         } else {
-            transition_image(cmd_buf_, src_img_, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+            transition_image(cmd, cur_src_img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                              VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT,
                              VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
         }
@@ -1134,43 +1172,43 @@ public:
             blit.dstOffsets[0] = { dx0, dy0, 0 };
             blit.dstOffsets[1] = { dx1, dy1, 1 };
             const bool use_linear = linear_filter || native_fsr_used;
-            vk_.cmdBlitImage(cmd_buf_, src_img_, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+            vk_.cmdBlitImage(cmd, cur_src_img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                              swap_img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit,
                              use_linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
         }
 
-        transition_image(cmd_buf_, swap_img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+        transition_image(cmd, swap_img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
                          VK_ACCESS_TRANSFER_WRITE_BIT, 0,
                          VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
 
-        vk_.endCommandBuffer(cmd_buf_);
+        vk_.endCommandBuffer(cmd);
 
         VkSemaphore render_done = render_done_sems_[img_idx];
         VkPipelineStageFlags wait_stage = VK_PIPELINE_STAGE_TRANSFER_BIT;
         VkSubmitInfo si{};
         si.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
         si.waitSemaphoreCount = 1;
-        si.pWaitSemaphores = &img_avail_sem_;
+        si.pWaitSemaphores = &avail_sem;
         si.pWaitDstStageMask = &wait_stage;
         si.commandBufferCount = 1;
-        si.pCommandBuffers = &cmd_buf_;
+        si.pCommandBuffers = &cmd;
         si.signalSemaphoreCount = 1;
         si.pSignalSemaphores = &render_done;
 
-        if (vk_.resetFences(device_, 1, &in_flight_fence_) != VK_SUCCESS) {
+        if (vk_.resetFences(device_, 1, &fence) != VK_SUCCESS) {
             need_recreate_ = true;
             return;
         }
-        VkResult sr = vk_.queueSubmit(queue_, 1, &si, in_flight_fence_);
+        VkResult sr = vk_.queueSubmit(queue_, 1, &si, fence);
         if (sr != VK_SUCCESS) {
             need_recreate_ = true;
-            if (in_flight_fence_) {
-                vk_.destroyFence(device_, in_flight_fence_, nullptr);
-                in_flight_fence_ = VK_NULL_HANDLE;
+            if (fence) {
+                vk_.destroyFence(device_, fence, nullptr);
+                fence = VK_NULL_HANDLE;
             }
             VkFenceCreateInfo fence_ci{ VK_STRUCTURE_TYPE_FENCE_CREATE_INFO, nullptr, VK_FENCE_CREATE_SIGNALED_BIT };
-            if (vk_.createFence(device_, &fence_ci, nullptr, &in_flight_fence_) != VK_SUCCESS) {
-                in_flight_fence_ = VK_NULL_HANDLE;
+            if (vk_.createFence(device_, &fence_ci, nullptr, &fence) != VK_SUCCESS) {
+                fence = VK_NULL_HANDLE;
                 ready_ = false;
             }
             return;
@@ -1187,6 +1225,7 @@ public:
         if (pr == VK_ERROR_OUT_OF_DATE_KHR || pr == VK_SUBOPTIMAL_KHR || acq_suboptimal) {
             need_recreate_ = true;
         }
+        cur_frame_ = (fi + 1) % kMaxFramesInFlight;
     }
 
     void destroy() {
@@ -1330,10 +1369,12 @@ private:
         return !swap_images_.empty();
     }
 
-    bool ensure_source_image_locked(uint32_t w, uint32_t h) {
-        if (src_img_ && src_w_ == w && src_h_ == h) return true;
-        vk_.deviceWaitIdle(device_);
-        destroy_source_locked();
+    bool ensure_source_image_locked(int fi, uint32_t w, uint32_t h) {
+        if (src_img_[fi] && src_w_[fi] == w && src_h_[fi] == h) return true;
+        if (src_img_[fi] != VK_NULL_HANDLE && in_flight_fence_[fi] != VK_NULL_HANDLE) {
+            vk_.waitForFences(device_, 1, &in_flight_fence_[fi], VK_TRUE, 50000000ULL);
+        }
+        destroy_source_slot_locked(fi);
 
         VkDeviceSize bytes = static_cast<VkDeviceSize>(w) * static_cast<VkDeviceSize>(h) * 4;
         VkBufferCreateInfo bci{};
@@ -1341,30 +1382,30 @@ private:
         bci.size = bytes;
         bci.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
         bci.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-        if (vk_.createBuffer(device_, &bci, nullptr, &staging_buf_) != VK_SUCCESS) {
-            destroy_source_locked();
+        if (vk_.createBuffer(device_, &bci, nullptr, &staging_buf_[fi]) != VK_SUCCESS) {
+            destroy_source_slot_locked(fi);
             return false;
         }
 
         VkMemoryRequirements breq{};
-        vk_.getBufferMemoryRequirements(device_, staging_buf_, &breq);
+        vk_.getBufferMemoryRequirements(device_, staging_buf_[fi], &breq);
         uint32_t memType = find_mem_type(breq.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
         if (memType == UINT32_MAX) {
-            destroy_source_locked();
+            destroy_source_slot_locked(fi);
             return false;
         }
         VkMemoryAllocateInfo bai{ VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, nullptr, breq.size, memType };
-        if (vk_.allocateMemory(device_, &bai, nullptr, &staging_mem_) != VK_SUCCESS) {
-            destroy_source_locked();
+        if (vk_.allocateMemory(device_, &bai, nullptr, &staging_mem_[fi]) != VK_SUCCESS) {
+            destroy_source_slot_locked(fi);
             return false;
         }
-        if (vk_.bindBufferMemory(device_, staging_buf_, staging_mem_, 0) != VK_SUCCESS) {
-            destroy_source_locked();
+        if (vk_.bindBufferMemory(device_, staging_buf_[fi], staging_mem_[fi], 0) != VK_SUCCESS) {
+            destroy_source_slot_locked(fi);
             return false;
         }
-        if (vk_.mapMemory(device_, staging_mem_, 0, bytes, 0, &mapped_ptr_) != VK_SUCCESS || !mapped_ptr_) {
-            mapped_ptr_ = nullptr;
-            destroy_source_locked();
+        if (vk_.mapMemory(device_, staging_mem_[fi], 0, bytes, 0, &mapped_ptr_[fi]) != VK_SUCCESS || !mapped_ptr_[fi]) {
+            mapped_ptr_[fi] = nullptr;
+            destroy_source_slot_locked(fi);
             return false;
         }
 
@@ -1379,30 +1420,30 @@ private:
         ici.tiling = VK_IMAGE_TILING_OPTIMAL;
         ici.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
         ici.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-        if (vk_.createImage(device_, &ici, nullptr, &src_img_) != VK_SUCCESS) {
-            destroy_source_locked();
+        if (vk_.createImage(device_, &ici, nullptr, &src_img_[fi]) != VK_SUCCESS) {
+            destroy_source_slot_locked(fi);
             return false;
         }
 
         VkMemoryRequirements ireq{};
-        vk_.getImageMemoryRequirements(device_, src_img_, &ireq);
+        vk_.getImageMemoryRequirements(device_, src_img_[fi], &ireq);
         uint32_t imgMemType = find_mem_type(ireq.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
         if (imgMemType == UINT32_MAX) {
-            destroy_source_locked();
+            destroy_source_slot_locked(fi);
             return false;
         }
         VkMemoryAllocateInfo iai{ VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, nullptr, ireq.size, imgMemType };
-        if (vk_.allocateMemory(device_, &iai, nullptr, &src_mem_) != VK_SUCCESS) {
-            destroy_source_locked();
+        if (vk_.allocateMemory(device_, &iai, nullptr, &src_mem_[fi]) != VK_SUCCESS) {
+            destroy_source_slot_locked(fi);
             return false;
         }
-        if (vk_.bindImageMemory(device_, src_img_, src_mem_, 0) != VK_SUCCESS) {
-            destroy_source_locked();
+        if (vk_.bindImageMemory(device_, src_img_[fi], src_mem_[fi], 0) != VK_SUCCESS) {
+            destroy_source_slot_locked(fi);
             return false;
         }
 
-        src_w_ = w;
-        src_h_ = h;
+        src_w_[fi] = w;
+        src_h_[fi] = h;
         return true;
     }
 
@@ -1452,16 +1493,22 @@ private:
         return true;
     }
 
-    void destroy_source_locked() {
-        if (mapped_ptr_ && staging_mem_ && vk_.unmapMemory) {
-            vk_.unmapMemory(device_, staging_mem_);
-            mapped_ptr_ = nullptr;
+    void destroy_source_slot_locked(int fi) {
+        if (mapped_ptr_[fi] && staging_mem_[fi] && vk_.unmapMemory) {
+            vk_.unmapMemory(device_, staging_mem_[fi]);
+            mapped_ptr_[fi] = nullptr;
         }
-        if (src_img_) { vk_.destroyImage(device_, src_img_, nullptr); src_img_ = VK_NULL_HANDLE; }
-        if (src_mem_) { vk_.freeMemory(device_, src_mem_, nullptr); src_mem_ = VK_NULL_HANDLE; }
-        if (staging_buf_) { vk_.destroyBuffer(device_, staging_buf_, nullptr); staging_buf_ = VK_NULL_HANDLE; }
-        if (staging_mem_) { vk_.freeMemory(device_, staging_mem_, nullptr); staging_mem_ = VK_NULL_HANDLE; }
-        src_w_ = src_h_ = 0;
+        if (src_img_[fi]) { vk_.destroyImage(device_, src_img_[fi], nullptr); src_img_[fi] = VK_NULL_HANDLE; }
+        if (src_mem_[fi]) { vk_.freeMemory(device_, src_mem_[fi], nullptr); src_mem_[fi] = VK_NULL_HANDLE; }
+        if (staging_buf_[fi]) { vk_.destroyBuffer(device_, staging_buf_[fi], nullptr); staging_buf_[fi] = VK_NULL_HANDLE; }
+        if (staging_mem_[fi]) { vk_.freeMemory(device_, staging_mem_[fi], nullptr); staging_mem_[fi] = VK_NULL_HANDLE; }
+        src_w_[fi] = src_h_[fi] = 0;
+    }
+
+    void destroy_source_locked() {
+        for (int f = 0; f < kMaxFramesInFlight; ++f) {
+            destroy_source_slot_locked(f);
+        }
     }
 
     void destroy_locked() {
@@ -1474,8 +1521,12 @@ private:
             if (shader_out_img_) { vk_.destroyImage(device_, shader_out_img_, nullptr); shader_out_img_ = VK_NULL_HANDLE; }
             if (shader_out_mem_) { vk_.freeMemory(device_, shader_out_mem_, nullptr); shader_out_mem_ = VK_NULL_HANDLE; }
             shader_out_w_ = shader_out_h_ = 0;
-            if (in_flight_fence_) { vk_.destroyFence(device_, in_flight_fence_, nullptr); in_flight_fence_ = VK_NULL_HANDLE; }
-            if (img_avail_sem_) { vk_.destroySemaphore(device_, img_avail_sem_, nullptr); img_avail_sem_ = VK_NULL_HANDLE; }
+            for (int f = 0; f < kMaxFramesInFlight; ++f) {
+                if (in_flight_fence_[f]) { vk_.destroyFence(device_, in_flight_fence_[f], nullptr); in_flight_fence_[f] = VK_NULL_HANDLE; }
+                if (img_avail_sem_[f]) { vk_.destroySemaphore(device_, img_avail_sem_[f], nullptr); img_avail_sem_[f] = VK_NULL_HANDLE; }
+                cmd_buf_[f] = VK_NULL_HANDLE;
+            }
+            cur_frame_ = 0;
             for (VkSemaphore s : render_done_sems_) {
                 if (s) vk_.destroySemaphore(device_, s, nullptr);
             }
@@ -1503,6 +1554,8 @@ private:
         fsr3_history_valid_ = false;
     }
 
+    static constexpr int kMaxFramesInFlight = 2;
+
     std::mutex mu_;
     VkFuncs vk_{};
     ANativeWindow* window_ = nullptr;
@@ -1520,17 +1573,19 @@ private:
     int surface_h_ = 0;
     std::vector<VkImage> swap_images_;
     VkCommandPool cmd_pool_ = VK_NULL_HANDLE;
-    VkCommandBuffer cmd_buf_ = VK_NULL_HANDLE;
-    VkSemaphore img_avail_sem_ = VK_NULL_HANDLE;
+    VkCommandBuffer cmd_buf_[kMaxFramesInFlight] = { VK_NULL_HANDLE, VK_NULL_HANDLE };
+    VkSemaphore img_avail_sem_[kMaxFramesInFlight] = { VK_NULL_HANDLE, VK_NULL_HANDLE };
     std::vector<VkSemaphore> render_done_sems_;
-    VkFence in_flight_fence_ = VK_NULL_HANDLE;
+    VkFence in_flight_fence_[kMaxFramesInFlight] = { VK_NULL_HANDLE, VK_NULL_HANDLE };
+    int cur_frame_ = 0;
 
-    VkBuffer staging_buf_ = VK_NULL_HANDLE;
-    VkDeviceMemory staging_mem_ = VK_NULL_HANDLE;
-    void* mapped_ptr_ = nullptr;
-    VkImage src_img_ = VK_NULL_HANDLE;
-    VkDeviceMemory src_mem_ = VK_NULL_HANDLE;
-    uint32_t src_w_ = 0, src_h_ = 0;
+    VkBuffer staging_buf_[kMaxFramesInFlight] = { VK_NULL_HANDLE, VK_NULL_HANDLE };
+    VkDeviceMemory staging_mem_[kMaxFramesInFlight] = { VK_NULL_HANDLE, VK_NULL_HANDLE };
+    void* mapped_ptr_[kMaxFramesInFlight] = { nullptr, nullptr };
+    VkImage src_img_[kMaxFramesInFlight] = { VK_NULL_HANDLE, VK_NULL_HANDLE };
+    VkDeviceMemory src_mem_[kMaxFramesInFlight] = { VK_NULL_HANDLE, VK_NULL_HANDLE };
+    uint32_t src_w_[kMaxFramesInFlight] = { 0, 0 };
+    uint32_t src_h_[kMaxFramesInFlight] = { 0, 0 };
 
     VkImage shader_out_img_ = VK_NULL_HANDLE;
     VkDeviceMemory shader_out_mem_ = VK_NULL_HANDLE;

@@ -814,7 +814,62 @@
         <item>top</item>
         <item>bottom</item>
         </string-array>
-        <string-array name="screen_orientation_lock_options">
+    <string-array name="saturn_core_engine_options">
+        <item>@string/saturn_core_emir</item>
+        <item>@string/saturn_core_beetle</item>
+        <item>@string/saturn_core_yabasanshiro</item>
+        <item>@string/saturn_core_yabause</item>
+    </string-array>
+    <string-array name="saturn_video_renderer_options">
+        <item>Vulkan</item>
+        <item>OpenGL ES 3.2</item>
+        <item>@string/saturn_renderer_software</item>
+    </string-array>
+    <string-array name="saturn_resolution_options">
+        <item>1x Нативное (320x240)</item>
+        <item>2x Нативное (640x480)</item>
+        <item>3x Нативное (960x720)</item>
+        <item>4x Нативное (1280x960 HD)</item>
+        <item>6x Нативное (1920x1440)</item>
+        <item>8x Нативное (2560x1920 4K)</item>
+    </string-array>
+    <string-array name="saturn_video_filtering_options">
+        <item>@string/saturn_filter_nearest</item>
+        <item>@string/saturn_filter_linear</item>
+        <item>ЭЛТ сканлайны (CRT)</item>
+        <item>xBRZ 2x</item>
+        <item>RetroArch (.slangp)</item>
+    </string-array>
+    <string-array name="saturn_aspect_ratio_options">
+        <item>4:3 (Оригинал Saturn)</item>
+        <item>16:9 (Широкоэкранный)</item>
+        <item>16:10</item>
+        <item>@string/saturn_aspect_integer</item>
+        <item>@string/saturn_aspect_stretch</item>
+        <item>@string/saturn_aspect_custom</item>
+    </string-array>
+    <string-array name="saturn_perf_mode_options">
+        <item>@string/storm_perf_auto</item>
+        <item>@string/storm_perf_battery</item>
+        <item>@string/storm_perf_balanced</item>
+        <item>@string/storm_perf_performance</item>
+    </string-array>
+    <string-array name="saturn_sh2_overclock_options">
+        <item>50% (Экономия заряда)</item>
+        <item>75% (Сниженная частота)</item>
+        <item>100% (Штатные 28.6 МГц)</item>
+        <item>125% (Плавное ускорение)</item>
+        <item>150% (Турбо)</item>
+        <item>175% (Высокое турбо)</item>
+        <item>200% (Макс. разгон)</item>
+    </string-array>
+    <string-array name="saturn_frame_skip_options">
+        <item>@string/saturn_off</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+    </string-array>
+    <string-array name="screen_orientation_lock_options">
         <item>Автоматически</item>
         <item>Вертикальный (портретный)</item>
         <item>Горизонтальный (альбомный)</item>

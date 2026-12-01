@@ -19,6 +19,9 @@ class EmulatorSurfaceView @JvmOverloads constructor(
     }
 
     private var listener: Listener? = null
+    private var activeSurface: Surface? = null
+    private var activeWidth: Int = 0
+    private var activeHeight: Int = 0
 
     init {
         holder.addCallback(this)
@@ -26,20 +29,46 @@ class EmulatorSurfaceView @JvmOverloads constructor(
 
     fun setListener(l: Listener?) {
         listener = l
+        if (l != null) {
+            val s = activeSurface ?: holder.surface
+            val w = if (activeWidth > 0) activeWidth else width
+            val h = if (activeHeight > 0) activeHeight else height
+            if (s != null && s.isValid && w > 0 && h > 0) {
+                l.onVulkanSurfaceReady(s, w, h)
+            }
+        }
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) {
         val surface = holder.surface
+        val w = width.coerceAtLeast(1)
+        val h = height.coerceAtLeast(1)
+        activeSurface = if (surface != null && surface.isValid) surface else null
+        activeWidth = w
+        activeHeight = h
         if (surface != null && surface.isValid) {
-            listener?.onVulkanSurfaceReady(surface, width.coerceAtLeast(1), height.coerceAtLeast(1))
+            listener?.onVulkanSurfaceReady(surface, w, h)
         }
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-        listener?.onVulkanSurfaceResized(width.coerceAtLeast(1), height.coerceAtLeast(1))
+        val w = width.coerceAtLeast(1)
+        val h = height.coerceAtLeast(1)
+        activeWidth = w
+        activeHeight = h
+        val surface = holder.surface
+        if (activeSurface == null && surface != null && surface.isValid) {
+            activeSurface = surface
+            listener?.onVulkanSurfaceReady(surface, w, h)
+        } else {
+            listener?.onVulkanSurfaceResized(w, h)
+        }
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
+        activeSurface = null
+        activeWidth = 0
+        activeHeight = 0
         listener?.onVulkanSurfaceDestroyed()
     }
 }

@@ -29,8 +29,10 @@ import com.stormsaturn.emulator.ui.common.views.ModernDpadView
 import com.stormsaturn.emulator.ui.common.views.ModernSingleButtonView
 import com.stormsaturn.emulator.ui.layouteditor.model.LayoutTarget
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.min
+import kotlin.math.sqrt
 
 /**
  * STORM DS / STORM 3DS parity runtime touch controller host for STORM SATURN.
@@ -233,13 +235,23 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
         }
     }
 
-    private fun performHaptic(view: View) {
+    private fun performHaptic(view: View, isRelease: Boolean = false) {
         if (!enableHapticFeedback) return
+        if (isRelease) {
+            view.performHapticFeedback(
+                HapticFeedbackConstants.CLOCK_TICK,
+                HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING,
+            )
+            return
+        }
         val tv = touchVibrator
         if (tv != null) {
             runCatching { tv.performTouchHapticFeedback() }
         } else {
-            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            view.performHapticFeedback(
+                HapticFeedbackConstants.KEYBOARD_TAP,
+                HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING,
+            )
         }
     }
 
@@ -284,9 +296,20 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
                         }
                         true
                     }
+                    MotionEvent.ACTION_MOVE -> {
+                        val inside = ev.x in -view.width * 0.2f..view.width * 1.2f &&
+                            ev.y in -view.height * 0.2f..view.height * 1.2f
+                        if (!inside && componentMasks.remove(comp) != null) {
+                            (view as? IAnimatedInputView)?.updatePressedInputs(emptySet())
+                            performHaptic(view, isRelease = true)
+                            recomputeAndDispatchMask()
+                        }
+                        true
+                    }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> {
                         if (componentMasks.remove(comp) != null) {
                             (view as? IAnimatedInputView)?.updatePressedInputs(emptySet())
+                            performHaptic(view, isRelease = true)
                             recomputeAndDispatchMask()
                         }
                         true
@@ -386,6 +409,8 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
             if (inputs != lastInputs) {
                 if (inputs.any { it !in lastInputs }) {
                     performHaptic(v)
+                } else if (lastInputs.any { it !in inputs }) {
+                    performHaptic(v, isRelease = true)
                 }
                 lastInputs = inputs
                 dpadView?.updatePressedInputs(inputs)
@@ -397,24 +422,33 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
 
         private fun computeDpad(w: Float, h: Float, x: Float, y: Float): Pair<Int, Set<Input>> {
             if (w <= 0f || h <= 0f) return 0 to emptySet()
-            val nx = (x / w) * 2f - 1f
-            val ny = (y / h) * 2f - 1f
-            if (hypot(nx, ny) < 0.18f) return 0 to emptySet()
+            val cx = w / 2f
+            val cy = h / 2f
+            val dx = x - cx
+            val dy = y - cy
+            val dist = sqrt(dx * dx + dy * dy)
+            val deadzone = min(w, h) * 0.10f
+            if (dist < deadzone) return 0 to emptySet()
+
+            var angle = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat()
+            if (angle < 0f) angle += 360f
+
             var mask = 0
             val inputs = HashSet<Input>(2)
-            if (ny < -0.25f) {
-                mask = mask or NativeSaturnCore.KEY_UP
-                inputs.add(Input.UP)
-            } else if (ny > 0.25f) {
-                mask = mask or NativeSaturnCore.KEY_DOWN
-                inputs.add(Input.DOWN)
-            }
-            if (nx < -0.25f) {
-                mask = mask or NativeSaturnCore.KEY_LEFT
-                inputs.add(Input.LEFT)
-            } else if (nx > 0.25f) {
-                mask = mask or NativeSaturnCore.KEY_RIGHT
-                inputs.add(Input.RIGHT)
+            fun addUp() { mask = mask or NativeSaturnCore.KEY_UP; inputs.add(Input.UP) }
+            fun addDown() { mask = mask or NativeSaturnCore.KEY_DOWN; inputs.add(Input.DOWN) }
+            fun addLeft() { mask = mask or NativeSaturnCore.KEY_LEFT; inputs.add(Input.LEFT) }
+            fun addRight() { mask = mask or NativeSaturnCore.KEY_RIGHT; inputs.add(Input.RIGHT) }
+
+            when {
+                angle >= 337.5f || angle < 22.5f -> addRight()
+                angle < 67.5f -> { addRight(); addDown() }
+                angle < 112.5f -> addDown()
+                angle < 157.5f -> { addDown(); addLeft() }
+                angle < 202.5f -> addLeft()
+                angle < 247.5f -> { addLeft(); addUp() }
+                angle < 292.5f -> addUp()
+                else -> { addUp(); addRight() }
             }
             return mask to inputs
         }
@@ -438,6 +472,8 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
             if (pressed != lastInputs) {
                 if (pressed.any { it !in lastInputs }) {
                     performHaptic(v)
+                } else if (lastInputs.any { it !in pressed }) {
+                    performHaptic(v, isRelease = true)
                 }
                 lastInputs = pressed
                 bv.updatePressedInputs(pressed)

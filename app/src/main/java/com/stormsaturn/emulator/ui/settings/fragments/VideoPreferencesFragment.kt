@@ -1,37 +1,82 @@
 package com.stormsaturn.emulator.ui.settings.fragments
 
 import android.content.Intent
+import android.content.SharedPreferences
+import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Tune
+import androidx.lifecycle.lifecycleScope
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
+import androidx.preference.PreferenceManager
 import androidx.preference.SeekBarPreference
 import androidx.preference.SwitchPreference
 import com.stormsaturn.emulator.NativeCoreLoader
 import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.core.NativeSaturnCore
+import com.stormsaturn.emulator.domain.model.VulkanDriverInfo
 import com.stormsaturn.emulator.domain.model.VulkanDriverMode
 import com.stormsaturn.emulator.domain.repositories.SettingsRepository
+import com.stormsaturn.emulator.impl.AdrenoVulkanDriverManager
 import com.stormsaturn.emulator.impl.AdrenoVulkanDriverSupport
 import com.stormsaturn.emulator.impl.RetroArchShaderLibraryManager
 import com.stormsaturn.emulator.impl.vulkandriver.OnlineVulkanDriverRepository
 import com.stormsaturn.emulator.ui.emulator.skin.SaturnSkinPickerDialog
 import com.stormsaturn.emulator.ui.settings.PreferenceFragmentTitleProvider
+import com.stormsaturn.emulator.ui.settings.dialogs.SettingsChoiceDialogContent
+import com.stormsaturn.emulator.ui.settings.dialogs.SettingsConfirmDialogContent
+import com.stormsaturn.emulator.ui.settings.dialogs.showSettingsComposeDialog
 import com.stormsaturn.emulator.ui.settings.preferences.InGameLockedListPreference
 import com.stormsaturn.emulator.ui.settings.showRetroArchShaderPackDialog
 import com.stormsaturn.emulator.ui.settings.vulkandriver.VulkanDriverManagerActivity
 import com.stormsaturn.emulator.ui.updates.showStormUpdateInfoDialog
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @AndroidEntryPoint
 class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitleProvider {
 
+    companion object {
+        private const val VULKAN_SYSTEM_DRIVER_VALUE = "system"
+    }
+
     @Inject lateinit var settingsRepository: SettingsRepository
     @Inject lateinit var shaderLibraryManager: RetroArchShaderLibraryManager
 
+    private lateinit var adrenoVulkanDriverManager: AdrenoVulkanDriverManager
+
+    private val vulkanDriverImportLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                handleVulkanDriverImport(uri)
+            }
+        }
+
+    private val prefChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (!isAdded || context == null) return@OnSharedPreferenceChangeListener
+        when (key) {
+            "saturn_shader_preset" -> updateRetroArchShaderSummary()
+            "vulkan_driver_mode", "selected_vulkan_driver_id", "installed_vulkan_drivers_json" -> {
+                val rendererValue = findPreference<ListPreference>("video_renderer")?.value
+                updateVulkanDriverCategoryState(rendererValue)
+            }
+        }
+    }
+
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.pref_video, rootKey)
+        adrenoVulkanDriverManager = AdrenoVulkanDriverManager(requireContext(), settingsRepository)
 
         val launchedInGame = isLaunchedInGame()
         val rendererPref = findPreference<ListPreference>("video_renderer")
@@ -44,48 +89,15 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             }
         }
 
-        fun updateVulkanDriverCategoryState(rendererValue: String?) {
-            val category = findPreference<PreferenceCategory>("video_vulkan_driver_cat")
-            val managerPref = findPreference<Preference>("video_vulkan_driver_manager")
-            val turboPref = findPreference<SwitchPreference>("video_vulkan_adreno_turbo")
-            val isVulkan = rendererValue.isNullOrBlank() || rendererValue.equals("vulkan", ignoreCase = true)
-            val visible = isVulkan && !launchedInGame
-            category?.isVisible = visible
-            if (!visible) return
-
-            val ctx = context ?: return
-            val supportStatus = AdrenoVulkanDriverSupport.getSupportStatus(ctx)
-            if (supportStatus != AdrenoVulkanDriverSupport.SupportStatus.SUPPORTED) {
-                val blockedSummary = when (supportStatus) {
-                    AdrenoVulkanDriverSupport.SupportStatus.UNSUPPORTED_LEGACY_BUILD ->
-                        getString(R.string.vulkan_driver_prefs_blocked_legacy_summary)
-                    AdrenoVulkanDriverSupport.SupportStatus.UNSUPPORTED_ANDROID_OR_ABI ->
-                        getString(R.string.vulkan_driver_prefs_blocked_abi_summary)
-                    AdrenoVulkanDriverSupport.SupportStatus.UNSUPPORTED_GPU,
-                    AdrenoVulkanDriverSupport.SupportStatus.SUPPORTED,
-                    -> getString(
-                        R.string.vulkan_driver_prefs_blocked_summary,
-                        AdrenoVulkanDriverSupport.getDeviceGpuDescription(),
-                    )
-                }
-                category?.summary = blockedSummary
-                managerPref?.summary = blockedSummary
-                turboPref?.isEnabled = false
-                return
+        // Quick Graphics Presets (STORM DS parity)
+        findPreference<Preference>("video_quick_profile")?.apply {
+            isEnabled = !launchedInGame
+            if (launchedInGame) {
+                summary = "${getString(R.string.v794_video_quick_profile_summary)} (${getString(R.string.video_setting_cannot_change_ingame)})"
             }
-
-            category?.summary = null
-            turboPref?.isEnabled = true
-            val subFamily = AdrenoVulkanDriverSupport.getSubFamily()
-            val recommendedLabel = OnlineVulkanDriverRepository.getRecommendedDriverDisplayTitle(subFamily)
-            val customName = settingsRepository.getCustomVulkanDriverDisplayName()
-            val hasCustomActive = settingsRepository.getVulkanDriverMode() == VulkanDriverMode.CUSTOM &&
-                !customName.isNullOrBlank()
-
-            managerPref?.summary = when {
-                hasCustomActive -> getString(R.string.video_vulkan_driver_active_custom, customName)
-                recommendedLabel != null -> getString(R.string.video_prefs_recommended_driver_available, recommendedLabel)
-                else -> getString(R.string.video_prefs_recommended_system_driver)
+            setOnPreferenceClickListener {
+                showVideoQuickProfileDialog()
+                true
             }
         }
 
@@ -110,67 +122,11 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
                 true
             }
         }
-        updateVulkanDriverCategoryState(rendererPref?.value)
 
-        val depthModePref = findPreference<ListPreference>("video_depth_3d_mode")
-        val depthStrengthPref = findPreference<SeekBarPreference>("video_depth_3d_strength")
-        val depthConvPref = findPreference<SeekBarPreference>("video_depth_3d_convergence")
-        val depthGyroSensPref = findPreference<SeekBarPreference>("video_depth_3d_gyro_sensitivity")
-        val depthInvertGyroPref = findPreference<SwitchPreference>("video_depth_3d_invert_gyro")
-
-        fun updateDepthVisibility(modeValue: String?) {
-            val modeId = modeValue?.toIntOrNull() ?: 0
-            val active = modeId != 0
-            val isGyro = modeId == NativeSaturnCore.DEPTH_3D_GYRO_PARALLAX
-            depthStrengthPref?.isVisible = active
-            depthConvPref?.isVisible = active
-            depthGyroSensPref?.isVisible = isGyro
-            depthInvertGyroPref?.isVisible = isGyro
-        }
-
-        updateDepthVisibility(depthModePref?.value)
-        depthModePref?.setOnPreferenceChangeListener { _, newValue ->
-            updateDepthVisibility(newValue as? String)
-            true
-        }
-
-        depthStrengthPref?.let { pref ->
-            pref.summary = "${pref.value}%"
-            pref.setOnPreferenceChangeListener { _, newValue ->
-                pref.summary = "${(newValue as? Int) ?: pref.value}%"
-                true
-            }
-        }
-
-        depthConvPref?.let { pref ->
-            fun fmtConv(raw: Int): String {
-                val signed = raw - 50
-                return if (signed > 0) "+$signed%" else "$signed%"
-            }
-            pref.summary = fmtConv(pref.value)
-            pref.setOnPreferenceChangeListener { _, newValue ->
-                pref.summary = fmtConv((newValue as? Int) ?: pref.value)
-                true
-            }
-        }
-
-        depthGyroSensPref?.let { pref ->
-            pref.summary = "${pref.value}%"
-            pref.setOnPreferenceChangeListener { _, newValue ->
-                pref.summary = "${(newValue as? Int) ?: pref.value}%"
-                true
-            }
-        }
-
+        // FSR upscaling + Frame Generation confirmation dialog (STORM DS parity)
         val fsrModePref = findPreference<ListPreference>("video_fsr_mode")
         val fsrQualityPref = findPreference<ListPreference>("video_fsr_quality_mode")
         val fsrSharpnessPref = findPreference<SeekBarPreference>("video_fsr_sharpness")
-
-        fun updateFsrVisibility(modeVal: String?) {
-            val active = (modeVal?.toIntOrNull() ?: 0) != 0
-            fsrQualityPref?.isVisible = active
-            fsrSharpnessPref?.isVisible = active
-        }
 
         updateFsrVisibility(fsrModePref?.value)
         fsrModePref?.setOnPreferenceChangeListener { _, newValue ->
@@ -202,17 +158,202 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             }
         }
 
+        findPreference<SwitchPreference>("video_frame_gen")?.let { fgPref ->
+            fgPref.setOnPreferenceChangeListener { _, newValue ->
+                val enable = newValue as? Boolean ?: false
+                if (!enable) {
+                    return@setOnPreferenceChangeListener true
+                }
+                val ctx = context ?: return@setOnPreferenceChangeListener false
+                showSettingsComposeDialog(ctx) { dismiss ->
+                    SettingsConfirmDialogContent(
+                        title = getString(R.string.video_frame_gen_warning_title),
+                        message = getString(R.string.video_frame_gen_warning_message),
+                        confirmText = getString(R.string.video_frame_gen_enable_confirm),
+                        cancelText = getString(R.string.cancel),
+                        icon = Icons.Filled.Speed,
+                        onConfirm = {
+                            fgPref.isChecked = true
+                            preferenceManager.sharedPreferences?.edit()?.putBoolean("video_frame_gen", true)?.apply()
+                        },
+                        onDismiss = dismiss,
+                    )
+                }
+                false
+            }
+        }
+
+        // 3D Depth controls
+        val depthModePref = findPreference<ListPreference>("video_depth_3d_mode")
+        val depthStrengthPref = findPreference<SeekBarPreference>("video_depth_3d_strength")
+        val depthConvPref = findPreference<SeekBarPreference>("video_depth_3d_convergence")
+        val depthGyroSensPref = findPreference<SeekBarPreference>("video_depth_3d_gyro_sensitivity")
+
+        updateDepthVisibility(depthModePref?.value)
+        depthModePref?.setOnPreferenceChangeListener { _, newValue ->
+            updateDepthVisibility(newValue as? String)
+            true
+        }
+        depthStrengthPref?.let { pref ->
+            pref.summary = "${pref.value}%"
+            pref.setOnPreferenceChangeListener { _, newValue ->
+                pref.summary = "${(newValue as? Int) ?: pref.value}%"
+                true
+            }
+        }
+        depthConvPref?.let { pref ->
+            pref.summary = fmtConv(pref.value)
+            pref.setOnPreferenceChangeListener { _, newValue ->
+                pref.summary = fmtConv((newValue as? Int) ?: pref.value)
+                true
+            }
+        }
+        depthGyroSensPref?.let { pref ->
+            pref.summary = "${pref.value}%"
+            pref.setOnPreferenceChangeListener { _, newValue ->
+                pref.summary = "${(newValue as? Int) ?: pref.value}%"
+                true
+            }
+        }
+
+        // RetroArch Shader Pack (single unified entry, live active preset summary)
+        updateRetroArchShaderSummary()
         findPreference<Preference>("video_retroarch_shader_settings")?.setOnPreferenceClickListener {
             showRetroArchShaderPackDialog(requireContext(), shaderLibraryManager)
             true
         }
 
-        findPreference<Preference>("video_vulkan_driver_manager")?.setOnPreferenceClickListener {
+        // Vulkan Driver Center (exact 5-item STORM DS parity)
+        setupVulkanDriverPreferences(rendererPref?.value)
+
+        // Console skin & HUD
+        findPreference<Preference>("console_skin_picker")?.setOnPreferenceClickListener {
+            SaturnSkinPickerDialog.show(requireContext(), settingsRepository)
+            true
+        }
+
+        // Reset Enhancements
+        findPreference<Preference>("video_reset_enhancements")?.apply {
+            isEnabled = !launchedInGame
+            if (launchedInGame) {
+                summary = "${getString(R.string.v780_video_reset_enhancements_summary)} (${getString(R.string.video_setting_cannot_change_ingame)})"
+            }
+            setOnPreferenceClickListener {
+                val ctx = context ?: return@setOnPreferenceClickListener true
+                showSettingsComposeDialog(ctx) { dismiss ->
+                    SettingsConfirmDialogContent(
+                        title = getString(R.string.v780_video_reset_enhancements_title),
+                        message = getString(R.string.v780_video_reset_enhancements_confirm_message),
+                        confirmText = getString(R.string.v780_video_reset_enhancements_action),
+                        cancelText = getString(R.string.cancel),
+                        icon = Icons.Filled.RestartAlt,
+                        isDestructive = true,
+                        onConfirm = { resetVideoEnhancements() },
+                        onDismiss = dismiss,
+                    )
+                }
+                true
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val ctx = context ?: return
+        PreferenceManager.getDefaultSharedPreferences(ctx).registerOnSharedPreferenceChangeListener(prefChangeListener)
+        updateRetroArchShaderSummary()
+        val rendererValue = findPreference<ListPreference>("video_renderer")?.value
+        updateVulkanDriverCategoryState(rendererValue)
+    }
+
+    override fun onPause() {
+        context?.let {
+            PreferenceManager.getDefaultSharedPreferences(it).unregisterOnSharedPreferenceChangeListener(prefChangeListener)
+        }
+        super.onPause()
+    }
+
+    private fun fmtConv(raw: Int): String {
+        val signed = raw - 50
+        return if (signed > 0) "+$signed%" else "$signed%"
+    }
+
+    private fun updateFsrVisibility(modeVal: String?) {
+        val active = (modeVal?.toIntOrNull() ?: 0) != 0
+        findPreference<Preference>("video_fsr_quality_mode")?.isVisible = active
+        findPreference<Preference>("video_fsr_sharpness")?.isVisible = active
+    }
+
+    private fun updateDepthVisibility(modeValue: String?) {
+        val modeId = modeValue?.toIntOrNull() ?: 0
+        val active = modeId != 0
+        val isGyro = modeId == NativeSaturnCore.DEPTH_3D_GYRO_PARALLAX
+        findPreference<Preference>("video_depth_3d_strength")?.apply {
+            isVisible = active
+            isEnabled = active
+        }
+        findPreference<Preference>("video_depth_3d_convergence")?.isVisible = active
+        findPreference<Preference>("video_depth_3d_gyro_sensitivity")?.isVisible = isGyro
+        findPreference<Preference>("video_depth_3d_invert_gyro")?.isVisible = isGyro
+    }
+
+    private fun updateRetroArchShaderSummary() {
+        val ctx = context ?: return
+        val pref = findPreference<Preference>("video_retroarch_shader_settings") ?: return
+        val preset = PreferenceManager.getDefaultSharedPreferences(ctx)
+            .getString("saturn_shader_preset", "")
+            ?.trim()
+            .orEmpty()
+        pref.summary = if (preset.isNotEmpty() && !preset.equals("none", ignoreCase = true)) {
+            "${getString(R.string.retroarch_shader_pack_summary)} ($preset)"
+        } else {
+            "${getString(R.string.retroarch_shader_pack_summary)} (${getString(R.string.saturn_shader_preset_none)})"
+        }
+    }
+
+    private fun setupVulkanDriverPreferences(rendererValue: String?) {
+        val managerPref = findPreference<Preference>("video_vulkan_driver_manager")
+        val modePref = findPreference<ListPreference>("video_vulkan_driver_mode")
+        val importPref = findPreference<Preference>("video_vulkan_driver_import")
+        val turboPref = findPreference<SwitchPreference>("video_vulkan_adreno_turbo")
+        val removePref = findPreference<Preference>("video_vulkan_driver_remove")
+
+        managerPref?.setOnPreferenceClickListener {
+            if (!adrenoVulkanDriverManager.isSupported) {
+                showVulkanDriverBlockedToast()
+                return@setOnPreferenceClickListener true
+            }
             startActivity(Intent(requireContext(), VulkanDriverManagerActivity::class.java))
             true
         }
 
-        findPreference<SwitchPreference>("video_vulkan_adreno_turbo")?.setOnPreferenceChangeListener { _, newValue ->
+        modePref?.isPersistent = false
+        modePref?.setOnPreferenceClickListener {
+            if (!adrenoVulkanDriverManager.isSupported) {
+                showVulkanDriverBlockedToast()
+                return@setOnPreferenceClickListener true
+            }
+            showVulkanDriverSelectionDialog()
+            true
+        }
+
+        importPref?.setOnPreferenceClickListener {
+            if (!adrenoVulkanDriverManager.isSupported) {
+                showVulkanDriverBlockedToast()
+                return@setOnPreferenceClickListener true
+            }
+            vulkanDriverImportLauncher.launch(
+                arrayOf(
+                    "application/zip",
+                    "application/x-zip-compressed",
+                    "application/octet-stream",
+                    "application/x-compressed",
+                )
+            )
+            true
+        }
+
+        turboPref?.setOnPreferenceChangeListener { _, newValue ->
             val enabled = newValue as? Boolean ?: false
             if (NativeCoreLoader.load()) {
                 runCatching { NativeSaturnCore.nativeVkSetAdrenoTurbo(enabled) }
@@ -220,33 +361,355 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             true
         }
 
-        findPreference<Preference>("console_skin_picker")?.setOnPreferenceClickListener {
-            SaturnSkinPickerDialog.show(requireContext(), settingsRepository)
+        removePref?.setOnPreferenceClickListener {
+            if (!adrenoVulkanDriverManager.isSupported) {
+                showVulkanDriverBlockedToast()
+                return@setOnPreferenceClickListener true
+            }
+            showRemoveVulkanDriverDialog()
             true
+        }
+
+        updateVulkanDriverCategoryState(rendererValue)
+    }
+
+    private fun getVulkanBlockedSummary(): String {
+        val ctx = context ?: return ""
+        val status = AdrenoVulkanDriverSupport.getSupportStatus(ctx)
+        return when (status) {
+            AdrenoVulkanDriverSupport.SupportStatus.UNSUPPORTED_LEGACY_BUILD ->
+                getString(R.string.vulkan_driver_prefs_blocked_legacy_summary)
+            AdrenoVulkanDriverSupport.SupportStatus.UNSUPPORTED_ANDROID_OR_ABI ->
+                getString(R.string.vulkan_driver_prefs_blocked_abi_summary)
+            AdrenoVulkanDriverSupport.SupportStatus.UNSUPPORTED_GPU,
+            AdrenoVulkanDriverSupport.SupportStatus.SUPPORTED,
+            -> getString(
+                R.string.vulkan_driver_prefs_blocked_summary,
+                AdrenoVulkanDriverSupport.getDeviceGpuDescription(),
+            )
         }
     }
 
-    override fun onResume() {
-        super.onResume()
+    private fun showVulkanDriverBlockedToast() {
+        val ctx = context ?: return
+        Toast.makeText(ctx, getVulkanBlockedSummary(), Toast.LENGTH_LONG).show()
+    }
+
+    private fun updateVulkanDriverCategoryState(rendererValue: String?) {
+        val ctx = context ?: return
         val launchedInGame = isLaunchedInGame()
-        val rendererPref = findPreference<ListPreference>("video_renderer")
-        val isVulkan = rendererPref?.value.isNullOrBlank() ||
-            rendererPref?.value.equals("vulkan", ignoreCase = true)
-        if (isVulkan && !launchedInGame) {
-            val ctx = context ?: return
-            if (AdrenoVulkanDriverSupport.getSupportStatus(ctx) == AdrenoVulkanDriverSupport.SupportStatus.SUPPORTED) {
-                val subFamily = AdrenoVulkanDriverSupport.getSubFamily()
-                val recommendedLabel = OnlineVulkanDriverRepository.getRecommendedDriverDisplayTitle(subFamily)
-                val customName = settingsRepository.getCustomVulkanDriverDisplayName()
-                val hasCustomActive = settingsRepository.getVulkanDriverMode() == VulkanDriverMode.CUSTOM &&
-                    !customName.isNullOrBlank()
-                findPreference<Preference>("video_vulkan_driver_manager")?.summary = when {
-                    hasCustomActive -> getString(R.string.video_vulkan_driver_active_custom, customName)
-                    recommendedLabel != null -> getString(R.string.video_prefs_recommended_driver_available, recommendedLabel)
-                    else -> getString(R.string.video_prefs_recommended_system_driver)
-                }
+        val category = findPreference<PreferenceCategory>("video_vulkan_driver_cat") ?: return
+        val managerPref = findPreference<Preference>("video_vulkan_driver_manager")
+        val modePref = findPreference<ListPreference>("video_vulkan_driver_mode")
+        val importPref = findPreference<Preference>("video_vulkan_driver_import")
+        val turboPref = findPreference<SwitchPreference>("video_vulkan_adreno_turbo")
+        val removePref = findPreference<Preference>("video_vulkan_driver_remove")
+
+        val isVulkan = rendererValue.isNullOrBlank() || rendererValue.equals("vulkan", ignoreCase = true)
+        val visible = isVulkan && !launchedInGame
+        category.isVisible = visible
+        if (!visible) return
+
+        val supportStatus = AdrenoVulkanDriverSupport.getSupportStatus(ctx)
+        if (supportStatus != AdrenoVulkanDriverSupport.SupportStatus.SUPPORTED) {
+            val blockedSummary = getVulkanBlockedSummary()
+            category.summary = blockedSummary
+            managerPref?.isEnabled = false
+            managerPref?.summary = blockedSummary
+            modePref?.isEnabled = false
+            modePref?.value = VULKAN_SYSTEM_DRIVER_VALUE
+            modePref?.summary = blockedSummary
+            importPref?.isEnabled = false
+            turboPref?.isEnabled = false
+            removePref?.isEnabled = false
+            removePref?.isVisible = false
+            return
+        }
+
+        category.summary = null
+        managerPref?.isEnabled = true
+        modePref?.isEnabled = true
+        importPref?.isEnabled = true
+        turboPref?.isEnabled = true
+        removePref?.isEnabled = true
+
+        val installedDrivers = settingsRepository.getInstalledVulkanDrivers()
+        val selectedDriverId = settingsRepository.getSelectedVulkanDriverId()
+        val activeCustomDriver = if (settingsRepository.getVulkanDriverMode() == VulkanDriverMode.CUSTOM && selectedDriverId != null) {
+            installedDrivers.firstOrNull { it.id == selectedDriverId }
+        } else {
+            null
+        }
+
+        modePref?.let { mp ->
+            mp.entryValues = arrayOf(VULKAN_SYSTEM_DRIVER_VALUE) + installedDrivers.map { it.id }.toTypedArray()
+            mp.entries = arrayOf(getString(R.string.video_vulkan_driver_mode_system)) + installedDrivers.map { it.displayName }.toTypedArray()
+            mp.value = activeCustomDriver?.id ?: VULKAN_SYSTEM_DRIVER_VALUE
+            mp.summary = if (activeCustomDriver != null) {
+                getString(R.string.video_vulkan_driver_active_custom, activeCustomDriver.displayName)
+            } else {
+                getString(R.string.video_vulkan_driver_active_system)
             }
         }
+
+        removePref?.isVisible = installedDrivers.isNotEmpty()
+
+        val subFamily = AdrenoVulkanDriverSupport.getSubFamily()
+        val recommendedLabel = OnlineVulkanDriverRepository.getRecommendedDriverDisplayTitle(subFamily)
+        managerPref?.summary = when {
+            activeCustomDriver != null -> getString(R.string.video_vulkan_driver_active_custom, activeCustomDriver.displayName)
+            recommendedLabel != null -> getString(R.string.video_prefs_recommended_driver_available, recommendedLabel)
+            else -> getString(R.string.video_prefs_recommended_system_driver)
+        }
+    }
+
+    private fun showVulkanDriverSelectionDialog() {
+        val ctx = context ?: return
+        val installedDrivers = settingsRepository.getInstalledVulkanDrivers()
+        val values = listOf<CharSequence>(VULKAN_SYSTEM_DRIVER_VALUE) + installedDrivers.map { it.id }
+        val options = listOf<CharSequence>(getString(R.string.video_vulkan_driver_mode_system)) +
+            installedDrivers.map { it.displayName }
+        val modePref = findPreference<ListPreference>("video_vulkan_driver_mode")
+        val selectedValue = modePref?.value ?: VULKAN_SYSTEM_DRIVER_VALUE
+
+        showSettingsComposeDialog(ctx) { dismiss ->
+            SettingsChoiceDialogContent(
+                title = getString(R.string.video_vulkan_driver_mode),
+                options = options,
+                values = values,
+                selectedValue = selectedValue,
+                icon = Icons.Filled.Memory,
+                onSelect = { chosen ->
+                    if (chosen == VULKAN_SYSTEM_DRIVER_VALUE) {
+                        adrenoVulkanDriverManager.setSystemDriver()
+                    } else {
+                        adrenoVulkanDriverManager.selectDriver(chosen)
+                    }
+                    updateVulkanDriverCategoryState(findPreference<ListPreference>("video_renderer")?.value)
+                },
+                onDismiss = dismiss,
+            )
+        }
+    }
+
+    private fun handleVulkanDriverImport(uri: Uri) {
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { adrenoVulkanDriverManager.importDriver(uri) }
+            }
+            if (!isAdded) return@launch
+            val ctx = context ?: return@launch
+            result.onSuccess { importResult ->
+                updateVulkanDriverCategoryState(findPreference<ListPreference>("video_renderer")?.value)
+                Toast.makeText(
+                    ctx,
+                    getString(R.string.video_vulkan_driver_import_success, importResult.displayName),
+                    Toast.LENGTH_LONG,
+                ).show()
+            }.onFailure { throwable ->
+                val importException = throwable as? AdrenoVulkanDriverManager.ImportException
+                val messageText = when (importException?.reason) {
+                    AdrenoVulkanDriverManager.ImportException.Reason.ApiTooLow ->
+                        getString(R.string.vulkan_driver_import_min_api, importException.detailInt)
+                    AdrenoVulkanDriverManager.ImportException.Reason.InvalidArchive ->
+                        getString(R.string.vulkan_driver_import_invalid_archive)
+                    AdrenoVulkanDriverManager.ImportException.Reason.NotZip ->
+                        getString(R.string.video_vulkan_driver_import_not_zip)
+                    AdrenoVulkanDriverManager.ImportException.Reason.NoDriver ->
+                        getString(R.string.video_vulkan_driver_import_no_driver)
+                    AdrenoVulkanDriverManager.ImportException.Reason.AmbiguousDriver ->
+                        getString(R.string.video_vulkan_driver_import_ambiguous)
+                    AdrenoVulkanDriverManager.ImportException.Reason.UnsupportedBuild ->
+                        getString(R.string.video_vulkan_driver_unsupported)
+                    else ->
+                        getString(R.string.video_vulkan_driver_import_failed)
+                }
+                Toast.makeText(ctx, messageText, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun showRemoveVulkanDriverDialog() {
+        val ctx = context ?: return
+        val installedDrivers = settingsRepository.getInstalledVulkanDrivers()
+        if (installedDrivers.isEmpty()) {
+            Toast.makeText(ctx, R.string.video_vulkan_driver_no_custom, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val options = installedDrivers.map<VulkanDriverInfo, CharSequence> { it.displayName }
+        val values = installedDrivers.map<VulkanDriverInfo, CharSequence> { it.id }
+
+        showSettingsComposeDialog(ctx) { dismiss ->
+            SettingsChoiceDialogContent(
+                title = getString(R.string.video_vulkan_driver_remove),
+                subtitle = getString(R.string.video_vulkan_driver_remove_summary),
+                options = options,
+                values = values,
+                selectedValue = null,
+                icon = Icons.Filled.DeleteOutline,
+                onSelect = { chosenId ->
+                    val driver = installedDrivers.firstOrNull { it.id == chosenId } ?: return@SettingsChoiceDialogContent
+                    adrenoVulkanDriverManager.removeDriver(driver.id)
+                    updateVulkanDriverCategoryState(findPreference<ListPreference>("video_renderer")?.value)
+                    Toast.makeText(
+                        ctx,
+                        getString(R.string.video_vulkan_driver_removed, driver.displayName),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                },
+                onDismiss = dismiss,
+            )
+        }
+    }
+
+    private fun showVideoQuickProfileDialog() {
+        val ctx = context ?: return
+        val options = listOf<CharSequence>(
+            getString(R.string.v794_video_preset_performance),
+            getString(R.string.v794_video_preset_balanced),
+            getString(R.string.v794_video_preset_ultra),
+        )
+        val values = listOf<CharSequence>("0", "1", "2")
+        val prefs = preferenceManager.sharedPreferences
+        val curRes = prefs?.getString("video_internal_resolution", "2") ?: "2"
+        val curFsr = prefs?.getString("video_fsr_mode", "0") ?: "0"
+        val selectedValue = when {
+            curRes == "1" -> "0"
+            curRes == "4" && curFsr != "0" -> "2"
+            curRes == "2" -> "1"
+            else -> null
+        }
+
+        showSettingsComposeDialog(ctx) { dismiss ->
+            SettingsChoiceDialogContent(
+                title = getString(R.string.v794_video_quick_profile_title),
+                subtitle = getString(R.string.v794_video_quick_profile_summary),
+                options = options,
+                values = values,
+                selectedValue = selectedValue,
+                icon = Icons.Filled.Tune,
+                onSelect = { chosen ->
+                    val idx = chosen.toIntOrNull() ?: return@SettingsChoiceDialogContent
+                    if (idx in options.indices) {
+                        applyVideoQuickProfile(idx, options[idx].toString())
+                    }
+                },
+                onDismiss = dismiss,
+            )
+        }
+    }
+
+    private fun applyVideoQuickProfile(presetIndex: Int, presetTitle: String) {
+        val resValue = when (presetIndex) {
+            0 -> "1"
+            1 -> "2"
+            2 -> "4"
+            else -> "2"
+        }
+        val filteringValue = when (presetIndex) {
+            0 -> "nearest"
+            else -> "linear"
+        }
+        val fsrModeValue = when (presetIndex) {
+            0 -> "0"
+            1 -> "1"
+            else -> "2"
+        }
+        val fsrQualityValue = when (presetIndex) {
+            2 -> "0"
+            1 -> "1"
+            else -> "2"
+        }
+        val fsrSharpnessValue = when (presetIndex) {
+            2 -> 25
+            1 -> 50
+            else -> 50
+        }
+
+        preferenceManager.sharedPreferences?.edit()?.apply {
+            putString("video_internal_resolution", resValue)
+            putString("video_filtering", filteringValue)
+            putString("video_fsr_mode", fsrModeValue)
+            putString("video_fsr_quality_mode", fsrQualityValue)
+            putInt("video_fsr_sharpness", fsrSharpnessValue)
+            putString("video_depth_3d_mode", "0")
+            apply()
+        }
+
+        findPreference<ListPreference>("video_internal_resolution")?.value = resValue
+        findPreference<ListPreference>("video_filtering")?.value = filteringValue
+        findPreference<ListPreference>("video_fsr_mode")?.value = fsrModeValue
+        findPreference<ListPreference>("video_fsr_quality_mode")?.value = fsrQualityValue
+        findPreference<SeekBarPreference>("video_fsr_sharpness")?.let {
+            it.value = fsrSharpnessValue
+            it.summary = getString(R.string.video_fsr_sharpness_summary, fsrSharpnessValue)
+        }
+        findPreference<ListPreference>("video_depth_3d_mode")?.value = "0"
+        updateFsrVisibility(fsrModeValue)
+        updateDepthVisibility("0")
+
+        Toast.makeText(requireContext(), getString(R.string.v794_video_preset_applied, presetTitle), Toast.LENGTH_SHORT).show()
+    }
+
+    private fun resetVideoEnhancements() {
+        preferenceManager.sharedPreferences?.edit()?.apply {
+            putString("video_internal_resolution", "2")
+            putString("video_filtering", "linear")
+            putString("saturn_aspect_ratio", "4_3")
+            putBoolean("saturn_widescreen_16_9", false)
+            putBoolean("saturn_deinterlace", true)
+            putBoolean("saturn_transparent_mesh", true)
+            putInt("saturn_overscan_crop", 0)
+            putString("video_fsr_mode", "0")
+            putString("video_fsr_quality_mode", "0")
+            putInt("video_fsr_sharpness", 50)
+            putBoolean("video_frame_gen", false)
+            putString("video_depth_3d_mode", "0")
+            putInt("video_depth_3d_strength", 35)
+            putInt("video_depth_3d_convergence", 50)
+            putInt("video_depth_3d_gyro_sensitivity", 100)
+            putBoolean("video_depth_3d_invert_gyro", false)
+            remove("saturn_shader_preset")
+            apply()
+        }
+        if (NativeCoreLoader.load()) {
+            runCatching { NativeSaturnCore.nativeSetRetroArchShader("") }
+        }
+
+        findPreference<ListPreference>("video_internal_resolution")?.value = "2"
+        findPreference<ListPreference>("video_filtering")?.value = "linear"
+        findPreference<ListPreference>("saturn_aspect_ratio")?.value = "4_3"
+        findPreference<SwitchPreference>("saturn_widescreen_16_9")?.isChecked = false
+        findPreference<SwitchPreference>("saturn_deinterlace")?.isChecked = true
+        findPreference<SwitchPreference>("saturn_transparent_mesh")?.isChecked = true
+        findPreference<SeekBarPreference>("saturn_overscan_crop")?.value = 0
+        findPreference<ListPreference>("video_fsr_mode")?.value = "0"
+        findPreference<ListPreference>("video_fsr_quality_mode")?.value = "0"
+        findPreference<SeekBarPreference>("video_fsr_sharpness")?.let {
+            it.value = 50
+            it.summary = getString(R.string.video_fsr_sharpness_summary, 50)
+        }
+        findPreference<SwitchPreference>("video_frame_gen")?.isChecked = false
+        findPreference<ListPreference>("video_depth_3d_mode")?.value = "0"
+        findPreference<SeekBarPreference>("video_depth_3d_strength")?.let {
+            it.value = 35
+            it.summary = "35%"
+        }
+        findPreference<SeekBarPreference>("video_depth_3d_convergence")?.let {
+            it.value = 50
+            it.summary = fmtConv(50)
+        }
+        findPreference<SeekBarPreference>("video_depth_3d_gyro_sensitivity")?.let {
+            it.value = 100
+            it.summary = "100%"
+        }
+        findPreference<SwitchPreference>("video_depth_3d_invert_gyro")?.isChecked = false
+
+        updateFsrVisibility("0")
+        updateDepthVisibility("0")
+        updateRetroArchShaderSummary()
+
+        Toast.makeText(requireContext(), R.string.v780_video_reset_enhancements_success, Toast.LENGTH_SHORT).show()
     }
 
     override fun getTitle(): String = getString(R.string.category_video)
