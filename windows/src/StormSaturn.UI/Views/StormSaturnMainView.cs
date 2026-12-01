@@ -475,6 +475,11 @@ public sealed class StormSaturnMainView : Grid
             {
                 if (res.IsUpdateAvailable)
                 {
+                    string latestClean = StormUpdateService.StripVersionPrefix(res.LatestVersion.ToString(3));
+                    if (!manual && string.Equals(StormSaturnUiState.Instance.Settings.SkippedUpdateVersion, latestClean, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return;
+                    }
                     if (modal == null)
                     {
                         modal = new StormUpdateModal(StormUpdateModal.UpdateModalMode.UpdateAvailable, res, () => _ = CheckUpdatesAsync(true));

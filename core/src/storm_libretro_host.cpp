@@ -1,8 +1,11 @@
 #include "storm_saturn_core.h"
+#include "storm_compiler.h"
 #include "storm_internal.hpp"
 #include "../jni/storm_postprocess.hpp"
 
 #include <algorithm>
+#include <array>
+#include <atomic>
 #include <cctype>
 #include <cstdarg>
 #include <cstdio>
@@ -12,6 +15,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <unordered_map>
 #include <vector>
 
 #if defined(__aarch64__)
@@ -34,9 +38,119 @@
 
 namespace storm {
 
+#ifdef ANDROID
+bool vk_configure_driver(int mode, const std::string& driver_path,
+                         const std::string& hook_dir, const std::string& tmp_dir);
+#endif
+
 namespace {
 
 static thread_local StormSaturnContext* tls_active_ctx = nullptr;
+
+// Lock-free per-context live input state so UI thread never touches core_mu
+struct FastInputSlot {
+    std::atomic<uintptr_t> owner{0};
+    std::atomic<uint32_t> keys[2]{};
+    std::atomic<uint64_t> analog[2]{};
+};
+
+constexpr size_t kMaxFastInputSlots = 16;
+std::array<FastInputSlot, kMaxFastInputSlots> g_fast_inputs{};
+
+inline uint64_t pack_analog(int16_t lx, int16_t ly, uint16_t lt, uint16_t rt) {
+    return (static_cast<uint64_t>(static_cast<uint16_t>(lx))) |
+           (static_cast<uint64_t>(static_cast<uint16_t>(ly)) << 16) |
+           (static_cast<uint64_t>(lt) << 32) |
+           (static_cast<uint64_t>(rt) << 48);
+}
+
+inline void unpack_analog(uint64_t packed, int16_t& lx, int16_t& ly, uint16_t& lt, uint16_t& rt) {
+    lx = static_cast<int16_t>(static_cast<uint16_t>(packed & 0xFFFFu));
+    ly = static_cast<int16_t>(static_cast<uint16_t>((packed >> 16) & 0xFFFFu));
+    lt = static_cast<uint16_t>((packed >> 32) & 0xFFFFu);
+    rt = static_cast<uint16_t>((packed >> 48) & 0xFFFFu);
+}
+
+FastInputSlot* register_fast_input(const StormSaturnContext* ctx) {
+    const uintptr_t key = reinterpret_cast<uintptr_t>(ctx);
+    for (auto& slot : g_fast_inputs) {
+        uintptr_t expected = 0;
+        if (slot.owner.compare_exchange_strong(expected, key, std::memory_order_acq_rel)) {
+            slot.keys[0].store(0, std::memory_order_relaxed);
+            slot.keys[1].store(0, std::memory_order_relaxed);
+            slot.analog[0].store(0, std::memory_order_relaxed);
+            slot.analog[1].store(0, std::memory_order_relaxed);
+            return &slot;
+        }
+    }
+    return nullptr;
+}
+
+void unregister_fast_input(const StormSaturnContext* ctx) {
+    const uintptr_t key = reinterpret_cast<uintptr_t>(ctx);
+    for (auto& slot : g_fast_inputs) {
+        if (slot.owner.load(std::memory_order_acquire) == key) {
+            slot.owner.store(0, std::memory_order_release);
+            return;
+        }
+    }
+}
+
+FastInputSlot* find_fast_input(const StormSaturnContext* ctx) {
+    const uintptr_t key = reinterpret_cast<uintptr_t>(ctx);
+    for (auto& slot : g_fast_inputs) {
+        if (slot.owner.load(std::memory_order_acquire) == key) {
+            return &slot;
+        }
+    }
+    return nullptr;
+}
+
+// Per-context RETRO_ENVIRONMENT_EXEC_MEM_ALLOC tracking
+std::mutex g_ctx_jit_mu;
+std::unordered_map<const StormSaturnContext*, std::vector<std::pair<void*, size_t>>> g_ctx_jit_blocks;
+
+void track_ctx_exec_mem(const StormSaturnContext* ctx, void* rx, size_t sz) {
+    if (!ctx || !rx) return;
+    std::lock_guard<std::mutex> lock(g_ctx_jit_mu);
+    g_ctx_jit_blocks[ctx].emplace_back(rx, sz);
+}
+
+void untrack_and_free_ctx_exec_mem(const StormSaturnContext* ctx, void* rx) {
+    if (!ctx || !rx) return;
+    size_t sz = 0;
+    {
+        std::lock_guard<std::mutex> lock(g_ctx_jit_mu);
+        auto it = g_ctx_jit_blocks.find(ctx);
+        if (it != g_ctx_jit_blocks.end()) {
+            auto& vec = it->second;
+            for (size_t i = 0; i < vec.size(); ++i) {
+                if (vec[i].first == rx) {
+                    sz = vec[i].second;
+                    vec.erase(vec.begin() + static_cast<ptrdiff_t>(i));
+                    break;
+                }
+            }
+        }
+    }
+    storm_jit_exec_mem_free(rx, sz);
+}
+
+void free_all_ctx_exec_mem(const StormSaturnContext* ctx) {
+    if (!ctx) return;
+    std::vector<std::pair<void*, size_t>> blocks;
+    {
+        std::lock_guard<std::mutex> lock(g_ctx_jit_mu);
+        auto it = g_ctx_jit_blocks.find(ctx);
+        if (it != g_ctx_jit_blocks.end()) {
+            blocks.swap(it->second);
+            g_ctx_jit_blocks.erase(it);
+        }
+    }
+    for (const auto& b : blocks) {
+        storm_jit_exec_mem_free(b.first, b.second);
+    }
+}
 
 struct TlsCtxGuard {
     StormSaturnContext* prev;
@@ -77,6 +191,7 @@ static const char* fallback_core_name(int core_id) {
         case STORM_SATURN_CORE_YABASANSHIRO: return "YabaSanshiro";
         case STORM_SATURN_CORE_KRONOS:       return "Kronos";
         case STORM_SATURN_CORE_YABAUSE:      return "Yabause";
+        case STORM_SATURN_CORE_UNIFIED:      return "Unified STORM";
         default: return "Unknown";
     }
 }
@@ -403,6 +518,8 @@ static bool hw_gl_resize_fbo(HwGlContext& ctx, int w, int h) {
     return true;
 }
 
+static void hw_gl_destroy(HwGlContext& ctx);
+
 static bool hw_gl_init(HwGlContext& ctx, const retro_hw_render_callback& cb, int init_w, int init_h) {
     HWND hwnd = CreateWindowExA(0, "STATIC", "StormSaturnHWGL", WS_POPUP,
                                 0, 0, 64, 64, nullptr, nullptr, GetModuleHandleA(nullptr), nullptr);
@@ -488,8 +605,10 @@ static bool hw_gl_init(HwGlContext& ctx, const retro_hw_render_callback& cb, int
     ctx.native_context = final_rc;
 
     if (!hw_gl_resize_fbo(ctx, std::max(320, init_w), std::max(224, init_h))) {
+        hw_gl_destroy(ctx);
         return false;
     }
+    hw_gl_clear_current();
     return true;
 }
 
@@ -517,6 +636,9 @@ static void hw_gl_destroy(HwGlContext& ctx) {
 static void hw_gl_readback_rgba(HwGlContext& ctx, int w, int h, bool bottom_left_origin, std::vector<uint32_t>& out_rgba) {
     if (!ctx.active || w <= 0 || h <= 0) return;
     hw_gl_make_current(ctx);
+    if (!ctx.fbo || w > ctx.width || h > ctx.height) {
+        hw_gl_resize_fbo(ctx, std::max(w, ctx.width), std::max(h, ctx.height));
+    }
     const int read_w = std::min(w, ctx.width);
     const int read_h = std::min(h, ctx.height);
     out_rgba.assign(static_cast<size_t>(w) * static_cast<size_t>(h), 0xFF000000u);
@@ -535,9 +657,6 @@ static void hw_gl_readback_rgba(HwGlContext& ctx, int w, int h, bool bottom_left
                         ctx.readback_scratch.data() + static_cast<size_t>(src_y) * src_row_bytes,
                         src_row_bytes);
         }
-    }
-    if (w > ctx.width || h > ctx.height) {
-        hw_gl_resize_fbo(ctx, std::max(w, ctx.width), std::max(h, ctx.height));
     }
 }
 
@@ -606,6 +725,8 @@ static bool hw_gl_resize_fbo(HwGlContext& ctx, int w, int h) {
     ctx.height = h;
     return true;
 }
+
+static void hw_gl_destroy(HwGlContext& ctx);
 
 static bool hw_gl_init(HwGlContext& ctx, const retro_hw_render_callback& cb, int init_w, int init_h) {
     EGLDisplay dpy = eglGetDisplay(EGL_DEFAULT_DISPLAY);
@@ -695,15 +816,39 @@ static bool hw_gl_init(HwGlContext& ctx, const retro_hw_render_callback& cb, int
     ctx.native_context = egl_ctx;
 
     if (!hw_gl_resize_fbo(ctx, std::max(1408, init_w), std::max(1152, init_h))) {
+        hw_gl_destroy(ctx);
         return false;
     }
+    hw_gl_clear_current(&ctx);
     return true;
 }
+
+struct GlesPboRing {
+    GLuint pbo[2] = {0, 0};
+    size_t cap_bytes[2] = {0, 0};
+    int w[2] = {0, 0};
+    int h[2] = {0, 0};
+    bool primed[2] = {false, false};
+    int idx = 0;
+};
+
+static std::mutex g_gles_pbo_mu;
+static std::unordered_map<const HwGlContext*, GlesPboRing> g_gles_pbos;
 
 static void hw_gl_destroy(HwGlContext& ctx) {
     if (!ctx.active) return;
     EGLDisplay dpy = static_cast<EGLDisplay>(ctx.native_display);
     hw_gl_make_current(ctx);
+    {
+        std::lock_guard<std::mutex> lock(g_gles_pbo_mu);
+        auto it = g_gles_pbos.find(&ctx);
+        if (it != g_gles_pbos.end()) {
+            if (it->second.pbo[0] || it->second.pbo[1]) {
+                glDeleteBuffers(2, it->second.pbo);
+            }
+            g_gles_pbos.erase(it);
+        }
+    }
     if (ctx.fbo) glDeleteFramebuffers(1, &ctx.fbo);
     if (ctx.depth_rbo) glDeleteRenderbuffers(1, &ctx.depth_rbo);
     if (ctx.color_tex) glDeleteTextures(1, &ctx.color_tex);
@@ -713,35 +858,59 @@ static void hw_gl_destroy(HwGlContext& ctx) {
     ctx = HwGlContext{};
 }
 
+static void copy_rgba_rows(const uint8_t* src, int read_w, int read_h, int dst_w,
+                           bool bottom_left_origin, std::vector<uint32_t>& out_rgba) {
+    const size_t src_row_bytes = static_cast<size_t>(read_w) * 4u;
+    for (int y = 0; y < read_h; ++y) {
+        int src_y = bottom_left_origin ? (read_h - 1 - y) : y;
+        std::memcpy(reinterpret_cast<uint8_t*>(out_rgba.data() + static_cast<size_t>(y) * dst_w),
+                    src + static_cast<size_t>(src_y) * src_row_bytes,
+                    src_row_bytes);
+    }
+}
+
+#ifndef GL_READ_FRAMEBUFFER_BINDING
+#define GL_READ_FRAMEBUFFER_BINDING 0x8CAA
+#endif
+#ifndef GL_PIXEL_PACK_BUFFER_BINDING
+#define GL_PIXEL_PACK_BUFFER_BINDING 0x88ED
+#endif
+
 static void hw_gl_readback_rgba(HwGlContext& ctx, int w, int h, bool bottom_left_origin, std::vector<uint32_t>& out_rgba) {
     if (!ctx.active || w <= 0 || h <= 0) return;
     hw_gl_make_current(ctx);
-    if (w > ctx.width || h > ctx.height) {
+
+    const bool need_resize = (!ctx.fbo || ctx.width <= 0 || ctx.height <= 0 || w > ctx.width || h > ctx.height);
+    if (!ctx.fbo || ctx.width <= 0 || ctx.height <= 0) {
         hw_gl_resize_fbo(ctx, std::max(w, ctx.width), std::max(h, ctx.height));
-        return;
     }
+
     const int read_w = std::min(w, ctx.width);
     const int read_h = std::min(h, ctx.height);
     out_rgba.assign(static_cast<size_t>(w) * static_cast<size_t>(h), 0xFF000000u);
     if (read_w > 0 && read_h > 0) {
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, ctx.fbo);
-        size_t bytes = static_cast<size_t>(read_w) * static_cast<size_t>(read_h) * 4u;
-        ctx.readback_scratch.resize(bytes);
+        GLint prev_read_fbo = 0;
+        GLint prev_pack_pbo = 0;
+        glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &prev_read_fbo);
+        glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &prev_pack_pbo);
+
         glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, ctx.fbo);
+        const size_t bytes = static_cast<size_t>(read_w) * static_cast<size_t>(read_h) * 4u;
+        ctx.readback_scratch.resize(bytes);
         glPixelStorei(GL_PACK_ROW_LENGTH, 0);
         glPixelStorei(GL_PACK_SKIP_ROWS, 0);
         glPixelStorei(GL_PACK_SKIP_PIXELS, 0);
         glPixelStorei(GL_PACK_ALIGNMENT, 1);
         glReadPixels(0, 0, read_w, read_h, GL_RGBA, GL_UNSIGNED_BYTE, ctx.readback_scratch.data());
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+        copy_rgba_rows(ctx.readback_scratch.data(), read_w, read_h, w, bottom_left_origin, out_rgba);
 
-        const size_t src_row_bytes = static_cast<size_t>(read_w) * 4u;
-        for (int y = 0; y < read_h; ++y) {
-            int src_y = bottom_left_origin ? (read_h - 1 - y) : y;
-            std::memcpy(reinterpret_cast<uint8_t*>(out_rgba.data() + static_cast<size_t>(y) * w),
-                        ctx.readback_scratch.data() + static_cast<size_t>(src_y) * src_row_bytes,
-                        src_row_bytes);
-        }
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, static_cast<GLuint>(prev_read_fbo));
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, static_cast<GLuint>(prev_pack_pbo));
+    }
+
+    if (need_resize) {
+        hw_gl_resize_fbo(ctx, std::max(w, ctx.width), std::max(h, ctx.height));
     }
 }
 #endif
@@ -803,6 +972,7 @@ static void record_advertised_variable(StormSaturnContext* ctx, const char* key,
 static void apply_config_to_core_vars(StormSaturnContext* ctx) {
     if (!ctx) return;
     const StormSaturnConfig& cfg = ctx->cfg;
+    const CompilerConfig comp = get_compiler_state(ctx);
 
     const char* res_str_x = "1x";
     const char* res_mode_yab = "original";
@@ -839,22 +1009,38 @@ static void apply_config_to_core_vars(StormSaturnContext* ctx) {
         eff_cart = ctx->disc_info.recommended_cart;
     }
 
-    // Explicit known keys across Ymir (Emir), Beetle Saturn, YabaSanshiro, Kronos, Yabause
-    const bool sc_perf = ctx->storm_compiler_enabled && (ctx->perf_mode == STORM_PERF_PERFORMANCE || ctx->perf_mode == STORM_PERF_AUTO);
+    const bool wx_ok = storm_jit_probe_wx_executable();
+    const bool sc_enabled = ctx->storm_compiler_enabled && comp.storm_compiler_enabled;
+    const bool sc_safe = (!sc_enabled) || (comp.compiler_mode == STORM_COMPILER_SAFE_INTERPRETER);
+    const bool sc_turbo = sc_enabled && (comp.compiler_mode >= STORM_COMPILER_TURBO_COMPILER);
+    const bool sc_perf = sc_turbo || (sc_enabled && (ctx->perf_mode == STORM_PERF_PERFORMANCE || ctx->perf_mode == STORM_PERF_AUTO));
     const bool sc_battery = ctx->perf_mode == STORM_PERF_BATTERY;
-    const bool eff_threaded_vdp = cfg.threaded_vdp || (ctx->storm_compiler_enabled && !sc_battery);
+    const bool enable_jit = wx_ok && !sc_safe;
+    const bool eff_threaded_vdp = (cfg.threaded_vdp || comp.threaded_vdp) && !sc_battery;
+    const bool eff_threaded_scsp = (comp.threaded_scsp != 0) && !sc_battery;
     const int eff_overclock = ctx->hardcore_mode ? 100 : std::clamp(ctx->sh2_overclock_pct, 50, 200);
-    const bool eff_sh2_cache = cfg.sh2_cache_emulation && !(ctx->storm_compiler_enabled && ctx->perf_mode == STORM_PERF_PERFORMANCE);
-    const bool has_real_bios = has_real_bios_files(cfg.system_dir);
-    const bool force_hle = (cfg.hle_bios_fallback != 0) && !has_real_bios;
+    const bool eff_sh2_cache = cfg.sh2_cache_emulation || sc_safe;
+    const char* eff_sys_dir = !comp.active_system_dir.empty() ? comp.active_system_dir.c_str() : cfg.system_dir;
+    const bool has_real_bios = has_real_bios_files(eff_sys_dir) || has_real_bios_files(cfg.system_dir);
+    const bool force_hle = !has_real_bios;
+    const char* ymir_clock_str = ymir_nearest_clock_str(eff_overclock);
+    const char* cd_speed_str = (comp.fast_cd || sc_turbo) ? "8x"
+                             : (sc_safe ? "2x" : "4x");
+    const char* beetle_cache_str = sc_safe ? "full"
+                                 : (sc_turbo ? "disabled" : "data");
+    const char* beetle_interleave_str = sc_safe ? "off"
+                                      : (sc_turbo ? "32" : "16");
 
     ctx->core_vars["ymir_threaded_vdp1"] = eff_threaded_vdp ? "enabled" : "disabled";
     ctx->core_vars["ymir_threaded_vdp2"] = eff_threaded_vdp ? "enabled" : "disabled";
+    ctx->core_vars["ymir_threaded_scsp"] = eff_threaded_scsp ? "enabled" : "disabled";
     ctx->core_vars["ymir_transparent_meshes"] = cfg.transparent_mesh ? "enabled" : "disabled";
     ctx->core_vars["ymir_region"] = ymir_region_str;
     ctx->core_vars["ymir_rtc_mode"] = "host";
     ctx->core_vars["ymir_cdblock_lle"] = "disabled";
     ctx->core_vars["ymir_sh2_cache"] = eff_sh2_cache ? "enabled" : "disabled";
+    ctx->core_vars["ymir_sh2_clock"] = ymir_clock_str;
+    ctx->core_vars["ymir_cd_speed"] = cd_speed_str;
     ctx->core_vars["ymir_deinterlace"] = cfg.deinterlace ? "enabled" : "disabled";
     ctx->core_vars["ymir_video_deinterlace"] = cfg.deinterlace ? "enabled" : "disabled";
     ctx->core_vars["ymir_threaded_deinterlacer"] = (eff_threaded_vdp && cfg.deinterlace) ? "enabled" : "disabled";
@@ -868,26 +1054,36 @@ static void apply_config_to_core_vars(StormSaturnContext* ctx) {
     ctx->core_vars["beetle_saturn_horizontal_overscan"] = (cfg.overscan_crop > 0) ? "60" : "0";
     ctx->core_vars["beetle_saturn_deinterlacer"] = cfg.deinterlace ? "bob" : "weave";
     ctx->core_vars["beetle_saturn_mesh_transparency"] = cfg.transparent_mesh ? "enabled" : "disabled";
-    ctx->core_vars["beetle_saturn_cpucache_emumode"] = eff_sh2_cache ? "full" : "auto";
-    ctx->core_vars["beetle_saturn_cdimagecache"] = "disabled";
+    ctx->core_vars["beetle_saturn_cpucache_emumode"] = beetle_cache_str;
+    ctx->core_vars["beetle_saturn_cdimagecache"] = "enabled";
+    ctx->core_vars["beetle_saturn_sh2_jit"] = enable_jit ? "enabled" : "disabled";
+    ctx->core_vars["beetle_saturn_jit_scsp"] = enable_jit ? "enabled" : "disabled";
+    ctx->core_vars["beetle_saturn_jit_scu"] = enable_jit ? "enabled" : "disabled";
+    ctx->core_vars["beetle_saturn_sh2_interleave"] = beetle_interleave_str;
 
     ctx->core_vars["yabasanshiro_force_hle_bios"] = force_hle ? "enabled" : "disabled";
     ctx->core_vars["yabasanshiro_system_language"] = "english";
     ctx->core_vars["yabasanshiro_polygon_mode"] = "perspective_correction";
-    ctx->core_vars["yabasanshiro_rbg_use_compute_shader"] = "disabled";
+#ifdef ANDROID
+    const bool allow_compute_rbg = false;
+#else
+    const bool allow_compute_rbg = comp.rbg_compute;
+#endif
+    ctx->core_vars["yabasanshiro_rbg_use_compute_shader"] = allow_compute_rbg ? "enabled" : "disabled";
     ctx->core_vars["yabasanshiro_resolution_mode"] = res_mode_yab;
+    ctx->core_vars["yabasanshiro_rbg_resolution_mode"] = res_mode_yab;
     ctx->core_vars["yabasanshiro_frameskip"] = cfg.frame_skip > 0 ? "enabled" : "disabled";
-    ctx->core_vars["yabasanshiro_sh2coretype"] = ctx->storm_compiler_enabled ? "dynarec" : "interpreter";
+    ctx->core_vars["yabasanshiro_sh2coretype"] = enable_jit ? "dynarec" : "interpreter";
     ctx->core_vars["yabasanshiro_multithread"] = eff_threaded_vdp ? "enabled" : "disabled";
-    ctx->core_vars["yabasanshiro_sh2_clock"] = std::to_string(eff_overclock);
 
+    ctx->core_vars["kronos_videocoretype"] = allow_compute_rbg ? "opengl_compute" : "opengl";
     ctx->core_vars["kronos_resolution_mode"] = res_mode_kronos;
     ctx->core_vars["kronos_meshmode"] = cfg.transparent_mesh ? "enabled" : "disabled";
     ctx->core_vars["kronos_force_hle_bios"] = force_hle ? "enabled" : "disabled";
     ctx->core_vars["kronos_skipframe"] = std::to_string(std::clamp(cfg.frame_skip, 0, 5));
     ctx->core_vars["kronos_usecache"] = eff_sh2_cache ? "enabled" : "disabled";
+    ctx->core_vars["kronos_use_beetle_saves"] = "enabled";
     ctx->core_vars["kronos_multithread"] = eff_threaded_vdp ? "enabled" : "disabled";
-    ctx->core_vars["kronos_sh2coretype"] = ctx->storm_compiler_enabled ? "kronos" : "interpreter";
 
     ctx->core_vars["yabause_force_hle_bios"] = force_hle ? "enabled" : "disabled";
     ctx->core_vars["yabause_frameskip"] = cfg.frame_skip > 0 ? "enabled" : "disabled";
@@ -937,6 +1133,10 @@ static void apply_config_to_core_vars(StormSaturnContext* ctx) {
             }
         } else if (kl == "kronos_resolution_mode") {
             ctx->core_vars[k] = pick_best_advertised_value(vals, {res_mode_kronos, "original"}, nullptr);
+        } else if (kl == "kronos_videocoretype") {
+            ctx->core_vars[k] = pick_best_advertised_value(vals, {comp.rbg_compute ? "opengl_compute" : "opengl", "opengl"}, nullptr);
+        } else if (kl == "kronos_use_beetle_saves") {
+            ctx->core_vars[k] = pick_best_advertised_value(vals, {"enabled", "on"}, nullptr);
         } else if (kl.find("resolution") != std::string::npos) {
             ctx->core_vars[k] = pick_best_advertised_value(vals, {res_mode_yab, res_str_x, res_mode_kronos, "original", "1x"}, nullptr);
         } else if (kl.find("region") != std::string::npos && kl.find("stv") == std::string::npos) {
@@ -960,10 +1160,22 @@ static void apply_config_to_core_vars(StormSaturnContext* ctx) {
             ctx->core_vars[k] = pick_best_advertised_value(vals, {"host", "virtual"}, nullptr);
         } else if (kl == "ymir_cdblock_lle") {
             ctx->core_vars[k] = pick_best_advertised_value(vals, {"disabled", "off"}, nullptr);
+        } else if (kl == "ymir_sh2_clock") {
+            ctx->core_vars[k] = pick_best_advertised_value(vals, {ymir_clock_str, "100"}, nullptr);
+        } else if (kl == "ymir_cd_speed") {
+            ctx->core_vars[k] = pick_best_advertised_value(vals, {cd_speed_str, "8x", "4x", "2x", "1x"}, nullptr);
+        } else if (kl == "ymir_threaded_scsp") {
+            ctx->core_vars[k] = pick_best_advertised_value(vals, {eff_threaded_scsp ? "enabled" : "disabled"}, nullptr);
         } else if (kl == "beetle_saturn_autortc") {
             ctx->core_vars[k] = pick_best_advertised_value(vals, {"enabled", "on"}, nullptr);
         } else if (kl == "beetle_saturn_autortc_lang" || kl == "yabasanshiro_system_language") {
             ctx->core_vars[k] = pick_best_advertised_value(vals, {"english", "japanese"}, nullptr);
+        } else if (kl == "beetle_saturn_sh2_jit" || kl == "beetle_saturn_jit_scsp" || kl == "beetle_saturn_jit_scu") {
+            ctx->core_vars[k] = pick_best_advertised_value(vals, {enable_jit ? "enabled" : "disabled"}, nullptr);
+        } else if (kl == "beetle_saturn_sh2_interleave") {
+            ctx->core_vars[k] = pick_best_advertised_value(vals, {beetle_interleave_str, "16", "8", "off"}, nullptr);
+        } else if (kl == "beetle_saturn_cdimagecache") {
+            ctx->core_vars[k] = pick_best_advertised_value(vals, {"enabled", "on"}, nullptr);
         } else if (kl == "ymir_threaded_deinterlacer") {
             ctx->core_vars[k] = pick_best_advertised_value(vals, {(eff_threaded_vdp && cfg.deinterlace) ? "enabled" : "disabled"}, nullptr);
         } else if (kl.find("deinterlace") != std::string::npos) {
@@ -974,16 +1186,18 @@ static void apply_config_to_core_vars(StormSaturnContext* ctx) {
                                                                   cfg.transparent_mesh ? "improved" : "original"}, nullptr);
         } else if (kl == "yabasanshiro_polygon_mode") {
             ctx->core_vars[k] = pick_best_advertised_value(vals, {cfg.transparent_mesh ? "gpu_tesselation" : "perspective_correction"}, nullptr);
+        } else if (kl == "yabasanshiro_rbg_use_compute_shader") {
+            ctx->core_vars[k] = pick_best_advertised_value(vals, {comp.rbg_compute ? "enabled" : "disabled"}, nullptr);
         } else if ((kl.find("sh2") != std::string::npos && kl.find("cache") != std::string::npos) || kl == "kronos_usecache") {
             ctx->core_vars[k] = pick_best_advertised_value(vals, {eff_sh2_cache ? "enabled" : "disabled"}, nullptr);
         } else if (kl.find("cpucache") != std::string::npos) {
-            ctx->core_vars[k] = pick_best_advertised_value(vals, {eff_sh2_cache ? "full" : "auto"}, nullptr);
+            ctx->core_vars[k] = pick_best_advertised_value(vals, {beetle_cache_str, "data", "full", "disabled"}, nullptr);
         } else if (kl == "ymir_threaded_vdp1" || kl == "ymir_threaded_vdp2") {
             ctx->core_vars[k] = pick_best_advertised_value(vals, {eff_threaded_vdp ? "enabled" : "disabled"}, nullptr);
         } else if (kl == "yabasanshiro_multithread" || kl == "kronos_multithread") {
             ctx->core_vars[k] = pick_best_advertised_value(vals, {eff_threaded_vdp ? "enabled" : "disabled"}, nullptr);
         } else if (kl == "yabasanshiro_sh2coretype") {
-            ctx->core_vars[k] = pick_best_advertised_value(vals, {ctx->storm_compiler_enabled ? "dynarec" : "interpreter", "dynarec"}, nullptr);
+            ctx->core_vars[k] = pick_best_advertised_value(vals, {enable_jit ? "dynarec" : "interpreter", "interpreter"}, nullptr);
         } else if (kl == "yabause_numthreads") {
             ctx->core_vars[k] = pick_best_advertised_value(vals, {eff_threaded_vdp ? (sc_perf ? "4" : "2") : "1"}, nullptr);
         } else if (kl == "beetle_saturn_initial_scanline") {
@@ -1031,9 +1245,8 @@ static bool RETRO_CALLCONV storm_retro_env(unsigned cmd, void* data) {
     if (!ctx) return false;
 
     const unsigned base_cmd = cmd & ~RETRO_ENVIRONMENT_EXPERIMENTAL;
-    (void)base_cmd;
 
-    switch (cmd) {
+    switch (base_cmd) {
         case RETRO_ENVIRONMENT_SET_ROTATION: {
             if (!data) return false;
             unsigned rot = *static_cast<const unsigned*>(data);
@@ -1059,7 +1272,17 @@ static bool RETRO_CALLCONV storm_retro_env(unsigned cmd, void* data) {
         }
         case RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY: {
             if (!data) return false;
-            *static_cast<const char**>(data) = ctx->cfg.system_dir[0] ? ctx->cfg.system_dir : ".";
+            const CompilerConfig comp = get_compiler_state(ctx);
+            if (!comp.active_system_dir.empty()) {
+                // active_system_dir lives inside CompilerConfig; store stable copy in ctx or thread-safe cache
+                static std::mutex s_sysdir_mu;
+                static std::unordered_map<const StormSaturnContext*, std::string> s_sysdir_cache;
+                std::lock_guard<std::mutex> lock(s_sysdir_mu);
+                s_sysdir_cache[ctx] = comp.active_system_dir;
+                *static_cast<const char**>(data) = s_sysdir_cache[ctx].c_str();
+            } else {
+                *static_cast<const char**>(data) = ctx->cfg.system_dir[0] ? ctx->cfg.system_dir : ".";
+            }
             return true;
         }
         case RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY:
@@ -1083,13 +1306,22 @@ static bool RETRO_CALLCONV storm_retro_env(unsigned cmd, void* data) {
         }
         case RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS:
         case RETRO_ENVIRONMENT_SET_CONTROLLER_INFO:
-        case RETRO_ENVIRONMENT_SET_SUPPORT_ACHIEVEMENTS:
-        case RETRO_ENVIRONMENT_SET_SUBSYSTEM_INFO:
+        case (RETRO_ENVIRONMENT_SET_SUPPORT_ACHIEVEMENTS & ~RETRO_ENVIRONMENT_EXPERIMENTAL):
+        case RETRO_ENVIRONMENT_SET_SUBSYSTEM_INFO: {
+            return true;
+        }
         case RETRO_ENVIRONMENT_SET_SERIALIZATION_QUIRKS: {
+            if (cmd == RETRO_ENVIRONMENT_SET_HW_SHARED_CONTEXT) {
+                return false;
+            }
             return true;
         }
         case RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME: {
             if (data) ctx->support_no_game = *static_cast<const bool*>(data);
+            return true;
+        }
+        case RETRO_ENVIRONMENT_GET_DISK_CONTROL_INTERFACE_VERSION: {
+            if (data) *static_cast<unsigned*>(data) = 1;
             return true;
         }
         case RETRO_ENVIRONMENT_SET_DISK_CONTROL_INTERFACE: {
@@ -1166,7 +1398,7 @@ static bool RETRO_CALLCONV storm_retro_env(unsigned cmd, void* data) {
         case RETRO_ENVIRONMENT_SET_CORE_OPTIONS:
         case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_INTL: {
             if (!data) return true;
-            const struct retro_core_option_definition* defs = (cmd == RETRO_ENVIRONMENT_SET_CORE_OPTIONS)
+            const struct retro_core_option_definition* defs = (base_cmd == RETRO_ENVIRONMENT_SET_CORE_OPTIONS)
                 ? static_cast<const struct retro_core_option_definition*>(data)
                 : static_cast<const struct retro_core_options_intl*>(data)->us;
             if (!defs) return true;
@@ -1190,7 +1422,7 @@ static bool RETRO_CALLCONV storm_retro_env(unsigned cmd, void* data) {
         case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2:
         case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2_INTL: {
             if (!data) return true;
-            const struct retro_core_options_v2* v2 = (cmd == RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2)
+            const struct retro_core_options_v2* v2 = (base_cmd == RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2)
                 ? static_cast<const struct retro_core_options_v2*>(data)
                 : static_cast<const struct retro_core_options_v2_intl*>(data)->us;
             if (!v2 || !v2->definitions) return true;
@@ -1216,7 +1448,7 @@ static bool RETRO_CALLCONV storm_retro_env(unsigned cmd, void* data) {
         case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_UPDATE_DISPLAY_CALLBACK: {
             return true;
         }
-        case RETRO_ENVIRONMENT_SET_MEMORY_MAPS: {
+        case (RETRO_ENVIRONMENT_SET_MEMORY_MAPS & ~RETRO_ENVIRONMENT_EXPERIMENTAL): {
             if (!data) return false;
             const auto* mmap = static_cast<const struct retro_memory_map*>(data);
             ctx->mem_descs.clear();
@@ -1259,15 +1491,49 @@ static bool RETRO_CALLCONV storm_retro_env(unsigned cmd, void* data) {
             static_cast<struct retro_log_callback*>(data)->log = storm_retro_log;
             return true;
         }
-        case RETRO_ENVIRONMENT_GET_INPUT_BITMASKS: {
+        case (RETRO_ENVIRONMENT_GET_INPUT_BITMASKS & ~RETRO_ENVIRONMENT_EXPERIMENTAL): {
             return true;
         }
         case RETRO_ENVIRONMENT_GET_LANGUAGE: {
             if (data) *static_cast<unsigned*>(data) = RETRO_LANGUAGE_ENGLISH;
             return true;
         }
-        case RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE: {
+        case (RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE & ~RETRO_ENVIRONMENT_EXPERIMENTAL): {
             if (data) *static_cast<int*>(data) = 3; // Video + Audio enabled
+            return true;
+        }
+        case (RETRO_ENVIRONMENT_GET_FASTFORWARDING & ~RETRO_ENVIRONMENT_EXPERIMENTAL): {
+            if (data) *static_cast<bool*>(data) = (ctx->fast_forward_mult > 1.05f);
+            return true;
+        }
+        case RETRO_ENVIRONMENT_GET_JIT_CAPABLE: {
+            if (data) *static_cast<bool*>(data) = storm_jit_probe_wx_executable();
+            return true;
+        }
+        case RETRO_ENVIRONMENT_EXEC_MEM_ALLOC: {
+            if (!data) return false;
+            auto* req = static_cast<struct retro_exec_mem_alloc*>(data);
+            if (req->size == 0) {
+                const bool ok = storm_jit_probe_wx_executable();
+                req->mode = ok ? RETRO_EXEC_MEM_MODE_RWX : RETRO_EXEC_MEM_MODE_UNAVAILABLE;
+                req->rx = nullptr;
+                req->rw = nullptr;
+                return ok;
+            }
+            unsigned mode = RETRO_EXEC_MEM_MODE_UNAVAILABLE;
+            void* rw = nullptr;
+            void* rx = storm_jit_exec_mem_alloc(req->size, &mode, &rw);
+            if (!rx) return false;
+            req->mode = mode;
+            req->rx = rx;
+            req->rw = rw;
+            track_ctx_exec_mem(ctx, rx, req->size);
+            return true;
+        }
+        case RETRO_ENVIRONMENT_EXEC_MEM_FREE: {
+            if (!data) return false;
+            const auto* req = static_cast<const struct retro_exec_mem_free*>(data);
+            untrack_and_free_ctx_exec_mem(ctx, req->rx);
             return true;
         }
         default:
@@ -1404,7 +1670,19 @@ static int16_t RETRO_CALLCONV storm_input_state(unsigned port, unsigned device, 
     StormSaturnContext* ctx = tls_active_ctx;
     if (!ctx || port > 1) return 0;
 
-    const uint32_t m = ctx->pad_mask[port];
+    uint32_t m = 0;
+    int16_t lx = 0, ly = 0;
+    uint16_t lt = 0, rt = 0;
+    if (FastInputSlot* slot = find_fast_input(ctx)) {
+        m = slot->keys[port].load(std::memory_order_relaxed);
+        unpack_analog(slot->analog[port].load(std::memory_order_relaxed), lx, ly, lt, rt);
+    } else {
+        m = ctx->pad_mask[port];
+        lx = ctx->analog_lx[port];
+        ly = ctx->analog_ly[port];
+        lt = ctx->analog_ltrig[port];
+        rt = ctx->analog_rtrig[port];
+    }
     const unsigned base_dev = device & RETRO_DEVICE_MASK;
 
     if (base_dev == RETRO_DEVICE_JOYPAD) {
@@ -1450,11 +1728,11 @@ static int16_t RETRO_CALLCONV storm_input_state(unsigned port, unsigned device, 
 
     if (base_dev == RETRO_DEVICE_ANALOG) {
         if (index == RETRO_DEVICE_INDEX_ANALOG_LEFT) {
-            if (id == RETRO_DEVICE_ID_ANALOG_X) return ctx->analog_lx[port];
-            if (id == RETRO_DEVICE_ID_ANALOG_Y) return ctx->analog_ly[port];
+            if (id == RETRO_DEVICE_ID_ANALOG_X) return lx;
+            if (id == RETRO_DEVICE_ID_ANALOG_Y) return ly;
         } else if (index == RETRO_DEVICE_INDEX_ANALOG_BUTTON) {
-            if (id == RETRO_DEVICE_ID_JOYPAD_L2) return static_cast<int16_t>(std::min<uint16_t>(ctx->analog_ltrig[port], 32767));
-            if (id == RETRO_DEVICE_ID_JOYPAD_R2) return static_cast<int16_t>(std::min<uint16_t>(ctx->analog_rtrig[port], 32767));
+            if (id == RETRO_DEVICE_ID_JOYPAD_L2) return static_cast<int16_t>(std::min<uint16_t>(lt, 32767));
+            if (id == RETRO_DEVICE_ID_JOYPAD_R2) return static_cast<int16_t>(std::min<uint16_t>(rt, 32767));
         }
     }
 
@@ -1641,6 +1919,10 @@ static void unload_game_and_core_locked(StormSaturnContext* ctx) {
     if (!ctx) return;
     TlsCtxGuard guard(ctx);
 
+    if (ctx->hw_context_initialized && ctx->hw_cb.context_destroy) {
+        hw_gl_make_current(ctx->hw_gl);
+        ctx->hw_cb.context_destroy();
+    }
     if (ctx->game_loaded && ctx->api.retro_unload_game) {
         if (ctx->hw_gl.active) {
             hw_gl_make_current(ctx->hw_gl);
@@ -1648,11 +1930,6 @@ static void unload_game_and_core_locked(StormSaturnContext* ctx) {
         ctx->api.retro_unload_game();
     }
     ctx->game_loaded = false;
-
-    if (ctx->hw_context_initialized && ctx->hw_cb.context_destroy) {
-        hw_gl_make_current(ctx->hw_gl);
-        ctx->hw_cb.context_destroy();
-    }
     hw_gl_destroy(ctx->hw_gl);
     hw_gl_clear_current();
     ctx->hw_context_initialized = false;
@@ -1661,6 +1938,7 @@ static void unload_game_and_core_locked(StormSaturnContext* ctx) {
     if (ctx->api.retro_deinit) {
         ctx->api.retro_deinit();
     }
+    free_all_ctx_exec_mem(ctx);
     if (ctx->api.lib_handle) {
         close_dynlib(ctx->api.lib_handle);
     }
@@ -1740,6 +2018,8 @@ STORM_SATURN_API const char* storm_saturn_version(void) {
 STORM_SATURN_API StormSaturnContext* storm_saturn_create(void) {
     auto* ctx = new StormSaturnContext();
     storm_saturn_get_default_config(&ctx->cfg);
+    storm::register_fast_input(ctx);
+    storm::set_compiler_state(ctx, storm::CompilerConfig{});
     ctx->ra = storm::ra_create();
     ctx->rewind.configure(ctx->cfg.rewind_enabled != 0, ctx->cfg.rewind_buffer_mb, ctx->cfg.rewind_interval);
     return ctx;
@@ -1755,6 +2035,8 @@ STORM_SATURN_API void storm_saturn_destroy(StormSaturnContext* ctx) {
             ctx->ra = nullptr;
         }
     }
+    storm::unregister_fast_input(ctx);
+    storm::erase_compiler_state(ctx);
     delete ctx;
 }
 
@@ -1783,7 +2065,7 @@ STORM_SATURN_API void storm_saturn_get_default_config(StormSaturnConfig* out_cfg
     out_cfg->transparent_mesh = 1;
     out_cfg->sh2_cache_emulation = 0;
     out_cfg->threaded_vdp = 1;
-    out_cfg->overscan_crop = 1;
+    out_cfg->overscan_crop = 0;
     out_cfg->first_scanline = 0;
     out_cfg->last_scanline = 239;
     out_cfg->widescreen_16_9 = 0;
@@ -1824,6 +2106,10 @@ STORM_SATURN_API int storm_saturn_set_config(StormSaturnContext* ctx, const Stor
         pp.fsr_mode.store(2, std::memory_order_relaxed);
     }
 
+    storm::CompilerConfig comp = storm::get_compiler_state(ctx);
+    comp.requested_core_id = ctx->cfg.core_id;
+    storm::set_compiler_state(ctx, comp);
+
     storm::apply_config_to_core_vars(ctx);
     if (ctx->game_loaded && pad_changed) {
         storm::update_controller_ports_locked(ctx);
@@ -1847,6 +2133,29 @@ STORM_SATURN_API int storm_saturn_set_compiler_options(StormSaturnContext* ctx,
     ctx->perf_mode = std::clamp<int>(perf_mode, STORM_PERF_AUTO, STORM_PERF_PERFORMANCE);
     ctx->sh2_overclock_pct = ctx->hardcore_mode ? 100 : clamped_oc;
 
+    storm::CompilerConfig comp = storm::get_compiler_state(ctx);
+    comp.storm_compiler_enabled = ctx->storm_compiler_enabled;
+    comp.sh2_overclock_pct = ctx->sh2_overclock_pct;
+    comp.hardcore_mode = ctx->hardcore_mode;
+    if (!ctx->storm_compiler_enabled) {
+        comp.compiler_mode = STORM_COMPILER_SAFE_INTERPRETER;
+    } else if (ctx->perf_mode == STORM_PERF_PERFORMANCE) {
+        comp.compiler_mode = (clamped_oc > 100) ? STORM_COMPILER_EXTREME_OVERCLOCK : STORM_COMPILER_TURBO_COMPILER;
+        comp.threaded_vdp = 1;
+        comp.threaded_scsp = 1;
+        comp.fast_cd = 1;
+    } else if (ctx->perf_mode == STORM_PERF_BATTERY) {
+        comp.compiler_mode = STORM_COMPILER_BALANCED_JIT;
+        comp.threaded_vdp = 0;
+        comp.threaded_scsp = 0;
+        comp.fast_cd = 0;
+    } else {
+        comp.compiler_mode = STORM_COMPILER_BALANCED_JIT;
+        comp.threaded_vdp = 1;
+        comp.threaded_scsp = 1;
+    }
+    storm::set_compiler_state(ctx, comp);
+
     auto& pp = storm::post_process_state();
     pp.storm_compiler_enabled.store(ctx->storm_compiler_enabled, std::memory_order_relaxed);
 
@@ -1864,7 +2173,107 @@ STORM_SATURN_API int storm_saturn_set_compiler_options(StormSaturnContext* ctx,
     return STORM_OK;
 }
 
+STORM_SATURN_API int storm_saturn_set_console_model(StormSaturnContext* ctx, int32_t console_model) {
+    if (!ctx) return STORM_ERR_INVALID_ARG;
+    std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
+    storm::CompilerConfig comp = storm::get_compiler_state(ctx);
+    comp.console_model = std::clamp<int32_t>(console_model, STORM_SATURN_CONSOLE_SEGA_SATURN, STORM_SATURN_CONSOLE_SEGA_STV);
+    storm::set_compiler_state(ctx, comp);
+    storm::apply_config_to_core_vars(ctx);
+    return STORM_OK;
+}
+
+STORM_SATURN_API int storm_saturn_set_compiler_config(StormSaturnContext* ctx,
+                                                       int32_t compiler_mode,
+                                                       int32_t cache_mb,
+                                                       int32_t sh2_overclock_pct,
+                                                       int32_t threaded_vdp,
+                                                       int32_t threaded_scsp,
+                                                       int32_t rbg_compute,
+                                                       int32_t fast_cd,
+                                                       int32_t exec_profile) {
+    if (!ctx) return STORM_ERR_INVALID_ARG;
+    std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
+
+    const int32_t clamped_oc = std::clamp<int32_t>(sh2_overclock_pct, 50, 200);
+    if (ctx->hardcore_mode && clamped_oc != 100) {
+        return STORM_ERR_HARDCORE_BLOCKED;
+    }
+
+    storm::CompilerConfig comp = storm::get_compiler_state(ctx);
+    comp.compiler_mode = std::clamp<int32_t>(compiler_mode, STORM_COMPILER_SAFE_INTERPRETER, STORM_COMPILER_EXTREME_OVERCLOCK);
+    comp.cache_mb = std::clamp<int32_t>(cache_mb, 16, 512);
+    comp.sh2_overclock_pct = ctx->hardcore_mode ? 100 : clamped_oc;
+    comp.threaded_vdp = threaded_vdp ? 1 : 0;
+    comp.threaded_scsp = threaded_scsp ? 1 : 0;
+    comp.rbg_compute = rbg_compute ? 1 : 0;
+    comp.fast_cd = fast_cd ? 1 : 0;
+    comp.exec_profile = std::clamp<int32_t>(exec_profile, STORM_SATURN_EXEC_AUTO_HYBRID, STORM_SATURN_EXEC_YMIR_THREADED);
+    comp.hardcore_mode = ctx->hardcore_mode;
+    comp.storm_compiler_enabled = (comp.compiler_mode != STORM_COMPILER_SAFE_INTERPRETER);
+    storm::set_compiler_state(ctx, comp);
+
+    storm::storm_jit_set_cache_budget_mb(comp.cache_mb);
+
+    ctx->storm_compiler_enabled = comp.storm_compiler_enabled;
+    ctx->sh2_overclock_pct = comp.sh2_overclock_pct;
+    ctx->cfg.threaded_vdp = comp.threaded_vdp;
+    ctx->perf_mode = (comp.compiler_mode >= STORM_COMPILER_TURBO_COMPILER) ? STORM_PERF_PERFORMANCE
+                   : (comp.compiler_mode == STORM_COMPILER_SAFE_INTERPRETER ? STORM_PERF_BATTERY : STORM_PERF_BALANCED);
+
+    auto& pp = storm::post_process_state();
+    pp.storm_compiler_enabled.store(ctx->storm_compiler_enabled, std::memory_order_relaxed);
+
+#ifdef ANDROID
+    if (comp.compiler_mode >= STORM_COMPILER_TURBO_COMPILER) {
+        setpriority(PRIO_PROCESS, 0, -4);
+    } else if (comp.compiler_mode == STORM_COMPILER_SAFE_INTERPRETER) {
+        setpriority(PRIO_PROCESS, 0, 2);
+    } else {
+        setpriority(PRIO_PROCESS, 0, 0);
+    }
+#endif
+
+    storm::apply_config_to_core_vars(ctx);
+    return STORM_OK;
+}
+
+STORM_SATURN_API int storm_saturn_get_compiler_telemetry(StormSaturnContext* ctx, char* out_buf, int32_t out_cap) {
+    if (!ctx || !out_buf || out_cap <= 0) return STORM_ERR_INVALID_ARG;
+    std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
+    const storm::CompilerConfig comp = storm::get_compiler_state(ctx);
+    const bool wx_ok = storm::storm_jit_probe_wx_executable();
+    const int32_t active_id = ctx->game_loaded ? ctx->disc_info.active_core_id : ctx->cfg.core_id;
+    const std::string tel = storm::format_compiler_telemetry(active_id, comp, wx_ok, ctx->game_loaded);
+    std::snprintf(out_buf, static_cast<size_t>(out_cap), "%s", tel.c_str());
+    return STORM_OK;
+}
+
+STORM_SATURN_API int storm_saturn_vk_configure_driver(int32_t mode,
+                                                       const char* driver_path,
+                                                       const char* hook_dir,
+                                                       const char* tmp_dir) {
+#ifdef ANDROID
+    const std::string dpath = driver_path ? driver_path : "";
+    const std::string hdir = hook_dir ? hook_dir : "";
+    const std::string tdir = tmp_dir ? tmp_dir : "";
+    return storm::vk_configure_driver(mode, dpath, hdir, tdir) ? STORM_OK : STORM_ERR_GENERIC;
+#else
+    (void)mode;
+    (void)driver_path;
+    (void)hook_dir;
+    (void)tmp_dir;
+    return STORM_OK;
+#endif
+}
+
 STORM_SATURN_API int storm_saturn_is_core_available(const char* cores_dir, int core_id) {
+    if (core_id == STORM_SATURN_CORE_UNIFIED) {
+        for (int id = STORM_SATURN_CORE_EMIR; id <= STORM_SATURN_CORE_YABAUSE; ++id) {
+            if (storm_saturn_is_core_available(cores_dir, id) == 1) return 1;
+        }
+        return 0;
+    }
     const char* fname = storm::core_filename_for_id(core_id);
     if (!fname) return 0;
     std::string full_path = (cores_dir && cores_dir[0])
@@ -1877,6 +2286,12 @@ STORM_SATURN_API int storm_saturn_get_core_info(const char* cores_dir, int core_
                                                  char* out_name, int name_cap,
                                                  char* out_version, int ver_cap,
                                                  int* out_hw_render) {
+    if (core_id == STORM_SATURN_CORE_UNIFIED) {
+        if (out_name && name_cap > 0) std::snprintf(out_name, static_cast<size_t>(name_cap), "%s", "Unified STORM");
+        if (out_version && ver_cap > 0) std::snprintf(out_version, static_cast<size_t>(ver_cap), "%s", STORM_SATURN_VERSION_STRING);
+        if (out_hw_render) *out_hw_render = 0;
+        return storm_saturn_is_core_available(cores_dir, STORM_SATURN_CORE_UNIFIED) ? STORM_OK : STORM_ERR_CORE_LOAD;
+    }
     const char* fb_name = storm::fallback_core_name(core_id);
     if (out_name && name_cap > 0) std::snprintf(out_name, static_cast<size_t>(name_cap), "%s", fb_name);
     if (out_version && ver_cap > 0) std::snprintf(out_version, static_cast<size_t>(ver_cap), "%s", "");
@@ -1907,110 +2322,182 @@ STORM_SATURN_API int storm_saturn_load_game(StormSaturnContext* ctx, const char*
 
     storm::unload_game_and_core_locked(ctx);
 
-    int bios_sync_rc = STORM_ERR_BIOS_MISSING;
-    if (ctx->cfg.system_dir[0]) {
-        bios_sync_rc = storm_saturn_sync_bios_aliases(ctx->cfg.system_dir);
-    }
-    if ((ctx->cfg.core_id == STORM_SATURN_CORE_EMIR || ctx->cfg.core_id == STORM_SATURN_CORE_BEETLE) &&
-        bios_sync_rc == STORM_ERR_BIOS_MISSING) {
-        storm::log_host_err("BIOS missing for real-BIOS Saturn core (Emir/Beetle)");
-        return STORM_ERR_BIOS_MISSING;
-    }
-    if (ctx->cfg.core_id == STORM_SATURN_CORE_YABAUSE && storm::storm_ext_lower(disc_path) == ".chd") {
-        storm::log_host_err("Yabause libretro core does not support CHD images; convert or use Emir/Beetle/YabaSanshiro");
-        return STORM_ERR_ROM_LOAD;
-    }
     if (ctx->cfg.save_dir[0]) {
         storm::storm_mkdir_utf8(ctx->cfg.save_dir);
         storm::ensure_smpc_nvram_initialized(ctx->cfg.save_dir);
     }
 
-    const bool has_real_bios = (bios_sync_rc != STORM_ERR_BIOS_MISSING) || storm::has_real_bios_files(ctx->cfg.system_dir);
-    if (!storm::load_core_api_with_fallback(ctx->api, ctx->cfg.cores_dir, ctx->cfg.core_id, has_real_bios)) {
-        storm::log_host_err("Failed to load core shared library");
-        return STORM_ERR_CORE_LOAD;
+    int bios_sync_rc = STORM_ERR_BIOS_MISSING;
+    StormSaturnBiosStatus bios_st{};
+    if (ctx->cfg.system_dir[0]) {
+        bios_sync_rc = storm_saturn_sync_bios_aliases(ctx->cfg.system_dir);
+        storm_saturn_inspect_bios(ctx->cfg.system_dir, &bios_st);
     }
-
-    storm::TlsCtxGuard guard(ctx);
-
-    struct retro_system_info sinfo{};
-    ctx->api.retro_get_system_info(&sinfo);
-    ctx->core_name = sinfo.library_name ? sinfo.library_name : storm::fallback_core_name(ctx->cfg.core_id);
-    const char* raw_ver = sinfo.library_version ? sinfo.library_version : "";
-    while (*raw_ver == 'v' || *raw_ver == 'V') ++raw_ver;
-    ctx->core_version = raw_ver;
 
     storm::inspect_saturn_disc(disc_path, &ctx->disc_info, false);
-    ctx->disc_info.active_core_id = ctx->cfg.core_id;
-    std::snprintf(ctx->disc_info.active_core_name, sizeof(ctx->disc_info.active_core_name), "%s", ctx->core_name.c_str());
-    std::snprintf(ctx->disc_info.active_core_version, sizeof(ctx->disc_info.active_core_version), "%s", ctx->core_version.c_str());
+    const std::string ext = storm::storm_ext_lower(disc_path);
+    const bool is_chd = (ext == ".chd");
+    const bool is_stv = storm::is_stv_disc_or_rom(disc_path, &ctx->disc_info);
 
-    if (storm::storm_ext_lower(disc_path) == ".m3u") {
-        ctx->disc_playlist = storm::parse_m3u_playlist(disc_path);
+    storm::CompilerConfig comp = storm::get_compiler_state(ctx);
+    const std::string vsat_path = storm::find_vsaturn_bios_file(ctx->cfg.system_dir);
+    if (comp.console_model == STORM_SATURN_CONSOLE_VICTOR_VSATURN && !vsat_path.empty()) {
+        comp.active_system_dir = storm::prepare_vsaturn_session_dir(ctx->cfg.system_dir, ctx->cfg.save_dir, vsat_path);
     } else {
-        ctx->disc_playlist.clear();
-        ctx->disc_playlist.emplace_back(disc_path);
+        comp.active_system_dir.clear();
     }
-    ctx->disc_index = 0;
-    ctx->loaded_disc_path = disc_path;
+    storm::set_compiler_state(ctx, comp);
 
-    ctx->api.retro_set_environment(storm::storm_retro_env);
-    ctx->api.retro_set_video_refresh(storm::storm_video_refresh);
-    ctx->api.retro_set_audio_sample(storm::storm_audio_sample);
-    ctx->api.retro_set_audio_sample_batch(storm::storm_audio_sample_batch);
-    ctx->api.retro_set_input_poll(storm::storm_input_poll);
-    ctx->api.retro_set_input_state(storm::storm_input_state);
+    const bool has_real_bios = (bios_sync_rc != STORM_ERR_BIOS_MISSING) ||
+                               storm::has_real_bios_files(ctx->cfg.system_dir) ||
+                               !comp.active_system_dir.empty();
 
-    ctx->api.retro_init();
-    storm::apply_config_to_core_vars(ctx);
+    storm::DiscPlanInput plan_in{};
+    plan_in.requested_core_id = (comp.requested_core_id >= 0) ? comp.requested_core_id : ctx->cfg.core_id;
+    plan_in.exec_profile = comp.exec_profile;
+    plan_in.console_model = comp.console_model;
+    plan_in.internal_resolution = ctx->cfg.resolution_scale;
+    plan_in.widescreen_16_9 = (ctx->cfg.widescreen_16_9 != 0);
+    plan_in.force_hle_bios = (ctx->cfg.hle_bios_fallback != 0) && !has_real_bios;
+    plan_in.has_jp_bios = (bios_st.has_jp_bios != 0);
+    plan_in.has_us_eu_bios = (bios_st.has_us_eu_bios != 0);
+    plan_in.has_generic_bios = (bios_st.has_generic_bios != 0);
+    plan_in.has_vsaturn_bios = !vsat_path.empty();
+    plan_in.has_stv_bios = (bios_st.has_stv_bios != 0);
+    plan_in.is_stv_disc = is_stv;
+    plan_in.is_chd = is_chd;
+    plan_in.wx_jit_capable = storm::storm_jit_probe_wx_executable();
+    plan_in.disc_region = ctx->disc_info.region;
+    plan_in.disc_format = ctx->disc_info.format;
 
-    struct retro_game_info ginfo{};
-    ginfo.path = disc_path;
-    std::vector<uint8_t> rom_buf;
-    if (!sinfo.need_fullpath) {
-        const uint64_t disc_sz = storm::storm_file_size_utf8(disc_path);
-        if (disc_sz > 0 && disc_sz <= 64ULL * 1024ULL * 1024ULL && storm::storm_read_file_bytes(disc_path, rom_buf)) {
-            ginfo.data = rom_buf.data();
-            ginfo.size = rom_buf.size();
+    const storm::CoreFallbackPlan plan = storm::plan_core_fallback(plan_in);
+    bool any_core_opened = false;
+    bool loaded_ok = false;
+    int32_t loaded_core_id = ctx->cfg.core_id;
+
+    for (size_t ci = 0; ci < plan.core_chain.size(); ++ci) {
+        const int32_t cand_core = plan.core_chain[ci];
+        if (!has_real_bios &&
+            (cand_core == STORM_SATURN_CORE_EMIR || cand_core == STORM_SATURN_CORE_BEETLE) &&
+            (ci + 1 < plan.core_chain.size())) {
+            continue;
         }
-    }
+        if (is_chd && cand_core == STORM_SATURN_CORE_YABAUSE && (ci + 1 < plan.core_chain.size())) {
+            continue;
+        }
+        if (!storm::load_core_api(ctx->api, ctx->cfg.cores_dir, cand_core)) {
+            continue;
+        }
+        any_core_opened = true;
+        loaded_core_id = cand_core;
+        ctx->cfg.core_id = cand_core;
 
-    bool loaded_ok = ctx->api.retro_load_game(&ginfo);
-    std::string generated_iso_cue;
-    if (!loaded_ok && storm::storm_ext_lower(disc_path) == ".iso") {
-        std::string orig(disc_path);
-        const size_t slash = orig.find_last_of("/\\");
-        const std::string dir = (slash == std::string::npos) ? std::string(".") : orig.substr(0, slash);
-        const std::string base = (slash == std::string::npos) ? orig : orig.substr(slash + 1);
-        generated_iso_cue = storm::storm_join_path(dir, "." + base + ".storm_mount.cue");
-        const uint64_t iso_sz = storm::storm_file_size_utf8(disc_path);
-        const char* mode_str = (iso_sz > 0 && (iso_sz % 2352 == 0) && (iso_sz % 2048 != 0))
-            ? "MODE1/2352"
-            : "MODE1/2048";
-        const std::string cue_body = "FILE \"" + base + "\" BINARY\n"
-                                     "  TRACK 01 " + mode_str + "\n"
-                                     "    INDEX 01 00:00:00\n";
-        if (storm::storm_write_file_bytes(generated_iso_cue.c_str(), cue_body.data(), cue_body.size())) {
-            struct retro_game_info cue_ginfo{};
-            cue_ginfo.path = generated_iso_cue.c_str();
-            loaded_ok = ctx->api.retro_load_game(&cue_ginfo);
-            if (loaded_ok) {
-                ctx->temp_generated_cue_path = generated_iso_cue;
-            } else {
-                std::remove(generated_iso_cue.c_str());
+        storm::TlsCtxGuard guard(ctx);
+
+        struct retro_system_info sinfo{};
+        ctx->api.retro_get_system_info(&sinfo);
+        ctx->core_name = sinfo.library_name ? sinfo.library_name : storm::fallback_core_name(cand_core);
+        const char* raw_ver = sinfo.library_version ? sinfo.library_version : "";
+        while (*raw_ver == 'v' || *raw_ver == 'V') ++raw_ver;
+        ctx->core_version = raw_ver;
+
+        ctx->disc_info.active_core_id = cand_core;
+        std::snprintf(ctx->disc_info.active_core_name, sizeof(ctx->disc_info.active_core_name), "%s", ctx->core_name.c_str());
+        std::snprintf(ctx->disc_info.active_core_version, sizeof(ctx->disc_info.active_core_version), "%s", ctx->core_version.c_str());
+
+        if (ext == ".m3u") {
+            ctx->disc_playlist = storm::parse_m3u_playlist(disc_path);
+        } else {
+            ctx->disc_playlist.clear();
+            ctx->disc_playlist.emplace_back(disc_path);
+        }
+        ctx->disc_index = 0;
+        ctx->loaded_disc_path = disc_path;
+
+        auto bind_callbacks = [&]() {
+            ctx->api.retro_set_environment(storm::storm_retro_env);
+            ctx->api.retro_set_video_refresh(storm::storm_video_refresh);
+            ctx->api.retro_set_audio_sample(storm::storm_audio_sample);
+            ctx->api.retro_set_audio_sample_batch(storm::storm_audio_sample_batch);
+            ctx->api.retro_set_input_poll(storm::storm_input_poll);
+            ctx->api.retro_set_input_state(storm::storm_input_state);
+        };
+
+        bind_callbacks();
+        storm::apply_config_to_core_vars(ctx);
+        ctx->api.retro_init();
+        storm::apply_config_to_core_vars(ctx);
+        ctx->vars_dirty = true;
+
+        struct retro_game_info ginfo{};
+        ginfo.path = disc_path;
+        std::vector<uint8_t> rom_buf;
+        if (!sinfo.need_fullpath) {
+            const uint64_t disc_sz = storm::storm_file_size_utf8(disc_path);
+            if (disc_sz > 0 && disc_sz <= 64ULL * 1024ULL * 1024ULL && storm::storm_read_file_bytes(disc_path, rom_buf)) {
+                ginfo.data = rom_buf.data();
+                ginfo.size = rom_buf.size();
             }
         }
+
+        loaded_ok = ctx->api.retro_load_game(&ginfo);
+        if (!loaded_ok && (ext == ".iso" || ext == ".bin" || ext == ".mdf")) {
+            std::string orig(disc_path);
+            const size_t slash = orig.find_last_of("/\\");
+            const std::string dir = (slash == std::string::npos) ? std::string(".") : orig.substr(0, slash);
+            const std::string base = (slash == std::string::npos) ? orig : orig.substr(slash + 1);
+            std::string generated_cue = storm::storm_join_path(dir, "." + base + ".storm_mount.cue");
+            const uint64_t img_sz = storm::storm_file_size_utf8(disc_path);
+            const char* mode_str = (img_sz > 0 && (img_sz % 2352 == 0) && (img_sz % 2048 != 0))
+                ? "MODE1/2352"
+                : "MODE1/2048";
+            const std::string cue_body = "FILE \"" + base + "\" BINARY\n"
+                                         "  TRACK 01 " + mode_str + "\n"
+                                         "    INDEX 01 00:00:00\n";
+            if (storm::storm_write_file_bytes(generated_cue.c_str(), cue_body.data(), cue_body.size())) {
+                if (ctx->api.retro_deinit) {
+                    ctx->api.retro_deinit();
+                }
+                bind_callbacks();
+                storm::apply_config_to_core_vars(ctx);
+                ctx->api.retro_init();
+                storm::apply_config_to_core_vars(ctx);
+                ctx->vars_dirty = true;
+
+                struct retro_game_info cue_ginfo{};
+                cue_ginfo.path = generated_cue.c_str();
+                loaded_ok = ctx->api.retro_load_game(&cue_ginfo);
+                if (loaded_ok) {
+                    ctx->temp_generated_cue_path = generated_cue;
+                } else {
+                    std::remove(generated_cue.c_str());
+                }
+            }
+        }
+
+        if (loaded_ok) {
+            break;
+        }
+        storm::unload_game_and_core_locked(ctx);
+    }
+
+    if (!any_core_opened) {
+        storm::log_host_err("Failed to load core shared library");
+        return STORM_ERR_CORE_LOAD;
     }
 
     if (!loaded_ok) {
         std::string err = std::string("retro_load_game returned false for disc: ") + disc_path;
         storm::log_host_err(err.c_str());
         storm::unload_game_and_core_locked(ctx);
-        if (bios_sync_rc == STORM_ERR_BIOS_MISSING && !ctx->cfg.hle_bios_fallback) {
+        if (!has_real_bios && !ctx->cfg.hle_bios_fallback) {
             return STORM_ERR_BIOS_MISSING;
         }
         return STORM_ERR_ROM_LOAD;
     }
+
+    ctx->cfg.core_id = loaded_core_id;
+    storm::TlsCtxGuard guard(ctx);
 
     struct retro_system_av_info av{};
     ctx->api.retro_get_system_av_info(&av);
@@ -2113,19 +2600,25 @@ STORM_SATURN_API int storm_saturn_disc_swap(StormSaturnContext* ctx, int new_ind
 
 STORM_SATURN_API void storm_saturn_set_keys(StormSaturnContext* ctx, int port, uint32_t mask) {
     if (!ctx || port < 0 || port > 1) return;
-    std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
-    ctx->pad_mask[port] = mask;
+    if (storm::FastInputSlot* slot = storm::find_fast_input(ctx)) {
+        slot->keys[port].store(mask, std::memory_order_relaxed);
+    } else {
+        ctx->pad_mask[port] = mask;
+    }
 }
 
 STORM_SATURN_API void storm_saturn_set_analog(StormSaturnContext* ctx, int port,
                                               int16_t lx, int16_t ly,
                                               uint16_t l_trig, uint16_t r_trig) {
     if (!ctx || port < 0 || port > 1) return;
-    std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
-    ctx->analog_lx[port] = lx;
-    ctx->analog_ly[port] = ly;
-    ctx->analog_ltrig[port] = l_trig;
-    ctx->analog_rtrig[port] = r_trig;
+    if (storm::FastInputSlot* slot = storm::find_fast_input(ctx)) {
+        slot->analog[port].store(storm::pack_analog(lx, ly, l_trig, r_trig), std::memory_order_relaxed);
+    } else {
+        ctx->analog_lx[port] = lx;
+        ctx->analog_ly[port] = ly;
+        ctx->analog_ltrig[port] = l_trig;
+        ctx->analog_rtrig[port] = r_trig;
+    }
 }
 
 STORM_SATURN_API int storm_saturn_run_frame(StormSaturnContext* ctx) {
@@ -2464,6 +2957,10 @@ STORM_SATURN_API int storm_saturn_set_hardcore_mode(StormSaturnContext* ctx, int
         ctx->hardcore_mode = true;
         ctx->sh2_overclock_pct = 100;
         ctx->fast_forward_mult = std::max(1.0f, ctx->fast_forward_mult);
+        storm::CompilerConfig comp = storm::get_compiler_state(ctx);
+        comp.hardcore_mode = true;
+        comp.sh2_overclock_pct = 100;
+        storm::set_compiler_state(ctx, comp);
         storm::apply_config_to_core_vars(ctx);
         ctx->cheats.clear();
         if (ctx->game_loaded && ctx->api.retro_cheat_reset) {
@@ -2479,6 +2976,9 @@ STORM_SATURN_API int storm_saturn_set_hardcore_mode(StormSaturnContext* ctx, int
         storm_saturn_ra_reset(ctx);
     } else if (!want) {
         ctx->hardcore_mode = false;
+        storm::CompilerConfig comp = storm::get_compiler_state(ctx);
+        comp.hardcore_mode = false;
+        storm::set_compiler_state(ctx, comp);
         ctx->rewind.configure(ctx->cfg.rewind_enabled != 0, ctx->cfg.rewind_buffer_mb, ctx->cfg.rewind_interval);
     }
     return STORM_OK;

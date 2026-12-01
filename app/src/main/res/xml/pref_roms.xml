@@ -45,21 +45,21 @@
         android:title="@string/rom_libretro_covers_enabled_title"
         android:summary="@string/rom_libretro_covers_enabled_summary"
         app:iconSpaceReserved="false"
-        android:defaultValue="false" />
+        android:defaultValue="true" />
 
     <SwitchPreference
         android:key="rom_ra_covers_enabled"
         android:title="@string/rom_ra_cover_enabled"
         android:summary="@string/rom_ra_cover_enabled_summary"
         app:iconSpaceReserved="false"
-        android:defaultValue="false" />
+        android:defaultValue="true" />
 
     <SwitchPreference
         android:key="rom_ra_badges_enabled"
         android:title="@string/rom_ra_badges_enabled_title"
         android:summary="@string/rom_ra_badges_enabled_summary"
         app:iconSpaceReserved="false"
-        android:defaultValue="false" />
+        android:defaultValue="true" />
 
     <SeekBarPreference
         android:key="rom_cache_max_size"

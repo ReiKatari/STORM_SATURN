@@ -19,6 +19,7 @@ import com.stormsaturn.emulator.github.STORM_GAMES_WORLD_ALT_UPLOADS_PREFIX
 import com.stormsaturn.emulator.github.STORM_GAMES_WORLD_DOWNLOAD_URL_PREFIX
 import com.stormsaturn.emulator.github.STORM_GAMES_WORLD_RELEASE_URL_PREFIX
 import com.stormsaturn.emulator.github.STORM_GAMES_WORLD_UPLOADS_PREFIX
+import com.stormsaturn.emulator.sgw.ParallelRangeDownloader
 import com.stormsaturn.emulator.sgw.SgwSmartDns
 import com.stormsaturn.emulator.utils.PackageManagerCompat
 import kotlinx.coroutines.CancellationException
@@ -29,8 +30,11 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.BufferedOutputStream
 import java.io.File
 import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 class GitHubUpdateInstallManager(private val context: Context) : UpdateInstallManager {
     private val updateHttpClient: OkHttpClient by lazy {
@@ -84,60 +88,87 @@ class GitHubUpdateInstallManager(private val context: Context) : UpdateInstallMa
 
             val primaryUrl = update.downloadUri.toString()
             val candidateUrls = buildCandidateDownloadUrls(update)
+            val (rankedUrls, probeMap) = if (candidateUrls.size > 1) {
+                ParallelRangeDownloader.rankMirrorsBySpeed(
+                    client = updateHttpClient,
+                    urls = candidateUrls,
+                    userAgent = UPDATER_USER_AGENT,
+                    acceptHeader = APK_ACCEPT_HEADER,
+                )
+            } else {
+                candidateUrls to emptyMap()
+            }
             var verifiedApkReady = false
 
-            for (candidateUrl in candidateUrls) {
+            for (candidateUrl in rankedUrls) {
                 if (!isActive) break
                 try {
                     if (destinationFile.isFile) {
                         destinationFile.delete()
                     }
-                    val request = Request.Builder()
-                        .url(candidateUrl)
-                        .header("User-Agent", UPDATER_USER_AGENT)
-                        .header("Accept", APK_ACCEPT_HEADER)
-                        .header("Accept-Encoding", "identity")
-                        .build()
+                    val probe = probeMap[candidateUrl]
+                        ?: ParallelRangeDownloader.probeUrl(
+                            client = updateHttpClient,
+                            url = candidateUrl,
+                            userAgent = UPDATER_USER_AGENT,
+                            acceptHeader = APK_ACCEPT_HEADER,
+                        )
+                    if (!probe.ok && probe.httpCode == 404) {
+                        continue
+                    }
+
+                    val expectedTotal = probe.totalBytes.takeIf { it > 0L }
+                        ?: update.binarySize.takeIf { it > 0L }
+                        ?: 0L
+                    val lastNotifyMs = AtomicLong(0L)
+                    val lastPct = AtomicInteger(-1)
+                    fun reportUpdateProgress(downloaded: Long, total: Long) {
+                        val effectiveTotal = total.takeIf { it > 0L } ?: expectedTotal
+                        trySend(DownloadProgress.DownloadUpdate(effectiveTotal, downloaded))
+                        val nowMs = SystemClock.elapsedRealtime()
+                        val pct = if (effectiveTotal > 0L) {
+                            ((downloaded * 100L) / effectiveTotal).toInt().coerceIn(0, 100)
+                        } else {
+                            -1
+                        }
+                        val prevPct = lastPct.get()
+                        if (downloaded == 0L ||
+                            (nowMs - lastNotifyMs.get()) >= 400L ||
+                            (pct >= 0 && pct >= prevPct + 5) ||
+                            (effectiveTotal > 0L && downloaded >= effectiveTotal)
+                        ) {
+                            lastNotifyMs.set(nowMs)
+                            if (pct >= 0) lastPct.set(pct)
+                            notificationHelper.showProgress(versionLabel, downloaded, effectiveTotal)
+                        }
+                    }
 
                     var streamCompleted = false
-                    updateHttpClient.newCall(request).execute().use { response ->
-                        if (!response.isSuccessful) return@use
-                        val body = response.body ?: return@use
-                        val headerSize = body.contentLength().takeIf { it > 0L } ?: 0L
-                        val totalSize = headerSize.takeIf { it > 0L } ?: update.binarySize.takeIf { it > 0L } ?: 0L
-                        var downloaded = 0L
-                        var lastEmitMs = SystemClock.elapsedRealtime()
-                        var lastPct = -1
-                        trySend(DownloadProgress.DownloadUpdate(totalSize, 0L))
-                        notificationHelper.showProgress(versionLabel, 0L, totalSize)
+                    if (probe.ok && probe.supportsRange && probe.totalBytes >= MIN_PARALLEL_APK_BYTES) {
+                        streamCompleted = ParallelRangeDownloader.downloadParallelToFile(
+                            client = updateHttpClient,
+                            url = candidateUrl,
+                            targetFile = destinationFile,
+                            totalBytes = probe.totalBytes,
+                            maxChunks = ParallelRangeDownloader.DEFAULT_MAX_CHUNKS,
+                            userAgent = UPDATER_USER_AGENT,
+                            acceptHeader = APK_ACCEPT_HEADER,
+                            onProgress = ::reportUpdateProgress,
+                            isCancelled = { !isActive },
+                        )
+                    }
 
-                        body.byteStream().use { input ->
-                            destinationFile.outputStream().buffered(64 * 1024).use { output ->
-                                val buffer = ByteArray(64 * 1024)
-                                while (isActive) {
-                                    val read = input.read(buffer)
-                                    if (read < 0) break
-                                    if (read == 0) continue
-                                    output.write(buffer, 0, read)
-                                    downloaded += read
-                                    val nowMs = SystemClock.elapsedRealtime()
-                                    val pct = if (totalSize > 0L) ((downloaded * 100L) / totalSize).toInt().coerceIn(0, 100) else -1
-                                    if ((nowMs - lastEmitMs) >= 60L || (pct >= 0 && pct > lastPct) || (totalSize > 0L && downloaded >= totalSize)) {
-                                        trySend(DownloadProgress.DownloadUpdate(totalSize, downloaded))
-                                        if ((nowMs - lastEmitMs) >= 350L || (pct >= 0 && pct >= lastPct + 5) || (totalSize > 0L && downloaded >= totalSize)) {
-                                            notificationHelper.showProgress(versionLabel, downloaded, totalSize)
-                                        }
-                                        lastEmitMs = nowMs
-                                        lastPct = pct
-                                    }
-                                }
-                                output.flush()
-                            }
+                    if (!streamCompleted && isActive) {
+                        if (destinationFile.isFile) {
+                            destinationFile.delete()
                         }
-                        if (isActive && totalSize > 0L && downloaded > 0L) {
-                            trySend(DownloadProgress.DownloadUpdate(totalSize, downloaded))
-                        }
-                        streamCompleted = isActive && destinationFile.length() > 0L
+                        streamCompleted = downloadApkSingleStream(
+                            candidateUrl = candidateUrl,
+                            destinationFile = destinationFile,
+                            fallbackTotalSize = expectedTotal,
+                            isActive = { isActive },
+                            onProgress = ::reportUpdateProgress,
+                        )
                     }
 
                     if (streamCompleted) {
@@ -194,6 +225,64 @@ class GitHubUpdateInstallManager(private val context: Context) : UpdateInstallMa
             }
         }
     }.flowOn(Dispatchers.IO)
+
+    private fun downloadApkSingleStream(
+        candidateUrl: String,
+        destinationFile: File,
+        fallbackTotalSize: Long,
+        isActive: () -> Boolean,
+        onProgress: (downloaded: Long, total: Long) -> Unit,
+    ): Boolean {
+        val request = Request.Builder()
+            .url(candidateUrl)
+            .header("User-Agent", UPDATER_USER_AGENT)
+            .header("Accept", APK_ACCEPT_HEADER)
+            .header("Accept-Encoding", "identity")
+            .build()
+        val call = updateHttpClient.newCall(request)
+        call.execute().use { response ->
+            if (!response.isSuccessful) return false
+            val body = response.body ?: return false
+            val headerSize = body.contentLength().takeIf { it > 0L } ?: 0L
+            val totalSize = headerSize.takeIf { it > 0L } ?: fallbackTotalSize
+            var downloaded = 0L
+            var lastEmitMs = SystemClock.elapsedRealtime()
+            var lastPct = -1
+            onProgress(0L, totalSize)
+
+            body.byteStream().use { input ->
+                BufferedOutputStream(
+                    destinationFile.outputStream(),
+                    ParallelRangeDownloader.IO_BUFFER_BYTES,
+                ).use { output ->
+                    val buffer = ByteArray(ParallelRangeDownloader.IO_BUFFER_BYTES)
+                    while (true) {
+                        if (!isActive()) {
+                            call.cancel()
+                            throw CancellationException("Cancelled")
+                        }
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        if (read == 0) continue
+                        output.write(buffer, 0, read)
+                        downloaded += read
+                        val nowMs = SystemClock.elapsedRealtime()
+                        val pct = if (totalSize > 0L) ((downloaded * 100L) / totalSize).toInt().coerceIn(0, 100) else -1
+                        if ((nowMs - lastEmitMs) >= 60L || (pct >= 0 && pct > lastPct) || (totalSize > 0L && downloaded >= totalSize)) {
+                            onProgress(downloaded, totalSize)
+                            lastEmitMs = nowMs
+                            lastPct = pct
+                        }
+                    }
+                    output.flush()
+                }
+            }
+            if (totalSize > 0L && downloaded > 0L) {
+                onProgress(downloaded, totalSize)
+            }
+            return destinationFile.isFile && destinationFile.length() > 0L
+        }
+    }
 
     private fun buildCandidateDownloadUrls(update: AppUpdate): List<String> {
         val primary = update.downloadUri.toString()
@@ -339,5 +428,6 @@ class GitHubUpdateInstallManager(private val context: Context) : UpdateInstallMa
         const val APK_MIME = "application/vnd.android.package-archive"
         const val UPDATER_USER_AGENT = "STORM-Saturn-Updater"
         const val APK_ACCEPT_HEADER = "application/vnd.android.package-archive, application/octet-stream, */*"
+        const val MIN_PARALLEL_APK_BYTES = 2L * 1024 * 1024
     }
 }

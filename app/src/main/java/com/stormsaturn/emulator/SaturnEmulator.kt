@@ -91,6 +91,45 @@ object SaturnEmulator {
         activeVulkanThickEdges = enabled
     }
 
+    fun setConsoleModel(consoleModel: Int): Int {
+        val handle = SaturnRuntimeBridge.activeHandle
+        if (handle == 0L || !NativeCoreLoader.load()) return -1
+        return runCatching { NativeSaturnCore.nativeSetConsoleModel(handle, consoleModel) }.getOrDefault(-1)
+    }
+
+    fun setCompilerConfig(
+        compilerMode: Int,
+        cacheMb: Int,
+        sh2OverclockPct: Int,
+        threadedVdp: Boolean,
+        threadedScsp: Boolean,
+        rbgCompute: Boolean,
+        fastCd: Boolean,
+        execProfile: Int,
+    ): Int {
+        val handle = SaturnRuntimeBridge.activeHandle
+        if (handle == 0L || !NativeCoreLoader.load()) return -1
+        return runCatching {
+            NativeSaturnCore.nativeSetCompilerConfig(
+                handle = handle,
+                compilerMode = compilerMode,
+                cacheMb = cacheMb,
+                sh2OverclockPct = sh2OverclockPct,
+                threadedVdp = threadedVdp,
+                threadedScsp = threadedScsp,
+                rbgCompute = rbgCompute,
+                fastCd = fastCd,
+                execProfile = execProfile,
+            )
+        }.getOrDefault(-1)
+    }
+
+    fun getCompilerTelemetry(): String {
+        val handle = SaturnRuntimeBridge.activeHandle
+        if (handle == 0L || !NativeCoreLoader.load()) return ""
+        return runCatching { NativeSaturnCore.nativeGetCompilerTelemetry(handle) }.getOrDefault("")
+    }
+
     fun queryRetroArchShaderParameters(presetPath: String): List<RetroArchShaderParam> {
         val presetFile = File(presetPath)
         if (!presetFile.isFile) return emptyList()

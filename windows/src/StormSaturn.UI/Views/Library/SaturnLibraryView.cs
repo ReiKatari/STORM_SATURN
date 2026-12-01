@@ -17,6 +17,7 @@ using StormSaturn.Core.Configuration;
 using StormSaturn.Core.Engine;
 using StormSaturn.Core.Library;
 using StormSaturn.Core.Localization;
+using StormSaturn.Core.Native;
 using StormSaturn.UI.Common;
 
 namespace StormSaturn.UI.Views.Library;
@@ -570,7 +571,16 @@ public sealed class SaturnLibraryView : Grid
     private static WrapPanel BuildBadgesWrap(SaturnGameRecord game, SaturnSettings s)
     {
         var wrap = new WrapPanel { Orientation = Orientation.Horizontal };
-        if (s.ShowPlatformBadge) wrap.Children.Add(MakeBadge("SATURN", "#3B82F6"));
+        if (s.ShowPlatformBadge)
+        {
+            string platHex = game.PlatformKind switch
+            {
+                SaturnPlatformKind.VictorVSaturn => "#0D9488",
+                SaturnPlatformKind.SegaStv => "#0891B2",
+                _ => "#3B82F6",
+            };
+            wrap.Children.Add(MakeBadge(game.PlatformBadgeText, platHex));
+        }
         if (s.ShowRegionBadge)
         {
             string reg = game.RegionBadgeCode;
@@ -591,6 +601,7 @@ public sealed class SaturnLibraryView : Grid
             wrap.Children.Add(MakeBadge("RUS", "#10B981"));
         }
         if (s.ShowCartBadge && !string.IsNullOrEmpty(game.CartBadgeText)) wrap.Children.Add(MakeBadge(game.CartBadgeText, "#8B5CF6"));
+        if (s.ShowCartBadge && game.Supports3DPad) wrap.Children.Add(MakeBadge("3D PAD", "#6366F1"));
         if (s.ShowSgwUpdateBadge && StormSaturnUiState.Instance.GetUpdateForGame(game) != null) wrap.Children.Add(MakeBadge(LocalizationService.T("BadgeSgwUpdate"), "#F97316"));
         return wrap;
     }

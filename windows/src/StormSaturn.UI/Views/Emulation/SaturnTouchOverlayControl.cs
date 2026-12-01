@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using Avalonia.Threading;
 using SkiaSharp;
 using StormSaturn.Core.Configuration;
 using StormSaturn.Core.Native;
@@ -28,8 +29,9 @@ public sealed record SaturnButtonThemePalette(
 public readonly record struct SaturnTouchHitbox(SaturnKeyMask Key, Rect Bounds, string Label);
 
 /// <summary>
-/// Optional on-screen Sega Saturn 6-Button / 3D Control Pad touch overlay with 34 button themes.
-/// Strictly captures pointer (e.Pointer.Capture(this)) so buttons never stick when dragging off-edge.
+/// On-screen Sega Saturn 6-Button / 3D Control Pad touch overlay with 36 button themes,
+/// authentic 3D Control Pad analog thumbstick with concentric grip rings and cardinal ticks,
+/// smooth press easing/scale animation, and strict pointer capture.
 /// </summary>
 public sealed class SaturnTouchOverlayControl : Control
 {
@@ -40,7 +42,7 @@ public sealed class SaturnTouchOverlayControl : Control
         new(SaturnButtonTheme.UsBlackStealth, "US Black Stealth", new(14, 16, 22, 165), SKColor.Parse("#27272A"), SKColor.Parse("#3F3F46"), SKColor.Parse("#52525B"), SKColor.Parse("#27272A"), SKColor.Parse("#18181B"), SKColor.Parse("#F8FAFC"), SKColor.Parse("#60A5FA")),
         new(SaturnButtonTheme.EuCharcoalRed, "EU Charcoal Red", new(24, 24, 28, 160), SKColor.Parse("#3F3F46"), SKColor.Parse("#DC2626"), SKColor.Parse("#52525B"), SKColor.Parse("#27272A"), SKColor.Parse("#B91C1C"), SKColor.Parse("#FFFFFF"), SKColor.Parse("#EF4444")),
         new(SaturnButtonTheme.Model1OvalBlack, "Model 1 Oval Black", new(18, 20, 26, 165), SKColor.Parse("#1E293B"), SKColor.Parse("#334155"), SKColor.Parse("#475569"), SKColor.Parse("#1E293B"), SKColor.Parse("#0F172A"), SKColor.Parse("#E2E8F0"), SKColor.Parse("#38BDF8")),
-        new(SaturnButtonTheme.Model2RoundRgb, "Model 2 Round RGB", new(20, 22, 32, 160), SKColor.Parse("#475569"), SKColor.Parse("#22C55E"), SKColor.Parse("#EAB308"), SKColor.Parse("#3B82F6"), SKColor.Parse("#EF4444"), SKColor.Parse("#FFFFFF"), SKColor.Parse("#22C55E")),
+        new(SaturnButtonTheme.Model2RoundRgb, "Model 2 Round RGB", new(20, 22, 32, 160), SKColor.Parse("#475569"), SKColor.Parse("#22C55E"), SKColor.Parse("#3B82F6"), SKColor.Parse("#EAB308"), SKColor.Parse("#EF4444"), SKColor.Parse("#FFFFFF"), SKColor.Parse("#22C55E")),
         new(SaturnButtonTheme.SkeletonTranslucent, "Skeleton Translucent", new(100, 116, 139, 105), new(148, 163, 184, 150), new(56, 189, 248, 160), new(167, 139, 250, 150), new(203, 213, 225, 140), new(250, 204, 21, 160), SKColor.Parse("#FFFFFF"), SKColor.Parse("#38BDF8")),
         new(SaturnButtonTheme.DerbySmokeClear, "Derby Smoke Clear", new(51, 65, 85, 115), new(71, 85, 105, 160), new(34, 197, 94, 160), new(234, 179, 8, 150), new(100, 116, 139, 150), new(16, 185, 129, 160), SKColor.Parse("#FFFFFF"), SKColor.Parse("#4ADE80")),
         new(SaturnButtonTheme.ThreeDPadAnalog, "3D Control Pad Analog", new(16, 20, 30, 165), SKColor.Parse("#1E293B"), SKColor.Parse("#3B82F6"), SKColor.Parse("#6366F1"), SKColor.Parse("#334155"), SKColor.Parse("#475569"), SKColor.Parse("#F8FAFC"), SKColor.Parse("#60A5FA")),
@@ -69,6 +71,8 @@ public sealed class SaturnTouchOverlayControl : Control
         new(SaturnButtonTheme.Cyberpunk2099, "Cyberpunk 2099", new(18, 12, 30, 165), SKColor.Parse("#1F1A38"), SKColor.Parse("#FCEE09"), SKColor.Parse("#FF007F"), SKColor.Parse("#00F0FF"), SKColor.Parse("#8B5CF6"), SKColor.Parse("#0B0A10"), SKColor.Parse("#FF007F")),
         new(SaturnButtonTheme.EmeraldMatrix, "Emerald Matrix", new(8, 26, 20, 165), SKColor.Parse("#064E3B"), SKColor.Parse("#10B981"), SKColor.Parse("#34D399"), SKColor.Parse("#047857"), SKColor.Parse("#059669"), SKColor.Parse("#FFFFFF"), SKColor.Parse("#34D399")),
         new(SaturnButtonTheme.MatteStealth, "Matte Stealth", new(18, 20, 26, 175), SKColor.Parse("#272A35"), SKColor.Parse("#323644"), SKColor.Parse("#3F4454"), SKColor.Parse("#272A35"), SKColor.Parse("#1F222D"), SKColor.Parse("#E2E8F0"), SKColor.Parse("#94A3B8")),
+        new(SaturnButtonTheme.VSaturnRgJx1, "V-Saturn RG-JX1", new(20, 26, 36, 165), SKColor.Parse("#334155"), SKColor.Parse("#0D9488"), SKColor.Parse("#EC4899"), SKColor.Parse("#115E59"), SKColor.Parse("#14B8A6"), SKColor.Parse("#F8FAFC"), SKColor.Parse("#2DD4BF")),
+        new(SaturnButtonTheme.VSaturnRgJx2, "V-Saturn RG-JX2", new(226, 232, 240, 145), SKColor.Parse("#64748B"), SKColor.Parse("#14B8A6"), SKColor.Parse("#3B82F6"), SKColor.Parse("#94A3B8"), SKColor.Parse("#0D9488"), SKColor.Parse("#0F172A"), SKColor.Parse("#0D9488")),
     ];
 
     public static SaturnButtonThemePalette GetPalette(SaturnButtonTheme theme)
@@ -80,10 +84,18 @@ public sealed class SaturnTouchOverlayControl : Control
     private float _opacity = 0.88f;
     private float _scale = 1.0f;
     private bool _showButtons = true;
+    private bool _showShoulders = true;
     private Rect _viewportRect;
     private uint _visualMask;
     private uint _pointerMask;
     private bool _pointerDown;
+    private bool _draggingStick;
+    private float _targetStickX;
+    private float _targetStickY;
+    private float _animStickX;
+    private float _animStickY;
+    private readonly Dictionary<SaturnKeyMask, float> _animPress = new();
+    private readonly DispatcherTimer _animTimer;
     private List<SaturnTouchHitbox> _hitboxes = [];
 
     public event Action<uint>? PointerMaskChanged;
@@ -92,6 +104,8 @@ public sealed class SaturnTouchOverlayControl : Control
     public SaturnTouchOverlayControl()
     {
         Cursor = new Cursor(StandardCursorType.Hand);
+        _animTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+        _animTimer.Tick += OnAnimTick;
     }
 
     public void Configure(
@@ -101,7 +115,8 @@ public sealed class SaturnTouchOverlayControl : Control
         float opacity,
         float scale,
         bool showButtons,
-        Rect viewportRect)
+        Rect viewportRect,
+        bool showShoulders = true)
     {
         _theme = theme;
         _bezelStyle = bezelStyle;
@@ -109,8 +124,9 @@ public sealed class SaturnTouchOverlayControl : Control
         _opacity = Math.Clamp(opacity, 0.1f, 1.0f);
         _scale = Math.Clamp(scale, 0.5f, 2.0f);
         _showButtons = showButtons;
+        _showShoulders = showShoulders;
         _viewportRect = viewportRect;
-        _hitboxes = ComputeHitboxes((int)Bounds.Width, (int)Bounds.Height, _scale, _showButtons);
+        _hitboxes = ComputeHitboxes((int)Bounds.Width, (int)Bounds.Height, _scale, _showButtons, _showShoulders);
         InvalidateVisual();
     }
 
@@ -119,11 +135,57 @@ public sealed class SaturnTouchOverlayControl : Control
         if (_visualMask != mask)
         {
             _visualMask = mask;
+            EnsureAnimTimer();
             InvalidateVisual();
         }
     }
 
-    public static List<SaturnTouchHitbox> ComputeHitboxes(int w, int h, float scale, bool showButtons)
+    private void EnsureAnimTimer()
+    {
+        if (!_animTimer.IsEnabled) _animTimer.Start();
+    }
+
+    private void OnAnimTick(object? sender, EventArgs e)
+    {
+        uint active = _visualMask | _pointerMask;
+        bool anyMoving = false;
+        foreach (var hb in _hitboxes)
+        {
+            float target = (active & (uint)hb.Key) != 0 ? 1f : 0f;
+            float cur = _animPress.TryGetValue(hb.Key, out float v) ? v : 0f;
+            float next = cur + (target - cur) * 0.36f;
+            if (MathF.Abs(target - next) < 0.015f) next = target;
+            else anyMoving = true;
+            _animPress[hb.Key] = next;
+        }
+
+        float nextSx = _animStickX + (_targetStickX - _animStickX) * 0.40f;
+        float nextSy = _animStickY + (_targetStickY - _animStickY) * 0.40f;
+        if (MathF.Abs(_targetStickX - nextSx) < 0.015f) nextSx = _targetStickX;
+        else anyMoving = true;
+        if (MathF.Abs(_targetStickY - nextSy) < 0.015f) nextSy = _targetStickY;
+        else anyMoving = true;
+        _animStickX = nextSx;
+        _animStickY = nextSy;
+
+        InvalidateVisual();
+        if (!anyMoving && active == 0 && MathF.Abs(_animStickX) < 0.01f && MathF.Abs(_animStickY) < 0.01f)
+        {
+            _animTimer.Stop();
+        }
+    }
+
+    public static (Point Center, double Radius) ComputeAnalogWell(int w, int h, float scale)
+    {
+        double s = Math.Clamp(scale, 0.5, 2.0);
+        double deckH = Math.Clamp(h * 0.22 * s, 84, 175);
+        double cy = h - deckH * 0.50;
+        double dpadR = Math.Clamp(deckH * 0.38, 26, 56);
+        double dpadCx = Math.Clamp(w * 0.095, dpadR + 16, 148);
+        return (new Point(dpadCx, cy), dpadR);
+    }
+
+    public static List<SaturnTouchHitbox> ComputeHitboxes(int w, int h, float scale, bool showButtons, bool showShoulders = true)
     {
         var list = new List<SaturnTouchHitbox>();
         if (!showButtons || w < 140 || h < 140) return list;
@@ -162,11 +224,14 @@ public sealed class SaturnTouchOverlayControl : Control
         list.Add(new(SaturnKeyMask.Start, new Rect(w * 0.5 - pillW * 0.5, h - pillH - 12, pillW, pillH), "START"));
 
         // L & R triggers above deck
-        double trigW = Math.Clamp(72 * s, 52, 96);
-        double trigH = Math.Clamp(24 * s, 18, 30);
-        double trigY = h - deckH - trigH * 0.45;
-        list.Add(new(SaturnKeyMask.L, new Rect(18, trigY, trigW, trigH), "L"));
-        list.Add(new(SaturnButtonTheme.JpGrayClassic == 0 ? SaturnKeyMask.R : SaturnKeyMask.R, new Rect(w - trigW - 18, trigY, trigW, trigH), "R"));
+        if (showShoulders)
+        {
+            double trigW = Math.Clamp(72 * s, 52, 96);
+            double trigH = Math.Clamp(24 * s, 18, 30);
+            double trigY = h - deckH - trigH * 0.45;
+            list.Add(new(SaturnKeyMask.L, new Rect(18, trigY, trigW, trigH), "L"));
+            list.Add(new(SaturnKeyMask.R, new Rect(w - trigW - 18, trigY, trigW, trigH), "R"));
+        }
 
         return list;
     }
@@ -174,7 +239,7 @@ public sealed class SaturnTouchOverlayControl : Control
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
-        _hitboxes = ComputeHitboxes((int)e.NewSize.Width, (int)e.NewSize.Height, _scale, _showButtons);
+        _hitboxes = ComputeHitboxes((int)e.NewSize.Width, (int)e.NewSize.Height, _scale, _showButtons, _showShoulders);
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -183,7 +248,19 @@ public sealed class SaturnTouchOverlayControl : Control
         if (!_showButtons) return;
         _pointerDown = true;
         e.Pointer.Capture(this);
-        UpdatePointer(e.GetPosition(this));
+        var p = e.GetPosition(this);
+        if (_padType == SaturnPadType.Analog3D)
+        {
+            var (center, rad) = ComputeAnalogWell((int)Bounds.Width, (int)Bounds.Height, _scale);
+            double dx = p.X - center.X;
+            double dy = p.Y - center.Y;
+            if (Math.Sqrt(dx * dx + dy * dy) <= rad * 1.25)
+            {
+                _draggingStick = true;
+            }
+        }
+        UpdatePointer(p);
+        EnsureAnimTimer();
         e.Handled = true;
     }
 
@@ -216,20 +293,44 @@ public sealed class SaturnTouchOverlayControl : Control
     private void UpdatePointer(Point p)
     {
         uint mask = 0;
+        if (_draggingStick && _padType == SaturnPadType.Analog3D)
+        {
+            var (center, rad) = ComputeAnalogWell((int)Bounds.Width, (int)Bounds.Height, _scale);
+            double maxR = Math.Max(8.0, rad * 0.72);
+            double dx = p.X - center.X;
+            double dy = p.Y - center.Y;
+            double dist = Math.Sqrt(dx * dx + dy * dy);
+            if (dist > maxR)
+            {
+                dx = dx * maxR / dist;
+                dy = dy * maxR / dist;
+            }
+            _targetStickX = (float)(dx / maxR);
+            _targetStickY = (float)(dy / maxR);
+            short ax = (short)Math.Clamp(Math.Round(_targetStickX * 32767f), -32768, 32767);
+            short ay = (short)Math.Clamp(Math.Round(_targetStickY * 32767f), -32768, 32767);
+            TouchAnalogChanged?.Invoke(ax, ay);
+        }
+
         foreach (var hb in _hitboxes)
         {
+            bool isDpad = hb.Key is SaturnKeyMask.Up or SaturnKeyMask.Down or SaturnKeyMask.Left or SaturnKeyMask.Right;
+            if (_draggingStick && isDpad) continue;
             if (hb.Bounds.Contains(p)) mask |= (uint)hb.Key;
         }
         if (mask != _pointerMask)
         {
             _pointerMask = mask;
             PointerMaskChanged?.Invoke(_pointerMask);
+            EnsureAnimTimer();
             InvalidateVisual();
         }
-        if (_padType == SaturnPadType.Analog3D)
+        if (_padType == SaturnPadType.Analog3D && !_draggingStick)
         {
             short ax = (short)(((mask & (uint)SaturnKeyMask.Right) != 0 ? 32767 : 0) - ((mask & (uint)SaturnKeyMask.Left) != 0 ? 32767 : 0));
             short ay = (short)(((mask & (uint)SaturnKeyMask.Down) != 0 ? 32767 : 0) - ((mask & (uint)SaturnKeyMask.Up) != 0 ? 32767 : 0));
+            _targetStickX = ax / 32767f;
+            _targetStickY = ay / 32767f;
             TouchAnalogChanged?.Invoke(ax, ay);
         }
     }
@@ -237,13 +338,17 @@ public sealed class SaturnTouchOverlayControl : Control
     private void ReleaseAll()
     {
         _pointerDown = false;
+        _draggingStick = false;
+        _targetStickX = 0f;
+        _targetStickY = 0f;
         if (_pointerMask != 0)
         {
             _pointerMask = 0;
             PointerMaskChanged?.Invoke(0);
-            InvalidateVisual();
         }
         TouchAnalogChanged?.Invoke(0, 0);
+        EnsureAnimTimer();
+        InvalidateVisual();
     }
 
     public override void Render(Avalonia.Media.DrawingContext context)
@@ -253,15 +358,32 @@ public sealed class SaturnTouchOverlayControl : Control
         if (w < 64 || h < 64) return;
         if (_bezelStyle == SaturnBezelStyle.None && !_showButtons) return;
 
-        using var wb = RenderOverlayBitmap(w, h, _viewportRect, GetPalette(_theme), _bezelStyle, _showButtons, _scale, _opacity, _visualMask | _pointerMask);
+        using var wb = RenderOverlayBitmap(
+            w, h, _viewportRect, GetPalette(_theme), _bezelStyle, _padType,
+            _showButtons, _showShoulders, _scale, _opacity, _visualMask | _pointerMask,
+            _animStickX, _animStickY, _animPress);
         context.DrawImage(wb, new Rect(0, 0, w, h));
     }
 
-    public static WriteableBitmap RenderPreviewBitmap(int w, int h, SaturnButtonTheme theme)
+    public static WriteableBitmap RenderPreviewBitmap(
+        int w,
+        int h,
+        SaturnButtonTheme theme,
+        SaturnBezelStyle bezelStyle = SaturnBezelStyle.GlassDeck,
+        SaturnPadType padType = SaturnPadType.Standard6Btn,
+        float scale = 0.72f,
+        float opacity = 0.94f,
+        bool showButtons = true,
+        bool showShoulders = true)
     {
         var pal = GetPalette(theme);
         var vp = new Rect(16, 10, w - 32, h * 0.45);
-        return RenderOverlayBitmap(w, h, vp, pal, SaturnBezelStyle.GlassDeck, true, 0.72f, 0.94f, (uint)(SaturnKeyMask.A | SaturnKeyMask.Z));
+        return RenderOverlayBitmap(
+            w, h, vp, pal, bezelStyle, padType, showButtons, showShoulders,
+            scale, opacity, (uint)(SaturnKeyMask.A | SaturnKeyMask.Z),
+            padType == SaturnPadType.Analog3D ? 0.35f : 0f,
+            padType == SaturnPadType.Analog3D ? -0.25f : 0f,
+            null);
     }
 
     public static WriteableBitmap RenderOverlayBitmap(
@@ -270,10 +392,15 @@ public sealed class SaturnTouchOverlayControl : Control
         Rect vp,
         SaturnButtonThemePalette pal,
         SaturnBezelStyle bezelStyle,
+        SaturnPadType padType,
         bool showButtons,
+        bool showShoulders,
         float scale,
         float opacity,
-        uint pressedMask)
+        uint pressedMask,
+        float stickNormX = 0f,
+        float stickNormY = 0f,
+        IReadOnlyDictionary<SaturnKeyMask, float>? animPress = null)
     {
         var wb = new WriteableBitmap(new PixelSize(w, h), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
         using var locked = wb.Lock();
@@ -298,21 +425,35 @@ public sealed class SaturnTouchOverlayControl : Control
 
         if (showButtons)
         {
-            var boxes = ComputeHitboxes(w, h, scale, true);
+            var boxes = ComputeHitboxes(w, h, scale, true, showShoulders);
             using var tf = SKTypeface.FromFamilyName("Segoe UI", SKFontStyleWeight.Bold, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright);
+
+            if (padType == SaturnPadType.Analog3D)
+            {
+                var (wellCenter, wellR) = ComputeAnalogWell(w, h, scale);
+                DrawAnalog3DThumbstick(canvas, (float)wellCenter.X, (float)wellCenter.Y, (float)wellR, stickNormX, stickNormY, pal, alpha);
+            }
 
             foreach (var hb in boxes)
             {
+                bool isDpad = hb.Key is SaturnKeyMask.Up or SaturnKeyMask.Down or SaturnKeyMask.Left or SaturnKeyMask.Right;
+                if (padType == SaturnPadType.Analog3D && isDpad) continue;
+
                 bool pressed = (pressedMask & (uint)hb.Key) != 0;
-                var r = new SKRect((float)hb.Bounds.X, (float)hb.Bounds.Y, (float)hb.Bounds.Right, (float)hb.Bounds.Bottom);
+                float pressAmount = animPress != null && animPress.TryGetValue(hb.Key, out float av) ? av : (pressed ? 1f : 0f);
+                float pressScale = 1.0f - 0.10f * pressAmount;
+
+                var rawR = new SKRect((float)hb.Bounds.X, (float)hb.Bounds.Y, (float)hb.Bounds.Right, (float)hb.Bounds.Bottom);
+                var r = ScaleRectCentered(rawR, pressScale);
+
                 if (hb.Key is SaturnKeyMask.A or SaturnKeyMask.B or SaturnKeyMask.C or SaturnKeyMask.X or SaturnKeyMask.Y or SaturnKeyMask.Z)
                 {
                     SKColor baseCol = hb.Key is SaturnKeyMask.A or SaturnKeyMask.B or SaturnKeyMask.C ? pal.AbcFill : pal.XyzFill;
-                    SKColor fill = (pressed ? pal.GlowColor : baseCol).WithAlpha(alpha);
+                    SKColor fill = MixColor(baseCol, pal.GlowColor, pressAmount).WithAlpha(alpha);
                     float rad = r.Width * 0.45f;
-                    if (pressed)
+                    if (pressAmount > 0.05f)
                     {
-                        using var gp = new SKPaint { Color = pal.GlowColor.WithAlpha(160), MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 5f), IsAntialias = true };
+                        using var gp = new SKPaint { Color = pal.GlowColor.WithAlpha((byte)(160 * pressAmount)), MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 5f), IsAntialias = true };
                         canvas.DrawCircle(r.MidX, r.MidY, rad + 2.5f, gp);
                     }
                     using var p = new SKPaint { Color = fill, IsAntialias = true };
@@ -327,13 +468,13 @@ public sealed class SaturnTouchOverlayControl : Control
                 else
                 {
                     SKColor baseCol = hb.Key is SaturnKeyMask.L or SaturnKeyMask.R ? pal.ShoulderFill : (hb.Key == SaturnKeyMask.Start ? pal.StartFill : pal.DpadFill);
-                    SKColor fill = (pressed ? pal.GlowColor : baseCol).WithAlpha(alpha);
+                    SKColor fill = MixColor(baseCol, pal.GlowColor, pressAmount).WithAlpha(alpha);
                     using var p = new SKPaint { Color = fill, IsAntialias = true };
                     canvas.DrawRoundRect(new SKRoundRect(r, 6f), p);
                     using var border = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = pressed ? 1.6f : 1.0f, Color = new SKColor(255, 255, 255, 120), IsAntialias = true };
                     canvas.DrawRoundRect(new SKRoundRect(r, 6f), border);
 
-                    if (hb.Key is SaturnKeyMask.Up or SaturnKeyMask.Down or SaturnKeyMask.Left or SaturnKeyMask.Right)
+                    if (isDpad)
                     {
                         using var arrowPaint = new SKPaint { Color = pal.GlyphColor.WithAlpha(alpha), Style = SKPaintStyle.Fill, IsAntialias = true };
                         DrawDpadArrowTriangle(canvas, hb.Key, r, arrowPaint);
@@ -351,6 +492,79 @@ public sealed class SaturnTouchOverlayControl : Control
         canvas.Flush();
         return wb;
     }
+
+    private static void DrawAnalog3DThumbstick(
+        SKCanvas canvas,
+        float cx,
+        float cy,
+        float wellR,
+        float normX,
+        float normY,
+        SaturnButtonThemePalette pal,
+        byte alpha)
+    {
+        // Outer recessed circular well
+        using (var wellFill = new SKPaint { Color = pal.DeckFill.WithAlpha((byte)Math.Clamp((int)(alpha * 0.85f), 40, 230)), IsAntialias = true })
+            canvas.DrawCircle(cx, cy, wellR, wellFill);
+
+        using (var wellRim = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = 1.6f, Color = pal.GlowColor.WithAlpha((byte)(alpha * 0.65f)), IsAntialias = true })
+            canvas.DrawCircle(cx, cy, wellR, wellRim);
+
+        // Inner recessed ring
+        using (var innerRing = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = 1.0f, Color = new SKColor(255, 255, 255, (byte)(alpha * 0.28f)), IsAntialias = true })
+            canvas.DrawCircle(cx, cy, wellR * 0.72f, innerRing);
+
+        // Cardinal ticks (N, E, S, W)
+        using (var tickPaint = new SKPaint { Color = pal.GlowColor.WithAlpha((byte)(alpha * 0.75f)), StrokeWidth = 1.6f, StrokeCap = SKStrokeCap.Round, IsAntialias = true })
+        {
+            float r0 = wellR * 0.78f;
+            float r1 = wellR * 0.94f;
+            canvas.DrawLine(cx, cy - r0, cx, cy - r1, tickPaint);
+            canvas.DrawLine(cx, cy + r0, cx, cy + r1, tickPaint);
+            canvas.DrawLine(cx - r0, cy, cx - r1, cy, tickPaint);
+            canvas.DrawLine(cx + r0, cy, cx + r1, cy, tickPaint);
+        }
+
+        // Thumbstick shaft & dish
+        float maxTravel = wellR * 0.52f;
+        float kx = cx + Math.Clamp(normX, -1f, 1f) * maxTravel;
+        float ky = cy + Math.Clamp(normY, -1f, 1f) * maxTravel;
+        float knobR = wellR * 0.48f;
+        bool deflected = MathF.Abs(normX) > 0.04f || MathF.Abs(normY) > 0.04f;
+
+        if (deflected)
+        {
+            using var glow = new SKPaint { Color = pal.GlowColor.WithAlpha((byte)(alpha * 0.55f)), MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 5f), IsAntialias = true };
+            canvas.DrawCircle(kx, ky, knobR + 2f, glow);
+        }
+
+        using (var knobFill = new SKPaint { Color = (deflected ? MixColor(pal.DpadFill, pal.GlowColor, 0.45f) : pal.DpadFill).WithAlpha(alpha), IsAntialias = true })
+            canvas.DrawCircle(kx, ky, knobR, knobFill);
+
+        using (var knobRim = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = 1.4f, Color = new SKColor(255, 255, 255, (byte)(alpha * 0.65f)), IsAntialias = true })
+            canvas.DrawCircle(kx, ky, knobR, knobRim);
+
+        // Concentric grip rings inside Saturn 3D thumbstick dish
+        using (var gripPaint = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = 1.0f, Color = pal.GlyphColor.WithAlpha((byte)(alpha * 0.38f)), IsAntialias = true })
+        {
+            canvas.DrawCircle(kx, ky, knobR * 0.68f, gripPaint);
+            canvas.DrawCircle(kx, ky, knobR * 0.36f, gripPaint);
+        }
+    }
+
+    private static SKRect ScaleRectCentered(SKRect r, float scale)
+    {
+        if (MathF.Abs(scale - 1f) < 0.001f) return r;
+        float hw = r.Width * 0.5f * scale;
+        float hh = r.Height * 0.5f * scale;
+        return new SKRect(r.MidX - hw, r.MidY - hh, r.MidX + hw, r.MidY + hh);
+    }
+
+    private static SKColor MixColor(SKColor a, SKColor b, float t) => new(
+        (byte)(a.Red + (b.Red - a.Red) * t),
+        (byte)(a.Green + (b.Green - a.Green) * t),
+        (byte)(a.Blue + (b.Blue - a.Blue) * t),
+        (byte)(a.Alpha + (b.Alpha - a.Alpha) * t));
 
     private static void DrawCenteredGlyph(SKCanvas canvas, string text, float cx, float cy, SKFont font, SKPaint paint)
     {

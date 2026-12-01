@@ -624,25 +624,47 @@ public sealed class SaturnSessionView : Grid
         double h = _stageHost.Bounds.Height;
         if (w < 64 || h < 64) return;
 
-        var s = StormSaturnUiState.Instance.Settings;
-        var vp = SaturnSkinCanvasControl.ComputeViewportRect(w, h, _srcW, _srcH, _aspect, s);
+        var st = StormSaturnUiState.Instance;
+        var s = st.Settings;
+        var activePlat = st.SelectedGame?.PlatformKind ?? s.ConsoleModel switch
+        {
+            SaturnConsoleModel.VictorVSaturn => SaturnPlatformKind.VictorVSaturn,
+            SaturnConsoleModel.SegaStv => SaturnPlatformKind.SegaStv,
+            _ => SaturnPlatformKind.SegaSaturn,
+        };
+        var prof = s.GetOverlayProfileForPlatform(activePlat);
+        bool isFs = st.IsFullscreen;
+        bool hideSkin = isFs && prof.ScreenRect.HideSkinInFullscreen;
+        SaturnConsoleSkin effSkin = hideSkin ? SaturnConsoleSkin.None : s.ConsoleSkin;
+
+        var vp = SaturnSkinCanvasControl.ComputeViewportRect(w, h, _srcW, _srcH, _aspect, s, prof, isFs);
         _viewport.Width = vp.Width;
         _viewport.Height = vp.Height;
         _viewport.Margin = new Thickness(vp.X, vp.Y, 0, 0);
+        if (prof.ScreenRect.RotationDeg != 0)
+        {
+            _viewport.RenderTransformOrigin = RelativePoint.Center;
+            _viewport.RenderTransform = new RotateTransform(prof.ScreenRect.RotationDeg);
+        }
+        else
+        {
+            _viewport.RenderTransform = null;
+        }
         _viewport.InvalidateVisual();
 
-        _skinCanvas.UpdateSkin(s.ConsoleSkin, vp, s.SkinNightDimming);
-        _touchOverlay.Configure(s.ButtonTheme, s.BezelStyle, s.PadTypeP1, s.OverlayOpacity, s.OverlayScale, s.ShowTouchOverlay, vp);
+        _skinCanvas.UpdateSkin(effSkin, vp, s.SkinNightDimming);
+        _touchOverlay.Configure(s.ButtonTheme, s.BezelStyle, s.PadTypeP1, s.OverlayOpacity, s.OverlayScale, s.ShowTouchOverlay, vp, prof.ShowShoulders);
 
-        var pal = SaturnSkinCanvasControl.GetPalette(s.ConsoleSkin);
-        _skinLabel.Text = s.ConsoleSkin == SaturnConsoleSkin.None ? LocalizationService.T("HudNoShell") : pal.DisplayName;
+        var pal = SaturnSkinCanvasControl.GetPalette(effSkin);
+        _skinLabel.Text = effSkin == SaturnConsoleSkin.None ? LocalizationService.T("HudNoShell") : pal.DisplayName;
         _depthLabel.Text = s.Depth3DMode == Saturn3DMode.Off ? LocalizationService.T("Hud3dOff") : $"3D {s.Depth3DStrength}%";
     }
 
     private void CycleSkin()
     {
         var s = StormSaturnUiState.Instance.Settings;
-        int next = ((int)s.ConsoleSkin + 1) % 31;
+        int totalSkins = SaturnSkinCanvasControl.AllSkins.Count + 1;
+        int next = ((int)s.ConsoleSkin + 1) % totalSkins;
         s.ConsoleSkin = (SaturnConsoleSkin)next;
         StormSaturnUiState.Instance.NotifySkinOrOverlayChanged();
     }

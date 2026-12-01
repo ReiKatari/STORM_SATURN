@@ -4,6 +4,67 @@ import android.content.Context
 import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.core.NativeSaturnCore
 
+enum class SaturnConsoleSystem(
+    val nativeId: Int,
+    val prefValue: String,
+    val badgeLabel: String,
+    val displayName: String,
+) {
+    AUTO(0, "auto", "Saturn", "Auto (Detect from Disc)"),
+    SEGA_SATURN(1, "saturn", "Saturn", "Sega Saturn"),
+    VICTOR_VSATURN(2, "vsaturn", "V-Saturn", "JVC Victor V-Saturn"),
+    SEGA_STV(3, "stv", "ST-V", "Sega ST-V Arcade");
+
+    fun toNativeConsoleModel(): Int = when (this) {
+        VICTOR_VSATURN -> NativeSaturnCore.CONSOLE_VICTOR_VSATURN
+        SEGA_STV -> NativeSaturnCore.CONSOLE_SEGA_STV
+        else -> NativeSaturnCore.CONSOLE_SEGA_SATURN
+    }
+
+    fun localizedName(context: Context): String = when (this) {
+        AUTO -> context.getString(R.string.saturn_console_auto)
+        SEGA_SATURN -> context.getString(R.string.saturn_console_sega_saturn)
+        VICTOR_VSATURN -> context.getString(R.string.saturn_console_victor_vsaturn)
+        SEGA_STV -> context.getString(R.string.saturn_console_sega_stv)
+    }
+
+    companion object {
+        fun fromPreference(value: String?): SaturnConsoleSystem {
+            val normalized = value?.trim()?.lowercase().orEmpty()
+            return entries.firstOrNull {
+                it.prefValue == normalized || it.name.equals(normalized, ignoreCase = true)
+            } ?: AUTO
+        }
+
+        fun fromNativeId(id: Int?): SaturnConsoleSystem =
+            entries.firstOrNull { it.nativeId == id } ?: AUTO
+
+        fun detectForMetadata(
+            fileName: String,
+            romName: String,
+            developerName: String = "",
+            productId: String = "",
+            format: String = "",
+            overrideModel: SaturnConsoleSystem? = null,
+        ): SaturnConsoleSystem {
+            if (overrideModel != null && overrideModel != AUTO) return overrideModel
+            val combined = "$fileName $romName $developerName $productId $format".lowercase()
+            return when {
+                combined.contains("st-v") ||
+                    combined.contains("stv") ||
+                    format.equals("STV", ignoreCase = true) ||
+                    productId.startsWith("STV", ignoreCase = true) -> SEGA_STV
+                combined.contains("v-saturn") ||
+                    combined.contains("vsaturn") ||
+                    combined.contains("victor") ||
+                    combined.contains("rg-jx") ||
+                    combined.contains("jvc") -> VICTOR_VSATURN
+                else -> SEGA_SATURN
+            }
+        }
+    }
+}
+
 enum class SaturnCoreEngine(
     val nativeId: Int,
     val preferenceValue: String,
@@ -12,6 +73,14 @@ enum class SaturnCoreEngine(
     val soFileName: String,
     val userAgentToken: String,
 ) {
+    UNIFIED(
+        nativeId = NativeSaturnCore.CORE_UNIFIED,
+        preferenceValue = "unified",
+        displayName = "STORM Unified Core",
+        version = "1.9.0",
+        soFileName = "libymir_libretro_android.so",
+        userAgentToken = "storm_unified/1.9.0",
+    ),
     EMIR(
         nativeId = NativeSaturnCore.CORE_EMIR,
         preferenceValue = "emir",
@@ -47,13 +116,15 @@ enum class SaturnCoreEngine(
 
     companion object {
         fun fromPreference(value: String?): SaturnCoreEngine {
+            val normalized = value?.trim()
+            if (normalized.equals("auto", ignoreCase = true)) return UNIFIED
             return entries.firstOrNull {
-                it.preferenceValue.equals(value?.trim(), ignoreCase = true)
-            } ?: EMIR
+                it.preferenceValue.equals(normalized, ignoreCase = true)
+            } ?: UNIFIED
         }
 
         fun fromNativeId(id: Int?): SaturnCoreEngine {
-            return entries.firstOrNull { it.nativeId == id } ?: EMIR
+            return entries.firstOrNull { it.nativeId == id } ?: UNIFIED
         }
     }
 }

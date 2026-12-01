@@ -94,9 +94,9 @@ class MainPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
             val modeStr = getString(if (viewMode == "grid") R.string.v793_view_mode_grid else R.string.v793_view_mode_list)
             val cardStyle = prefs.getString("rom_card_style", "glassmorphism") ?: "glassmorphism"
             val styleStr = getLocalizedEntry(cardStyle, R.array.rom_card_style_values, R.array.rom_card_style_options)
-            val coversOn = prefs.getBoolean("rom_libretro_covers_enabled", false) ||
-                prefs.getBoolean("rom_ra_covers_enabled", false) ||
-                prefs.getBoolean("rom_ra_badges_enabled", false)
+            val coversOn = prefs.getBoolean("rom_libretro_covers_enabled", true) ||
+                prefs.getBoolean("rom_ra_covers_enabled", true) ||
+                prefs.getBoolean("rom_ra_badges_enabled", true)
             val coversStatus = "${getString(R.string.menu_covers_and_badges)}: ${getString(if (coversOn) R.string.on else R.string.off)}"
             pref.summary = if (dirs.isNotEmpty()) {
                 val count = dirs.size
@@ -125,7 +125,7 @@ class MainPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
         // 4. System (Saturn Core Engine, Region, Cartridge)
         findPreference<Preference>("settings_home_system")?.let { pref ->
             val engine = com.stormsaturn.emulator.domain.model.SaturnCoreEngine.fromPreference(
-                prefs.getString("saturn_core_engine", "emir")
+                prefs.getString("saturn_core_engine", "unified")
             )
             val region = com.stormsaturn.emulator.domain.model.SaturnRegion.fromNativeId(
                 prefs.getString("saturn_region", "0")?.toIntOrNull()
@@ -220,9 +220,9 @@ class MainPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
             }
         }
 
-        // 11. About (STORM SATURN 1.8.0 - Android version - CPU ABI - Device model - RAM)
+        // 11. About (STORM SATURN 1.9.0 - Android version - CPU ABI - Device model - RAM)
         findPreference<Preference>("settings_home_about")?.let { pref ->
-            val vName = (runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1.8.0")
+            val vName = (runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1.9.0")
                 .removePrefix("v").removePrefix("V")
             val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
             val model = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}".trim()

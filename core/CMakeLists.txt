@@ -76,6 +76,7 @@ endif()
 # ------------------------------------------------------------------------------
 set(STORM_SATURN_SRC
     src/storm_chd_reader.cpp
+    src/storm_compiler.cpp
     src/storm_libretro_host.cpp
     src/storm_ra_runtime.cpp
     src/storm_rewind.cpp

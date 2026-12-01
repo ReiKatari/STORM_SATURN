@@ -23,6 +23,13 @@ interface SettingsRepository {
     // Saturn System & Hardware
     fun getSaturnCoreEngine(): SaturnCoreEngine
     fun setSaturnCoreEngine(engine: SaturnCoreEngine)
+    fun getConsoleModel(): String
+    fun getStormCompilerMode(): String
+    fun getStormJitCacheMb(): Int
+    fun isThreadedScspEnabled(): Boolean
+    fun isRbgComputeEnabled(): Boolean
+    fun isFastCdEnabled(): Boolean
+    fun getExecProfile(): String
     fun getSaturnRegion(): SaturnRegion
     fun setSaturnRegion(region: SaturnRegion)
     fun getSaturnCartridge(): SaturnCartridge
@@ -126,6 +133,7 @@ interface SettingsRepository {
 
     // Vulkan Driver Manager
     fun getVulkanDriverConfiguration(nativeLibraryDir: String): VulkanDriverConfiguration
+    fun getVulkanDriverConfigurationForRom(nativeLibraryDir: String, customDriverName: String?): VulkanDriverConfiguration
     fun getVulkanDriverMode(): VulkanDriverMode
     fun setVulkanDriverMode(mode: VulkanDriverMode)
     fun getInstalledVulkanDrivers(): List<VulkanDriverInfo>

@@ -4,6 +4,8 @@ import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
 import com.stormsaturn.emulator.domain.model.VideoRenderer
+import com.stormsaturn.emulator.impl.AdrenoVulkanDriverSupport
+import java.io.File
 
 object DevicePerformanceProfiler {
 
@@ -33,6 +35,20 @@ object DevicePerformanceProfiler {
     @Volatile
     private var cachedProfile: DeviceProfile? = null
 
+    private fun readFirstReadableText(paths: List<String>): String? {
+        for (path in paths) {
+            val text = runCatching {
+                File(path)
+                    .takeIf { it.isFile && it.canRead() }
+                    ?.readText(Charsets.UTF_8)
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+            }.getOrNull()
+            if (text != null) return text
+        }
+        return null
+    }
+
     fun profile(context: Context, isVulkanSupported: Boolean): DeviceProfile {
         cachedProfile?.let { return it }
 
@@ -43,10 +59,23 @@ object DevicePerformanceProfiler {
         val glesVersion = runCatching { am?.deviceConfigurationInfo?.reqGlEsVersion ?: 0 }.getOrDefault(0)
         val cpuCores = Runtime.getRuntime().availableProcessors().coerceAtLeast(2)
 
+        val gpuCandidates = listOfNotNull(
+            runCatching { AdrenoVulkanDriverSupport.getVulkanHardwareInfo()?.deviceName }.getOrNull(),
+            runCatching { AdrenoVulkanDriverSupport.readSysfsGpuModel() }.getOrNull(),
+            readFirstReadableText(
+                listOf(
+                    "/sys/class/misc/mali0/device/gpuinfo",
+                    "/sys/devices/platform/mali.0/gpuinfo",
+                    "/sys/kernel/gpu/gpu_model",
+                ),
+            ),
+        ).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        val gpuModel = gpuCandidates.joinToString(" | ")
+
         val hw = Build.HARDWARE.lowercase()
         val board = Build.BOARD.lowercase()
         val soc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MODEL.lowercase() else ""
-        val combined = "$hw $board $soc"
+        val combined = "$hw $board $soc ${gpuModel.lowercase()}"
 
         val isLegacyGpu = combined.contains("powervr") ||
             combined.contains("mt673") ||
@@ -60,11 +89,13 @@ object DevicePerformanceProfiler {
 
         val isFlagshipChip = combined.contains("sm8650") ||
             combined.contains("sm8750") ||
+            combined.contains("sm8850") ||
             combined.contains("sm8550") ||
             combined.contains("sm8475") ||
             combined.contains("kalama") ||
             combined.contains("pineapple") ||
             combined.contains("sun") ||
+            combined.contains("canoe") ||
             combined.contains("mt6989") ||
             combined.contains("mt6991") ||
             combined.contains("dimensity 93") ||
@@ -79,9 +110,10 @@ object DevicePerformanceProfiler {
         }
 
         val gpuVendorHint = when {
+            gpuModel.isNotBlank() -> gpuModel
             combined.contains("qcom") || combined.contains("adreno") || combined.contains("sm8") -> "Adreno / Qualcomm"
             combined.contains("exynos") || combined.contains("s5e") || combined.contains("xclipse") -> "Exynos / Xclipse"
-            combined.contains("mt") || combined.contains("dimensity") || combined.contains("mali") -> "MediaTek / Mali"
+            combined.contains("mt") || combined.contains("dimensity") || combined.contains("mali") || combined.contains("immortalis") -> "MediaTek / Mali"
             combined.contains("powervr") -> "PowerVR"
             else -> Build.HARDWARE.ifBlank { "Standard GPU" }
         }

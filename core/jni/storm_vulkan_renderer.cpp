@@ -27,6 +27,10 @@
 #include <string>
 #include <vector>
 
+#if defined(__aarch64__)
+#include <arm_neon.h>
+#endif
+
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "StormSaturnVulkan", __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "StormSaturnVulkan", __VA_ARGS__)
 
@@ -85,6 +89,53 @@ static const float* inv255_lut() {
         initialized = true;
     }
     return lut;
+}
+
+static const float* gamma_to_linear_lut() {
+    static float lut[256];
+    static bool initialized = false;
+    if (!initialized) {
+        for (int i = 0; i < 256; ++i) {
+            float x = static_cast<float>(i) * (1.0f / 255.0f);
+            lut[i] = std::pow(x, 2.2f);
+        }
+        initialized = true;
+    }
+    return lut;
+}
+
+static const uint8_t* linear_to_gamma_lut() {
+    static uint8_t lut[4096];
+    static bool initialized = false;
+    if (!initialized) {
+        for (int i = 0; i < 4096; ++i) {
+            float x = static_cast<float>(i) / 4095.0f;
+            float g = std::pow(x, 1.0f / 2.2f);
+            lut[i] = static_cast<uint8_t>(std::clamp(g * 255.0f + 0.5f, 0.0f, 255.0f));
+        }
+        initialized = true;
+    }
+    return lut;
+}
+
+static inline RgbF unpack_rgba_linear(uint32_t px) {
+    const float* lut = gamma_to_linear_lut();
+    return {
+        lut[px & 0xFFu],
+        lut[(px >> 8) & 0xFFu],
+        lut[(px >> 16) & 0xFFu],
+    };
+}
+
+static inline uint32_t pack_rgba_gamma(float r, float g, float b) {
+    const uint8_t* glut = linear_to_gamma_lut();
+    int ri = std::clamp(static_cast<int>(r * 4095.0f + 0.5f), 0, 4095);
+    int gi = std::clamp(static_cast<int>(g * 4095.0f + 0.5f), 0, 4095);
+    int bi = std::clamp(static_cast<int>(b * 4095.0f + 0.5f), 0, 4095);
+    return static_cast<uint32_t>(glut[ri]) |
+           (static_cast<uint32_t>(glut[gi]) << 8) |
+           (static_cast<uint32_t>(glut[bi]) << 16) |
+           0xFF000000u;
 }
 
 static inline RgbF unpack_rgba(uint32_t px) {
@@ -213,6 +264,49 @@ static void apply_3d_depth_cpu(const uint32_t* src, int w, int h, const PostProc
     depth_buf.resize(count);
     out_rgba.resize(count);
 
+#if defined(__aarch64__)
+    // Fast ARM64 NEON luma pre-pass into depth_buf
+    const uint8x16_t w_r = vdupq_n_u8(77);
+    const uint8x16_t w_g = vdupq_n_u8(150);
+    const uint8x16_t w_b = vdupq_n_u8(29);
+    const float inv255 = 1.0f / 255.0f;
+    for (int y = 0; y < h; ++y) {
+        const float persp = (static_cast<float>(y) / static_cast<float>(std::max(1, h - 1))) * 0.55f + 0.20f;
+        const size_t row = static_cast<size_t>(y) * w;
+        const uint8_t* row_b = reinterpret_cast<const uint8_t*>(src + row);
+        int x = 0;
+        for (; x + 16 <= w; x += 16) {
+            uint8x16x4_t px = vld4q_u8(row_b + x * 4);
+            uint16x8_t lo = vmull_u8(vget_low_u8(px.val[0]), vget_low_u8(w_r));
+            lo = vmlal_u8(lo, vget_low_u8(px.val[1]), vget_low_u8(w_g));
+            lo = vmlal_u8(lo, vget_low_u8(px.val[2]), vget_low_u8(w_b));
+            uint16x8_t hi = vmull_u8(vget_high_u8(px.val[0]), vget_high_u8(w_r));
+            hi = vmlal_u8(hi, vget_high_u8(px.val[1]), vget_high_u8(w_g));
+            hi = vmlal_u8(hi, vget_high_u8(px.val[2]), vget_high_u8(w_b));
+            uint8x8_t l_lo = vshrn_n_u16(lo, 8);
+            uint8x8_t l_hi = vshrn_n_u16(hi, 8);
+            uint8_t l_arr[16];
+            vst1_u8(l_arr, l_lo);
+            vst1_u8(l_arr + 8, l_hi);
+            for (int k = 0; k < 16; ++k) {
+                float l = static_cast<float>(l_arr[k]) * inv255;
+                depth_buf[row + x + k] = l;
+            }
+        }
+        for (; x < w; ++x) {
+            depth_buf[row + x] = rgb_luma(unpack_rgba(src[row + x]));
+        }
+        for (int cx = 0; cx < w; ++cx) {
+            const int xp = std::min(w - 1, cx + 1);
+            const int yp = std::min(h - 1, y + 1);
+            float l = depth_buf[row + cx];
+            float lx = depth_buf[row + xp];
+            float ly = (yp == y) ? l : rgb_luma(unpack_rgba(src[static_cast<size_t>(yp) * w + cx]));
+            float edge = std::clamp(std::abs(lx - l) + std::abs(ly - l), 0.0f, 1.0f);
+            depth_buf[row + cx] = std::clamp(l * 0.45f + edge * 0.30f + persp * 0.35f - 0.5f, -0.5f, 0.5f);
+        }
+    }
+#else
     for (int y = 0; y < h; ++y) {
         const float persp = (static_cast<float>(y) / static_cast<float>(std::max(1, h - 1))) * 0.55f + 0.20f;
         const int yp = std::min(h - 1, y + 1);
@@ -227,6 +321,7 @@ static void apply_3d_depth_cpu(const uint32_t* src, int w, int h, const PostProc
             depth_buf[row + x] = std::clamp(l * 0.45f + edge * 0.30f + persp * 0.35f - 0.5f, -0.5f, 0.5f);
         }
     }
+#endif
 
     const float max_shift_px = std::clamp(post.depth_3d_factor, 0.0f, 1.0f) * static_cast<float>(w) * 0.018f;
     const float conv = std::clamp(post.depth_3d_convergence, -0.5f, 0.5f);
@@ -475,6 +570,7 @@ struct VkFuncs {
     PFN_vkDestroyInstance destroyInstance = nullptr;
     PFN_vkEnumeratePhysicalDevices enumeratePhysicalDevices = nullptr;
     PFN_vkGetPhysicalDeviceProperties getPhysicalDeviceProperties = nullptr;
+    PFN_vkGetPhysicalDeviceProperties2 getPhysicalDeviceProperties2 = nullptr;
     PFN_vkGetPhysicalDeviceMemoryProperties getPhysicalDeviceMemoryProperties = nullptr;
     PFN_vkGetPhysicalDeviceQueueFamilyProperties getPhysicalDeviceQueueFamilyProperties = nullptr;
     PFN_vkCreateDevice createDevice = nullptr;
@@ -486,6 +582,7 @@ struct VkFuncs {
     PFN_vkGetPhysicalDeviceSurfaceSupportKHR getPhysicalDeviceSurfaceSupportKHR = nullptr;
     PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR getPhysicalDeviceSurfaceCapabilitiesKHR = nullptr;
     PFN_vkGetPhysicalDeviceSurfaceFormatsKHR getPhysicalDeviceSurfaceFormatsKHR = nullptr;
+    PFN_vkGetPhysicalDeviceSurfacePresentModesKHR getPhysicalDeviceSurfacePresentModesKHR = nullptr;
     PFN_vkCreateSwapchainKHR createSwapchainKHR = nullptr;
     PFN_vkDestroySwapchainKHR destroySwapchainKHR = nullptr;
     PFN_vkGetSwapchainImagesKHR getSwapchainImagesKHR = nullptr;
@@ -704,6 +801,10 @@ struct VkFuncs {
         g(destroyInstance, "vkDestroyInstance");
         g(enumeratePhysicalDevices, "vkEnumeratePhysicalDevices");
         g(getPhysicalDeviceProperties, "vkGetPhysicalDeviceProperties");
+        g(getPhysicalDeviceProperties2, "vkGetPhysicalDeviceProperties2");
+        if (!getPhysicalDeviceProperties2) {
+            g(getPhysicalDeviceProperties2, "vkGetPhysicalDeviceProperties2KHR");
+        }
         g(getPhysicalDeviceMemoryProperties, "vkGetPhysicalDeviceMemoryProperties");
         g(getPhysicalDeviceQueueFamilyProperties, "vkGetPhysicalDeviceQueueFamilyProperties");
         g(createDevice, "vkCreateDevice");
@@ -715,6 +816,7 @@ struct VkFuncs {
         g(getPhysicalDeviceSurfaceSupportKHR, "vkGetPhysicalDeviceSurfaceSupportKHR");
         g(getPhysicalDeviceSurfaceCapabilitiesKHR, "vkGetPhysicalDeviceSurfaceCapabilitiesKHR");
         g(getPhysicalDeviceSurfaceFormatsKHR, "vkGetPhysicalDeviceSurfaceFormatsKHR");
+        g(getPhysicalDeviceSurfacePresentModesKHR, "vkGetPhysicalDeviceSurfacePresentModesKHR");
         g(createSwapchainKHR, "vkCreateSwapchainKHR");
         g(destroySwapchainKHR, "vkDestroySwapchainKHR");
         g(getSwapchainImagesKHR, "vkGetSwapchainImagesKHR");
@@ -757,18 +859,37 @@ struct VkFuncs {
 
 class VulkanRenderer {
 public:
-    bool probe_info(std::string& out_device_name, std::string& out_device_api_ver, std::string& out_instance_api_ver) {
+    bool configure_driver(int mode, const std::string& driver_path,
+                          const std::string& hook_dir, const std::string& tmp_dir) {
+        std::lock_guard<std::mutex> lock(mu_);
+        cfg_mode_ = mode;
+        cfg_driver_path_ = (mode == 1) ? driver_path : std::string();
+        cfg_hook_dir_ = hook_dir;
+        cfg_tmp_dir_ = tmp_dir;
+        probed_once_ = false;
+        probe_ok_ = false;
+        return true;
+    }
+
+    bool probe_full_info(uint32_t& out_vendor_id,
+                         std::string& out_device_name,
+                         std::string& out_device_api_ver,
+                         std::string& out_instance_api_ver,
+                         std::string& out_driver_info) {
         std::lock_guard<std::mutex> lock(mu_);
         if (probed_once_) {
+            out_vendor_id = vendor_id_;
             out_device_name = device_name_;
             out_device_api_ver = device_api_ver_;
             out_instance_api_ver = instance_api_ver_;
+            out_driver_info = driver_info_;
             return probe_ok_;
         }
         probed_once_ = true;
         probe_ok_ = false;
         VkFuncs tmp{};
-        if (!tmp.load_library("", "", "")) return false;
+        const std::string probe_drv = (cfg_mode_ == 1) ? cfg_driver_path_ : std::string();
+        if (!tmp.load_library(probe_drv, cfg_hook_dir_, cfg_tmp_dir_)) return false;
         uint32_t inst_ver = tmp.query_instance_version();
         uint32_t req_api = std::max<uint32_t>(VK_API_VERSION_1_1, std::min<uint32_t>(inst_ver, VK_MAKE_VERSION(1, 3, 0)));
 
@@ -800,14 +921,60 @@ public:
             tmp.enumeratePhysicalDevices(inst, &count, nullptr) == VK_SUCCESS && count > 0) {
             std::vector<VkPhysicalDevice> devs(count);
             if (tmp.enumeratePhysicalDevices(inst, &count, devs.data()) == VK_SUCCESS && count > 0) {
-                VkPhysicalDeviceProperties props{};
-                tmp.getPhysicalDeviceProperties(devs[0], &props);
-                device_name_ = props.deviceName;
-                device_api_ver_ = format_vk_version(props.apiVersion);
+                VkPhysicalDevice best_dev = devs[0];
+                VkPhysicalDeviceProperties best_props{};
+                tmp.getPhysicalDeviceProperties(best_dev, &best_props);
+                for (uint32_t i = 0; i < count; ++i) {
+                    VkPhysicalDeviceProperties cand{};
+                    tmp.getPhysicalDeviceProperties(devs[i], &cand);
+                    if (cand.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ||
+                        cand.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU) {
+                        best_dev = devs[i];
+                        best_props = cand;
+                        break;
+                    }
+                    if (best_props.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU &&
+                        cand.deviceType != VK_PHYSICAL_DEVICE_TYPE_CPU) {
+                        best_dev = devs[i];
+                        best_props = cand;
+                    }
+                }
+
+                std::string drv_str;
+                if (tmp.getPhysicalDeviceProperties2 && best_props.apiVersion >= VK_API_VERSION_1_1) {
+                    VkPhysicalDeviceDriverProperties drv_props{};
+                    drv_props.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES;
+                    VkPhysicalDeviceProperties2 props2{};
+                    props2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
+                    props2.pNext = &drv_props;
+                    tmp.getPhysicalDeviceProperties2(best_dev, &props2);
+                    std::string dname(drv_props.driverName);
+                    std::string dinfo(drv_props.driverInfo);
+                    if (!dname.empty() && !dinfo.empty()) {
+                        drv_str = dname + " " + dinfo;
+                    } else if (!dname.empty()) {
+                        drv_str = dname;
+                    } else if (!dinfo.empty()) {
+                        drv_str = dinfo;
+                    }
+                }
+                if (drv_str.empty()) {
+                    char vbuf[64];
+                    std::snprintf(vbuf, sizeof(vbuf), "driverVersion 0x%X", best_props.driverVersion);
+                    drv_str = vbuf;
+                }
+
+                vendor_id_ = best_props.vendorID;
+                device_name_ = best_props.deviceName;
+                device_api_ver_ = format_vk_version(best_props.apiVersion);
                 instance_api_ver_ = inst_ver_str;
+                driver_info_ = drv_str;
+
+                out_vendor_id = vendor_id_;
                 out_device_name = device_name_;
                 out_device_api_ver = device_api_ver_;
                 out_instance_api_ver = instance_api_ver_;
+                out_driver_info = driver_info_;
                 ok = true;
             }
         }
@@ -815,6 +982,12 @@ public:
         if (tmp.lib) dlclose(tmp.lib);
         probe_ok_ = ok;
         return ok;
+    }
+
+    bool probe_info(std::string& out_device_name, std::string& out_device_api_ver, std::string& out_instance_api_ver) {
+        uint32_t vid = 0;
+        std::string drv;
+        return probe_full_info(vid, out_device_name, out_device_api_ver, out_instance_api_ver, drv);
     }
 
     bool init(ANativeWindow* window, const std::string& custom_driver_path,
@@ -825,7 +998,13 @@ public:
         window_ = window;
         ANativeWindow_acquire(window_);
 
-        if (!vk_.load_library(custom_driver_path, native_lib_dir, tmp_dir)) {
+        const std::string eff_drv = !custom_driver_path.empty()
+            ? custom_driver_path
+            : ((cfg_mode_ == 1) ? cfg_driver_path_ : std::string());
+        const std::string eff_lib = !native_lib_dir.empty() ? native_lib_dir : cfg_hook_dir_;
+        const std::string eff_tmp = !tmp_dir.empty() ? tmp_dir : cfg_tmp_dir_;
+
+        if (!vk_.load_library(eff_drv, eff_lib, eff_tmp)) {
             destroy_locked();
             return false;
         }
@@ -879,31 +1058,54 @@ public:
         }
         std::vector<VkPhysicalDevice> devs(dev_count);
         vk_.enumeratePhysicalDevices(instance_, &dev_count, devs.data());
-        phys_ = devs[0];
 
-        VkPhysicalDeviceProperties props{};
-        vk_.getPhysicalDeviceProperties(phys_, &props);
-        device_name_ = props.deviceName;
-        device_api_ver_ = format_vk_version(props.apiVersion);
-        vk_.getPhysicalDeviceMemoryProperties(phys_, &mem_props_);
-
-        uint32_t qf_count = 0;
-        vk_.getPhysicalDeviceQueueFamilyProperties(phys_, &qf_count, nullptr);
-        std::vector<VkQueueFamilyProperties> qfs(qf_count);
-        vk_.getPhysicalDeviceQueueFamilyProperties(phys_, &qf_count, qfs.data());
+        phys_ = VK_NULL_HANDLE;
         queue_family_ = UINT32_MAX;
-        for (uint32_t i = 0; i < qf_count; ++i) {
-            VkBool32 present_ok = VK_FALSE;
-            vk_.getPhysicalDeviceSurfaceSupportKHR(phys_, i, surface_, &present_ok);
-            if ((qfs[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) && present_ok) {
-                queue_family_ = i;
-                break;
+        VkPhysicalDeviceProperties props{};
+        bool picked_non_cpu = false;
+        for (uint32_t d = 0; d < dev_count; ++d) {
+            VkPhysicalDevice cand = devs[d];
+            VkPhysicalDeviceProperties cprops{};
+            vk_.getPhysicalDeviceProperties(cand, &cprops);
+
+            uint32_t qf_count = 0;
+            vk_.getPhysicalDeviceQueueFamilyProperties(cand, &qf_count, nullptr);
+            if (qf_count == 0) continue;
+            std::vector<VkQueueFamilyProperties> qfs(qf_count);
+            vk_.getPhysicalDeviceQueueFamilyProperties(cand, &qf_count, qfs.data());
+
+            uint32_t found_qf = UINT32_MAX;
+            for (uint32_t i = 0; i < qf_count; ++i) {
+                VkBool32 present_ok = VK_FALSE;
+                vk_.getPhysicalDeviceSurfaceSupportKHR(cand, i, surface_, &present_ok);
+                if ((qfs[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) && present_ok) {
+                    found_qf = i;
+                    break;
+                }
+            }
+            if (found_qf == UINT32_MAX) continue;
+
+            const bool is_hw_gpu = (cprops.deviceType != VK_PHYSICAL_DEVICE_TYPE_CPU);
+            if (phys_ == VK_NULL_HANDLE || (!picked_non_cpu && is_hw_gpu)) {
+                phys_ = cand;
+                queue_family_ = found_qf;
+                props = cprops;
+                picked_non_cpu = is_hw_gpu;
+                if (cprops.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ||
+                    cprops.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU) {
+                    break;
+                }
             }
         }
-        if (queue_family_ == UINT32_MAX) {
+        if (phys_ == VK_NULL_HANDLE || queue_family_ == UINT32_MAX) {
             destroy_locked();
             return false;
         }
+
+        vendor_id_ = props.vendorID;
+        device_name_ = props.deviceName;
+        device_api_ver_ = format_vk_version(props.apiVersion);
+        vk_.getPhysicalDeviceMemoryProperties(phys_, &mem_props_);
 
         float prio = 1.0f;
         VkDeviceQueueCreateInfo qci{};
@@ -1323,6 +1525,27 @@ private:
             comp_alpha = VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR;
         }
 
+        VkPresentModeKHR chosen_present_mode = VK_PRESENT_MODE_FIFO_KHR;
+        if (vk_.getPhysicalDeviceSurfacePresentModesKHR) {
+            uint32_t pm_count = 0;
+            if (vk_.getPhysicalDeviceSurfacePresentModesKHR(phys_, surface_, &pm_count, nullptr) == VK_SUCCESS && pm_count > 0) {
+                std::vector<VkPresentModeKHR> pms(pm_count);
+                if (vk_.getPhysicalDeviceSurfacePresentModesKHR(phys_, surface_, &pm_count, pms.data()) == VK_SUCCESS) {
+                    for (VkPresentModeKHR pm : pms) {
+                        if (pm == VK_PRESENT_MODE_MAILBOX_KHR) {
+                            chosen_present_mode = VK_PRESENT_MODE_MAILBOX_KHR;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        VkImageUsageFlags swap_usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        if (caps.supportedUsageFlags & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) {
+            swap_usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+        }
+
         VkSwapchainKHR old_swapchain = swapchain_;
         VkSwapchainCreateInfoKHR sci{};
         sci.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
@@ -1332,11 +1555,11 @@ private:
         sci.imageColorSpace = cs;
         sci.imageExtent = swap_extent_;
         sci.imageArrayLayers = 1;
-        sci.imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+        sci.imageUsage = swap_usage;
         sci.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
         sci.preTransform = pre_transform;
         sci.compositeAlpha = comp_alpha;
-        sci.presentMode = VK_PRESENT_MODE_FIFO_KHR;
+        sci.presentMode = chosen_present_mode;
         sci.clipped = VK_TRUE;
         sci.oldSwapchain = old_swapchain;
 
@@ -1609,14 +1832,33 @@ private:
     bool need_recreate_ = false;
     bool probed_once_ = false;
     bool probe_ok_ = false;
+    uint32_t vendor_id_ = 0;
     std::string device_name_;
     std::string device_api_ver_;
     std::string instance_api_ver_;
+    std::string driver_info_;
+    int cfg_mode_ = 0;
+    std::string cfg_driver_path_;
+    std::string cfg_hook_dir_;
+    std::string cfg_tmp_dir_;
 };
 
 static VulkanRenderer g_vk;
 
 } // namespace
+
+bool vk_configure_driver(int mode, const std::string& driver_path,
+                         const std::string& hook_dir, const std::string& tmp_dir) {
+    return g_vk.configure_driver(mode, driver_path, hook_dir, tmp_dir);
+}
+
+bool vk_probe_full_info(uint32_t& out_vendor_id,
+                        std::string& out_device_name,
+                        std::string& out_device_api_ver,
+                        std::string& out_instance_api_ver,
+                        std::string& out_driver_info) {
+    return g_vk.probe_full_info(out_vendor_id, out_device_name, out_device_api_ver, out_instance_api_ver, out_driver_info);
+}
 
 bool vk_probe_info(std::string& out_device_name, std::string& out_device_api_ver, std::string& out_instance_api_ver) {
     return g_vk.probe_info(out_device_name, out_device_api_ver, out_instance_api_ver);

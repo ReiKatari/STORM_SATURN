@@ -65,8 +65,9 @@ public sealed class SaturnEmulatorSession : IDisposable
     private long _framePeriodTicks = (long)Math.Round(Stopwatch.Frequency / NominalSaturnFps);
     private double _measuredFps = NominalSaturnFps;
     private double _lastFrameMs = 16.68;
-    private string _activeCoreName = "Emir (Ymir 0.4.0)";
-    private SaturnCoreId _activeCoreId = SaturnCoreId.Emir;
+    private string _activeCoreName = "STORM Saturn Core (Unified)";
+    private SaturnCoreId _activeCoreId = SaturnCoreId.Unified;
+    private SaturnConsoleModel _activeConsoleModel = SaturnConsoleModel.Auto;
     private SaturnPadType _activePadP1 = SaturnPadType.Standard6Btn;
     private SaturnPadType _activePadP2 = SaturnPadType.Standard6Btn;
     private string _activeGameKey = string.Empty;
@@ -141,7 +142,34 @@ public sealed class SaturnEmulatorSession : IDisposable
         return settings.PreferredCore;
     }
 
-    public unsafe void ApplySettings(SaturnSettings settings, SaturnCoreId? coreOverride = null, bool hardcoreActive = false)
+    public static SaturnConsoleModel ResolveConsoleModelForGame(SaturnGameRecord? game, SaturnSettings settings)
+    {
+        if (game != null && !string.IsNullOrWhiteSpace(game.FilePath) &&
+            settings.PerGameConsoleModels.TryGetValue(game.FilePath, out int modelInt) &&
+            Enum.IsDefined(typeof(SaturnConsoleModel), modelInt))
+        {
+            var ov = (SaturnConsoleModel)modelInt;
+            if (ov != SaturnConsoleModel.Auto) return ov;
+        }
+
+        if (settings.ConsoleModel != SaturnConsoleModel.Auto)
+        {
+            return settings.ConsoleModel;
+        }
+
+        return game?.PlatformKind switch
+        {
+            SaturnPlatformKind.VictorVSaturn => SaturnConsoleModel.VictorVSaturn,
+            SaturnPlatformKind.SegaStv => SaturnConsoleModel.SegaStv,
+            _ => SaturnConsoleModel.SegaSaturn,
+        };
+    }
+
+    public unsafe void ApplySettings(
+        SaturnSettings settings,
+        SaturnCoreId? coreOverride = null,
+        bool hardcoreActive = false,
+        SaturnConsoleModel? consoleModelOverride = null)
     {
         _activePadP1 = settings.PadTypeP1;
         _activePadP2 = settings.PadTypeP2;
@@ -155,8 +183,19 @@ public sealed class SaturnEmulatorSession : IDisposable
         NativeSaturnInterop.storm_saturn_get_default_config(&cfg);
 
         bool effHardcore = hardcoreActive || _hardcoreMode;
+        SaturnConsoleModel consoleModel = consoleModelOverride ?? settings.ConsoleModel;
+        if (consoleModel == SaturnConsoleModel.Auto)
+        {
+            consoleModel = SaturnConsoleModel.SegaSaturn;
+        }
+        _activeConsoleModel = consoleModel;
+
         SaturnCoreId chosenCore = coreOverride ?? settings.PreferredCore;
         if (chosenCore == SaturnCoreId.YmirStandalone) chosenCore = SaturnCoreId.Emir;
+        if (chosenCore == SaturnCoreId.Unified && !NativeSaturnInterop.HasUnifiedCompilerApi)
+        {
+            chosenCore = SaturnCoreCatalog.ResolveUnifiedFallbackCore(settings.ExecutionProfile, consoleModel);
+        }
 
         cfg.core_id = (int)chosenCore;
         cfg.resolution_scale = Math.Clamp(settings.ResolutionScale, 1, 8);
@@ -190,16 +229,41 @@ public sealed class SaturnEmulatorSession : IDisposable
         cfg.SetSystemDir(biosDir);
         cfg.SetSaveDir(SaturnPaths.SavesDirectory);
 
+        int effOverclock = effHardcore ? 100 : Math.Clamp(settings.Sh2OverclockPct, 50, 200);
+        int effCompilerMode = settings.StormCompilerEnabled
+            ? (int)settings.CompilerMode
+            : (int)SaturnCompilerMode.Off;
+
         lock (_coreLock)
         {
-            NativeSaturnInterop.storm_saturn_sync_bios_aliases(biosDir);
+            BiosService.SyncAllAliases(biosDir);
+            NativeSaturnInterop.TrySetConsoleModel(_ctx, (int)consoleModel);
             NativeSaturnInterop.storm_saturn_set_config(_ctx, &cfg);
+            NativeSaturnInterop.TrySetCompilerConfig(
+                _ctx,
+                effCompilerMode,
+                Math.Clamp(settings.JitCacheMb, 16, 512),
+                effOverclock,
+                settings.ThreadedVdp ? 1 : 0,
+                settings.ThreadedScsp ? 1 : 0,
+                settings.RbgCompute ? 1 : 0,
+                settings.FastCd ? 1 : 0,
+                (int)settings.ExecutionProfile);
             NativeSaturnInterop.storm_saturn_set_compiler_options(
                 _ctx,
                 settings.StormCompilerEnabled ? 1 : 0,
                 (int)settings.PerformanceMode,
-                effHardcore ? 100 : Math.Clamp(settings.Sh2OverclockPct, 50, 200));
+                effOverclock);
             RefreshVideoInfoLocked();
+        }
+    }
+
+    public string GetCompilerTelemetry()
+    {
+        if (_ctx == nint.Zero || !NativeSaturnInterop.IsAvailable) return string.Empty;
+        lock (_coreLock)
+        {
+            return NativeSaturnInterop.TryGetCompilerTelemetry(_ctx);
         }
     }
 
@@ -228,12 +292,14 @@ public sealed class SaturnEmulatorSession : IDisposable
         _hardcoreMode = raService.IsEnabled && raService.IsHardcoreMode;
         _raService.SetActiveCore(core);
         LoadedRaHash = string.Empty;
-        ApplySettings(settings, core, _hardcoreMode);
+        SaturnConsoleModel consoleModel = ResolveConsoleModelForGame(game, settings);
+        ApplySettings(settings, core, _hardcoreMode, consoleModel);
 
         lock (_coreLock)
         {
             NativeSaturnInterop.storm_saturn_ra_clear_all(_ctx);
             NativeSaturnInterop.storm_saturn_set_hardcore_mode(_ctx, 0);
+            NativeSaturnInterop.TrySetConsoleModel(_ctx, (int)consoleModel);
 
             int rc = NativeSaturnInterop.storm_saturn_load_game(_ctx, game.FilePath);
             if (rc != 0) return false;

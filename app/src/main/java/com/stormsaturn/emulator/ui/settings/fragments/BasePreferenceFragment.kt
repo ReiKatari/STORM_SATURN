@@ -105,9 +105,12 @@ abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
         return super.onCreateRecyclerView(inflater, parent, savedInstanceState).apply {
             clipToPadding = false
 
-            ViewCompat.setOnApplyWindowInsetsListener(this) { view, _ ->
-                val bottomPx = (8 * resources.displayMetrics.density).toInt()
-                view.updatePadding(bottom = bottomPx)
+            ViewCompat.setOnApplyWindowInsetsListener(this) { view, windowInsets ->
+                val insets = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
+                )
+                val minBottomPx = (8 * resources.displayMetrics.density).toInt()
+                view.updatePadding(bottom = maxOf(insets.bottom, minBottomPx))
 
                 WindowInsetsCompat.CONSUMED
             }

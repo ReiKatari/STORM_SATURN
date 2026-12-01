@@ -1,6 +1,7 @@
 package com.stormsaturn.emulator.extensions
 
 import android.app.Dialog
+import android.graphics.Color
 import android.os.Build
 import android.view.View
 import android.view.Window
@@ -19,6 +20,15 @@ inline val Window.insetsControllerCompat: WindowInsetsControllerCompat?
 
 fun Window.applyImmersiveFullscreen() {
     WindowCompat.setDecorFitsSystemWindows(this, false)
+    @Suppress("DEPRECATION")
+    run {
+        statusBarColor = Color.TRANSPARENT
+        navigationBarColor = Color.TRANSPARENT
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        isNavigationBarContrastEnforced = false
+        isStatusBarContrastEnforced = false
+    }
     val controller = WindowCompat.getInsetsController(this, decorView)
     controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
     controller.hide(WindowInsetsCompat.Type.systemBars())

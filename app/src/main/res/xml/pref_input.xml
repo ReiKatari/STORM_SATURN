@@ -40,7 +40,7 @@
             app:iconSpaceReserved="false"
             android:entries="@array/button_color_theme_options"
             android:entryValues="@array/button_color_theme_values"
-            android:defaultValue="cyber_cyan" />
+            android:defaultValue="saturn_model2_jp" />
 
         <SwitchPreference
             android:key="saturn_3d_analog_overlay"
@@ -60,7 +60,8 @@
             android:key="input_opacity"
             android:title="@string/soft_input_opacity"
             app:iconSpaceReserved="false"
-            android:defaultValue="50"
+            android:defaultValue="75"
+            app:min="15"
             android:max="100" />
 
         <Preference

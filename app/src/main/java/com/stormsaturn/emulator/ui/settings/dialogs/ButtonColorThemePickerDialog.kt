@@ -49,7 +49,27 @@ internal fun resolveButtonSwatches(key: String): ButtonSwatchColors {
         "saturn_model1_gray" -> solid(0xFF64748B, 0xFF334155, 0xFF3B82F6)
         "saturn_black_useu" -> solid(0xFF475569, 0xFF1E293B, 0xFF94A3B8)
         "saturn_skeleton" -> solid(0xFF38BDF8, 0xFF0369A1, 0xFF38BDF8)
-        "v_saturn_teal" -> solid(0xFF14B8A6, 0xFF0F766E, 0xFF2DD4BF)
+        "v_saturn_teal" -> ButtonSwatchColors(
+            capA = Color(0xFFA855F7) to Color(0xFF6B21A8),
+            capB = Color(0xFF9333EA) to Color(0xFF581C87),
+            capX = Color(0xFF14B8A6) to Color(0xFF0F766E),
+            capY = Color(0xFF2DD4BF) to Color(0xFF0D9488),
+            glow = Color(0xFF2DD4BF),
+        )
+        "vsaturn_rg_jx1" -> ButtonSwatchColors(
+            capA = Color(0xFFA855F7) to Color(0xFF6B21A8),
+            capB = Color(0xFFC084FC) to Color(0xFF7E22CE),
+            capX = Color(0xFF14B8A6) to Color(0xFF0F766E),
+            capY = Color(0xFF2DD4BF) to Color(0xFF115E59),
+            glow = Color(0xFF2DD4BF),
+        )
+        "vsaturn_rg_jx2" -> ButtonSwatchColors(
+            capA = Color(0xFF38BDF8) to Color(0xFF0284C7),
+            capB = Color(0xFF3B82F6) to Color(0xFF1D4ED8),
+            capX = Color(0xFF94A3B8) to Color(0xFF475569),
+            capY = Color(0xFFCBD5E1) to Color(0xFF64748B),
+            glow = Color(0xFF0284C7),
+        )
         "hi_saturn_gold" -> solid(0xFFF59E0B, 0xFF92400E, 0xFFFBBF24)
         "sakura_taisen" -> solid(0xFFF472B6, 0xFF9D174D, 0xFFF472B6)
         "nights_violet" -> solid(0xFFC084FC, 0xFF581C87, 0xFFE879F9)
@@ -125,7 +145,6 @@ internal fun resolveButtonSwatches(key: String): ButtonSwatchColors {
             capY = Color(0xFFC026D3) to Color(0xFF4A044E),
             glow = Color(0xFFE879F9),
         )
-        "persona_velvet" -> solid(0xFF1D4ED8, 0xFF0F172A, 0xFFCBD5E1)
         "crystal_prism_3d" -> solid(0xFF475569, 0xFF1E293B, 0xFF7DD3FC)
         else -> solid(0xFF334155, 0xFF0F172A, 0xFF00E5FF) // cyber_cyan
     }
@@ -143,7 +162,7 @@ fun showButtonColorThemePickerDialog(
     return showSettingsComposeDialog(context) { dismiss ->
         ButtonColorThemePickerContent(
             items = pairs,
-            selectedValue = selectedValue ?: "cyber_cyan",
+            selectedValue = selectedValue ?: "saturn_model2_jp",
             onSelect = { key ->
                 onSelect(key)
                 dismiss()

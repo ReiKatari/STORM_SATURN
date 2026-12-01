@@ -27,9 +27,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Icon
 import androidx.compose.material.Slider
 import androidx.compose.material.SliderDefaults
-import androidx.compose.material.Switch
-import androidx.compose.material.SwitchDefaults
 import androidx.compose.material.Text
+import com.stormsaturn.emulator.ui.common.WatermelonSwitch
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AccessTime
@@ -746,15 +745,9 @@ fun SaturnPauseMenuOverlay(
                         )
                     }
 
-                    Switch(
+                    WatermelonSwitch(
                         checked = isExtendedPauseMenuEnabled,
                         onCheckedChange = { onToggleExtendedPauseMenu(it) },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = colors.green,
-                            checkedTrackColor = colors.greenDim,
-                            uncheckedThumbColor = colors.surface3,
-                            uncheckedTrackColor = colors.line,
-                        ),
                     )
                 }
 

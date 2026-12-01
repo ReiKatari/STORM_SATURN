@@ -194,7 +194,8 @@ fun SgwStoreScreen(
                 val client = imageHttpClient ?: SgwApiClient.imageClient
                 okHttpClient(client)
             }
-            .crossfade(true)
+            .allowRgb565(true)
+            .crossfade(120)
             .build()
     }
 
@@ -248,6 +249,8 @@ fun SgwStoreScreen(
         } else {
             val raw = when (state.filter) {
                 SgwCatalogFilter.SATURN -> state.allCatalogItems
+                SgwCatalogFilter.V_SATURN -> state.allCatalogItems.filter { it.platform == SgwPlatform.V_SATURN }
+                SgwCatalogFilter.STV -> state.allCatalogItems.filter { it.platform == SgwPlatform.STV }
                 SgwCatalogFilter.TRANSLATIONS -> state.allCatalogItems.filter { it.hasRussian }
                 SgwCatalogFilter.UPDATES -> emptyList()
             }
@@ -341,6 +344,8 @@ fun SgwStoreScreen(
 
     val rawTotalForTab = when (state.filter) {
         SgwCatalogFilter.SATURN -> state.saturnCount
+        SgwCatalogFilter.V_SATURN -> state.vSaturnCount
+        SgwCatalogFilter.STV -> state.stvCount
         SgwCatalogFilter.TRANSLATIONS -> state.translationsCount
         SgwCatalogFilter.UPDATES -> state.updatesCount
     }
@@ -563,23 +568,39 @@ fun SgwStoreScreen(
                     .padding(horizontal = 12.dp),
             ) {
                 val isWideTabs = maxWidth >= 380.dp
-                val tabs = listOf(
-                    Triple(
-                        SgwCatalogFilter.SATURN,
-                        if (isWideTabs) "Sega Saturn (${state.saturnCount})" else "Saturn (${state.saturnCount})",
-                        1.05f,
-                    ),
-                    Triple(
-                        SgwCatalogFilter.TRANSLATIONS,
-                        "${stringResource(R.string.sgw_tab_translations)} (${state.translationsCount})",
-                        1.05f,
-                    ),
-                    Triple(
-                        SgwCatalogFilter.UPDATES,
-                        stringResource(R.string.sgw_tab_updates, state.updatesCount),
-                        1.15f,
-                    ),
-                )
+                val tabs = buildList {
+                    add(
+                        Triple(
+                            SgwCatalogFilter.SATURN,
+                            if (isWideTabs && state.vSaturnCount == 0 && state.stvCount == 0) {
+                                "Sega Saturn (${state.saturnCount})"
+                            } else {
+                                "Saturn (${state.saturnCount})"
+                            },
+                            1.05f,
+                        ),
+                    )
+                    if (state.vSaturnCount > 0) {
+                        add(Triple(SgwCatalogFilter.V_SATURN, "V-Saturn (${state.vSaturnCount})", 0.95f))
+                    }
+                    if (state.stvCount > 0) {
+                        add(Triple(SgwCatalogFilter.STV, "ST-V (${state.stvCount})", 0.85f))
+                    }
+                    add(
+                        Triple(
+                            SgwCatalogFilter.TRANSLATIONS,
+                            "${stringResource(R.string.sgw_tab_translations)} (${state.translationsCount})",
+                            1.05f,
+                        ),
+                    )
+                    add(
+                        Triple(
+                            SgwCatalogFilter.UPDATES,
+                            stringResource(R.string.sgw_tab_updates, state.updatesCount),
+                            1.15f,
+                        ),
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -1134,6 +1155,8 @@ private fun SgwListPane(
             if (catalogItems.isEmpty()) {
                 val rawListEmpty = when (state.filter) {
                     SgwCatalogFilter.SATURN -> state.allCatalogItems.isEmpty()
+                    SgwCatalogFilter.V_SATURN -> state.vSaturnCount == 0
+                    SgwCatalogFilter.STV -> state.stvCount == 0
                     SgwCatalogFilter.TRANSLATIONS -> state.translationsCount == 0
                     SgwCatalogFilter.UPDATES -> true
                 }
@@ -1263,8 +1286,8 @@ private fun SgwGameCard(
                 modifier = Modifier.fillMaxSize(),
             )
             StormCoverPlatformPill(
-                text = "Saturn",
-                accentPurple = false,
+                text = entry.platform.badgeLabel,
+                accentPurple = entry.platform != SgwPlatform.SATURN,
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(3.dp),
@@ -1573,8 +1596,8 @@ private fun SgwSelectedDetailsCard(
                     modifier = Modifier.fillMaxSize(),
                 )
                 StormCoverPlatformPill(
-                    text = "Saturn",
-                    accentPurple = false,
+                    text = entry.platform.badgeLabel,
+                    accentPurple = entry.platform != SgwPlatform.SATURN,
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(3.dp),

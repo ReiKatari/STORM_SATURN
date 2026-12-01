@@ -1229,6 +1229,8 @@
         <item>Sega Saturn US/EU (Чёрный обсидиан)</item>
         <item>Sega Saturn Skeleton (Дымчатый прозрачный)</item>
         <item>V-Saturn Victor (Бирюзовый и графит)</item>
+        <item>V-Saturn RG-JX1 (Графит, пурпур и бирюза)</item>
+        <item>V-Saturn RG-JX2 (Жемчужное серебро и кобальт)</item>
         <item>Hi-Saturn Hitachi (Золотой и графит)</item>
         <item>Sakura Taisen (Розовый сакура)</item>
         <item>NiGHTS into dreams (Фиолетовый неон)</item>
@@ -1265,6 +1267,8 @@
         <item>saturn_black_useu</item>
         <item>saturn_skeleton</item>
         <item>v_saturn_teal</item>
+        <item>vsaturn_rg_jx1</item>
+        <item>vsaturn_rg_jx2</item>
         <item>hi_saturn_gold</item>
         <item>sakura_taisen</item>
         <item>nights_violet</item>
@@ -1688,6 +1692,9 @@
     <string name="about_credits_watermelonds_summary">Архитектура интерфейса Jetpack Compose, темы, 3D-скины консоли, OCR-переводчик и сенсорное управление</string>
     <string name="about_credits_libraries_title">Библиотеки с открытым исходным кодом</string>
     <string name="about_credits_libraries_summary">librashader (шейдеры RetroArch), rcheevos 12.5.0, Oboe, libchdr, Zstd, Adrenotools, Jetpack Compose, ML Kit</string>
+    <string name="credits_drivers_vulkan">Vulkan, Mesa Turnip, PanVK и libadrenotools</string>
+    <string name="about_credits_drivers_vulkan_title">Vulkan, Mesa Turnip, PanVK и libadrenotools</string>
+    <string name="about_credits_drivers_vulkan_summary">Khronos Group (Vulkan, OpenGL ES, SPIR-V), Mesa Freedreno / Turnip, malisx2 PanVK и bylaws (загрузчик драйверов libadrenotools)</string>
     <string name="freedreno_settings">Настройки Freedreno</string>
     <string name="freedreno_summary">Расширенные параметры Turnip/Freedreno. Оставьте пустым для настроек драйвера по умолчанию. Изменения требуют перезапуска приложения. Неподдерживаемые параметры могут игнорироваться драйвером.</string>
     <string name="freedreno_default">По умолчанию драйвера</string>

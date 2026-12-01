@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.SwitchPreference
@@ -13,7 +14,6 @@ import com.stormsaturn.emulator.BuildConfig
 import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.common.DirectoryAccessValidator
 import com.stormsaturn.emulator.common.UriPermissionManager
-import com.stormsaturn.emulator.github.GitHubUpdateChannel
 import com.stormsaturn.emulator.impl.StormDeviceSystemInfoReporter
 import com.stormsaturn.emulator.ui.settings.ManualUpdateChecker
 import com.stormsaturn.emulator.ui.settings.PreferenceFragmentHelper
@@ -36,10 +36,6 @@ class AboutPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
 
         hideDependentsWhenInactive("github_check_for_updates", "github_update_channel")
         findPreference<ListPreference>("github_update_channel")?.let { channelPref ->
-            val stableVal = GitHubUpdateChannel.STABLE.preferenceValue
-            if (channelPref.value != stableVal) {
-                channelPref.value = stableVal
-            }
             helper.bindPreferenceSummaryToValue(channelPref)
         }
         findPreference<ListPreference>("update_download_source")?.let { sourcePref ->
@@ -55,15 +51,66 @@ class AboutPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             val report = StormDeviceSystemInfoReporter.saveUnifiedReport(requireContext())
             val cm = requireContext().getSystemService(ClipboardManager::class.java)
             cm?.setPrimaryClip(ClipData.newPlainText("STORM SATURN Diagnostics", report))
-            Toast.makeText(requireContext(), R.string.v780_about_copy_diagnostics_title, Toast.LENGTH_SHORT).show()
+            Toast.makeText(requireContext(), R.string.v780_about_copy_diagnostics_success, Toast.LENGTH_SHORT).show()
             true
         }
 
         findPreference<Preference>("about_github")?.setOnPreferenceClickListener {
-            runCatching {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/ReiKatari/STORM_SATURN")))
-            }
+            openExternalUrl("https://github.com/ReiKatari/STORM_SATURN")
             true
+        }
+
+        findPreference<Preference>("credits_ymir")?.setOnPreferenceClickListener {
+            openExternalUrl("https://github.com/StrikerX3/Ymir")
+            true
+        }
+
+        findPreference<Preference>("credits_beetle")?.setOnPreferenceClickListener {
+            openExternalUrl("https://github.com/libretro/beetle-saturn-libretro")
+            true
+        }
+
+        findPreference<Preference>("credits_yabasanshiro")?.setOnPreferenceClickListener {
+            openExternalUrl("https://github.com/devmiyax/yabause")
+            true
+        }
+
+        findPreference<Preference>("credits_yabause")?.setOnPreferenceClickListener {
+            openExternalUrl("https://yabause.org/")
+            true
+        }
+
+        findPreference<Preference>("credits_drivers_vulkan")?.setOnPreferenceClickListener {
+            openExternalUrl("https://github.com/bylaws/libadrenotools")
+            true
+        }
+
+        findPreference<Preference>("credits_libraries")?.setOnPreferenceClickListener {
+            AlertDialog.Builder(requireContext())
+                .setTitle(R.string.about_credits_libraries_title)
+                .setMessage(
+                    "- Ymir (StrikerX3), Beetle Saturn (Mednafen / Libretro), YabaSanshiro (devmiyax), Yabause\n" +
+                        "- Khronos Vulkan, OpenGL ES, SPIR-V & PanVK\n" +
+                        "- Mesa Freedreno / Turnip, malisx2 PanVK & libadrenotools (bylaws)\n" +
+                        "- librashader (SnowflakePowered) & Libretro Slang Shaders\n" +
+                        "- Google Oboe (AAudio / OpenSL ES Low-Latency Audio)\n" +
+                        "- rcheevos (RetroAchievements) & Libretro Thumbnails\n" +
+                        "- libchdr, Zstandard (zstd), Apache Commons Compress, junrar & XZ\n" +
+                        "- Google ML Kit Text Recognition & Offline Translation\n" +
+                        "- Jetpack Compose, Material, AndroidX, Dagger Hilt & OkHttp"
+                )
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            true
+        }
+    }
+
+    private fun openExternalUrl(url: String) {
+        val ctx = context ?: return
+        runCatching {
+            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }.onFailure {
+            Toast.makeText(ctx, url, Toast.LENGTH_SHORT).show()
         }
     }
 

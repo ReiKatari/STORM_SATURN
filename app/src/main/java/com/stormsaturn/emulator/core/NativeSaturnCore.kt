@@ -29,6 +29,26 @@ object NativeSaturnCore {
     const val CORE_YABASANSHIRO = 2
     const val CORE_KRONOS = 3
     const val CORE_YABAUSE = 4
+    const val CORE_YMIR_STANDALONE = 5
+    const val CORE_UNIFIED = 6
+    const val CORE_AUTO = 6
+
+    // Saturn Console Models matching storm_saturn_core.h
+    const val CONSOLE_SEGA_SATURN = 0
+    const val CONSOLE_VICTOR_VSATURN = 1
+    const val CONSOLE_SEGA_STV = 2
+
+    // Unified Execution Profiles matching storm_saturn_core.h
+    const val EXEC_AUTO_HYBRID = 0
+    const val EXEC_PERFORMANCE_HW = 1
+    const val EXEC_ACCURACY_SW_JIT = 2
+    const val EXEC_YMIR_THREADED = 3
+
+    // STORM Compiler Modes matching storm_saturn_core.h
+    const val COMPILER_SAFE_INTERPRETER = 0
+    const val COMPILER_BALANCED_JIT = 1
+    const val COMPILER_TURBO_COMPILER = 2
+    const val COMPILER_EXTREME_OVERCLOCK = 3
 
     // Key bitmasks matching storm_saturn_core.h
     const val KEY_UP = 1 shl 0
@@ -178,6 +198,20 @@ object NativeSaturnCore {
     )
     external fun nativeSetDepth3dAdvanced(convergence: Float, gyroSensitivity: Float)
     external fun nativeSetCompilerOptions(handle: Long, enabled: Boolean, perfMode: Int, sh2OverclockPct: Int): Int
+    external fun nativeSetConsoleModel(handle: Long, consoleModel: Int): Int
+    external fun nativeSetCompilerConfig(
+        handle: Long,
+        compilerMode: Int,
+        cacheMb: Int,
+        sh2OverclockPct: Int,
+        threadedVdp: Boolean,
+        threadedScsp: Boolean,
+        rbgCompute: Boolean,
+        fastCd: Boolean,
+        execProfile: Int,
+    ): Int
+    external fun nativeGetCompilerTelemetry(handle: Long): String
+    external fun nativeVkConfigureDriver(mode: Int, driverPath: String, hookDir: String, tmpDir: String): Int
     external fun nativeSetGyroTilt(tiltX: Float, tiltY: Float)
     external fun nativeSetRetroArchShader(presetPath: String): Boolean
     external fun nativeIsLibrashaderAvailable(): Boolean

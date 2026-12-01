@@ -461,7 +461,8 @@ public sealed class StormSaturnUiState
         SgwSaturnItem item,
         SaturnGameRecord? replacingGame = null,
         IProgress<SgwDownloadProgress>? progress = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        SgwGameVariant? chosenVariant = null)
     {
         if (replacingGame != null && IsEmulationActive &&
             string.Equals(Emulator.ActiveGameKey, replacingGame.FileName, StringComparison.OrdinalIgnoreCase))
@@ -469,7 +470,7 @@ public sealed class StormSaturnUiState
             await Dispatcher.UIThread.InvokeAsync(StopEmulation);
         }
 
-        var res = await StoreService.DownloadOrUpdateGameAsync(item, Settings, Library, replacingGame, progress, ct).ConfigureAwait(false);
+        var res = await StoreService.DownloadOrUpdateGameAsync(item, Settings, Library, replacingGame, progress, ct, chosenVariant).ConfigureAwait(false);
         if (res.Success)
         {
             if (StoreGames.Count > 0)

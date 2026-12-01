@@ -2,6 +2,7 @@ package com.stormsaturn.emulator.sgw
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.runtime.collectAsState
@@ -23,15 +24,14 @@ class SgwStoreActivity : ComponentActivity() {
         window.installImmersiveGuard()
 
         val initialFilterName = intent?.getStringExtra(EXTRA_INITIAL_FILTER)
-        if (initialFilterName == SgwCatalogFilter.UPDATES.name) {
-            viewModel.setFilter(SgwCatalogFilter.UPDATES)
-        } else if (initialFilterName == SgwCatalogFilter.TRANSLATIONS.name) {
-            viewModel.setFilter(SgwCatalogFilter.TRANSLATIONS)
+        initialFilterName?.let { name ->
+            runCatching { SgwCatalogFilter.valueOf(name) }.getOrNull()?.let(viewModel::setFilter)
         }
         val highlightedRomUri = intent?.getStringExtra(EXTRA_HIGHLIGHT_ROM_URI)
 
         setContent {
             StormTheme {
+                BackHandler { finish() }
                 val state by viewModel.uiState.collectAsState()
                 val boxArtIndexReady by viewModel.boxArtIndexReady.collectAsState()
                 SgwStoreScreen(

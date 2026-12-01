@@ -104,7 +104,7 @@ fun RomAchievementUi(
 
             val context = LocalContext.current
             val showBadges = remember(context) {
-                PreferenceManager.getDefaultSharedPreferences(context).getBoolean("rom_ra_badges_enabled", false)
+                PreferenceManager.getDefaultSharedPreferences(context).getBoolean("rom_ra_badges_enabled", true)
             }
             if (LocalInspectionMode.current || !showBadges) {
                 Box(

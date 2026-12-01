@@ -6,21 +6,40 @@
         android:title="@string/storm_compiler_cat"
         app:iconSpaceReserved="false">
 
-        <SwitchPreference
-            android:key="enable_storm_compiler"
-            android:title="@string/storm_compiler_title"
-            android:summary="@string/storm_compiler_summary"
-            app:iconSpaceReserved="false"
-            android:defaultValue="true" />
+        <Preference
+            android:key="storm_unified_core_info"
+            android:title="@string/storm_unified_core_title"
+            android:summary="@string/storm_unified_core_summary"
+            android:selectable="false"
+            app:iconSpaceReserved="false" />
 
         <ListPreference
-            android:key="performance_mode"
-            android:title="@string/storm_perf_mode_title"
+            android:key="saturn_exec_profile"
+            android:title="@string/storm_exec_profile_title"
             android:summary="%s"
             app:iconSpaceReserved="false"
-            android:entries="@array/saturn_perf_mode_options"
-            android:entryValues="@array/saturn_perf_mode_values"
+            android:entries="@array/storm_execution_profile_options"
+            android:entryValues="@array/storm_execution_profile_values"
             android:defaultValue="auto" />
+
+        <ListPreference
+            android:key="storm_compiler_mode"
+            android:title="@string/storm_compiler_mode_title"
+            android:summary="%s"
+            app:iconSpaceReserved="false"
+            android:entries="@array/storm_compiler_mode_options"
+            android:entryValues="@array/storm_compiler_mode_values"
+            android:defaultValue="2" />
+
+        <SeekBarPreference
+            android:key="storm_jit_cache_mb"
+            android:title="@string/storm_jit_cache_mb_title"
+            app:iconSpaceReserved="false"
+            app:min="32"
+            android:max="256"
+            android:defaultValue="64"
+            app:updatesContinuously="true"
+            app:showSeekBarValue="true" />
 
         <ListPreference
             android:key="saturn_sh2_overclock"
@@ -30,6 +49,34 @@
             android:entries="@array/saturn_sh2_overclock_options"
             android:entryValues="@array/saturn_sh2_overclock_values"
             android:defaultValue="100" />
+
+        <SwitchPreference
+            android:key="saturn_threaded_vdp"
+            android:title="@string/saturn_threaded_vdp_title"
+            android:summary="@string/saturn_threaded_vdp_summary"
+            app:iconSpaceReserved="false"
+            android:defaultValue="true" />
+
+        <SwitchPreference
+            android:key="saturn_threaded_scsp"
+            android:title="@string/saturn_threaded_scsp_title"
+            android:summary="@string/saturn_threaded_scsp_summary"
+            app:iconSpaceReserved="false"
+            android:defaultValue="true" />
+
+        <SwitchPreference
+            android:key="saturn_rbg_compute"
+            android:title="@string/storm_rbg_compute_title"
+            android:summary="@string/storm_rbg_compute_summary"
+            app:iconSpaceReserved="false"
+            android:defaultValue="true" />
+
+        <SwitchPreference
+            android:key="saturn_fast_cd"
+            android:title="@string/storm_fast_cd_title"
+            android:summary="@string/storm_fast_cd_summary"
+            app:iconSpaceReserved="false"
+            android:defaultValue="true" />
 
         <ListPreference
             android:key="saturn_frame_skip"
@@ -46,13 +93,13 @@
         app:iconSpaceReserved="false">
 
         <ListPreference
-            android:key="saturn_core_engine"
-            android:title="@string/saturn_core_engine_title"
+            android:key="saturn_console_model"
+            android:title="@string/saturn_console_model_title"
             android:summary="%s"
             app:iconSpaceReserved="false"
-            android:entries="@array/saturn_core_engine_options"
-            android:entryValues="@array/saturn_core_engine_values"
-            android:defaultValue="emir" />
+            android:entries="@array/saturn_console_model_options"
+            android:entryValues="@array/saturn_console_model_values"
+            android:defaultValue="auto" />
 
         <Preference
             android:key="saturn_bios_cartridge_manager"
@@ -83,13 +130,6 @@
             android:key="saturn_sh2_cache"
             android:title="@string/saturn_sh2_cache_title"
             android:summary="@string/saturn_sh2_cache_summary"
-            app:iconSpaceReserved="false"
-            android:defaultValue="true" />
-
-        <SwitchPreference
-            android:key="saturn_threaded_vdp"
-            android:title="@string/saturn_threaded_vdp_title"
-            android:summary="@string/saturn_threaded_vdp_summary"
             app:iconSpaceReserved="false"
             android:defaultValue="true" />
 

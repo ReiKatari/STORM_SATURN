@@ -52,9 +52,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.preference.PreferenceManager
 import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.domain.model.SaturnAspectRatio
 import com.stormsaturn.emulator.domain.model.SaturnCartridge
+import com.stormsaturn.emulator.domain.model.SaturnConsoleSystem
 import com.stormsaturn.emulator.domain.model.SaturnCoreEngine
 import com.stormsaturn.emulator.domain.model.SaturnDepth3dMode
 import com.stormsaturn.emulator.domain.model.SaturnPadType
@@ -128,6 +130,17 @@ private fun RomConfigContent(
     var showResetConfirmDialog by remember { mutableStateOf(false) }
 
     val renameDialogState = rememberTextInputDialogState()
+    val consoleModelDialogState = rememberSingleChoiceDialogState<SaturnConsoleSystem>()
+    val romModelPrefKey = remember(rom) {
+        "rom_console_model_${rom.retroAchievementsHash.ifBlank { rom.fileName }}"
+    }
+    var selectedConsoleModel by remember(romModelPrefKey) {
+        val raw = PreferenceManager.getDefaultSharedPreferences(context).getString(romModelPrefKey, null)
+        mutableStateOf(
+            SaturnConsoleSystem.entries.firstOrNull { it.prefValue.equals(raw, ignoreCase = true) }
+                ?: SaturnConsoleSystem.AUTO,
+        )
+    }
     val coreEngineDialogState = rememberSingleChoiceDialogState<SaturnCoreEngine?>()
     val cartridgeDialogState = rememberSingleChoiceDialogState<SaturnCartridge?>()
     val regionDialogState = rememberSingleChoiceDialogState<SaturnRegion?>()
@@ -348,6 +361,43 @@ private fun RomConfigContent(
                             initialText = romConfig.customName ?: rom.name,
                             onConfirm = { newName ->
                                 onConfigUpdate(RomConfigUpdateEvent.CustomNameUpdate(newName.ifBlank { null }))
+                            },
+                        )
+                    },
+                )
+                ConfigRow(
+                    title = stringResource(R.string.saturn_console_model_title),
+                    value = if (selectedConsoleModel == SaturnConsoleSystem.AUTO) {
+                        val detected = SaturnConsoleSystem.detectForMetadata(
+                            fileName = rom.fileName,
+                            romName = rom.name,
+                            format = if (rom.fileName.endsWith(".zip", ignoreCase = true)) "STV" else "",
+                        )
+                        "${selectedConsoleModel.localizedName(context)} (${detected.badgeLabel})"
+                    } else {
+                        selectedConsoleModel.localizedName(context)
+                    },
+                    showDivider = true,
+                    onClick = {
+                        consoleModelDialogState.show(
+                            title = context.getString(R.string.saturn_console_model_title),
+                            items = SaturnConsoleSystem.entries,
+                            labelOf = { model ->
+                                if (model == SaturnConsoleSystem.AUTO) {
+                                    context.getString(R.string.saturn_console_auto)
+                                } else {
+                                    model.localizedName(context)
+                                }
+                            },
+                            selected = selectedConsoleModel,
+                            onSelect = { chosen ->
+                                selectedConsoleModel = chosen
+                                val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+                                if (chosen == SaturnConsoleSystem.AUTO) {
+                                    prefs.edit().remove(romModelPrefKey).apply()
+                                } else {
+                                    prefs.edit().putString(romModelPrefKey, chosen.prefValue).apply()
+                                }
                             },
                         )
                     },
@@ -796,6 +846,8 @@ private fun RomConfigContent(
                 TextButton(
                     onClick = {
                         showResetConfirmDialog = false
+                        selectedConsoleModel = SaturnConsoleSystem.AUTO
+                        PreferenceManager.getDefaultSharedPreferences(context).edit().remove(romModelPrefKey).apply()
                         onConfigUpdate(RomConfigUpdateEvent.ResetToDefaults(preserveCustomName = true))
                     },
                 ) {
@@ -829,6 +881,7 @@ private fun RomConfigContent(
         textValidator = { true },
         onDelete = { onConfigUpdate(RomConfigUpdateEvent.RetroArchShaderPresetPathUpdate(null)) },
     )
+    SingleChoiceDialog(consoleModelDialogState)
     SingleChoiceDialog(coreEngineDialogState)
     SingleChoiceDialog(cartridgeDialogState)
     SingleChoiceDialog(regionDialogState)

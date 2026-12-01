@@ -83,6 +83,12 @@
             app:iconSpaceReserved="false" />
 
         <Preference
+            android:key="credits_drivers_vulkan"
+            android:title="@string/vulkan_driver_hub_title"
+            android:summary="Khronos Vulkan, Mesa Freedreno / Turnip, malisx2 PanVK, bylaws (libadrenotools)"
+            app:iconSpaceReserved="false" />
+
+        <Preference
             android:key="credits_libraries"
             android:title="@string/about_credits_libraries_title"
             android:summary="@string/saturn_credits_libraries_summary"

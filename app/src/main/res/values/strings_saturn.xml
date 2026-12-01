@@ -484,4 +484,51 @@
     <string name="video_fsr_quality_mode_title">FSR quality preset</string>
     <string name="video_fsr_sharpness_title">FSR RCAS sharpness</string>
     <string name="video_fsr_sharpness_summary">Sharpening intensity: %1$d%%</string>
+
+    <!-- V-Saturn, Unified Core & STORM Compiler -->
+    <string name="saturn_console_model_title">Console Hardware Model</string>
+    <string name="saturn_console_auto">Auto (Detect from Disc)</string>
+    <string name="saturn_console_sega_saturn">Sega Saturn</string>
+    <string name="saturn_console_victor_vsaturn">JVC Victor V-Saturn</string>
+    <string name="saturn_console_sega_stv">Sega ST-V Arcade</string>
+
+    <string name="storm_unified_core_title">STORM Unified Core</string>
+    <string name="storm_unified_core_summary">Unified STORM Saturn engine combining JIT compiler, hardware VDP1/VDP2 &amp; accurate timing</string>
+    <string name="storm_exec_profile_title">Execution Profile</string>
+    <string name="storm_exec_profile_auto_hybrid">Auto Hybrid (Balanced)</string>
+    <string name="storm_exec_profile_hw_upscale">Performance + 3D Upscale (HW)</string>
+    <string name="storm_exec_profile_max_accuracy">Maximum Accuracy (SW+JIT)</string>
+    <string name="storm_exec_profile_ymir_threaded">Ymir Threaded (Low-Latency)</string>
+
+    <string name="storm_compiler_mode_title">STORM Compiler Mode</string>
+    <string name="storm_compiler_mode_safe">Safe Interpreter</string>
+    <string name="storm_compiler_mode_balanced">Balanced JIT</string>
+    <string name="storm_compiler_mode_turbo">Turbo Compiler</string>
+    <string name="storm_compiler_mode_extreme">Extreme Overclock</string>
+
+    <string name="storm_jit_cache_mb_title">STORM JIT Code Cache</string>
+    <string name="storm_jit_cache_mb_summary">%1$d MB dynamic SH-2 translation cache</string>
+    <string name="storm_rbg_compute_title">RBG0 Compute Shader Acceleration</string>
+    <string name="storm_rbg_compute_summary">Accelerate VDP2 rotation background layers on GPU compute</string>
+    <string name="storm_fast_cd_title">Fast CD-ROM Seek &amp; Read-Ahead</string>
+    <string name="storm_fast_cd_summary">Reduce disc loading delays (disable if FMVs desync)</string>
+    <string name="saturn_threaded_scsp_title">Threaded SCSP Sound DSP</string>
+    <string name="saturn_threaded_scsp_summary">Run Saturn 32-channel SCSP audio synthesizer on a dedicated worker thread</string>
+
+    <string name="saturn_bios_vsaturn">vsaturn_bios.bin (JVC Victor V-Saturn BIOS)</string>
+    <string name="saturn_bios_import_vsaturn_btn">Import JVC Victor V-Saturn BIOS</string>
+
+    <string name="saturn_skin_name_none">No Skin (Clean Screen)</string>
+    <string name="saturn_skin_name_vsaturn_jx1">Victor V-Saturn RG-JX1 (Graphite &amp; Teal)</string>
+    <string name="saturn_skin_name_vsaturn_jx2">Victor V-Saturn RG-JX2 (Pearl Silver)</string>
+    <string name="saturn_skin_name_vsaturn_crystal">Victor V-Saturn Crystal Edition</string>
+    <string name="saturn_skin_name_stv_cab">Sega ST-V Titan Arcade Cabinet</string>
+    <string name="saturn_skin_tab_all">All</string>
+    <string name="saturn_skin_tab_saturn">Saturn</string>
+    <string name="saturn_skin_tab_vsaturn">V-Saturn</string>
+    <string name="saturn_skin_tab_stv">ST-V</string>
+    <string name="saturn_pause_sec_states">SAVES &amp; TIME</string>
+    <string name="saturn_pause_sec_screen">SCREEN &amp; CONTROLS</string>
+    <string name="saturn_pause_sec_tools">TOOLS &amp; SETTINGS</string>
+    <string name="saturn_pause_sec_system">SYSTEM</string>
 </resources>

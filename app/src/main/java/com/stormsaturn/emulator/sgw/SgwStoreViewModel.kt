@@ -24,6 +24,8 @@ import javax.inject.Inject
 
 enum class SgwCatalogFilter {
     SATURN,
+    V_SATURN,
+    STV,
     TRANSLATIONS,
     UPDATES,
 }
@@ -39,6 +41,8 @@ data class SgwStoreUiState(
     val updateItems: List<SgwGameUpdateInfo> = emptyList(),
     val totalCatalogCount: Int = 0,
     val saturnCount: Int = 0,
+    val vSaturnCount: Int = 0,
+    val stvCount: Int = 0,
     val translationsCount: Int = 0,
     val updatesCount: Int = 0,
     val matchedLocalRomByItemKey: Map<String, Rom> = emptyMap(),
@@ -104,6 +108,8 @@ class SgwStoreViewModel @Inject constructor(
         val localByUri = localRoms.associateBy { it.uri.toString() }
 
         val saturnCount = catalog.size
+        val vSaturnCount = catalog.count { it.platform == SgwPlatform.V_SATURN }
+        val stvCount = catalog.count { it.platform == SgwPlatform.STV }
         val translationsCount = catalog.count { it.hasRussian }
         val updatesListAll = matchResult.updatesByRomUri.values.toList()
         val updatesCount = updatesListAll.size
@@ -112,6 +118,8 @@ class SgwStoreViewModel @Inject constructor(
         val filteredItems = catalog.filter { item ->
             val matchesFilter = when (activeFilter) {
                 SgwCatalogFilter.SATURN -> true
+                SgwCatalogFilter.V_SATURN -> item.platform == SgwPlatform.V_SATURN
+                SgwCatalogFilter.STV -> item.platform == SgwPlatform.STV
                 SgwCatalogFilter.TRANSLATIONS -> item.hasRussian
                 SgwCatalogFilter.UPDATES -> matchResult.updatesByItemKey.containsKey(item.key)
             }
@@ -136,6 +144,8 @@ class SgwStoreViewModel @Inject constructor(
             updateItems = filteredUpdates,
             totalCatalogCount = catalog.size,
             saturnCount = saturnCount,
+            vSaturnCount = vSaturnCount,
+            stvCount = stvCount,
             translationsCount = translationsCount,
             updatesCount = updatesCount,
             matchedLocalRomByItemKey = matchResult.installedRomByItemKey,
@@ -193,7 +203,9 @@ class SgwStoreViewModel @Inject constructor(
             item.serialId.lowercase().contains(normQuery) ||
             item.effectiveTranslator.lowercase().contains(normQuery) ||
             item.regions.any { it.lowercase().contains(normQuery) } ||
-            item.platformName.lowercase().contains(normQuery)
+            item.platformName.lowercase().contains(normQuery) ||
+            item.platform.badgeLabel.lowercase().contains(normQuery) ||
+            item.platformSlug.lowercase().contains(normQuery)
     }
 
     fun refreshCatalog(forceRefresh: Boolean = true) {

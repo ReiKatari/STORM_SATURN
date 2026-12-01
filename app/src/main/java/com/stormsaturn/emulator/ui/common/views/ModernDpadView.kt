@@ -194,17 +194,23 @@ class ModernDpadView @JvmOverloads constructor(
 
             val offsetX = ((directionGlows[Input.RIGHT] ?: 0f) - (directionGlows[Input.LEFT] ?: 0f)) * (armLength * 0.38f)
             val offsetY = ((directionGlows[Input.DOWN] ?: 0f) - (directionGlows[Input.UP] ?: 0f)) * (armLength * 0.38f)
+            val stickScale = dpadInputs.mapNotNull { directionScales[it] }.minOrNull() ?: 1.0f
             val stickCx = cx + offsetX
             val stickCy = cy + offsetY
-            val stickRadius = armLength * 0.58f
+            val stickRadius = armLength * 0.58f * stickScale
 
-            // Shadow
-            canvas.drawCircle(stickCx + 2.5f, stickCy + 4.5f, stickRadius, shadowPaint)
+            // Shifting contact shadow
+            canvas.drawCircle(stickCx + 2.5f * stickScale, stickCy + 4.5f * stickScale, stickRadius, shadowPaint)
 
-            // Active glow
-            val hasGlow = dpadInputs.any { (directionGlows[it] ?: 0f) > 0f }
-            if (hasGlow) {
-                activeGlowPaint.color = Color.parseColor("#6600E5FF")
+            // Active glow using themed accent
+            val maxStickGlow = dpadInputs.maxOf { directionGlows[it] ?: 0f }
+            if (maxStickGlow > 0f) {
+                activeGlowPaint.color = Color.argb(
+                    (maxStickGlow * 130f).toInt().coerceIn(0, 255),
+                    Color.red(p.accentGlow),
+                    Color.green(p.accentGlow),
+                    Color.blue(p.accentGlow),
+                )
                 canvas.drawCircle(stickCx, stickCy, stickRadius * 1.15f, activeGlowPaint)
             }
 
@@ -219,9 +225,33 @@ class ModernDpadView @JvmOverloads constructor(
             return
         }
 
-        // Draw circular well depression in background
+        // Draw circular Saturn concave well depression in background
         canvas.drawCircle(cx, cy, armLength * 1.05f, wellPaint)
         canvas.drawCircle(cx, cy, armLength * 1.05f, wellStrokePaint)
+        canvas.drawCircle(cx, cy, armLength * 0.80f, centerDishRimPaint)
+
+        // Subtle diagonal glow pads when two orthogonal directions are pressed
+        val upGlow = directionGlows[Input.UP] ?: 0f
+        val downGlow = directionGlows[Input.DOWN] ?: 0f
+        val leftGlow = directionGlows[Input.LEFT] ?: 0f
+        val rightGlow = directionGlows[Input.RIGHT] ?: 0f
+        val diagOffsets = listOf(
+            Triple(min(upGlow, leftGlow), -1f, -1f),
+            Triple(min(upGlow, rightGlow), 1f, -1f),
+            Triple(min(downGlow, leftGlow), -1f, 1f),
+            Triple(min(downGlow, rightGlow), 1f, 1f),
+        )
+        for ((dGlow, sx, sy) in diagOffsets) {
+            if (dGlow > 0.02f) {
+                activeGlowPaint.color = Color.argb(
+                    (dGlow * 150f).toInt().coerceIn(0, 255),
+                    Color.red(p.accentGlow),
+                    Color.green(p.accentGlow),
+                    Color.blue(p.accentGlow),
+                )
+                canvas.drawCircle(cx + sx * armLength * 0.56f, cy + sy * armLength * 0.56f, size * 0.085f, activeGlowPaint)
+            }
+        }
 
         // Build authentic cross path
         val hw = armWidth / 2f
@@ -252,23 +282,36 @@ class ModernDpadView @JvmOverloads constructor(
             close()
         }
 
-        // Drop shadow for tactile cross
+        val activeScale = dpadInputs.mapNotNull { directionScales[it] }.minOrNull() ?: 1.0f
+        val tiltShiftX = (rightGlow - leftGlow) * 2.2f
+        val tiltShiftY = (downGlow - upGlow) * 2.2f
+
+        // Shifting contact shadow for tactile cross
         canvas.save()
-        canvas.translate(2.5f, 4.5f)
+        canvas.translate(2.5f - tiltShiftX * 0.6f, 4.5f - tiltShiftY * 0.6f)
+        canvas.scale(activeScale, activeScale, cx, cy)
         canvas.drawPath(crossPath, shadowPaint)
         canvas.restore()
+
+        canvas.save()
+        canvas.translate(tiltShiftX, tiltShiftY)
+        canvas.scale(activeScale, activeScale, cx, cy)
 
         // Draw main body and bevels
         canvas.drawPath(crossPath, bodyPaint)
         canvas.drawPath(crossPath, bevelLightPaint)
 
-        // Draw individual arm active states / glows
+        // Draw individual arm active states / glows scaled by directionScales
         dpadInputs.forEach { input ->
             val glow = directionGlows[input] ?: 0.0f
+            val armScale = directionScales[input] ?: 1.0f
             if (glow > 0f) {
-                val glowCol = (ButtonThemeManager.paletteFor(style).accentGlow and 0x00FFFFFF) or 0x66000000
-                activeGlowPaint.color = glowCol
-                activeGlowPaint.alpha = (glow * 180).toInt()
+                activeGlowPaint.color = Color.argb(
+                    (glow * 185f).toInt().coerceIn(0, 255),
+                    Color.red(p.accentGlow),
+                    Color.green(p.accentGlow),
+                    Color.blue(p.accentGlow),
+                )
 
                 val armRect = when (input) {
                     Input.UP -> RectF(cx - hw, cy - hl, cx + hw, cy - hw)
@@ -278,26 +321,31 @@ class ModernDpadView @JvmOverloads constructor(
                     else -> null
                 }
                 if (armRect != null) {
+                    canvas.save()
+                    canvas.scale(armScale, armScale, armRect.centerX(), armRect.centerY())
                     canvas.drawRoundRect(armRect, cornerRadius, cornerRadius, activeGlowPaint)
+                    canvas.restore()
                 }
             }
         }
 
         // Center concave circular dish (Sega Saturn authentic)
-        val dishRadius = size * 0.13f
+        val dishRadius = size * 0.135f
         canvas.drawCircle(cx, cy, dishRadius, centerDishPaint)
         canvas.drawCircle(cx, cy, dishRadius, centerDishRimPaint)
+        canvas.drawCircle(cx, cy, dishRadius * 0.52f, centerDishRimPaint)
 
         // Draw arrows on each arm
         val arrowDist = (hl + hw) / 2f * 0.95f
         val arrowSize = size * 0.055f
 
-        arrowPaint.color = ButtonThemeManager.paletteFor(style).labelText
+        arrowPaint.color = p.labelText
 
         drawArrow(canvas, cx, cy - arrowDist, arrowSize, 0f)
         drawArrow(canvas, cx + arrowDist, cy, arrowSize, 90f)
         drawArrow(canvas, cx, cy + arrowDist, arrowSize, 180f)
         drawArrow(canvas, cx - arrowDist, cy, arrowSize, 270f)
+        canvas.restore()
     }
 
     private fun drawArrow(canvas: Canvas, x: Float, y: Float, size: Float, angle: Float) {

@@ -143,9 +143,10 @@ fun StormColorPill(
 fun StormCoverPlatformPill(
     text: String,
     accentPurple: Boolean = false,
+    accentColor: Color? = null,
     modifier: Modifier = Modifier,
 ) {
-    val bgColor = if (accentPurple) Color(0xD97C3AED) else Color(0xD90284C7)
+    val bgColor = accentColor ?: if (accentPurple) Color(0xD97C3AED) else Color(0xD90284C7)
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(5.dp))
@@ -160,6 +161,7 @@ fun StormCoverPlatformPill(
             lineHeight = 10.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
+            softWrap = false,
         )
     }
 }

@@ -35,7 +35,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.preference.PreferenceManager
 import com.stormsaturn.emulator.R
+import com.stormsaturn.emulator.domain.model.SaturnCartridge
+import com.stormsaturn.emulator.domain.model.SaturnConsoleSystem
 import com.stormsaturn.emulator.domain.model.rom.Rom
 import com.stormsaturn.emulator.domain.model.rom.RomModTagExtractor
 import com.stormsaturn.emulator.sgw.SgwUpdateKind
@@ -186,6 +189,39 @@ fun RomGridCard(
             RomModTagExtractor.primaryModTag(rom)
         }
         val gridVersionLabel = remember(rom.fileName, rom.name) { resolveRomVersionLabel(rom) }
+        val prefs = remember(context) { PreferenceManager.getDefaultSharedPreferences(context) }
+        val consoleOverride = rom.config.consoleModel
+            ?: remember(rom.uri, rom.fileName, rom.retroAchievementsHash) {
+                val key = "rom_console_model_${rom.retroAchievementsHash.ifBlank { rom.fileName }}"
+                prefs.getString(key, null)?.let { SaturnConsoleSystem.fromPreference(it) }
+            }
+        val consoleSystem = remember(rom.fileName, rom.name, rom.developerName, rom.productId, rom.format, consoleOverride) {
+            SaturnConsoleSystem.detectForMetadata(
+                fileName = rom.fileName,
+                romName = rom.name,
+                developerName = rom.developerName,
+                productId = rom.productId,
+                format = rom.format,
+                overrideModel = consoleOverride,
+            )
+        }
+        val platformColor = when (consoleSystem) {
+            SaturnConsoleSystem.VICTOR_VSATURN -> Color(0xD97C3AED)
+            SaturnConsoleSystem.SEGA_STV -> Color(0xD9D97706)
+            else -> Color(0xD90284C7)
+        }
+        val hwTags = remember(rom.recommendedCartridge, rom.supports3dPad, rom.discCount) {
+            buildList {
+                when (rom.recommendedCartridge) {
+                    SaturnCartridge.RAM_4MB -> add("4MB RAM")
+                    SaturnCartridge.RAM_1MB -> add("1MB RAM")
+                    SaturnCartridge.KOF_95, SaturnCartridge.ULTRAMAN -> add("ROM CART")
+                    else -> Unit
+                }
+                if (rom.supports3dPad) add("3D PAD")
+                if (rom.discCount > 1) add("${rom.discCount}-DISC")
+            }
+        }
 
         // Top-Center SGW Update pill (exact STORM DS parity)
         if (showUpdateBadge) {
@@ -221,7 +257,7 @@ fun RomGridCard(
             }
         }
 
-        // Top badges row: Left (Saturn + Region, then MOD underneath); Right (Star, Version, RA)
+        // Top badges row: Left (Platform on row 1, Region on row 2, MOD underneath); Right (Star, Version, RA)
         Row(
             modifier = Modifier
                 .align(Alignment.TopStart)
@@ -236,15 +272,13 @@ fun RomGridCard(
                     .padding(end = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    StormCoverPlatformPill(text = "Saturn")
-                    val regionBadge = resolveRomRegionBadge(rom)
-                    if (regionBadge != null) {
-                        RegionBadge(flag = regionBadge.first, code = regionBadge.second)
-                    }
+                StormCoverPlatformPill(
+                    text = consoleSystem.badgeLabel,
+                    accentColor = platformColor,
+                )
+                val regionBadge = resolveRomRegionBadge(rom)
+                if (regionBadge != null) {
+                    RegionBadge(flag = regionBadge.first, code = regionBadge.second)
                 }
                 if (modLabel != null) {
                     StormCoverModPill(
@@ -281,6 +315,7 @@ fun RomGridCard(
                         lineHeight = 10.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
+                        softWrap = false,
                     )
                 }
                 if (showAchievementBadge) {
@@ -306,6 +341,8 @@ fun RomGridCard(
                                     fontWeight = FontWeight.ExtraBold,
                                     color = WatermelonColors.gold,
                                 ),
+                                maxLines = 1,
+                                softWrap = false,
                             )
                         }
                     }
@@ -321,6 +358,14 @@ fun RomGridCard(
                     .background(RomCardFooterScrimBrush)
                     .padding(start = if (cardStyle == "3d_boxart") 15.dp else 8.dp, end = 8.dp, top = 20.dp, bottom = 8.dp),
             ) {
+                if (hwTags.isNotEmpty()) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        modifier = Modifier.padding(bottom = 3.dp),
+                    ) {
+                        hwTags.forEach { tag -> CoverHardwareChip(tag) }
+                    }
+                }
                 Text(
                     text = romDisplayName(rom),
                     color = Color.White,
@@ -350,11 +395,43 @@ fun RomGridCard(
                     .align(Alignment.BottomStart)
                     .padding(start = if (cardStyle == "3d_boxart") 15.dp else 7.dp, top = 7.dp, end = 7.dp, bottom = 7.dp),
             )
+            if (hwTags.isNotEmpty()) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(start = 34.dp, end = 7.dp, bottom = 7.dp),
+                ) {
+                    hwTags.take(2).forEach { tag -> CoverHardwareChip(tag) }
+                }
+            }
         }
 
         if (isFocused) {
             Box(Modifier.aspectRatio(SaturnBoxArtAspectRatio).fillMaxWidth().border(3.dp, colors.red, shape))
         }
+    }
+}
+
+@Composable
+private fun CoverHardwareChip(tag: String) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(4.dp))
+            .background(Color(0xD90F172A))
+            .border(0.7.dp, Color(0x9900E5FF), RoundedCornerShape(4.dp))
+            .padding(horizontal = 4.dp, vertical = 1.dp),
+    ) {
+        Text(
+            text = tag,
+            color = Color(0xFF00E5FF),
+            fontFamily = WatermelonMono,
+            fontSize = 7.sp,
+            lineHeight = 8.5.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 

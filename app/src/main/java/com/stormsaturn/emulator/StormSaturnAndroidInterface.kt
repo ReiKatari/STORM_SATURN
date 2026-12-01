@@ -2,6 +2,8 @@ package com.stormsaturn.emulator
 
 import com.stormsaturn.emulator.core.NativeSaturnCore
 import com.stormsaturn.emulator.domain.model.VulkanDriverConfiguration
+import com.stormsaturn.emulator.domain.model.VulkanDriverMode
+import java.io.File
 
 object StormSaturnAndroidInterface {
 
@@ -11,6 +13,25 @@ object StormSaturnAndroidInterface {
 
     fun configureVulkanDriver(config: VulkanDriverConfiguration) {
         activeVulkanDriverConfig = config
+        if (!NativeCoreLoader.load()) return
+        val modeInt = if (config.mode == VulkanDriverMode.CUSTOM) 1 else 0
+        val driverPath = if (
+            config.mode == VulkanDriverMode.CUSTOM &&
+            !config.customDriverDir.isNullOrBlank() &&
+            !config.customDriverName.isNullOrBlank()
+        ) {
+            File(config.customDriverDir, config.customDriverName).absolutePath
+        } else {
+            ""
+        }
+        runCatching {
+            NativeSaturnCore.nativeVkConfigureDriver(
+                mode = modeInt,
+                driverPath = driverPath,
+                hookDir = config.hookLibDir,
+                tmpDir = config.tmpLibDir,
+            )
+        }
     }
 
     fun isVulkanRendererSupported(): Boolean {

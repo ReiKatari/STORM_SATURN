@@ -3,6 +3,7 @@ package com.stormsaturn.emulator.domain.model.rom.config
 import com.stormsaturn.emulator.domain.model.ControllerConfiguration
 import com.stormsaturn.emulator.domain.model.SaturnAspectRatio
 import com.stormsaturn.emulator.domain.model.SaturnCartridge
+import com.stormsaturn.emulator.domain.model.SaturnConsoleSystem
 import com.stormsaturn.emulator.domain.model.SaturnCoreEngine
 import com.stormsaturn.emulator.domain.model.SaturnDepth3dMode
 import com.stormsaturn.emulator.domain.model.SaturnPadType
@@ -39,6 +40,7 @@ data class RomConfig(
     val translatorSourceLang: String? = null,
     val fastForwardSpeedMultiplier: Float? = null,
     val customVulkanDriverName: String? = null,
+    val consoleModel: SaturnConsoleSystem? = null,
 ) {
     fun getEffectiveControllerConfiguration(globalConfiguration: ControllerConfiguration): ControllerConfiguration {
         return if (inputMode == RomInputMode.CUSTOM) {

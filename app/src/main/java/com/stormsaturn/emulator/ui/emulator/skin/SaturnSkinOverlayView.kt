@@ -2,7 +2,10 @@ package com.stormsaturn.emulator.ui.emulator.skin
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -14,18 +17,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas as ComposeCanvas
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.preference.PreferenceManager
 import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.domain.model.Rect
@@ -33,7 +44,20 @@ import com.stormsaturn.emulator.ui.theme.AppThemeManager
 import com.stormsaturn.emulator.ui.theme.watermelon
 import kotlin.math.min
 
-enum class SaturnSkinTheme(val key: String, val labelResId: Int, val fallbackName: String) {
+enum class SaturnSkinCategory {
+    ALL,
+    SATURN,
+    VSATURN,
+    STV,
+}
+
+enum class SaturnSkinTheme(
+    val key: String,
+    val labelResId: Int,
+    val fallbackName: String,
+    val category: SaturnSkinCategory = SaturnSkinCategory.SATURN,
+) {
+    NONE("none", R.string.saturn_skin_name_none, "No Skin (Clean Screen)", SaturnSkinCategory.ALL),
     AURORA_AUTO_THEME("aurora_auto_theme", R.string.saturn_skin_name_aurora_auto, "STORM Aurora (Auto Theme)"),
     SATURN_MODEL1_JP_GRAY("saturn_model1_jp_gray", R.string.saturn_skin_name_m1_jp_gray, "Sega Saturn Model 1 (JP Gray)"),
     SATURN_MODEL1_BLACK("saturn_model1_black", R.string.saturn_skin_name_m1_black, "Sega Saturn Model 1 (US/EU Black)"),
@@ -43,10 +67,14 @@ enum class SaturnSkinTheme(val key: String, val labelResId: Int, val fallbackNam
     SATURN_DERBY_STALLION_CLEAR("saturn_derby_clear", R.string.saturn_skin_name_derby, "Saturn Derby Stallion (Clear)"),
     HI_SATURN_MMP1("hi_saturn_mmp1", R.string.saturn_skin_name_hi_mmp1, "Hitachi Hi-Saturn MMP-1"),
     HI_SATURN_NAVI("hi_saturn_navi", R.string.saturn_skin_name_hi_navi, "Hitachi Hi-Saturn Navi Gold"),
-    V_SATURN_MODEL1("v_saturn_model1", R.string.saturn_skin_name_v_m1, "Victor V-Saturn Model 1"),
-    V_SATURN_MODEL2("v_saturn_model2", R.string.saturn_skin_name_v_m2, "Victor V-Saturn Model 2"),
+    V_SATURN_MODEL1("v_saturn_model1", R.string.saturn_skin_name_v_m1, "Victor V-Saturn Model 1", SaturnSkinCategory.VSATURN),
+    V_SATURN_MODEL2("v_saturn_model2", R.string.saturn_skin_name_v_m2, "Victor V-Saturn Model 2", SaturnSkinCategory.VSATURN),
+    V_SATURN_RG_JX1("vsaturn_rg_jx1", R.string.saturn_skin_name_vsaturn_jx1, "Victor V-Saturn RG-JX1 (Graphite & Teal)", SaturnSkinCategory.VSATURN),
+    V_SATURN_RG_JX2("vsaturn_rg_jx2", R.string.saturn_skin_name_vsaturn_jx2, "Victor V-Saturn RG-JX2 (Pearl Silver)", SaturnSkinCategory.VSATURN),
+    V_SATURN_CRYSTAL("vsaturn_crystal", R.string.saturn_skin_name_vsaturn_crystal, "Victor V-Saturn Crystal Edition", SaturnSkinCategory.VSATURN),
+    STV_ARCADE_CAB("stv_arcade_cab", R.string.saturn_skin_name_stv_cab, "Sega ST-V Titan Arcade Cabinet", SaturnSkinCategory.STV),
     SATURN_3D_CONTROL_PAD("saturn_3d_pad", R.string.saturn_skin_name_3d_pad, "Saturn 3D Control Pad Frame"),
-    SATURN_VIRTUA_STICK_PRO("saturn_virtua_stick", R.string.saturn_skin_name_virtua_stick, "Virtua Stick Pro Arcade"),
+    SATURN_VIRTUA_STICK_PRO("saturn_virtua_stick", R.string.saturn_skin_name_virtua_stick, "Virtua Stick Pro Arcade", SaturnSkinCategory.STV),
     SATURN_SAKURA_TAISEN("saturn_sakura_taisen", R.string.saturn_skin_name_sakura, "Sakura Taisen Special Edition"),
     SATURN_DEV_KIT_BLUE("saturn_devkit_blue", R.string.saturn_skin_name_devkit, "Saturn Sophia DevKit Blue"),
     STORM_OBSIDIAN_PRO("storm_obsidian_pro", R.string.saturn_skin_name_obsidian, "STORM Obsidian Pro"),
@@ -61,8 +89,8 @@ enum class SaturnSkinTheme(val key: String, val labelResId: Int, val fallbackNam
     SEGA_RALLY_GOLD("sega_rally_gold", R.string.saturn_skin_name_rally, "Sega Rally Championship Gold"),
     VIRTUA_FIGHTER_CARBON("virtua_fighter_carbon", R.string.saturn_skin_name_vf, "Virtua Fighter Carbon"),
     CRT_TRINITRON_PVM("crt_trinitron_pvm", R.string.saturn_skin_name_pvm, "Trinitron PVM Studio Monitor"),
-    ASTRO_CITY_ARCADE("astro_city_arcade", R.string.saturn_skin_name_astro, "Sega Astro City Cabinet"),
-    NEW_ASTRO_CITY_LIME("new_astro_city_lime", R.string.saturn_skin_name_new_astro, "Sega New Astro City Lime"),
+    ASTRO_CITY_ARCADE("astro_city_arcade", R.string.saturn_skin_name_astro, "Sega Astro City Cabinet", SaturnSkinCategory.STV),
+    NEW_ASTRO_CITY_LIME("new_astro_city_lime", R.string.saturn_skin_name_new_astro, "Sega New Astro City Lime", SaturnSkinCategory.STV),
     MINIMAL_GLASS("minimal_glass", R.string.saturn_skin_name_glass, "Minimal Frosted Glass");
 
     fun localizedName(context: Context): String =
@@ -97,7 +125,24 @@ private data class SaturnSkinPalette(
     val screenRim: Color = Color(0xFF07090E),
     val innerBevelDark: Color = Color(0xAA020617),
     val translucentAlpha: Float = 1f,
+    val brandText: String = "SEGA SATURN",
 )
+
+private fun resolveBrandText(theme: SaturnSkinTheme): String = when (theme) {
+    SaturnSkinTheme.V_SATURN_MODEL1,
+    SaturnSkinTheme.V_SATURN_MODEL2,
+    SaturnSkinTheme.V_SATURN_RG_JX1,
+    SaturnSkinTheme.V_SATURN_RG_JX2,
+    SaturnSkinTheme.V_SATURN_CRYSTAL -> "V-SATURN"
+    SaturnSkinTheme.HI_SATURN_MMP1,
+    SaturnSkinTheme.HI_SATURN_NAVI -> "Hi-SATURN"
+    SaturnSkinTheme.SATURN_THIS_IS_COOL_SMOKE -> "THIS IS COOL"
+    SaturnSkinTheme.STV_ARCADE_CAB -> "ST-V TITAN"
+    SaturnSkinTheme.ASTRO_CITY_ARCADE,
+    SaturnSkinTheme.NEW_ASTRO_CITY_LIME -> "ASTRO CITY"
+    SaturnSkinTheme.AURORA_AUTO_THEME -> "STORM SATURN"
+    else -> "SEGA SATURN"
+}
 
 private fun paletteFor(
     theme: SaturnSkinTheme,
@@ -105,8 +150,32 @@ private fun paletteFor(
     surfaceBg: Color,
     surfaceCard: Color,
     lineColor: Color,
-): SaturnSkinPalette = when (theme) {
-    SaturnSkinTheme.AURORA_AUTO_THEME -> {
+): SaturnSkinPalette {
+    val base = when (theme) {
+        SaturnSkinTheme.NONE -> SaturnSkinPalette(
+            Color.Transparent, Color.Transparent, accentColor, Color.White,
+            accentColor, Color(0xFFF59E0B), accentColor, SaturnHardwareStyle.AURORA_PRO,
+        )
+        SaturnSkinTheme.V_SATURN_RG_JX1 -> SaturnSkinPalette(
+            Color(0xFF212530), Color(0xFF101319), Color(0xFF2DD4BF), Color(0xFFC084FC),
+            Color(0xFF2DD4BF), Color(0xFFA855F7), Color(0xFF6B21A8), SaturnHardwareStyle.HI_V_SATURN,
+        )
+        SaturnSkinTheme.V_SATURN_RG_JX2 -> SaturnSkinPalette(
+            Color(0xFFD9DFE9), Color(0xFFB5BFCF), Color(0xFF0284C7), Color(0xFFFFFFFF),
+            Color(0xFF38BDF8), Color(0xFF2563EB), Color(0xFF0284C7), SaturnHardwareStyle.MODEL2_ROUND,
+            screenRim = Color(0xFF475569),
+            innerBevelDark = Color(0x44475569),
+        )
+        SaturnSkinTheme.V_SATURN_CRYSTAL -> SaturnSkinPalette(
+            Color(0xFF324457), Color(0xFF1C2836), Color(0xFF2DD4BF), Color(0xFFE0F2FE),
+            Color(0xFF2DD4BF), Color(0xFFF59E0B), Color(0xFF0D9488), SaturnHardwareStyle.SKELETON_CLEAR,
+            translucentAlpha = 0.80f,
+        )
+        SaturnSkinTheme.STV_ARCADE_CAB -> SaturnSkinPalette(
+            Color(0xFF242832), Color(0xFF111319), Color(0xFFF59E0B), Color(0xFFFDE68A),
+            Color(0xFF22C55E), Color(0xFFF59E0B), Color(0xFFB45309), SaturnHardwareStyle.ARCADE_CAB,
+        )
+        SaturnSkinTheme.AURORA_AUTO_THEME -> {
         val isLight = surfaceBg.luminance() > 0.5f
         SaturnSkinPalette(
             bodyPrimary = surfaceCard,
@@ -249,6 +318,8 @@ private fun paletteFor(
         Color(0xFF38BDF8), Color(0xFF34D399), Color(0xFF334155), SaturnHardwareStyle.SKELETON_CLEAR,
         translucentAlpha = 0.68f,
     )
+    }
+    return base.copy(brandText = resolveBrandText(theme))
 }
 
 @Composable
@@ -290,16 +361,52 @@ fun SaturnSkinOverlayView(
     if (rect.width <= 0 || rect.height <= 0) return
 
     val theme = overrideTheme ?: SaturnSkinTheme.fromKey(skinThemeKey)
+    if (theme == SaturnSkinTheme.NONE) return
+
     val accent = Color(AppThemeManager.getAccentColor(context))
     val palette = paletteFor(theme, accent, appColors.bg, appColors.surface, appColors.line)
     val brightnessFactor = (brightnessOverride ?: skinBrightness).coerceIn(30, 100) / 100f
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
 
-    Canvas(modifier = modifier.fillMaxSize()) {
-        drawSaturn3dConsoleFrame(
-            viewport = rect,
-            palette = palette,
-            brightness = brightnessFactor,
-        )
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val wInt = with(density) { maxWidth.toPx() }.toInt().coerceAtLeast(1)
+        val hInt = with(density) { maxHeight.toPx() }.toInt().coerceAtLeast(1)
+
+        val cachedBitmap = remember(
+            wInt,
+            hInt,
+            theme,
+            rect.x,
+            rect.y,
+            rect.width,
+            rect.height,
+            brightnessFactor,
+            accent,
+            appColors.bg,
+            appColors.surface,
+            appColors.line,
+        ) {
+            ImageBitmap(wInt, hInt).also { bmp ->
+                val drawScope = CanvasDrawScope()
+                drawScope.draw(
+                    density = density,
+                    layoutDirection = layoutDirection,
+                    canvas = ComposeCanvas(bmp),
+                    size = Size(wInt.toFloat(), hInt.toFloat()),
+                ) {
+                    drawSaturn3dConsoleFrame(
+                        viewport = rect,
+                        palette = palette,
+                        brightness = brightnessFactor,
+                    )
+                }
+            }
+        }
+
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawImage(cachedBitmap)
+        }
     }
 }
 
@@ -317,14 +424,20 @@ private fun DrawScope.drawSaturn3dConsoleFrame(
     val dimAlpha = ((1f - brightness).coerceIn(0f, 0.70f)) * 0.85f
     val isPortrait = size.height >= size.width
 
-    // Render all shell body and hardware details strictly OUTSIDE screenRect via ClipOp.Difference
-    clipRect(
-        left = vx,
-        top = vy,
-        right = vx + vw,
-        bottom = vy + vh,
-        clipOp = ClipOp.Difference,
-    ) {
+    val cutoutPath = Path().apply {
+        addRoundRect(
+            RoundRect(
+                left = vx,
+                top = vy,
+                right = vx + vw,
+                bottom = vy + vh,
+                cornerRadius = CornerRadius(6f, 6f),
+            ),
+        )
+    }
+
+    // Render all shell body and hardware details strictly OUTSIDE rounded screen cutout
+    clipPath(path = cutoutPath, clipOp = ClipOp.Difference) {
         // 1. Chassis gradient shell (full hue fidelity)
         val shellBrush = Brush.linearGradient(
             colors = listOf(
@@ -394,8 +507,15 @@ private fun DrawScope.drawSaturn3dConsoleFrame(
         }
     }
 
-    // 8. Multi-layer 3D beveled recessed display bezel around game cutout
+    // 8. Multi-layer 3D beveled recessed display bezel around game cutout + screen glass glint
     drawScreenWellBezel(vx, vy, vw, vh, palette, alpha)
+    val glintPath = Path().apply {
+        moveTo(vx + 3f, vy + 3f)
+        lineTo(vx + min(vw * 0.24f, 64f), vy + 3f)
+        lineTo(vx + 3f, vy + min(vh * 0.22f, 48f))
+        close()
+    }
+    drawPath(glintPath, color = Color.White.copy(alpha = 0.08f * alpha))
 }
 
 private fun DrawScope.drawSkeletonMotherboard(
@@ -473,7 +593,24 @@ private fun DrawScope.drawSkeletonMotherboard(
         }
     }
 
-    // Corner brass acrylic screw bosses
+    // Corner brass acrylic screw bosses + translucent CD optical laser head sled
+    val laserCenter = Offset(size.width * 0.5f, size.height * 0.72f)
+    drawLine(
+        color = pinColor,
+        start = Offset(laserCenter.x - 16f, laserCenter.y - 12f),
+        end = Offset(laserCenter.x - 16f, laserCenter.y + 12f),
+        strokeWidth = 2.2f,
+    )
+    drawLine(
+        color = pinColor,
+        start = Offset(laserCenter.x + 16f, laserCenter.y - 12f),
+        end = Offset(laserCenter.x + 16f, laserCenter.y + 12f),
+        strokeWidth = 2.2f,
+    )
+    drawCircle(color = Color(0xFF1F2937).copy(alpha = 0.65f * alpha), radius = 9f, center = laserCenter)
+    drawCircle(color = Color(0xFFEF4444).copy(alpha = 0.75f * alpha), radius = 4f, center = laserCenter)
+    drawCircle(color = Color.White.copy(alpha = 0.70f * alpha), radius = 1.5f, center = laserCenter)
+
     val bossInset = 14f
     val bosses = listOf(
         Offset(bossInset, bossInset),
@@ -842,6 +979,55 @@ private fun DrawScope.drawPortraitConsoleDeck(
     }
     drawGlowLed(Offset(rightX + 4f, btnY + 36f), palette.powerLed, alpha, radius = 3.8f)
     drawGlowLed(Offset(rightX + 19f, btnY + 36f), palette.accessLed, alpha, radius = 3.4f)
+
+    // Crisp vector hardware branding on the CD lid lower lip
+    if (deckH >= 96f && palette.brandText.isNotEmpty()) {
+        val brandColor = palette.trimHighlight.copy(alpha = 0.72f * alpha).toArgb()
+        val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = brandColor
+            textAlign = Paint.Align.CENTER
+            textSize = min(size.width * 0.036f, 15f).coerceAtLeast(8.5f)
+            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+            letterSpacing = 0.14f
+        }
+        drawContext.canvas.nativeCanvas.drawText(
+            palette.brandText,
+            cx,
+            cdCenter.y + cdRadius + min(18f, deckH * 0.10f),
+            labelPaint,
+        )
+    }
+
+    // Authentic Saturn front P1 / P2 controller port cutouts along deck bottom if height allows
+    val portsY = cdCenter.y + cdRadius + min(34f, deckH * 0.22f)
+    if (portsY + 18f < size.height - 8f) {
+        val portW = min(size.width * 0.14f, 44f).coerceAtLeast(24f)
+        val portH = 11f
+        for (portOffset in listOf(-size.width * 0.22f, size.width * 0.22f)) {
+            val px = cx + portOffset - portW / 2f
+            drawRoundRect(
+                color = Color.Black.copy(alpha = 0.56f * alpha),
+                topLeft = Offset(px, portsY),
+                size = Size(portW, portH),
+                cornerRadius = CornerRadius(4f, 4f),
+            )
+            drawRoundRect(
+                color = palette.trimHighlight.copy(alpha = 0.26f * alpha),
+                topLeft = Offset(px, portsY),
+                size = Size(portW, portH),
+                cornerRadius = CornerRadius(4f, 4f),
+                style = Stroke(1.1f),
+            )
+            val pinStep = portW / 6f
+            for (pIdx in 1..5) {
+                drawCircle(
+                    color = Color(0xFF94A3B8).copy(alpha = 0.55f * alpha),
+                    radius = 1.1f,
+                    center = Offset(px + pinStep * pIdx, portsY + portH * 0.5f),
+                )
+            }
+        }
+    }
 }
 
 private fun DrawScope.drawCdLidBase(
@@ -980,6 +1166,13 @@ private fun DrawScope.drawLandscapeWingDetails(
                 strokeWidth = 2.4f,
                 cap = StrokeCap.Round,
             )
+        }
+        // Relocate Power & CD Access LEDs onto the right wing when landscape top margin is tight (vy <= 22f)
+        if (vy <= 22f) {
+            val ledX = rightWingX + pad + rectW * 0.36f
+            val ledY = (vy + 16f).coerceAtLeast(12f)
+            drawGlowLed(Offset(ledX, ledY), palette.powerLed, alpha, radius = 3.8f)
+            drawGlowLed(Offset(ledX + 16f, ledY), palette.accessLed, alpha, radius = 3.3f)
         }
     }
 }

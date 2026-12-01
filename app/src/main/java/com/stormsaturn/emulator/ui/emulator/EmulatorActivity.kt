@@ -43,6 +43,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.constraintlayout.widget.ConstraintSet
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.PreferenceManager
@@ -56,6 +58,7 @@ import com.stormsaturn.emulator.core.NativeSaturnCore
 import com.stormsaturn.emulator.databinding.ActivityEmulatorBinding
 import com.stormsaturn.emulator.domain.model.*
 import com.stormsaturn.emulator.domain.model.layout.Insets
+import com.stormsaturn.emulator.domain.model.layout.LayoutComponent
 import com.stormsaturn.emulator.domain.model.layout.LayoutConfiguration
 import com.stormsaturn.emulator.domain.model.retroachievements.RAEvent
 import com.stormsaturn.emulator.domain.model.rom.Rom
@@ -95,6 +98,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -208,6 +212,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     private var raToastBanner by mutableStateOf<String?>(null)
     private var saturnViewportRect by mutableStateOf<Rect?>(null)
     private var currentScreenBounds by mutableStateOf<Rect?>(null)
+    @Volatile private var currentUiInsets: Insets = Insets.Zero
     @Volatile private var lastHudUpdateMs: Long = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -287,7 +292,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 uiLayoutProvider.updateCurrentOrientation(
                     if (w > h) Orientation.LANDSCAPE else Orientation.PORTRAIT,
                 )
-                uiLayoutProvider.updateUiInsets(Insets.Zero)
+                uiLayoutProvider.updateUiInsets(currentUiInsets)
             }
             applyHudPosition()
         }
@@ -408,6 +413,19 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private fun observeLayoutAndHudState() {
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, windowInsets ->
+            val ignoreCutout = settingsRepository.shouldIgnoreDisplayCutoutInLayouts()
+            currentUiInsets = if (ignoreCutout) {
+                Insets.Zero
+            } else {
+                val cutout = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout())
+                Insets(cutout.left, cutout.top, cutout.right, cutout.bottom)
+            }
+            uiLayoutProvider.updateUiInsets(currentUiInsets)
+            windowInsets
+        }
+        ViewCompat.requestApplyInsets(binding.root)
+
         binding.root.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
             val w = right - left
             val h = bottom - top
@@ -418,7 +436,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 uiLayoutProvider.updateCurrentOrientation(
                     if (w > h) Orientation.LANDSCAPE else Orientation.PORTRAIT,
                 )
-                uiLayoutProvider.updateUiInsets(Insets.Zero)
+                uiLayoutProvider.updateUiInsets(currentUiInsets)
             }
         }
 
@@ -496,7 +514,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 val cfg = activeConfig
                 Box(modifier = Modifier.fillMaxSize()) {
                     if (showBootScreenState) {
-                        val coreLabel = cfg?.coreEngine?.displayName ?: SaturnCoreEngine.EMIR.displayName
+                        val coreLabel = cfg?.coreEngine?.displayName ?: SaturnCoreEngine.UNIFIED.displayName
                         Saturn3DBootScreen(
                             gameTitle = rom.config.customName ?: rom.name,
                             coreLabel = coreLabel,
@@ -700,6 +718,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                             settingsRepository.setSaturnAspectRatio(ar)
                             val updatedCfg = (activeConfig ?: return@SaturnScreenLayoutOverlay).copy(aspectRatio = ar)
                             activeConfig = updatedCfg
+                            uiLayoutProvider.notifyConsoleSkinChanged()
                             computeViewportRect(updatedCfg)
                         },
                         onOrientationLockSelected = { lock ->
@@ -889,6 +908,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                     perfMode = effectiveConfig.performanceMode,
                     sh2OverclockPct = effectiveConfig.sh2OverclockPct,
                 )
+                applyExtendedNativeCompilerAndConsole(handle, rom, effectiveConfig)
 
                 val loadRc = NativeSaturnCore.nativeLoadGame(handle, discPath)
                 if (loadRc != 0) {
@@ -1017,13 +1037,29 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         binding.root.post {
             val totalW = binding.root.width.coerceAtLeast(1)
             val totalH = binding.root.height.coerceAtLeast(1)
-            val bounds = currentScreenBounds
-                ?: binding.viewLayoutControls.getSaturnScreenRect()
+            val rawBounds = binding.viewLayoutControls.getSaturnScreenRect()
+                ?: currentScreenBounds
                 ?: Rect(0, 0, totalW, totalH)
-            val bx = bounds.x.coerceIn(0, totalW - 1)
-            val by = bounds.y.coerceIn(0, totalH - 1)
-            val bw = bounds.width.coerceIn(1, totalW - bx)
-            val bh = bounds.height.coerceIn(1, totalH - by)
+
+            val wantWideExpand = totalW > totalH && (
+                config.aspectRatio == SaturnAspectRatio.RATIO_16_9 ||
+                    config.aspectRatio == SaturnAspectRatio.RATIO_16_10 ||
+                    config.aspectRatio == SaturnAspectRatio.STRETCH
+                )
+            val expandedBounds = if (wantWideExpand && rawBounds.height > 0) {
+                val targetRatio = config.aspectRatio.ratio ?: (totalW.toFloat() / totalH.toFloat())
+                val desiredW = (rawBounds.height * targetRatio + 0.5f).toInt().coerceIn(rawBounds.width, totalW)
+                val centerX = rawBounds.x + rawBounds.width / 2
+                val nx = (centerX - desiredW / 2).coerceIn(0, (totalW - desiredW).coerceAtLeast(0))
+                rawBounds.copy(x = nx, width = desiredW)
+            } else {
+                rawBounds
+            }
+
+            val bx = expandedBounds.x.coerceIn(0, totalW - 1)
+            val by = expandedBounds.y.coerceIn(0, totalH - 1)
+            val bw = expandedBounds.width.coerceIn(1, totalW - bx)
+            val bh = expandedBounds.height.coerceIn(1, totalH - by)
 
             val (w, h) = when (config.aspectRatio) {
                 SaturnAspectRatio.STRETCH -> bw to bh
@@ -1044,6 +1080,8 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             val y = by + (bh - h) / 2
             val rect = Rect(x, y, w, h)
             saturnViewportRect = rect
+            currentScreenBounds = rect
+            binding.viewLayoutControls.updateComponentRect(LayoutComponent.SATURN_SCREEN, rect)
             runCatching {
                 NativeSaturnCore.nativeSetViewportRect(rect.x, rect.y, rect.width, rect.height, totalW, totalH)
             }
@@ -1082,8 +1120,8 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         if (pendingInit != null && useVulkan && !activityPaused && running.get()) {
             val (surface, w, h) = pendingInit
             if (surface.isValid) {
-                val driverCfg = settingsRepository.getVulkanDriverConfiguration(applicationInfo.nativeLibraryDir)
-                val tmpDir = cacheDir.absolutePath
+                val customDriverPath = resolveEffectiveCustomVulkanDriverPath()
+                val tmpDir = File(cacheDir, "adrenotools/tmp").apply { mkdirs() }.absolutePath
                 var ok = false
                 synchronized(renderSurfaceLock) {
                     if (vulkanInitialized) {
@@ -1092,7 +1130,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                     }
                     ok = NativeSaturnCore.nativeVkInit(
                         surface,
-                        driverCfg.customDriverDir.orEmpty(),
+                        customDriverPath,
                         applicationInfo.nativeLibraryDir,
                         tmpDir,
                     )
@@ -1276,6 +1314,59 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         cs.applyTo(container)
     }
 
+    private fun resolveEffectiveCustomVulkanDriverPath(): String {
+        val driverCfg = settingsRepository.getVulkanDriverConfigurationForRom(
+            nativeLibraryDir = applicationInfo.nativeLibraryDir,
+            customDriverName = activeRom?.config?.customVulkanDriverName,
+        )
+        if (driverCfg.mode == VulkanDriverMode.CUSTOM &&
+            !driverCfg.customDriverDir.isNullOrBlank() &&
+            !driverCfg.customDriverName.isNullOrBlank()
+        ) {
+            val soFile = File(driverCfg.customDriverDir, driverCfg.customDriverName)
+            if (soFile.isFile) return soFile.absolutePath
+        }
+        return ""
+    }
+
+    private fun applyExtendedNativeCompilerAndConsole(
+        handle: Long,
+        rom: Rom,
+        config: EmulatorConfiguration,
+    ) {
+        val overrideModel = rom.config.consoleModel ?: SaturnConsoleSystem.fromPreference(settingsRepository.getConsoleModel())
+        val resolvedConsole = SaturnConsoleSystem.detectForMetadata(
+            fileName = rom.fileName,
+            romName = rom.name,
+            format = if (rom.fileName.endsWith(".zip", ignoreCase = true)) "STV" else "",
+            overrideModel = overrideModel,
+        )
+        runCatching {
+            NativeSaturnCore.nativeSetConsoleModel(handle, resolvedConsole.toNativeConsoleModel())
+        }
+        val execProfileInt = when (settingsRepository.getExecProfile().trim().lowercase(Locale.ROOT)) {
+            "hw_upscale" -> NativeSaturnCore.EXEC_PERFORMANCE_HW
+            "max_accuracy" -> NativeSaturnCore.EXEC_ACCURACY_SW_JIT
+            "ymir_threaded" -> NativeSaturnCore.EXEC_YMIR_THREADED
+            else -> NativeSaturnCore.EXEC_AUTO_HYBRID
+        }
+        val compilerModeInt = settingsRepository.getStormCompilerMode().toIntOrNull()?.coerceIn(0, 3)
+            ?: if (config.stormCompilerEnabled) NativeSaturnCore.COMPILER_TURBO_COMPILER else NativeSaturnCore.COMPILER_SAFE_INTERPRETER
+        runCatching {
+            NativeSaturnCore.nativeSetCompilerConfig(
+                handle = handle,
+                compilerMode = compilerModeInt,
+                cacheMb = settingsRepository.getStormJitCacheMb(),
+                sh2OverclockPct = config.sh2OverclockPct,
+                threadedVdp = config.threadedVdp,
+                threadedScsp = settingsRepository.isThreadedScspEnabled(),
+                rbgCompute = settingsRepository.isRbgComputeEnabled(),
+                fastCd = settingsRepository.isFastCdEnabled(),
+                execProfile = execProfileInt,
+            )
+        }
+    }
+
     private fun updateHudMetrics(handle: Long) {
         val showFps = binding.textFps.isVisible
         val showRes = binding.textResolution.isVisible
@@ -1285,12 +1376,22 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         val h = info.getOrNull(1)?.toInt()?.coerceAtLeast(1) ?: 240
         val fps = info.getOrNull(2)?.coerceAtLeast(0f) ?: 0f
         if (showFps) {
-            binding.textFps.text = getString(R.string.saturn_hud_fps_fmt, fps)
+            val frameMs = if (fps > 0.1f) 1000f / fps else 0f
+            binding.textFps.text = String.format(Locale.US, "%.1f FPS | %.1f ms", fps, frameMs)
         }
         if (showRes) {
             val backend = if (useVulkan) "Vulkan" else "GLES"
-            val scale = activeConfig?.rendererConfiguration?.resolutionScaling ?: 1
-            binding.textResolution.text = "$backend | ${w}x$h (${scale}x)"
+            val cfg = activeConfig
+            val scale = cfg?.rendererConfiguration?.resolutionScaling ?: 1
+            val telemetry = runCatching { NativeSaturnCore.nativeGetCompilerTelemetry(handle) }.getOrNull()
+                ?.takeIf { it.isNotBlank() }
+            val compilerTag = telemetry ?: if (cfg?.stormCompilerEnabled != false) {
+                val oc = cfg?.sh2OverclockPct ?: 100
+                "JIT ${oc}%"
+            } else {
+                "INT"
+            }
+            binding.textResolution.text = "$backend | ${w}x$h (${scale}x) | $compilerTag"
         }
     }
 
@@ -1300,10 +1401,60 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             val updated = viewModel.loadConfigForRom(rom)
             activeConfig = updated
             soundEnabledState = updated.soundEnabled
+            NativeSaturnCore.nativeAudioPause(!soundEnabledState || pauseMenuVisible)
             computeViewportRect(updated)
             applyHudPosition()
             val h = nativeHandle
             if (h != 0L) {
+                val rootDir = StormSaturnApplication.resolveSaturnRootDir(this@EmulatorActivity)
+                val biosDir = withContext(Dispatchers.IO) {
+                    SaturnBiosDirectoryResolver.resolveReadableBiosDir(this@EmulatorActivity, settingsRepository)
+                }
+                val saveDir = File(rootDir, "saves").apply { mkdirs() }
+                NativeSaturnCore.nativeConfigure(
+                    handle = h,
+                    coreId = updated.coreEngine.nativeId,
+                    resolutionScale = updated.rendererConfiguration.resolutionScaling,
+                    region = updated.region.nativeId,
+                    cartridge = updated.cartridge.nativeId,
+                    padTypeP1 = updated.padTypeP1.nativeId,
+                    hleBiosFallback = updated.hleBiosFallback,
+                    deinterlace = updated.deinterlace,
+                    transparentMesh = updated.transparentMesh,
+                    sh2Cache = updated.sh2Cache,
+                    threadedVdp = updated.threadedVdp,
+                    overscanCrop = updated.overscanCrop,
+                    firstScanline = updated.overscanCrop.coerceIn(0, 40),
+                    lastScanline = (239 - updated.overscanCrop).coerceIn(200, 239),
+                    widescreen169 = updated.widescreen169,
+                    frameSkip = updated.frameSkip,
+                    videoFilter = updated.rendererConfiguration.videoFiltering.ordinal,
+                    depth3dMode = updated.depth3dMode.nativeId,
+                    depth3dStrength = updated.depth3dStrength,
+                    masterVolume = if (updated.soundEnabled) updated.volume / 100f else 0f,
+                    audioInterpMode = updated.audioInterpolation.ordinal,
+                    rewindEnabled = updated.rewindEnabled,
+                    rewindBufferMb = 64,
+                    coresDir = applicationInfo.nativeLibraryDir,
+                    systemDir = biosDir.absolutePath,
+                    saveDir = saveDir.absolutePath,
+                )
+                NativeSaturnCore.nativeSetCompilerOptions(
+                    handle = h,
+                    enabled = updated.stormCompilerEnabled,
+                    perfMode = updated.performanceMode,
+                    sh2OverclockPct = updated.sh2OverclockPct,
+                )
+                applyExtendedNativeCompilerAndConsole(h, rom, updated)
+                val preset = updated.rendererConfiguration.retroArchShader.presetPath
+                val resolvedShader = if (!preset.isNullOrBlank()) {
+                    com.stormsaturn.emulator.ui.settings.RetroArchShaderDialogs
+                        .resolvePresetFilePath(this@EmulatorActivity, preset)
+                        ?: File(File(rootDir, "shaders/retroarch-shaders"), preset).takeIf { it.isFile }?.absolutePath
+                } else {
+                    ""
+                }
+                NativeSaturnCore.nativeSetRetroArchShader(resolvedShader.orEmpty())
                 NativeSaturnCore.nativeSetPostProcess(
                     fsrMode = updated.fsrMode,
                     rcasSharpness = updated.fsrQualityMode.effectiveSharpnessFactor(updated.fsrSharpness),
@@ -1313,6 +1464,11 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                     depth3dMode = updated.depth3dMode.nativeId,
                     depth3dFactor = updated.depth3dStrength / 100f,
                 )
+                NativeSaturnCore.nativeSetDepth3dAdvanced(
+                    convergence = updated.depth3dConvergence,
+                    gyroSensitivity = updated.depth3dGyroSensitivity,
+                )
+                registerOrUnregisterGyro(updated.depth3dMode)
             }
         }
     }
@@ -1404,6 +1560,13 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         translatorActiveState = tm.hasActiveTranslationOverlay()
     }
 
+    private fun abgrToArgbInPlace(pixels: IntArray) {
+        for (i in pixels.indices) {
+            val p = pixels[i]
+            pixels[i] = (p and 0xFF00FF00.toInt()) or ((p and 0x00FF0000) ushr 16) or ((p and 0x000000FF) shl 16)
+        }
+    }
+
     private suspend fun captureActiveSaturnFrameBitmap(): Bitmap? = withContext(Dispatchers.IO) {
         val h = nativeHandle
         if (h == 0L) return@withContext null
@@ -1412,6 +1575,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         val height = info.getOrNull(1)?.toInt()?.coerceIn(1, 2048) ?: 240
         val pixels = IntArray(w * height)
         if (NativeSaturnCore.nativeCopyFrameRgba(h, pixels, w) == 0) {
+            abgrToArgbInPlace(pixels)
             Bitmap.createBitmap(pixels, w, height, Bitmap.Config.ARGB_8888)
         } else {
             null
@@ -1509,6 +1673,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         val h = info.getOrNull(1)?.toInt()?.coerceIn(1, 2048) ?: 240
         val pixels = IntArray(w * h)
         if (NativeSaturnCore.nativeCopyFrameRgba(handle, pixels, w) == 0) {
+            abgrToArgbInPlace(pixels)
             val bmp = Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
             FileOutputStream(outFile).use { fos -> bmp.compress(Bitmap.CompressFormat.PNG, 90, fos) }
             bmp.recycle()

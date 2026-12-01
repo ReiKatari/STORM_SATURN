@@ -10,12 +10,12 @@ namespace StormSaturn.Core.Localization;
 public sealed record SaturnLanguageInfo(string Code, string NativeName, string EnglishName);
 
 /// <summary>
-/// Full 10-language localization service for STORM SATURN 1.8.0.
+/// Full 10-language localization service for STORM SATURN 1.9.0.
 /// Enforces zero em-dashes and zero unexplained abbreviations across all UI strings.
 /// </summary>
 public static class LocalizationService
 {
-    public const string AppVersion = "1.8.0";
+    public const string AppVersion = "1.9.0";
 
     private static readonly Regex s_sizeSuffixRegex = new(@"^\s*([\d.,]+)\s*(KB|MB|GB|TB)\s*$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
@@ -144,6 +144,7 @@ public static class LocalizationService
 
     public static string GetCoreSummary(SaturnCoreId id) => id switch
     {
+        SaturnCoreId.Unified => T("CoreSummaryUnified"),
         SaturnCoreId.Emir => T("CoreSummaryEmir"),
         SaturnCoreId.YmirStandalone => T("CoreSummaryYmirStandalone"),
         SaturnCoreId.Beetle => T("CoreSummaryBeetle"),
@@ -333,9 +334,10 @@ public static class LocalizationService
             ["StateOff"] = "Выкл",
 
             // Settings - Core & BIOS
-            ["SecEnginesTitle"] = "Ядро эмуляции Sega Saturn (6 ядер Windows)",
+            ["SecEnginesTitle"] = "Ядро эмуляции Sega Saturn (STORM Unified + 6 ядер)",
             ["CoreStatusReady"] = "Готово",
             ["CoreStatusMissing"] = "Не найдено",
+            ["CoreSummaryUnified"] = "Единое ядро STORM Saturn: профили Auto-Hybrid, Performance HW, Accuracy SW JIT и Ymir Threaded с компилятором STORM.",
             ["CoreSummaryEmir"] = "Основное ядро Libretro с деинтерлейсингом VDP2, кэшем SH-2 и встроенной поддержкой RetroAchievements.",
             ["CoreSummaryYmirStandalone"] = "Запускает встроенный ymir-sdl3.exe с аппаратным ускорением Direct3D 12 и полной поддержкой BIOS.",
             ["CoreSummaryBeetle"] = "Эталонная потактовая точность эмуляции и основное ядро для RetroAchievements.",
@@ -376,6 +378,7 @@ public static class LocalizationService
             ["BiosStatusMissingHle"] = "Отсутствует (доступен HLE BIOS)",
             ["BiosRoleJp"] = "Японский BIOS Sega Saturn",
             ["BiosRoleUsEu"] = "BIOS США и Европы",
+            ["BiosRoleVSaturn"] = "BIOS JVC Victor V-Saturn (512 КБ)",
             ["BiosRoleGeneric"] = "Универсальный BIOS Saturn",
             ["BiosRoleKof95"] = "ПЗУ-картридж King of Fighters '95",
             ["BiosRoleUltraman"] = "ПЗУ-картридж Ultraman",
@@ -802,9 +805,10 @@ public static class LocalizationService
             ["StateOnCasual"] = "On (Casual)",
             ["StateOff"] = "Off",
 
-            ["SecEnginesTitle"] = "Sega Saturn Emulation Engine (6 Windows Engines)",
+            ["SecEnginesTitle"] = "Sega Saturn Emulation Engine (STORM Unified + 6 Engines)",
             ["CoreStatusReady"] = "Ready",
             ["CoreStatusMissing"] = "Missing",
+            ["CoreSummaryUnified"] = "Unified STORM Saturn Core with Auto-Hybrid, Performance HW, Accuracy SW JIT, and Ymir Threaded profiles.",
             ["CoreSummaryEmir"] = "Default Libretro core with VDP2 deinterlacing, SH-2 cache accuracy, and integrated RetroAchievements.",
             ["CoreSummaryYmirStandalone"] = "Launches bundled cores/ymir/ymir-sdl3.exe with Direct3D 12 hardware acceleration and full BIOS integration.",
             ["CoreSummaryBeetle"] = "Reference cycle-level accuracy and primary RetroAchievements Saturn core.",
@@ -845,6 +849,7 @@ public static class LocalizationService
             ["BiosStatusMissingHle"] = "Missing (HLE fallback available)",
             ["BiosRoleJp"] = "Japan Sega Saturn BIOS",
             ["BiosRoleUsEu"] = "North America / Europe BIOS",
+            ["BiosRoleVSaturn"] = "JVC Victor V-Saturn BIOS (512 KB)",
             ["BiosRoleGeneric"] = "Generic Sega Saturn BIOS",
             ["BiosRoleKof95"] = "King of Fighters '95 ROM Cart",
             ["BiosRoleUltraman"] = "Ultraman ROM Cart",

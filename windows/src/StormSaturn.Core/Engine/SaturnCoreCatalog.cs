@@ -20,12 +20,24 @@ public sealed record SaturnCoreDescriptor(
 );
 
 /// <summary>
-/// Catalog of all 6 Windows Sega Saturn emulation engines supported by STORM SATURN.
+/// Catalog of all Windows Sega Saturn emulation engines supported by STORM SATURN.
 /// </summary>
 public static class SaturnCoreCatalog
 {
     public static readonly IReadOnlyList<SaturnCoreDescriptor> AllCores =
     [
+        new(
+            SaturnCoreId.Unified,
+            "STORM Saturn Core (Unified)",
+            "1.9.0",
+            "storm_saturn_core.dll",
+            "storm_saturn/1.9.0",
+            IsStandalone: false,
+            SupportsHighResGl: true,
+            SupportsRetroAchievements: true,
+            SupportsStvArcade: true,
+            Summary: "Unified STORM Saturn engine with Auto-Hybrid, Performance HW, Accuracy SW JIT, and Ymir Threaded profiles"
+        ),
         new(
             SaturnCoreId.Emir,
             "Emir (Ymir 0.4.0)",
@@ -36,7 +48,7 @@ public static class SaturnCoreCatalog
             SupportsHighResGl: false,
             SupportsRetroAchievements: true,
             SupportsStvArcade: false,
-            Summary: "Default Libretro core with deinterlacing, SH-2 cache accuracy, and integrated RetroAchievements"
+            Summary: "Default Ymir Libretro core with deinterlacing, SH-2 cache accuracy, and integrated RetroAchievements"
         ),
         new(
             SaturnCoreId.YmirStandalone,
@@ -105,6 +117,14 @@ public static class SaturnCoreCatalog
 
     public static bool IsCoreAvailable(SaturnCoreId id, string? customYmirExePath = null)
     {
+        if (id == SaturnCoreId.Unified)
+        {
+            return IsCoreAvailable(SaturnCoreId.Emir, customYmirExePath)
+                || IsCoreAvailable(SaturnCoreId.Beetle, customYmirExePath)
+                || IsCoreAvailable(SaturnCoreId.Kronos, customYmirExePath)
+                || IsCoreAvailable(SaturnCoreId.YabaSanshiro, customYmirExePath);
+        }
+
         if (id == SaturnCoreId.YmirStandalone)
         {
             string exe = ResolveYmirStandaloneExe(customYmirExePath);
@@ -128,6 +148,18 @@ public static class SaturnCoreCatalog
 
         var desc = GetDescriptor(id);
         return File.Exists(Path.Combine(coresDir, desc.BinaryName));
+    }
+
+    public static SaturnCoreId ResolveUnifiedFallbackCore(SaturnExecutionProfile profile, SaturnConsoleModel model)
+    {
+        if (model == SaturnConsoleModel.SegaStv) return SaturnCoreId.Kronos;
+        return profile switch
+        {
+            SaturnExecutionProfile.PerformanceHW => SaturnCoreId.YabaSanshiro,
+            SaturnExecutionProfile.AccuracySwJit => SaturnCoreId.Beetle,
+            SaturnExecutionProfile.YmirThreaded => SaturnCoreId.Emir,
+            _ => SaturnCoreId.Emir,
+        };
     }
 
     public static string ResolveYmirStandaloneExe(string? customPath = null)

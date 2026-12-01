@@ -155,10 +155,31 @@ class ModernSingleButtonView @JvmOverloads constructor(
             LayoutComponent.BUTTON_R -> "R"
             LayoutComponent.BUTTON_START -> "START"
             LayoutComponent.BUTTON_DISC_SWAP -> "DISC"
-            LayoutComponent.BUTTON_COMBO_1 -> "C1"
-            LayoutComponent.BUTTON_COMBO_2 -> "C2"
+            LayoutComponent.BUTTON_COMBO_1 -> "ABC"
+            LayoutComponent.BUTTON_COMBO_2 -> "XYZ"
             else -> ""
         }
+    }
+
+    private fun lerpColor(startColor: Int, endColor: Int, fraction: Float): Int {
+        val f = fraction.coerceIn(0f, 1f)
+        val a = (Color.alpha(startColor) + (Color.alpha(endColor) - Color.alpha(startColor)) * f).toInt()
+        val r = (Color.red(startColor) + (Color.red(endColor) - Color.red(startColor)) * f).toInt()
+        val g = (Color.green(startColor) + (Color.green(endColor) - Color.green(startColor)) * f).toInt()
+        val b = (Color.blue(startColor) + (Color.blue(endColor) - Color.blue(startColor)) * f).toInt()
+        return Color.argb(a, r, g, b)
+    }
+
+    private fun apply3dGradient(rect: RectF, topCol: Int, botCol: Int) {
+        bgPaint.shader = LinearGradient(
+            rect.centerX(),
+            rect.top,
+            rect.centerX(),
+            rect.bottom,
+            topCol,
+            botCol,
+            Shader.TileMode.CLAMP,
+        )
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -177,17 +198,33 @@ class ModernSingleButtonView @JvmOverloads constructor(
         val padding = 4f
         val rect = RectF(padding, padding, w - padding, h - padding)
 
-        val style = ButtonThemeManager.currentStyle
-        val palette = ButtonThemeManager.paletteFor(style)
-        val defaultBg = palette.housingBg
-        val pressedBg = palette.thumbDark
+        val buttonStyle = ButtonThemeManager.currentStyle
+        val palette = ButtonThemeManager.paletteFor(buttonStyle)
+        val customTint = palette.capColorFor(getLabel())
+        val baseTop = customTint ?: Color.rgb(
+            (Color.red(palette.housingBg) + 20).coerceAtMost(255),
+            (Color.green(palette.housingBg) + 20).coerceAtMost(255),
+            (Color.blue(palette.housingBg) + 20).coerceAtMost(255),
+        )
+        val baseBot = palette.housingBg
+        val activeTop = palette.thumbLight
+        val activeBot = palette.thumbDark
         val normalStroke = palette.housingStroke
-        val glowColor = (palette.accentGlow and 0x00FFFFFF) or 0x66000000
         val activeStroke = palette.accentGlow
 
-        strokePaint.color = normalStroke
-        activeGlowPaint.color = glowColor
+        strokePaint.color = lerpColor(normalStroke, activeStroke, buttonGlow)
+        activeGlowPaint.color = Color.argb(
+            (buttonGlow * 170f).toInt().coerceIn(0, 255),
+            Color.red(palette.accentGlow),
+            Color.green(palette.accentGlow),
+            Color.blue(palette.accentGlow),
+        )
         activeStrokePaint.color = activeStroke
+        val rimHighlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2f
+            color = Color.argb(95, 255, 255, 255)
+        }
 
         val isShoulder = component == LayoutComponent.BUTTON_L || component == LayoutComponent.BUTTON_R
         val isLeftShoulder = component == LayoutComponent.BUTTON_L
@@ -217,68 +254,65 @@ class ModernSingleButtonView @JvmOverloads constructor(
             // Drop shadow
             canvas.drawRoundRect(RectF(rect.left + 2f, rect.top + 4f, rect.right + 2f, rect.bottom + 4f), cornerRadius * 0.5f, cornerRadius * 0.5f, shadowPaint)
 
+            apply3dGradient(
+                rect,
+                lerpColor(baseTop, activeTop, buttonGlow),
+                lerpColor(baseBot, activeBot, buttonGlow),
+            )
             if (buttonGlow > 0f) {
-                bgPaint.color = pressedBg
-                activeGlowPaint.alpha = (buttonGlow * 170).toInt()
                 canvas.drawPath(shoulderPath, activeGlowPaint)
-                canvas.drawPath(shoulderPath, bgPaint)
-                canvas.drawPath(shoulderPath, activeStrokePaint)
-            } else {
-                bgPaint.color = defaultBg
-                canvas.drawPath(shoulderPath, bgPaint)
-                canvas.drawPath(shoulderPath, strokePaint)
             }
+            canvas.drawPath(shoulderPath, bgPaint)
+            bgPaint.shader = null
+            canvas.drawLine(rect.left + cornerRadius * 0.45f, rect.top + 2f, rect.right - cornerRadius * 0.45f, rect.top + 2f, rimHighlightPaint)
+            canvas.drawPath(shoulderPath, if (buttonGlow > 0.2f) activeStrokePaint else strokePaint)
 
-            drawTextLabel(canvas, cx, cy, getLabel(), min(w, h) * 0.52f, w - padding * 2, style)
+            drawTextLabel(canvas, cx, cy, getLabel(), min(w, h) * 0.52f, w - padding * 2, buttonStyle)
         } else if (isStartSelect) {
             val rx = min(w, h) * 0.44f
             // Drop shadow
             canvas.drawRoundRect(RectF(rect.left + 2f, rect.top + 3.5f, rect.right + 2f, rect.bottom + 3.5f), rx, rx, shadowPaint)
 
+            apply3dGradient(
+                rect,
+                lerpColor(baseTop, activeTop, buttonGlow),
+                lerpColor(baseBot, activeBot, buttonGlow),
+            )
             if (buttonGlow > 0f) {
-                bgPaint.color = pressedBg
-                activeGlowPaint.alpha = (buttonGlow * 170).toInt()
                 val glowRect = RectF(rect.left - 3f, rect.top - 3f, rect.right + 3f, rect.bottom + 3f)
                 canvas.drawRoundRect(glowRect, rx + 3f, rx + 3f, activeGlowPaint)
-                canvas.drawRoundRect(rect, rx, rx, bgPaint)
-                canvas.drawRoundRect(rect, rx, rx, activeStrokePaint)
-            } else {
-                bgPaint.color = defaultBg
-                canvas.drawRoundRect(rect, rx, rx, bgPaint)
-                canvas.drawRoundRect(rect, rx, rx, strokePaint)
             }
+            canvas.drawRoundRect(rect, rx, rx, bgPaint)
+            bgPaint.shader = null
+            canvas.drawLine(rect.left + rx, rect.top + 2f, rect.right - rx, rect.top + 2f, rimHighlightPaint)
+            canvas.drawRoundRect(rect, rx, rx, if (buttonGlow > 0.2f) activeStrokePaint else strokePaint)
 
-            drawTextLabel(canvas, cx, cy, getLabel(), min(w, h) * 0.31f, w - padding * 4, style)
+            drawTextLabel(canvas, cx, cy, getLabel(), min(w, h) * 0.31f, w - padding * 4, buttonStyle)
         } else {
             val rx = min(w, h) * 0.38f
             // Drop shadow
             canvas.drawRoundRect(RectF(rect.left + 2f, rect.top + 3.5f, rect.right + 2f, rect.bottom + 3.5f), rx, rx, shadowPaint)
 
+            val offTop = if (isToggledOn) baseTop else Color.parseColor("#B3222732")
+            val offBot = if (isToggledOn) baseBot else Color.parseColor("#B314171E")
+            apply3dGradient(
+                rect,
+                lerpColor(offTop, activeTop, buttonGlow),
+                lerpColor(offBot, activeBot, buttonGlow),
+            )
             if (buttonGlow > 0f) {
-                bgPaint.color = pressedBg
-                activeGlowPaint.alpha = (buttonGlow * 170).toInt()
                 val glowRect = RectF(rect.left - 3f, rect.top - 3f, rect.right + 3f, rect.bottom + 3f)
                 canvas.drawRoundRect(glowRect, rx + 3f, rx + 3f, activeGlowPaint)
-                canvas.drawRoundRect(rect, rx, rx, bgPaint)
-                canvas.drawRoundRect(rect, rx, rx, activeStrokePaint)
-            } else {
-                bgPaint.color = if (isToggledOn) defaultBg else Color.parseColor("#B3181B22")
-                canvas.drawRoundRect(rect, rx, rx, bgPaint)
-                canvas.drawRoundRect(rect, rx, rx, strokePaint)
             }
+            canvas.drawRoundRect(rect, rx, rx, bgPaint)
+            bgPaint.shader = null
+            canvas.drawLine(rect.left + rx, rect.top + 2f, rect.right - rx, rect.top + 2f, rimHighlightPaint)
+            canvas.drawRoundRect(rect, rx, rx, if (buttonGlow > 0.2f) activeStrokePaint else strokePaint)
 
-            if (buttonGlow > 0f) {
-                val activeTint = palette.accentGlow
-                iconPaint.color = activeTint
-                textPaint.color = activeTint
-            } else if (!isToggledOn) {
-                iconPaint.color = Color.parseColor("#808A98")
-                textPaint.color = Color.parseColor("#808A98")
-            } else {
-                val normalTint = palette.labelText
-                iconPaint.color = normalTint
-                textPaint.color = normalTint
-            }
+            val baseFg = if (!isToggledOn) Color.parseColor("#808A98") else palette.labelText
+            val fgColor = lerpColor(baseFg, palette.accentGlow, buttonGlow)
+            iconPaint.color = fgColor
+            textPaint.color = fgColor
 
             val iconSize = min(w, h) * 0.48f
             when (component) {
@@ -296,7 +330,7 @@ class ModernSingleButtonView @JvmOverloads constructor(
                 LayoutComponent.BUTTON_TOGGLE_ANALOG_STICK -> drawStickIcon(canvas, cx, cy, iconSize)
                 else -> {
                     val label = getLabel().ifBlank { "BTN" }
-                    drawTextLabel(canvas, cx, cy, label, min(w, h) * 0.35f, w - padding * 2, style)
+                    drawTextLabel(canvas, cx, cy, label, min(w, h) * 0.35f, w - padding * 2, buttonStyle)
                 }
             }
         }
@@ -376,33 +410,6 @@ class ModernSingleButtonView @JvmOverloads constructor(
         canvas.drawPath(path, iconPaint)
     }
 
-    private fun drawMicrophoneIcon(canvas: Canvas, cx: Float, cy: Float, size: Float) {
-        val r = size * 0.22f
-        val bodyH = size * 0.48f
-
-        val capsuleRect = RectF(cx - r, cy - bodyH * 0.65f, cx + r, cy + bodyH * 0.15f)
-        canvas.drawRoundRect(capsuleRect, r, r, iconPaint)
-
-        val cradlePaint = Paint(iconPaint).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 3f
-        }
-        val cradleRect = RectF(cx - r * 1.55f, cy - bodyH * 0.35f, cx + r * 1.55f, cy + bodyH * 0.35f)
-        canvas.drawArc(cradleRect, 0f, 180f, false, cradlePaint)
-
-        canvas.drawLine(cx, cy + bodyH * 0.35f, cx, cy + bodyH * 0.65f, cradlePaint)
-        canvas.drawLine(cx - r * 1.2f, cy + bodyH * 0.65f, cx + r * 1.2f, cy + bodyH * 0.65f, cradlePaint)
-
-        if (!isToggledOn) {
-            val slashPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = 3.5f
-                color = Color.parseColor("#FF5252")
-            }
-            canvas.drawLine(cx - size * 0.35f, cy + size * 0.35f, cx + size * 0.35f, cy - size * 0.35f, slashPaint)
-        }
-    }
-
     private fun drawPauseIcon(canvas: Canvas, cx: Float, cy: Float, size: Float) {
         val barW = size * 0.22f
         val barH = size * 0.70f
@@ -432,25 +439,6 @@ class ModernSingleButtonView @JvmOverloads constructor(
             close()
         }
         canvas.drawPath(arrowPath, iconPaint)
-    }
-
-    private fun drawSwapIcon(canvas: Canvas, cx: Float, cy: Float, size: Float) {
-        val h = size * 0.65f
-        val off = size * 0.22f
-
-        val arrowPaint = Paint(iconPaint).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 3f
-        }
-        // Left arrow points UP
-        canvas.drawLine(cx - off, cy + h / 2f, cx - off, cy - h / 2f, arrowPaint)
-        canvas.drawLine(cx - off, cy - h / 2f, cx - off - size * 0.15f, cy - h / 2f + size * 0.15f, arrowPaint)
-        canvas.drawLine(cx - off, cy - h / 2f, cx - off + size * 0.15f, cy - h / 2f + size * 0.15f, arrowPaint)
-
-        // Right arrow points DOWN
-        canvas.drawLine(cx + off, cy - h / 2f, cx + off, cy + h / 2f, arrowPaint)
-        canvas.drawLine(cx + off, cy + h / 2f, cx + off - size * 0.15f, cy + h / 2f - size * 0.15f, arrowPaint)
-        canvas.drawLine(cx + off, cy + h / 2f, cx + off + size * 0.15f, cy + h / 2f - size * 0.15f, arrowPaint)
     }
 
     private fun drawQuickSaveIcon(canvas: Canvas, cx: Float, cy: Float, size: Float) {

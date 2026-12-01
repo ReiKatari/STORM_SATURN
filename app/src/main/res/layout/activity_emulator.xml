@@ -51,6 +51,7 @@
         android:id="@+id/layout_hud_container"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:elevation="999dp"
         android:clickable="false"
         android:focusable="false">
 
@@ -58,6 +59,7 @@
             android:id="@+id/textFps"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:elevation="999dp"
             android:paddingStart="8dp"
             android:paddingEnd="8dp"
             android:paddingTop="4dp"
@@ -70,12 +72,13 @@
             android:visibility="gone"
             app:layout_constraintTop_toTopOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            tools:text="FPS: 60" />
+            tools:text="60.0 FPS | 16.7 ms" />
 
         <TextView
             android:id="@+id/textResolution"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:elevation="999dp"
             android:paddingStart="8dp"
             android:paddingEnd="8dp"
             android:paddingTop="4dp"
@@ -88,7 +91,7 @@
             android:visibility="gone"
             app:layout_constraintTop_toTopOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
-            tools:text="Vulkan | 640x480 (2x)" />
+            tools:text="Vulkan | 640x480 (2x) | JIT 100%" />
     </androidx.constraintlayout.widget.ConstraintLayout>
 
     <!-- Pause / RetroAchievements / Save States / Cheats / Rewind / Disc Swap Compose Layer -->

@@ -20,7 +20,7 @@ extern "C" {
   #define STORM_SATURN_API __attribute__((visibility("default")))
 #endif
 
-#define STORM_SATURN_VERSION_STRING "1.8.0"
+#define STORM_SATURN_VERSION_STRING "1.9.0"
 
 /* Sega Saturn Controller Buttons Bitmask */
 enum {
@@ -47,7 +47,32 @@ enum {
     STORM_SATURN_CORE_KRONOS          = 3, /* kronos_libretro (Kronos 2.7.0, HW GL 4.3 / ST-V) */
     STORM_SATURN_CORE_YABAUSE         = 4, /* yabause_libretro (Yabause 0.9.15, Software/HLE) */
     STORM_SATURN_CORE_YMIR_STANDALONE = 5, /* Ymir Standalone 0.4.1 (Windows D3D12/SDL3) */
+    STORM_SATURN_CORE_UNIFIED         = 6, /* Unified STORM orchestrator + auto-fallback */
+    STORM_SATURN_CORE_AUTO            = 6, /* Alias for Unified */
 };
+
+/* Saturn Console Hardware Models */
+typedef enum StormSaturnConsoleModel {
+    STORM_SATURN_CONSOLE_SEGA_SATURN    = 0,
+    STORM_SATURN_CONSOLE_VICTOR_VSATURN = 1,
+    STORM_SATURN_CONSOLE_SEGA_STV       = 2,
+} StormSaturnConsoleModel;
+
+/* Unified Execution Profiles */
+typedef enum StormSaturnExecProfile {
+    STORM_SATURN_EXEC_AUTO_HYBRID     = 0,
+    STORM_SATURN_EXEC_PERFORMANCE_HW  = 1,
+    STORM_SATURN_EXEC_ACCURACY_SW_JIT = 2,
+    STORM_SATURN_EXEC_YMIR_THREADED   = 3,
+} StormSaturnExecProfile;
+
+/* STORM Compiler Modes */
+typedef enum StormCompilerMode {
+    STORM_COMPILER_SAFE_INTERPRETER = 0,
+    STORM_COMPILER_BALANCED_JIT     = 1,
+    STORM_COMPILER_TURBO_COMPILER   = 2,
+    STORM_COMPILER_EXTREME_OVERCLOCK = 3,
+} StormCompilerMode;
 
 /* Saturn Expansion Cartridges */
 enum {
@@ -250,6 +275,18 @@ STORM_SATURN_API void storm_saturn_reset(StormSaturnContext* ctx);
 STORM_SATURN_API void storm_saturn_get_default_config(StormSaturnConfig* out_cfg);
 STORM_SATURN_API int  storm_saturn_set_config(StormSaturnContext* ctx, const StormSaturnConfig* cfg);
 STORM_SATURN_API int  storm_saturn_set_compiler_options(StormSaturnContext* ctx, int storm_compiler_enabled, int perf_mode, int sh2_overclock_pct);
+STORM_SATURN_API int  storm_saturn_set_console_model(StormSaturnContext* ctx, int32_t console_model);
+STORM_SATURN_API int  storm_saturn_set_compiler_config(StormSaturnContext* ctx,
+                                                       int32_t compiler_mode,
+                                                       int32_t cache_mb,
+                                                       int32_t sh2_overclock_pct,
+                                                       int32_t threaded_vdp,
+                                                       int32_t threaded_scsp,
+                                                       int32_t rbg_compute,
+                                                       int32_t fast_cd,
+                                                       int32_t exec_profile);
+STORM_SATURN_API int  storm_saturn_get_compiler_telemetry(StormSaturnContext* ctx, char* out_buf, int32_t out_cap);
+STORM_SATURN_API int  storm_saturn_vk_configure_driver(int32_t mode, const char* driver_path, const char* hook_dir, const char* tmp_dir);
 STORM_SATURN_API int  storm_saturn_is_core_available(const char* cores_dir, int core_id);
 STORM_SATURN_API int  storm_saturn_get_core_info(const char* cores_dir, int core_id,
                                                  char* out_name, int name_cap,

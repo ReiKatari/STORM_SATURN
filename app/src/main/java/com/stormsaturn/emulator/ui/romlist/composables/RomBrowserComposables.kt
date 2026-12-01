@@ -605,14 +605,14 @@ fun ContinuePlayingShelf(
     if (roms.isEmpty()) return
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { androidx.preference.PreferenceManager.getDefaultSharedPreferences(context) }
-    var isLibretroEnabled by remember { mutableStateOf(prefs.getBoolean("rom_libretro_covers_enabled", false)) }
-    var isRaCoversEnabled by remember { mutableStateOf(prefs.getBoolean("rom_ra_covers_enabled", false)) }
+    var isLibretroEnabled by remember { mutableStateOf(prefs.getBoolean("rom_libretro_covers_enabled", true)) }
+    var isRaCoversEnabled by remember { mutableStateOf(prefs.getBoolean("rom_ra_covers_enabled", true)) }
 
     androidx.compose.runtime.DisposableEffect(prefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
             when (key) {
-                "rom_libretro_covers_enabled" -> isLibretroEnabled = sp.getBoolean(key, false)
-                "rom_ra_covers_enabled" -> isRaCoversEnabled = sp.getBoolean(key, false)
+                "rom_libretro_covers_enabled" -> isLibretroEnabled = sp.getBoolean(key, true)
+                "rom_ra_covers_enabled" -> isRaCoversEnabled = sp.getBoolean(key, true)
             }
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
@@ -1038,14 +1038,14 @@ fun ContinuePlayingLandscapeColumn(
     val colors = watermelon
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { androidx.preference.PreferenceManager.getDefaultSharedPreferences(context) }
-    var isLibretroEnabled by remember { mutableStateOf(prefs.getBoolean("rom_libretro_covers_enabled", false)) }
-    var isRaCoversEnabled by remember { mutableStateOf(prefs.getBoolean("rom_ra_covers_enabled", false)) }
+    var isLibretroEnabled by remember { mutableStateOf(prefs.getBoolean("rom_libretro_covers_enabled", true)) }
+    var isRaCoversEnabled by remember { mutableStateOf(prefs.getBoolean("rom_ra_covers_enabled", true)) }
 
     androidx.compose.runtime.DisposableEffect(prefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
             when (key) {
-                "rom_libretro_covers_enabled" -> isLibretroEnabled = sp.getBoolean(key, false)
-                "rom_ra_covers_enabled" -> isRaCoversEnabled = sp.getBoolean(key, false)
+                "rom_libretro_covers_enabled" -> isLibretroEnabled = sp.getBoolean(key, true)
+                "rom_ra_covers_enabled" -> isRaCoversEnabled = sp.getBoolean(key, true)
             }
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)

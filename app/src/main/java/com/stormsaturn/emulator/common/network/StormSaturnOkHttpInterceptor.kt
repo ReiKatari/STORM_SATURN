@@ -22,8 +22,8 @@ fun buildStormSaturnRaUserAgent(context: Context, coreEngine: SaturnCoreEngine? 
     val androidRel = android.os.Build.VERSION.RELEASE.orEmpty().trim().ifBlank { "10" }
     val activeCore = coreEngine ?: runCatching {
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-        SaturnCoreEngine.fromPreference(prefs.getString("saturn_core_engine", "emir"))
-    }.getOrDefault(SaturnCoreEngine.EMIR)
+        SaturnCoreEngine.fromPreference(prefs.getString("saturn_core_engine", "unified"))
+    }.getOrDefault(SaturnCoreEngine.UNIFIED)
     return "STORM_SATURN/$rawVersion (Android $androidRel) ${activeCore.userAgentToken}"
 }
 

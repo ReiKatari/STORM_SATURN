@@ -9,6 +9,7 @@ import androidx.preference.PreferenceManager
 import com.stormsaturn.emulator.domain.model.Rect
 import com.stormsaturn.emulator.domain.model.SCREEN_HEIGHT
 import com.stormsaturn.emulator.domain.model.SCREEN_WIDTH
+import com.stormsaturn.emulator.domain.model.SaturnAspectRatio
 import com.stormsaturn.emulator.domain.model.SaturnDisplay
 import com.stormsaturn.emulator.domain.model.consoleAspectRatio
 import com.stormsaturn.emulator.domain.model.layout.Insets
@@ -35,6 +36,19 @@ class DefaultLayoutProvider(
     private fun isConsoleSkinEnabled(): Boolean = runCatching {
         PreferenceManager.getDefaultSharedPreferences(context).getBoolean("console_skin_enabled", true)
     }.getOrDefault(true)
+
+    private fun resolveConfiguredAspectRatio(areaWidth: Int, areaHeight: Int): Float {
+        val raw = runCatching {
+            PreferenceManager.getDefaultSharedPreferences(context).getString("saturn_aspect_ratio", "4_3")
+        }.getOrNull()
+        val ar = SaturnAspectRatio.fromPreference(raw)
+        return when (ar) {
+            SaturnAspectRatio.STRETCH -> (areaWidth.toFloat() / areaHeight.coerceAtLeast(1)).coerceAtLeast(0.5f)
+            SaturnAspectRatio.RATIO_16_9 -> 16f / 9f
+            SaturnAspectRatio.RATIO_16_10 -> 16f / 10f
+            else -> consoleAspectRatio
+        }
+    }
 
     private fun effectiveInsets(insets: Insets): Insets {
         val minBottom = dp(4f)
@@ -293,6 +307,20 @@ class DefaultLayoutProvider(
             LayoutComponent.BUTTON_START,
         )
 
+        val comboWidth = dp(58f)
+        val comboHeight = dp(28f)
+        val comboY = safeTop + lrHeight + dp(10f)
+        if (comboY + comboHeight + dp(8f) <= dpadY && comboY + comboHeight + dp(8f) <= faceButtonsY) {
+            controls += PositionedLayoutComponent(
+                Rect(safeLeft, comboY, comboWidth, comboHeight),
+                LayoutComponent.BUTTON_COMBO_1,
+            )
+            controls += PositionedLayoutComponent(
+                Rect(width - safeRight - comboWidth, comboY, comboWidth, comboHeight),
+                LayoutComponent.BUTTON_COMBO_2,
+            )
+        }
+
         return controls
     }
 
@@ -374,7 +402,7 @@ class DefaultLayoutProvider(
         val minScreenHeight = (safeHeight * 0.34f).toInt()
         val maxScreenBudget = (safeHeight - minDeckHeight).coerceAtLeast(minScreenHeight)
 
-        val ratio = SaturnDisplay.SCREEN_ASPECT_RATIO
+        val ratio = resolveConfiguredAspectRatio(safeWidth, maxScreenBudget)
         var singleW = safeWidth
         var singleH = (singleW / ratio).toInt()
         if (singleH > maxScreenBudget) {
@@ -416,8 +444,8 @@ class DefaultLayoutProvider(
         val safeWidth = (width - safeLeft - safeRight).coerceAtLeast(240)
         val safeHeight = (height - safeTop - safeBottom).coerceAtLeast(180)
 
-        val leftRail = if (safeWidth >= dp(480f)) dp(114f) else 0
-        val rightRail = if (safeWidth >= dp(480f)) dp(152f) else 0
+        val leftRail = if (safeWidth >= dp(480f)) dp(136f) else 0
+        val rightRail = if (safeWidth >= dp(480f)) dp(178f) else 0
         val centerAreaWidth = (safeWidth - leftRail - rightRail).coerceAtLeast(dp(240f))
         val topBarReserve = dp(38f)
         val bottomBarReserve = dp(38f)
@@ -510,14 +538,13 @@ class DefaultLayoutProvider(
     }
 
     private fun centerScreenIn(width: Int, height: Int): Rect {
-        val areaAspectRatio = width.toFloat() / height
-        return if (areaAspectRatio > consoleAspectRatio) {
-            val scale = height.toFloat() / SCREEN_HEIGHT
-            val scaledWidth = (SCREEN_WIDTH * scale).toInt()
+        val targetAspect = resolveConfiguredAspectRatio(width, height)
+        val areaAspectRatio = width.toFloat() / height.coerceAtLeast(1)
+        return if (areaAspectRatio > targetAspect) {
+            val scaledWidth = (height * targetAspect).toInt().coerceIn(1, width)
             Rect((width - scaledWidth) / 2, 0, scaledWidth, height)
         } else {
-            val scale = width.toFloat() / SCREEN_WIDTH
-            val scaledHeight = (SCREEN_HEIGHT * scale).toInt()
+            val scaledHeight = (width / targetAspect).toInt().coerceIn(1, height)
             Rect(0, (height - scaledHeight) / 2, width, scaledHeight)
         }
     }
@@ -559,19 +586,20 @@ class DefaultLayoutProvider(
         val safeWidth = (width - safeLeft - safeRight).coerceAtLeast(240)
         val safeHeight = (height - safeTop - safeBottom).coerceAtLeast(180)
 
-        val leftRail = if (safeWidth >= dp(480f)) dp(114f) else 0
-        val rightRail = if (safeWidth >= dp(480f)) dp(152f) else 0
+        val leftRail = if (safeWidth >= dp(480f)) dp(136f) else 0
+        val rightRail = if (safeWidth >= dp(480f)) dp(178f) else 0
         val centerAreaWidth = (safeWidth - leftRail - rightRail).coerceAtLeast(dp(240f))
         val topReserve = dp(38f)
         val bottomReserve = dp(38f)
         val centerAreaHeight = (safeHeight - topReserve - bottomReserve).coerceAtLeast((safeHeight * 0.72f).toInt())
         val centerAreaTop = safeTop + topReserve
 
-        var sWidth = (centerAreaHeight * consoleAspectRatio).toInt()
+        val targetAspect = resolveConfiguredAspectRatio(centerAreaWidth, centerAreaHeight)
+        var sWidth = (centerAreaHeight * targetAspect).toInt()
         var sHeight = centerAreaHeight
         if (sWidth > centerAreaWidth) {
             sWidth = centerAreaWidth
-            sHeight = (sWidth / consoleAspectRatio).toInt()
+            sHeight = (sWidth / targetAspect).toInt()
         }
         val x = safeLeft + leftRail + (centerAreaWidth - sWidth) / 2
         val y = centerAreaTop + (centerAreaHeight - sHeight) / 2

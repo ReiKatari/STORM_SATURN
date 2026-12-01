@@ -3,12 +3,15 @@
 
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Storm.AuroraFluid.Kit.Controls;
 using Storm.AuroraFluid.Kit.Icons;
+using Storm.AuroraFluid.Kit.Services;
 using StormSaturn.Core.Configuration;
 using StormSaturn.Core.Localization;
 using StormSaturn.Core.Subsystems;
@@ -17,31 +20,68 @@ using StormSaturn.UI.Common;
 namespace StormSaturn.UI.Views.Sections;
 
 /// <summary>
-/// Unified STORM GAMES WORLD catalog window for Sega Saturn (platformId = 246).
-/// Matches STORM DS / STORM GBCA tab layout, aligned 2-column metadata table,
-/// region-matched covers, 1-to-1 per-edition installed status, and in-place updates.
+/// Unified STORM GAMES WORLD catalog window for Sega Saturn (246), JVC Victor V-Saturn (118),
+/// and Sega ST-V (259) with status/region filters, sorting, full unbounded catalog rendering,
+/// Serial/Title-ID copy pills, and multi-variant download picker modal.
 /// </summary>
 public sealed class SgwStoreView : Grid
 {
     private enum StoreTab
     {
         Saturn = 0,
-        Translations = 1,
-        Updates = 2,
+        VSaturn = 1,
+        Stv = 2,
+        Translations = 3,
+        Updates = 4,
+    }
+
+    private enum StatusFilter
+    {
+        All = 0,
+        StormTeam = 1,
+        Translations = 2,
+        Installed = 3,
+    }
+
+    private enum RegionFilter
+    {
+        All = 0,
+        Usa = 1,
+        Eur = 2,
+        Jpn = 3,
+    }
+
+    private enum SortOption
+    {
+        Popular = 0,
+        TitleAsc = 1,
+        RatingDesc = 2,
+        SizeDesc = 3,
+        Newest = 4,
     }
 
     private readonly TextBlock _headerTitle = new() { FontSize = 18, FontWeight = FontWeight.Black, Foreground = StormThemeBrushes.PrimaryText };
     private readonly TextBlock _headerSubtitle = new() { FontSize = 11.5, Foreground = StormThemeBrushes.SecondaryText };
-    private readonly TextBox _searchBox = new() { MinWidth = 280 };
+    private readonly TextBox _searchBox = new() { MinWidth = 240 };
+    private readonly ComboBox _sortCombo = new() { Width = 175, Height = 34 };
     private readonly TextBlock _refreshBtnLabel = new() { FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _statusText = new() { FontSize = 11.5, Foreground = StormThemeBrushes.SecondaryText };
 
     private readonly Border _tabSaturnBtn;
-    private readonly TextBlock _tabSaturnLabel = new() { FontSize = 12, FontWeight = FontWeight.Bold };
+    private readonly TextBlock _tabSaturnLabel = new() { FontSize = 11.5, FontWeight = FontWeight.Bold };
+    private readonly Border _tabVSaturnBtn;
+    private readonly TextBlock _tabVSaturnLabel = new() { FontSize = 11.5, FontWeight = FontWeight.Bold };
+    private readonly Border _tabStvBtn;
+    private readonly TextBlock _tabStvLabel = new() { FontSize = 11.5, FontWeight = FontWeight.Bold };
     private readonly Border _tabTranslationsBtn;
-    private readonly TextBlock _tabTranslationsLabel = new() { FontSize = 12, FontWeight = FontWeight.Bold };
+    private readonly TextBlock _tabTranslationsLabel = new() { FontSize = 11.5, FontWeight = FontWeight.Bold };
     private readonly Border _tabUpdatesBtn;
-    private readonly TextBlock _tabUpdatesLabel = new() { FontSize = 12, FontWeight = FontWeight.Bold };
+    private readonly TextBlock _tabUpdatesLabel = new() { FontSize = 11.5, FontWeight = FontWeight.Bold };
+
+    private readonly WrapPanel _statusChipsWrap = new() { Orientation = Orientation.Horizontal };
+    private readonly WrapPanel _regionChipsWrap = new() { Orientation = Orientation.Horizontal };
+    private readonly List<(StatusFilter Filter, Border Chip, TextBlock Label)> _statusChips = [];
+    private readonly List<(RegionFilter Filter, Border Chip, TextBlock Label)> _regionChips = [];
 
     private readonly Border _activeDownloadBanner;
     private readonly TextBlock _dlTitleLabel = new() { FontSize = 13, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.PrimaryText };
@@ -50,7 +90,13 @@ public sealed class SgwStoreView : Grid
     private readonly TextBlock _dlCancelLabel = new() { FontSize = 11.5, FontWeight = FontWeight.Bold };
 
     private readonly StackPanel _listPanel = new() { Spacing = 10 };
+    private readonly Border _variantModalBackdrop;
+    private readonly ContentControl _variantModalHost = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+
     private StoreTab _activeTab = StoreTab.Saturn;
+    private StatusFilter _statusFilter = StatusFilter.All;
+    private RegionFilter _regionFilter = RegionFilter.All;
+    private SortOption _sortOption = SortOption.Popular;
     private bool _loadedOnce;
     private bool _isDownloading;
     private CancellationTokenSource? _downloadCts;
@@ -63,21 +109,45 @@ public sealed class SgwStoreView : Grid
 
         _searchBox.TextChanged += (_, _) => RenderList();
 
+        _sortCombo.SelectionChanged += (_, _) =>
+        {
+            if (_sortCombo.SelectedIndex >= 0)
+            {
+                _sortOption = (SortOption)_sortCombo.SelectedIndex;
+                RenderList();
+            }
+        };
+
         var refreshBtn = new AuroraVolumetricButton { Height = 34, Padding = new Thickness(14, 0), Content = _refreshBtnLabel };
         refreshBtn.Click += async (_, _) => await LoadAsync(force: true);
 
         _tabSaturnBtn = CreateTabButton(_tabSaturnLabel, () => SelectTab(StoreTab.Saturn));
+        _tabVSaturnBtn = CreateTabButton(_tabVSaturnLabel, () => SelectTab(StoreTab.VSaturn));
+        _tabStvBtn = CreateTabButton(_tabStvLabel, () => SelectTab(StoreTab.Stv));
         _tabTranslationsBtn = CreateTabButton(_tabTranslationsLabel, () => SelectTab(StoreTab.Translations));
         _tabUpdatesBtn = CreateTabButton(_tabUpdatesLabel, () => SelectTab(StoreTab.Updates));
 
         var tabsGrid = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("*,*,*"),
-            ColumnSpacing = 8,
-            Children = { _tabSaturnBtn, _tabTranslationsBtn, _tabUpdatesBtn }
+            ColumnDefinitions = new ColumnDefinitions("*,*,*,*,*"),
+            ColumnSpacing = 6,
+            Children = { _tabSaturnBtn, _tabVSaturnBtn, _tabStvBtn, _tabTranslationsBtn, _tabUpdatesBtn }
         };
-        Grid.SetColumn(_tabTranslationsBtn, 1);
-        Grid.SetColumn(_tabUpdatesBtn, 2);
+        Grid.SetColumn(_tabVSaturnBtn, 1);
+        Grid.SetColumn(_tabStvBtn, 2);
+        Grid.SetColumn(_tabTranslationsBtn, 3);
+        Grid.SetColumn(_tabUpdatesBtn, 4);
+
+        var searchSortRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 10 };
+        searchSortRow.Children.Add(_searchBox);
+        searchSortRow.Children.Add(_sortCombo);
+        Grid.SetColumn(_sortCombo, 1);
+
+        BuildFilterChips();
+        var filtersRow = new WrapPanel { Orientation = Orientation.Horizontal };
+        filtersRow.Children.Add(_statusChipsWrap);
+        filtersRow.Children.Add(new Border { Width = 1, Height = 22, Margin = new Thickness(6, 2, 12, 4), Background = StormThemeBrushes.SubtleBorder, VerticalAlignment = VerticalAlignment.Center });
+        filtersRow.Children.Add(_regionChipsWrap);
 
         var headerRow = new Grid
         {
@@ -119,12 +189,13 @@ public sealed class SgwStoreView : Grid
             Margin = new Thickness(0, 0, 0, 10),
             Content = new StackPanel
             {
-                Spacing = 10,
+                Spacing = 8,
                 Children =
                 {
                     headerRow,
-                    _searchBox,
+                    searchSortRow,
                     tabsGrid,
+                    filtersRow,
                     _statusText
                 }
             }
@@ -157,6 +228,20 @@ public sealed class SgwStoreView : Grid
         Children.Add(scroll);
         Grid.SetRow(scroll, 2);
 
+        _variantModalBackdrop = new Border
+        {
+            IsVisible = false,
+            IsHitTestVisible = false,
+            Background = new SolidColorBrush(Color.FromArgb(185, 5, 8, 16)),
+            Child = _variantModalHost
+        };
+        _variantModalBackdrop.PointerPressed += (_, e) =>
+        {
+            if (ReferenceEquals(e.Source, _variantModalBackdrop)) CloseVariantModal();
+        };
+        Children.Add(_variantModalBackdrop);
+        Grid.SetRowSpan(_variantModalBackdrop, 3);
+
         LocalizationService.LanguageChanged += _ => Dispatcher.UIThread.Post(ApplyLocalization);
         StormSaturnUiState.Instance.GameUpdatesChanged += () => Dispatcher.UIThread.Post(() =>
         {
@@ -169,10 +254,98 @@ public sealed class SgwStoreView : Grid
             _headerSubtitle.Foreground = StormThemeBrushes.SecondaryText;
             _statusText.Foreground = StormThemeBrushes.SecondaryText;
             UpdateTabLabelsAndStyles();
+            UpdateFilterChipStyles();
             RenderList();
         });
 
         ApplyLocalization();
+    }
+
+    private void BuildFilterChips()
+    {
+        _statusChipsWrap.Children.Clear();
+        _statusChips.Clear();
+        (StatusFilter F, string Label)[] stDefs =
+        [
+            (StatusFilter.All, "All"),
+            (StatusFilter.StormTeam, "STORM TEAM"),
+            (StatusFilter.Translations, "Translations"),
+            (StatusFilter.Installed, "Installed"),
+        ];
+        foreach (var (f, lblText) in stDefs)
+        {
+            var tb = new TextBlock { Text = lblText, FontSize = 11, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            var chip = new Border
+            {
+                Height = 26,
+                Padding = new Thickness(10, 0),
+                Margin = new Thickness(0, 0, 6, 4),
+                CornerRadius = new CornerRadius(13),
+                BorderThickness = new Thickness(1),
+                Cursor = new Cursor(StandardCursorType.Hand),
+                Child = tb
+            };
+            chip.PointerPressed += (_, _) =>
+            {
+                AuroraTactileFeedbackService.Instance.PlayClick();
+                _statusFilter = f;
+                UpdateFilterChipStyles();
+                RenderList();
+            };
+            _statusChipsWrap.Children.Add(chip);
+            _statusChips.Add((f, chip, tb));
+        }
+
+        _regionChipsWrap.Children.Clear();
+        _regionChips.Clear();
+        (RegionFilter F, string Label)[] regDefs =
+        [
+            (RegionFilter.All, "All"),
+            (RegionFilter.Usa, "USA"),
+            (RegionFilter.Eur, "EUR"),
+            (RegionFilter.Jpn, "JPN"),
+        ];
+        foreach (var (f, lblText) in regDefs)
+        {
+            var tb = new TextBlock { Text = lblText, FontSize = 11, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            var chip = new Border
+            {
+                Height = 26,
+                Padding = new Thickness(10, 0),
+                Margin = new Thickness(0, 0, 6, 4),
+                CornerRadius = new CornerRadius(13),
+                BorderThickness = new Thickness(1),
+                Cursor = new Cursor(StandardCursorType.Hand),
+                Child = tb
+            };
+            chip.PointerPressed += (_, _) =>
+            {
+                AuroraTactileFeedbackService.Instance.PlayClick();
+                _regionFilter = f;
+                UpdateFilterChipStyles();
+                RenderList();
+            };
+            _regionChipsWrap.Children.Add(chip);
+            _regionChips.Add((f, chip, tb));
+        }
+    }
+
+    private void UpdateFilterChipStyles()
+    {
+        foreach (var (f, chip, lbl) in _statusChips)
+        {
+            bool sel = f == _statusFilter;
+            chip.Background = sel ? new SolidColorBrush(Color.FromArgb(65, 16, 185, 129)) : StormThemeBrushes.RowSurface;
+            chip.BorderBrush = sel ? new SolidColorBrush(Color.Parse("#10B981")) : StormThemeBrushes.SubtleBorder;
+            lbl.Foreground = sel ? StormThemeBrushes.PrimaryText : StormThemeBrushes.SecondaryText;
+        }
+        foreach (var (f, chip, lbl) in _regionChips)
+        {
+            bool sel = f == _regionFilter;
+            chip.Background = sel ? new SolidColorBrush(Color.FromArgb(65, 56, 189, 248)) : StormThemeBrushes.RowSurface;
+            chip.BorderBrush = sel ? new SolidColorBrush(Color.Parse("#38BDF8")) : StormThemeBrushes.SubtleBorder;
+            lbl.Foreground = sel ? StormThemeBrushes.PrimaryText : StormThemeBrushes.SecondaryText;
+        }
     }
 
     private Border CreateTabButton(TextBlock label, Action onClick)
@@ -183,11 +356,11 @@ public sealed class SgwStoreView : Grid
         {
             Height = 34,
             CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(10, 0),
-            Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
+            Padding = new Thickness(8, 0),
+            Cursor = new Cursor(StandardCursorType.Hand),
             Child = label,
         };
-        b.PointerPressed += (_, _) => onClick();
+        b.PointerPressed += (_, _) => { AuroraTactileFeedbackService.Instance.PlayClick(); onClick(); };
         return b;
     }
 
@@ -210,18 +383,46 @@ public sealed class SgwStoreView : Grid
         _searchBox.PlaceholderText = LocalizationService.T("SgwSearchPlaceholder");
         _refreshBtnLabel.Text = LocalizationService.T("SgwRefreshBtn");
         _dlCancelLabel.Text = LocalizationService.T("SgwCancelBtn");
+
+        bool isRu = string.Equals(LocalizationService.CurrentLanguage, "ru", StringComparison.OrdinalIgnoreCase);
+        int prevSort = (int)_sortOption;
+        _sortCombo.Items.Clear();
+        _sortCombo.Items.Add(isRu ? "Популярные" : "Popular");
+        _sortCombo.Items.Add(isRu ? "По названию (A-Z)" : "Title (A-Z)");
+        _sortCombo.Items.Add(isRu ? "По рейтингу" : "Top Rated");
+        _sortCombo.Items.Add(isRu ? "По размеру" : "Size");
+        _sortCombo.Items.Add(isRu ? "По дате обновления" : "Newest");
+        _sortCombo.SelectedIndex = Math.Clamp(prevSort, 0, _sortCombo.Items.Count - 1);
+
+        if (_statusChips.Count >= 4)
+        {
+            _statusChips[0].Label.Text = LocalizationService.T("FilterAll");
+            _statusChips[1].Label.Text = "STORM TEAM";
+            _statusChips[2].Label.Text = LocalizationService.T("SgwTabTranslations");
+            _statusChips[3].Label.Text = LocalizationService.T("SgwBadgeInstalled");
+        }
+        if (_regionChips.Count >= 4)
+        {
+            _regionChips[0].Label.Text = LocalizationService.T("FilterAll");
+        }
+
         UpdateTabLabelsAndStyles();
+        UpdateFilterChipStyles();
         RenderList();
     }
 
     private void UpdateTabLabelsAndStyles()
     {
         int updatesCount = StormSaturnUiState.Instance.AvailableGameUpdates.Count;
-        _tabSaturnLabel.Text = "Sega Saturn";
+        _tabSaturnLabel.Text = "Saturn";
+        _tabVSaturnLabel.Text = "V-Saturn";
+        _tabStvLabel.Text = "ST-V";
         _tabTranslationsLabel.Text = LocalizationService.T("SgwTabTranslations");
         _tabUpdatesLabel.Text = LocalizationService.F("SgwTabUpdatesFmt", updatesCount);
 
         StyleTab(_tabSaturnBtn, _tabSaturnLabel, _activeTab == StoreTab.Saturn);
+        StyleTab(_tabVSaturnBtn, _tabVSaturnLabel, _activeTab == StoreTab.VSaturn);
+        StyleTab(_tabStvBtn, _tabStvLabel, _activeTab == StoreTab.Stv);
         StyleTab(_tabTranslationsBtn, _tabTranslationsLabel, _activeTab == StoreTab.Translations);
         StyleTab(_tabUpdatesBtn, _tabUpdatesLabel, _activeTab == StoreTab.Updates);
     }
@@ -277,9 +478,11 @@ public sealed class SgwStoreView : Grid
         if (_activeTab == StoreTab.Updates)
         {
             var updList = updatesByPath.Values.Where(u =>
-                string.IsNullOrEmpty(q) ||
-                u.LocalGame.GetDisplayTitle().Contains(q, StringComparison.OrdinalIgnoreCase) ||
-                MatchesQuery(u.RemoteGame, q)
+                (string.IsNullOrEmpty(q) ||
+                 u.LocalGame.GetDisplayTitle().Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                 MatchesQuery(u.RemoteGame, q)) &&
+                MatchesStatusFilter(u.RemoteGame, installedByGameId, updatesByGameId) &&
+                MatchesRegionFilter(u.RemoteGame)
             ).ToList();
 
             _statusText.Text = LocalizationService.F("SgwCountSummary", updList.Count, updatesByPath.Count);
@@ -294,7 +497,7 @@ public sealed class SgwStoreView : Grid
                 });
                 return;
             }
-            foreach (var upd in updList.Take(120))
+            foreach (var upd in updList)
             {
                 _listPanel.Children.Add(BuildCatalogCard(upd.RemoteGame, upd, installedRom: null, coverCt));
             }
@@ -303,12 +506,27 @@ public sealed class SgwStoreView : Grid
 
         var filtered = items.Where(item =>
         {
+            if (_activeTab == StoreTab.Saturn && item.PlatformId != SgwStoreService.SaturnPlatformId) return false;
+            if (_activeTab == StoreTab.VSaturn && item.PlatformId != SgwStoreService.VSaturnPlatformId) return false;
+            if (_activeTab == StoreTab.Stv && item.PlatformId != SgwStoreService.StvPlatformId) return false;
             if (_activeTab == StoreTab.Translations && !item.IsRussianTranslation) return false;
+            if (!MatchesStatusFilter(item, installedByGameId, updatesByGameId)) return false;
+            if (!MatchesRegionFilter(item)) return false;
             return string.IsNullOrEmpty(q) || MatchesQuery(item, q);
-        }).ToList();
+        });
 
-        _statusText.Text = LocalizationService.F("SgwCountSummary", filtered.Count, updatesByPath.Count);
-        if (filtered.Count == 0)
+        filtered = _sortOption switch
+        {
+            SortOption.TitleAsc => filtered.OrderBy(i => i.Title, StringComparer.OrdinalIgnoreCase),
+            SortOption.RatingDesc => filtered.OrderByDescending(i => i.AverageRating).ThenByDescending(i => i.Downloads).ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase),
+            SortOption.SizeDesc => filtered.OrderByDescending(i => i.FileSizeBytes).ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase),
+            SortOption.Newest => filtered.OrderByDescending(i => i.CreatedAt, StringComparer.OrdinalIgnoreCase).ThenByDescending(i => i.Downloads),
+            _ => filtered.OrderByDescending(i => i.IsRussianTranslation).ThenByDescending(i => i.Downloads).ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase),
+        };
+
+        var resultList = filtered.ToList();
+        _statusText.Text = LocalizationService.F("SgwCountSummary", resultList.Count, updatesByPath.Count);
+        if (resultList.Count == 0)
         {
             _listPanel.Children.Add(new TextBlock
             {
@@ -320,13 +538,37 @@ public sealed class SgwStoreView : Grid
             return;
         }
 
-        foreach (var item in filtered.Take(120))
+        foreach (var item in resultList)
         {
             updatesByGameId.TryGetValue(item.GameId, out var upd);
             installedByGameId.TryGetValue(item.GameId, out var installedRom);
             if (upd != null) installedRom = null;
             _listPanel.Children.Add(BuildCatalogCard(item, upd, installedRom, coverCt));
         }
+    }
+
+    private bool MatchesStatusFilter(
+        SgwSaturnItem item,
+        IReadOnlyDictionary<int, SaturnGameRecord> installedByGameId,
+        IReadOnlyDictionary<int, SgwSaturnUpdateInfo> updatesByGameId) => _statusFilter switch
+    {
+        StatusFilter.StormTeam => item.IsStormTeam,
+        StatusFilter.Translations => item.IsRussianTranslation || item.IsTranslationRelease,
+        StatusFilter.Installed => installedByGameId.ContainsKey(item.GameId) || updatesByGameId.ContainsKey(item.GameId),
+        _ => true,
+    };
+
+    private bool MatchesRegionFilter(SgwSaturnItem item)
+    {
+        if (_regionFilter == RegionFilter.All) return true;
+        string combined = $"{string.Join(",", item.Regions)} {item.OriginalTitle}";
+        return _regionFilter switch
+        {
+            RegionFilter.Usa => combined.Contains("USA", StringComparison.OrdinalIgnoreCase) || combined.Contains("(US)", StringComparison.OrdinalIgnoreCase) || item.Regions.Any(r => r.Equals("US", StringComparison.OrdinalIgnoreCase)),
+            RegionFilter.Eur => combined.Contains("EUR", StringComparison.OrdinalIgnoreCase) || combined.Contains("Europe", StringComparison.OrdinalIgnoreCase) || item.Regions.Any(r => r.Equals("EU", StringComparison.OrdinalIgnoreCase)),
+            RegionFilter.Jpn => combined.Contains("JPN", StringComparison.OrdinalIgnoreCase) || combined.Contains("Japan", StringComparison.OrdinalIgnoreCase) || item.Regions.Any(r => r.Equals("JP", StringComparison.OrdinalIgnoreCase)),
+            _ => true,
+        };
     }
 
     private static bool MatchesQuery(SgwSaturnItem item, string q)
@@ -348,7 +590,6 @@ public sealed class SgwStoreView : Grid
         bool isInstalled = installedRom != null && upd == null;
         bool canDownload = item.FileExists || !string.IsNullOrWhiteSpace(item.DownloadUrl);
 
-        // Cover box with region-matched image
         var placeholderIcon = new AuroraVectorIcon
         {
             Kind = upd != null ? AuroraIconKind.UpdateRocket : (item.IsRussianTranslation ? AuroraIconKind.AiTranslatorSpark : AuroraIconKind.RomCartridge),
@@ -357,11 +598,7 @@ public sealed class SgwStoreView : Grid
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        var coverImage = new Image
-        {
-            Stretch = Stretch.UniformToFill,
-            IsVisible = false,
-        };
+        var coverImage = new Image { Stretch = Stretch.UniformToFill, IsVisible = false };
         var coverContainer = new Border
         {
             Width = 52,
@@ -375,9 +612,14 @@ public sealed class SgwStoreView : Grid
         };
         LoadCoverAsync(item, coverImage, placeholderIcon, coverCt);
 
-        // Title & badges
         var badgesWrap = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 0) };
-        badgesWrap.Children.Add(MakeBadge("Sega Saturn", "#3B82F6"));
+        (string platLabel, string platHex) = item.PlatformId switch
+        {
+            SgwStoreService.VSaturnPlatformId => ("V-Saturn", "#0D9488"),
+            SgwStoreService.StvPlatformId => ("Sega ST-V", "#0891B2"),
+            _ => ("Sega Saturn", "#3B82F6"),
+        };
+        badgesWrap.Children.Add(MakeBadge(platLabel, platHex));
         if (item.IsRussianTranslation)
         {
             badgesWrap.Children.Add(MakeBadge(item.IsStormTeam ? "STORM TEAM" : "RUS", "#10B981"));
@@ -385,6 +627,13 @@ public sealed class SgwStoreView : Grid
         if (item.HasRetroAchievements)
         {
             badgesWrap.Children.Add(MakeBadge("RA", "#EAB308"));
+        }
+
+        // Serial / Title-ID copy pill
+        string copyId = !string.IsNullOrWhiteSpace(item.SerialId) ? item.SerialId : item.CodeName;
+        if (!string.IsNullOrWhiteSpace(copyId))
+        {
+            badgesWrap.Children.Add(BuildCopySerialPill(copyId));
         }
 
         var headerCenter = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
@@ -413,7 +662,6 @@ public sealed class SgwStoreView : Grid
             });
         }
 
-        // Action / Status button
         Control actionControl;
         if (isInstalled)
         {
@@ -426,7 +674,7 @@ public sealed class SgwStoreView : Grid
                 BorderBrush = new SolidColorBrush(Color.Parse("#10B981")),
                 BorderThickness = new Thickness(1),
                 VerticalAlignment = VerticalAlignment.Center,
-                Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
+                Cursor = new Cursor(StandardCursorType.Hand),
                 Child = new TextBlock
                 {
                     Text = LocalizationService.T("SgwBadgeInstalled"),
@@ -440,7 +688,7 @@ public sealed class SgwStoreView : Grid
             {
                 if (!_isDownloading && canDownload)
                 {
-                    await StartDownloadAsync(item, installedRom);
+                    await BeginDownloadWithVariantCheckAsync(item, installedRom);
                 }
             };
             actionControl = installedBtn;
@@ -462,7 +710,7 @@ public sealed class SgwStoreView : Grid
                 VerticalAlignment = VerticalAlignment.Center,
                 Content = actionLbl
             };
-            actionBtn.Click += async (_, _) => await StartDownloadAsync(item, upd?.LocalGame);
+            actionBtn.Click += async (_, _) => await BeginDownloadWithVariantCheckAsync(item, upd?.LocalGame);
             actionControl = actionBtn;
         }
 
@@ -477,7 +725,6 @@ public sealed class SgwStoreView : Grid
         topRow.Children.Add(actionControl);
         Grid.SetColumn(actionControl, 2);
 
-        // Separator
         var separator = new Border
         {
             Height = 1,
@@ -485,7 +732,6 @@ public sealed class SgwStoreView : Grid
             Background = StormThemeBrushes.SubtleBorder
         };
 
-        // Aligned 2-column Metadata Table matching STORM DS / STORM GBCA
         var metaStack = new StackPanel { Spacing = 3 };
         void AddMetaRow(string label, string value, IBrush? valueBrush = null)
         {
@@ -540,7 +786,6 @@ public sealed class SgwStoreView : Grid
         if (!string.IsNullOrWhiteSpace(formattedSize))
             AddMetaRow(LocalizationService.T("SgwMetaSize"), formattedSize);
 
-        // Collapsible STORM TEAM notes
         if (item.IsStormTeam && !string.IsNullOrWhiteSpace(item.Changelog))
         {
             bool expanded = false;
@@ -568,7 +813,7 @@ public sealed class SgwStoreView : Grid
                 Background = StormThemeBrushes.CardSurface,
                 BorderBrush = StormThemeBrushes.SubtleBorder,
                 BorderThickness = new Thickness(1),
-                Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
+                Cursor = new Cursor(StandardCursorType.Hand),
                 Child = new StackPanel { Children = { notesToggle, notesBody } }
             };
             notesBox.PointerPressed += (_, _) =>
@@ -589,6 +834,147 @@ public sealed class SgwStoreView : Grid
             BorderThickness = new Thickness(upd != null ? 1.5 : 1),
             Child = new StackPanel { Children = { topRow, separator, metaStack } }
         };
+    }
+
+    private Border BuildCopySerialPill(string serialText)
+    {
+        var label = new TextBlock
+        {
+            Text = serialText,
+            FontSize = 9.5,
+            FontFamily = new FontFamily("Consolas, monospace"),
+            FontWeight = FontWeight.Bold,
+            Foreground = StormThemeBrushes.PrimaryText,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var pill = new Border
+        {
+            Margin = new Thickness(0, 0, 6, 2),
+            Padding = new Thickness(7, 2),
+            CornerRadius = new CornerRadius(5),
+            Background = StormThemeBrushes.CardSurface,
+            BorderBrush = StormThemeBrushes.SubtleBorder,
+            BorderThickness = new Thickness(1),
+            Cursor = new Cursor(StandardCursorType.Hand),
+            Child = label
+        };
+        pill.PointerPressed += async (_, e) =>
+        {
+            e.Handled = true;
+            AuroraTactileFeedbackService.Instance.PlayClick();
+            try
+            {
+                var top = TopLevel.GetTopLevel(this);
+                if (top?.Clipboard != null)
+                {
+                    await top.Clipboard.SetTextAsync(serialText);
+                }
+                label.Text = $"{serialText} [OK]";
+                pill.BorderBrush = new SolidColorBrush(Color.Parse("#10B981"));
+                StormSaturnUiState.Instance.NotifyStatus($"Copied: {serialText}");
+                DispatcherTimer.RunOnce(() =>
+                {
+                    label.Text = serialText;
+                    pill.BorderBrush = StormThemeBrushes.SubtleBorder;
+                }, TimeSpan.FromSeconds(1.8));
+            }
+            catch { }
+        };
+        return pill;
+    }
+
+    private async Task BeginDownloadWithVariantCheckAsync(SgwSaturnItem item, SaturnGameRecord? replacingGame)
+    {
+        if (_isDownloading) return;
+        try
+        {
+            var variants = await StormSaturnUiState.Instance.StoreService.FetchGameVariantsAsync(item).ConfigureAwait(false);
+            if (variants.Count > 1)
+            {
+                Dispatcher.UIThread.Post(() => ShowVariantPickerModal(item, replacingGame, variants));
+                return;
+            }
+        }
+        catch { }
+
+        await StartDownloadAsync(item, replacingGame, chosenVariant: null);
+    }
+
+    private void ShowVariantPickerModal(SgwSaturnItem item, SaturnGameRecord? replacingGame, IReadOnlyList<SgwGameVariant> variants)
+    {
+        bool isRu = string.Equals(LocalizationService.CurrentLanguage, "ru", StringComparison.OrdinalIgnoreCase);
+        var card = new AuroraGlassCard { Width = 500, MaxHeight = 520, Padding = new Thickness(20), SpotlightEnabled = true };
+        var sp = new StackPanel { Spacing = 10 };
+
+        sp.Children.Add(new TextBlock
+        {
+            Text = isRu ? "Выберите вариант загрузки" : "Select Download Variant",
+            FontSize = 16,
+            FontWeight = FontWeight.Black,
+            Foreground = StormThemeBrushes.Accent
+        });
+        sp.Children.Add(new TextBlock
+        {
+            Text = item.Title,
+            FontSize = 12.5,
+            FontWeight = FontWeight.SemiBold,
+            Foreground = StormThemeBrushes.PrimaryText,
+            TextWrapping = TextWrapping.Wrap
+        });
+
+        var list = new StackPanel { Spacing = 8 };
+        foreach (var v in variants)
+        {
+            var captured = v;
+            string sizeDisp = !string.IsNullOrWhiteSpace(v.SizeText) ? v.SizeText : LocalizationService.FormatFileSize(v.SizeBytes, string.Empty);
+            var rowGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 10 };
+            rowGrid.Children.Add(MakeBadge(v.Format, "#3B82F6"));
+
+            var infoCol = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+            infoCol.Children.Add(new TextBlock { Text = v.Title, FontSize = 12, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.PrimaryText, TextWrapping = TextWrapping.Wrap });
+            infoCol.Children.Add(new TextBlock { Text = $"{v.Region} | {sizeDisp}".Trim(' ', '|'), FontSize = 10.5, Foreground = StormThemeBrushes.SecondaryText });
+            rowGrid.Children.Add(infoCol);
+            Grid.SetColumn(infoCol, 1);
+
+            var pickBtn = new AuroraVolumetricButton { Height = 30, Padding = new Thickness(12, 0), VerticalAlignment = VerticalAlignment.Center };
+            pickBtn.Content = new TextBlock { Text = LocalizationService.T("SgwBtnDownload"), FontSize = 11, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
+            pickBtn.Click += async (_, _) =>
+            {
+                CloseVariantModal();
+                await StartDownloadAsync(item, replacingGame, captured);
+            };
+            rowGrid.Children.Add(pickBtn);
+            Grid.SetColumn(pickBtn, 2);
+
+            list.Children.Add(new Border
+            {
+                Padding = new Thickness(10, 8),
+                CornerRadius = new CornerRadius(10),
+                Background = StormThemeBrushes.RowSurface,
+                BorderBrush = StormThemeBrushes.SubtleBorder,
+                BorderThickness = new Thickness(1),
+                Child = rowGrid
+            });
+        }
+
+        sp.Children.Add(new ScrollViewer { MaxHeight = 320, Content = list });
+
+        var cancelBtn = new AuroraVolumetricButton { Height = 32, Padding = new Thickness(14, 0), HorizontalAlignment = HorizontalAlignment.Right };
+        cancelBtn.Content = new TextBlock { Text = LocalizationService.T("ActionClose"), VerticalAlignment = VerticalAlignment.Center };
+        cancelBtn.Click += (_, _) => CloseVariantModal();
+        sp.Children.Add(cancelBtn);
+
+        card.Content = sp;
+        _variantModalHost.Content = card;
+        _variantModalBackdrop.IsVisible = true;
+        _variantModalBackdrop.IsHitTestVisible = true;
+    }
+
+    private void CloseVariantModal()
+    {
+        _variantModalBackdrop.IsVisible = false;
+        _variantModalBackdrop.IsHitTestVisible = false;
+        _variantModalHost.Content = null;
     }
 
     private void LoadCoverAsync(SgwSaturnItem item, Image targetImage, Control fallbackIcon, CancellationToken ct)
@@ -616,7 +1002,7 @@ public sealed class SgwStoreView : Grid
         }, ct);
     }
 
-    private async Task StartDownloadAsync(SgwSaturnItem item, SaturnGameRecord? replacingGame)
+    private async Task StartDownloadAsync(SgwSaturnItem item, SaturnGameRecord? replacingGame, SgwGameVariant? chosenVariant)
     {
         if (_isDownloading) return;
         _isDownloading = true;
@@ -624,7 +1010,7 @@ public sealed class SgwStoreView : Grid
         _downloadCts = new CancellationTokenSource();
 
         _activeDownloadBanner.IsVisible = true;
-        _dlTitleLabel.Text = item.Title;
+        _dlTitleLabel.Text = chosenVariant != null ? $"{item.Title} ({chosenVariant.Format})" : item.Title;
         _dlDetailLabel.Text = LocalizationService.T("SgwSyncing");
         _dlProgressBar.IsIndeterminate = true;
         RenderList();
@@ -651,7 +1037,7 @@ public sealed class SgwStoreView : Grid
 
         try
         {
-            var res = await StormSaturnUiState.Instance.DownloadStoreGameAsync(item, replacingGame, prog, _downloadCts.Token);
+            var res = await StormSaturnUiState.Instance.DownloadStoreGameAsync(item, replacingGame, prog, _downloadCts.Token, chosenVariant);
             Dispatcher.UIThread.Post(() =>
             {
                 _statusText.Text = res.Success

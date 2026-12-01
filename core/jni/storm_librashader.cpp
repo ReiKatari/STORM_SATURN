@@ -27,6 +27,10 @@ const void* android_gl_loader(const char* name) {
     if (!name) return nullptr;
     void* p = reinterpret_cast<void*>(eglGetProcAddress(name));
     if (!p) p = dlsym(RTLD_DEFAULT, name);
+    if (!p) {
+        static void* s_gles3 = dlopen("libGLESv3.so", RTLD_LAZY | RTLD_LOCAL);
+        if (s_gles3) p = dlsym(s_gles3, name);
+    }
     return p;
 }
 
@@ -209,39 +213,63 @@ public:
         GlStateGuard guard;
 
         if (!gl_chain_) {
-            libra_preset_ctx_t ctx = nullptr;
-            libra_shader_preset_t preset = nullptr;
-            if (libra_error_t err = api.preset_ctx_create(&ctx)) {
-                last_status_ = api.consume_error("gl.ctx_create", err);
-                failed_preset_ = desired_preset_;
-                return false;
+            const char* gl_ver_cstr = reinterpret_cast<const char*>(glGetString(GL_VERSION));
+            const std::string gl_ver_str = gl_ver_cstr ? gl_ver_cstr : "";
+            const bool is_gles = (gl_ver_str.find("OpenGL ES") != std::string::npos);
+            uint16_t preferred_gles_glsl = 300;
+            if (gl_ver_str.find("OpenGL ES 3.2") != std::string::npos) {
+                preferred_gles_glsl = 320;
+            } else if (gl_ver_str.find("OpenGL ES 3.1") != std::string::npos) {
+                preferred_gles_glsl = 310;
             }
-            if (api.preset_ctx_set_runtime) {
-                api.preset_ctx_set_runtime(&ctx, LIBRA_PRESET_CTX_RUNTIME_GL_CORE);
-            }
-            libra_preset_opt_t p_opt{};
-            p_opt.version = LIBRASHADER_CURRENT_ABI;
-            p_opt.original_aspect_uniforms = true;
-            p_opt.frametime_uniforms = true;
 
-            if (libra_error_t err = api.preset_create_with_options(desired_preset_.c_str(), &ctx, &p_opt, &preset)) {
-                last_status_ = api.consume_error("gl.preset_create", err);
+            auto try_build_gl_chain = [&](LIBRA_PRESET_CTX_RUNTIME runtime_kind, uint16_t glsl_ver, std::string& out_err) -> bool {
+                libra_preset_ctx_t ctx = nullptr;
+                libra_shader_preset_t preset = nullptr;
+                if (libra_error_t err = api.preset_ctx_create(&ctx)) {
+                    out_err = api.consume_error("gl.ctx_create", err);
+                    return false;
+                }
+                if (api.preset_ctx_set_runtime) {
+                    api.preset_ctx_set_runtime(&ctx, runtime_kind);
+                }
+                libra_preset_opt_t p_opt{};
+                p_opt.version = LIBRASHADER_CURRENT_ABI;
+                p_opt.original_aspect_uniforms = true;
+                p_opt.frametime_uniforms = true;
+
+                if (libra_error_t err = api.preset_create_with_options(desired_preset_.c_str(), &ctx, &p_opt, &preset)) {
+                    out_err = api.consume_error("gl.preset_create", err);
+                    if (ctx) api.preset_ctx_free(&ctx);
+                    return false;
+                }
                 if (ctx) api.preset_ctx_free(&ctx);
-                failed_preset_ = desired_preset_;
-                return false;
+
+                filter_chain_gl_opt_t c_opt{};
+                c_opt.version = LIBRASHADER_CURRENT_ABI;
+                c_opt.glsl_version = glsl_ver;
+                c_opt.use_dsa = false;
+                c_opt.force_no_mipmaps = false;
+                c_opt.disable_cache = true;
+
+                if (libra_error_t err = api.gl_create(&preset, &android_gl_loader, &c_opt, &gl_chain_)) {
+                    out_err = api.consume_error("gl.chain_create", err);
+                    if (preset) api.preset_free(&preset);
+                    return false;
+                }
+                return true;
+            };
+
+            std::string build_err;
+            bool created = try_build_gl_chain(
+                is_gles ? LIBRA_PRESET_CTX_RUNTIME_NONE : LIBRA_PRESET_CTX_RUNTIME_GL_CORE,
+                is_gles ? preferred_gles_glsl : 0,
+                build_err);
+            if (!created && is_gles) {
+                created = try_build_gl_chain(LIBRA_PRESET_CTX_RUNTIME_GL_CORE, 0, build_err);
             }
-            if (ctx) api.preset_ctx_free(&ctx);
-
-            filter_chain_gl_opt_t c_opt{};
-            c_opt.version = LIBRASHADER_CURRENT_ABI;
-            c_opt.glsl_version = 0;
-            c_opt.use_dsa = false;
-            c_opt.force_no_mipmaps = false;
-            c_opt.disable_cache = false;
-
-            if (libra_error_t err = api.gl_create(&preset, &android_gl_loader, &c_opt, &gl_chain_)) {
-                last_status_ = api.consume_error("gl.chain_create", err);
-                if (preset) api.preset_free(&preset);
+            if (!created) {
+                last_status_ = build_err;
                 failed_preset_ = desired_preset_;
                 return false;
             }

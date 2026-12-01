@@ -27,12 +27,44 @@ public enum SaturnKeyMask : uint
 
 public enum SaturnCoreId : int
 {
-    Emir           = 0, // ymir_libretro (Ymir 0.4.0) - Default
+    Emir           = 0, // ymir_libretro (Ymir 0.4.0)
     Beetle         = 1, // mednafen_saturn_libretro (Beetle Saturn 1.32.1)
     YabaSanshiro   = 2, // yabasanshiro_libretro (YabaSanshiro 3.4.2, HW GLES/GL)
     Kronos         = 3, // kronos_libretro (Kronos 2.7.0, HW GL 4.3 / ST-V)
     Yabause        = 4, // yabause_libretro (Yabause 0.9.15, Software/HLE)
     YmirStandalone = 5, // Ymir Standalone 0.4.1 (Windows D3D12/SDL3)
+    Unified        = 6, // STORM Saturn Core (Unified Auto-Hybrid / Performance HW / Accuracy SW JIT / Ymir Threaded) - Default
+}
+
+public enum SaturnConsoleModel : int
+{
+    SegaSaturn    = 0,
+    VictorVSaturn = 1,
+    SegaStv       = 2,
+    Auto          = 3,
+}
+
+public enum SaturnExecutionProfile : int
+{
+    AutoHybrid    = 0,
+    PerformanceHW = 1,
+    AccuracySwJit = 2,
+    YmirThreaded  = 3,
+}
+
+public enum SaturnCompilerMode : int
+{
+    Off          = 0,
+    Balanced     = 1,
+    Supercharged = 2,
+    Maximum      = 3,
+}
+
+public enum SaturnPlatformKind : int
+{
+    SegaSaturn    = 0,
+    VictorVSaturn = 1,
+    SegaStv       = 2,
 }
 
 public enum SaturnCartridge : int
@@ -278,6 +310,8 @@ public static unsafe partial class NativeSaturnInterop
     public const int StormErrBiosMissing = -5;
     public const int StormErrHardcoreBlocked = -10;
 
+    private static nint s_loadedHandle;
+
     static NativeSaturnInterop()
     {
         NativeLibrary.SetDllImportResolver(typeof(NativeSaturnInterop).Assembly, (name, assembly, searchPath) =>
@@ -301,13 +335,26 @@ public static unsafe partial class NativeSaturnInterop
             {
                 if (File.Exists(candidate) && NativeLibrary.TryLoad(candidate, out nint handle))
                 {
+                    s_loadedHandle = handle;
                     return handle;
                 }
             }
 
-            return NativeLibrary.TryLoad(name, assembly, searchPath, out nint fallback) ? fallback : nint.Zero;
+            if (NativeLibrary.TryLoad(name, assembly, searchPath, out nint fallback))
+            {
+                s_loadedHandle = fallback;
+                return fallback;
+            }
+            return nint.Zero;
         });
     }
+
+    public static bool HasExport(string symbolName)
+        => IsAvailable && s_loadedHandle != nint.Zero && NativeLibrary.TryGetExport(s_loadedHandle, symbolName, out _);
+
+    public static bool HasUnifiedCompilerApi => HasExport("storm_saturn_set_compiler_config");
+    public static bool HasConsoleModelApi => HasExport("storm_saturn_set_console_model");
+    public static bool HasCompilerTelemetryApi => HasExport("storm_saturn_get_compiler_telemetry");
 
     public static bool IsAvailable
     {
@@ -359,6 +406,84 @@ public static unsafe partial class NativeSaturnInterop
     [LibraryImport(DllName)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial int storm_saturn_set_compiler_options(nint ctx, int storm_compiler_enabled, int perf_mode, int sh2_overclock_pct);
+
+    [LibraryImport(DllName)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int storm_saturn_set_console_model(nint ctx, int console_model);
+
+    [LibraryImport(DllName)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int storm_saturn_set_compiler_config(
+        nint ctx,
+        int compiler_mode,
+        int cache_mb,
+        int sh2_overclock_pct,
+        int threaded_vdp,
+        int threaded_scsp,
+        int rbg_compute,
+        int fast_cd,
+        int exec_profile);
+
+    [LibraryImport(DllName)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int storm_saturn_get_compiler_telemetry(nint ctx, byte* out_buf, int out_cap);
+
+    public static int storm_saturn_get_compiler_telemetry(nint ctx, StringBuilder outBuf, int outCap)
+    {
+        if (ctx == nint.Zero || outBuf == null || outCap <= 0 || !HasCompilerTelemetryApi) return StormErrInvalidArg;
+        int cap = Math.Clamp(outCap, 1, 4096);
+        byte* buf = stackalloc byte[cap];
+        int rc = storm_saturn_get_compiler_telemetry(ctx, buf, cap);
+        outBuf.Clear();
+        string txt = StormSaturnDiscInfo.ReadFixedUtf8(buf, cap);
+        if (!string.IsNullOrEmpty(txt)) outBuf.Append(txt);
+        return rc;
+    }
+
+    public static int TrySetConsoleModel(nint ctx, int consoleModel)
+    {
+        if (ctx == nint.Zero || !HasConsoleModelApi) return StormErrGeneric;
+        try { return storm_saturn_set_console_model(ctx, consoleModel); }
+        catch (EntryPointNotFoundException) { return StormErrGeneric; }
+    }
+
+    public static int TrySetCompilerConfig(
+        nint ctx,
+        int compilerMode,
+        int cacheMb,
+        int sh2OverclockPct,
+        int threadedVdp,
+        int threadedScsp,
+        int rbgCompute,
+        int fastCd,
+        int execProfile)
+    {
+        if (ctx == nint.Zero || !HasUnifiedCompilerApi) return StormErrGeneric;
+        try
+        {
+            return storm_saturn_set_compiler_config(
+                ctx, compilerMode, cacheMb, sh2OverclockPct,
+                threadedVdp, threadedScsp, rbgCompute, fastCd, execProfile);
+        }
+        catch (EntryPointNotFoundException)
+        {
+            return StormErrGeneric;
+        }
+    }
+
+    public static string TryGetCompilerTelemetry(nint ctx)
+    {
+        if (ctx == nint.Zero || !HasCompilerTelemetryApi) return string.Empty;
+        try
+        {
+            var sb = new StringBuilder(512);
+            return storm_saturn_get_compiler_telemetry(ctx, sb, sb.Capacity) >= 0 ? sb.ToString() : string.Empty;
+        }
+        catch (EntryPointNotFoundException)
+        {
+            return string.Empty;
+        }
+    }
 
     [LibraryImport(DllName, StringMarshalling = StringMarshalling.Utf8)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]

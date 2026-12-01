@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.CircularProgressIndicator
@@ -152,16 +153,19 @@ fun RegionBadge(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
+            .wrapContentWidth()
             .clip(RoundedCornerShape(4.dp))
             .background(Color.Black.copy(alpha = 0.40f))
-            .padding(horizontal = 4.5.dp, vertical = 2.dp),
+            .padding(horizontal = 4.dp, vertical = 1.5.dp),
     ) {
         Text(
             text = flag,
             fontSize = 10.5.sp,
             lineHeight = 11.sp,
+            maxLines = 1,
+            softWrap = false,
         )
-        Spacer(Modifier.width(3.dp))
+        Spacer(Modifier.width(2.5.dp))
         Text(
             text = code,
             color = Color(0xFFE2E8F0),
@@ -170,6 +174,8 @@ fun RegionBadge(
             lineHeight = 9.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.5.sp,
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }
@@ -207,8 +213,10 @@ fun PlatformBadge(
     modifier: Modifier = Modifier,
     fontSize: TextUnit = 8.sp,
 ) {
-    val (bgColor, fgColor) = when (text) {
+    val (bgColor, fgColor) = when (text.uppercase()) {
         "SATURN" -> Color(0xFF0A2A66).copy(alpha = 0.85f) to Color(0xFF93C5FD)
+        "V-SATURN" -> Color(0xFF4C1D95).copy(alpha = 0.88f) to Color(0xFF5EEAD4)
+        "ST-V" -> Color(0xFF78350F).copy(alpha = 0.88f) to Color(0xFFFDE68A)
         else -> Color.Black.copy(alpha = 0.55f) to Color.White
     }
     Box(
@@ -225,6 +233,8 @@ fun PlatformBadge(
             fontWeight = FontWeight.Bold,
             color = fgColor,
             letterSpacing = 0.5.sp,
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }
@@ -262,8 +272,8 @@ private fun markFailedCoverUrl(url: String) {
 }
 
 internal data class CoverPrefsSnapshot(
-    val isLibretroEnabled: Boolean = false,
-    val isRaCoversEnabled: Boolean = false,
+    val isLibretroEnabled: Boolean = true,
+    val isRaCoversEnabled: Boolean = true,
 )
 
 internal object CoverPrefsObserver {
@@ -275,8 +285,8 @@ internal object CoverPrefsObserver {
         if (initialized.compareAndSet(false, true)) {
             val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
             fun readSnapshot(sp: android.content.SharedPreferences) = CoverPrefsSnapshot(
-                isLibretroEnabled = sp.getBoolean("rom_libretro_covers_enabled", false),
-                isRaCoversEnabled = sp.getBoolean("rom_ra_covers_enabled", false),
+                isLibretroEnabled = sp.getBoolean("rom_libretro_covers_enabled", true),
+                isRaCoversEnabled = sp.getBoolean("rom_ra_covers_enabled", true),
             )
             state.value = readSnapshot(prefs)
             val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->

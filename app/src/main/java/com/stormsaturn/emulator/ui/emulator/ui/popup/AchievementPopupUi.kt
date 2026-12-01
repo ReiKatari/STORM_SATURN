@@ -80,7 +80,7 @@ fun AchievementPopupUi(
             ) {
                 val context = LocalContext.current
                 val showBadges = remember(context) {
-                    androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getBoolean("rom_ra_badges_enabled", false)
+                    androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getBoolean("rom_ra_badges_enabled", true)
                 }
                 Box(
                     modifier = Modifier
@@ -162,7 +162,7 @@ fun AchievementPopupUi(
         ) {
             val context = LocalContext.current
             val showBadges = remember(context) {
-                androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getBoolean("rom_ra_badges_enabled", false)
+                androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getBoolean("rom_ra_badges_enabled", true)
             }
             Box(
                 modifier = Modifier

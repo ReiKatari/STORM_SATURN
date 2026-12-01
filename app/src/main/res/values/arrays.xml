@@ -856,6 +856,45 @@
     </string-array>
 
     <!-- Sega Saturn Core & Hardware Arrays -->
+    <string-array name="saturn_console_model_options">
+        <item>@string/saturn_console_auto</item>
+        <item>@string/saturn_console_sega_saturn</item>
+        <item>@string/saturn_console_victor_vsaturn</item>
+        <item>@string/saturn_console_sega_stv</item>
+    </string-array>
+    <string-array name="saturn_console_model_values">
+        <item>auto</item>
+        <item>saturn</item>
+        <item>vsaturn</item>
+        <item>stv</item>
+    </string-array>
+
+    <string-array name="storm_execution_profile_options">
+        <item>@string/storm_exec_profile_auto_hybrid</item>
+        <item>@string/storm_exec_profile_hw_upscale</item>
+        <item>@string/storm_exec_profile_max_accuracy</item>
+        <item>@string/storm_exec_profile_ymir_threaded</item>
+    </string-array>
+    <string-array name="storm_execution_profile_values">
+        <item>auto</item>
+        <item>hw_upscale</item>
+        <item>max_accuracy</item>
+        <item>ymir_threaded</item>
+    </string-array>
+
+    <string-array name="storm_compiler_mode_options">
+        <item>@string/storm_compiler_mode_safe</item>
+        <item>@string/storm_compiler_mode_balanced</item>
+        <item>@string/storm_compiler_mode_turbo</item>
+        <item>@string/storm_compiler_mode_extreme</item>
+    </string-array>
+    <string-array name="storm_compiler_mode_values">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+    </string-array>
+
     <string-array name="saturn_core_engine_options">
         <item>@string/saturn_core_emir</item>
         <item>@string/saturn_core_beetle</item>

@@ -4,7 +4,7 @@ import androidx.annotation.Keep
 
 @Keep
 data class EmulatorConfiguration(
-    val coreEngine: SaturnCoreEngine = SaturnCoreEngine.EMIR,
+    val coreEngine: SaturnCoreEngine = SaturnCoreEngine.UNIFIED,
     val region: SaturnRegion = SaturnRegion.AUTO,
     val cartridge: SaturnCartridge = SaturnCartridge.AUTO,
     val padTypeP1: SaturnPadType = SaturnPadType.STANDARD_6BTN,

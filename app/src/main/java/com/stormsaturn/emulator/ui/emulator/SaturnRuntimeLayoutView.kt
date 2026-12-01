@@ -488,21 +488,51 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
 
     private inner class AnalogStickTouchHandler(private val stickView: ModernAnalogStickView?) : OnTouchListener {
         private var wasActive = false
+        private var activePointerId = MotionEvent.INVALID_POINTER_ID
 
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouch(v: View, event: MotionEvent): Boolean {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    activePointerId = event.getPointerId(0)
                     if (!wasActive) {
                         performHaptic(v)
                         wasActive = true
                     }
                     dispatchAnalog(v, event.x, event.y, active = true)
                 }
+                MotionEvent.ACTION_POINTER_DOWN -> {
+                    val idx = event.actionIndex
+                    if (activePointerId == MotionEvent.INVALID_POINTER_ID) {
+                        activePointerId = event.getPointerId(idx)
+                        if (!wasActive) {
+                            performHaptic(v)
+                            wasActive = true
+                        }
+                        dispatchAnalog(v, event.getX(idx), event.getY(idx), active = true)
+                    }
+                }
                 MotionEvent.ACTION_MOVE -> {
-                    dispatchAnalog(v, event.x, event.y, active = true)
+                    val idx = if (activePointerId != MotionEvent.INVALID_POINTER_ID) {
+                        event.findPointerIndex(activePointerId)
+                    } else {
+                        0
+                    }
+                    if (idx in 0 until event.pointerCount) {
+                        dispatchAnalog(v, event.getX(idx), event.getY(idx), active = true)
+                    }
+                }
+                MotionEvent.ACTION_POINTER_UP -> {
+                    val pointerId = event.getPointerId(event.actionIndex)
+                    if (pointerId == activePointerId) {
+                        activePointerId = MotionEvent.INVALID_POINTER_ID
+                        wasActive = false
+                        stickView?.updateStickPosition(0f, 0f, false)
+                        listener?.onAnalogChanged(0, 0)
+                    }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    activePointerId = MotionEvent.INVALID_POINTER_ID
                     wasActive = false
                     stickView?.updateStickPosition(0f, 0f, false)
                     listener?.onAnalogChanged(0, 0)
@@ -534,7 +564,7 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
                         isClickable = false
                         isFocusable = false
                     }
-                    override fun getAspectRatio(): Float = 4f / 3f
+                    override fun getAspectRatio(): Float = 0f
                 }
                 LayoutComponent.DPAD -> DpadLayoutComponentViewBuilder()
                 LayoutComponent.BUTTONS -> ButtonsLayoutComponentViewBuilder()

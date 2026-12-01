@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <atomic>
 #include <mutex>
+#include <thread>
 
 namespace storm {
 
@@ -31,8 +32,24 @@ public:
     oboe::DataCallbackResult onAudioReady(oboe::AudioStream* stream, void* audioData, int32_t numFrames) override {
         (void)stream;
         auto* dst = static_cast<int16_t*>(audioData);
+        struct CallbackGuard {
+            std::atomic<int>& cnt;
+            explicit CallbackGuard(std::atomic<int>& c) : cnt(c) {
+                cnt.fetch_add(1, std::memory_order_acq_rel);
+            }
+            ~CallbackGuard() {
+                cnt.fetch_sub(1, std::memory_order_release);
+            }
+        } cb_guard(active_callbacks_);
+
+        if (stopping_.load(std::memory_order_acquire) ||
+            !running_.load(std::memory_order_acquire) ||
+            paused_.load(std::memory_order_acquire)) {
+            std::fill_n(dst, numFrames * 2, int16_t(0));
+            return oboe::DataCallbackResult::Continue;
+        }
         StormSaturnContext* ctx = ctx_.load(std::memory_order_acquire);
-        if (!running_.load(std::memory_order_acquire) || paused_.load(std::memory_order_acquire) || !ctx) {
+        if (!ctx) {
             std::fill_n(dst, numFrames * 2, int16_t(0));
             return oboe::DataCallbackResult::Continue;
         }
@@ -47,11 +64,15 @@ public:
         (void)stream;
         (void)error;
         std::lock_guard<std::mutex> lock(mu_);
-        if (!running_.load(std::memory_order_acquire) || !ctx_.load(std::memory_order_acquire)) {
+        if (stopping_.load(std::memory_order_acquire) ||
+            !running_.load(std::memory_order_acquire) ||
+            !ctx_.load(std::memory_order_acquire)) {
             return;
         }
         stream_.reset();
-        open_and_start_locked();
+        if (!open_and_start_locked()) {
+            running_.store(false, std::memory_order_release);
+        }
     }
 
 private:
@@ -72,25 +93,32 @@ private:
             res = builder.openStream(stream_);
             if (res != oboe::Result::OK || !stream_) return false;
         }
+        stopping_.store(false, std::memory_order_release);
+        paused_.store(false, std::memory_order_release);
+        running_.store(true, std::memory_order_release);
         res = stream_->requestStart();
         if (res != oboe::Result::OK) {
+            running_.store(false, std::memory_order_release);
+            stopping_.store(true, std::memory_order_release);
             stream_->close();
             stream_.reset();
             return false;
         }
-        paused_.store(false, std::memory_order_release);
-        running_.store(true, std::memory_order_release);
         return true;
     }
 
     void stop_locked() {
+        stopping_.store(true, std::memory_order_release);
         running_.store(false, std::memory_order_release);
-        ctx_.store(nullptr, std::memory_order_release);
         if (stream_) {
             stream_->stop();
             stream_->close();
             stream_.reset();
         }
+        while (active_callbacks_.load(std::memory_order_acquire) > 0) {
+            std::this_thread::yield();
+        }
+        ctx_.store(nullptr, std::memory_order_release);
     }
 
     std::mutex mu_;
@@ -99,6 +127,8 @@ private:
     int sample_rate_ = 48000;
     std::atomic<bool> running_{false};
     std::atomic<bool> paused_{false};
+    std::atomic<bool> stopping_{false};
+    std::atomic<int> active_callbacks_{0};
 };
 
 static OboeAudioEngine g_oboe;

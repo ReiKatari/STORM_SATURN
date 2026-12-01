@@ -22,7 +22,7 @@ object GitHubReleaseSelector {
         skippedVersion: Version?,
         preferLegacyApk: Boolean = false,
     ): GitHubReleaseCandidate? {
-        return releases.asSequence()
+        val eligible = releases.asSequence()
             .filter(::belongsToConfiguredRepository)
             .filterNot { it.draft }
             .filter { channel == GitHubUpdateChannel.STABLE_AND_PRERELEASE || !it.prerelease }
@@ -42,7 +42,24 @@ object GitHubReleaseSelector {
                 val published = parsePublishedAt(release) ?: Instant.fromEpochMilliseconds(0L)
                 GitHubReleaseCandidate(release, asset, version, published)
             }
-            .maxWithOrNull(compareBy<GitHubReleaseCandidate> { it.version }.thenBy { it.publishedAt })
+            .toList()
+
+        val winningVersion = eligible.maxOfOrNull { it.version } ?: return null
+        val sameVersion = eligible.filter { it.version == winningVersion }
+        val primary = sameVersion.maxByOrNull { it.publishedAt } ?: return null
+
+        val mergedRelease = if (primary.release.body.isBlank()) {
+            val fallbackNotes = sameVersion
+                .firstOrNull { it.release.body.isNotBlank() }
+                ?.release
+                ?.body
+                .orEmpty()
+            if (fallbackNotes.isNotBlank()) primary.release.copy(body = fallbackNotes) else primary.release
+        } else {
+            primary.release
+        }
+
+        return primary.copy(release = mergedRelease)
     }
 
     fun selectNightly(releases: List<ReleaseDto>): GitHubReleaseCandidate? {

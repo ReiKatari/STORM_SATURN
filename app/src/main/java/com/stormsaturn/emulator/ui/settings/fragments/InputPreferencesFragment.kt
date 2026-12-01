@@ -44,10 +44,12 @@ class InputPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         }
 
         findPreference<SeekBarPreference>("input_opacity")?.let { opPref ->
-            opPref.summary = "${opPref.value}%"
+            val currentOpacity = (opPref.sharedPreferences?.getInt("input_opacity", opPref.value) ?: opPref.value).coerceIn(15, 100)
+            opPref.summary = "$currentOpacity%"
             opPref.setOnPreferenceChangeListener { _, newValue ->
-                val v = newValue as? Int ?: opPref.value
+                val v = (newValue as? Int ?: opPref.value).coerceIn(15, 100)
                 opPref.summary = "$v%"
+                opPref.sharedPreferences?.edit()?.putInt("soft_input_opacity", v)?.apply()
                 true
             }
         }

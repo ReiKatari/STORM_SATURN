@@ -5,14 +5,17 @@ import com.stormsaturn.emulator.github.dtos.ReleaseDto
 import com.stormsaturn.emulator.sgw.SgwSmartDns
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutorCompletionService
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit
 
 object StormUpdateMirrorClient {
     private const val USER_AGENT = "STORM-Saturn-Updater"
@@ -103,26 +106,47 @@ object StormUpdateMirrorClient {
         }
     }
 
-    fun fetchStormGamesWorldReleases(): List<ReleaseDto> = runBlocking(Dispatchers.IO) {
-        fetchStormGamesWorldReleasesWithStatus().first
-    }
+    fun fetchStormGamesWorldReleases(): List<ReleaseDto> = fetchStormGamesWorldReleasesWithStatus().first
 
-    private suspend fun fetchStormGamesWorldReleasesWithStatus(): Pair<List<ReleaseDto>, Boolean> = coroutineScope {
+    private fun fetchStormGamesWorldReleasesWithStatus(): Pair<List<ReleaseDto>, Boolean> {
         val urls = listOf(
-            STORM_GAMES_WORLD_RELEASES_API_URL,
-            STORM_GAMES_WORLD_API_URL,
-            STORM_GAMES_WORLD_ALT_RELEASES_API_URL,
-            STORM_GAMES_WORLD_ALT_API_URL,
+            STORM_GAMES_WORLD_RELEASES_API_URL to 15_000,
+            STORM_GAMES_WORLD_API_URL to 15_000,
+            STORM_GAMES_WORLD_ALT_RELEASES_API_URL to 15_000,
+            STORM_GAMES_WORLD_ALT_API_URL to 15_000,
         )
-        val results = urls.map { apiUrl ->
-            async(Dispatchers.IO) {
-                runCatching { fetchStormGamesWorldReleasesFromUrlWithStatus(apiUrl) }
-                    .getOrDefault(emptyList<ReleaseDto>() to false)
+        val pool = Executors.newFixedThreadPool(urls.size) { runnable ->
+            Thread(runnable, "SgwMirrorProbe").apply { isDaemon = true }
+        }
+        val ecs = ExecutorCompletionService<Pair<List<ReleaseDto>, Boolean>>(pool)
+        val futures = ArrayList<Future<Pair<List<ReleaseDto>, Boolean>>>(urls.size)
+        var anyParsed = false
+        try {
+            for ((apiUrl, readTimeoutMs) in urls) {
+                futures.add(
+                    ecs.submit(
+                        Callable {
+                            runCatching { fetchStormGamesWorldReleasesFromUrlWithStatus(apiUrl, readTimeoutMs) }
+                                .getOrDefault(emptyList<ReleaseDto>() to false)
+                        },
+                    ),
+                )
             }
-        }.awaitAll()
-        val anyParsed = results.any { it.second }
-        val firstNonEmpty = results.firstOrNull { it.first.isNotEmpty() }?.first ?: emptyList()
-        firstNonEmpty to anyParsed
+            repeat(urls.size) {
+                val future = ecs.poll(18, TimeUnit.SECONDS) ?: return@repeat
+                val (releases, parsedOk) = runCatching { future.get() }
+                    .getOrDefault(emptyList<ReleaseDto>() to false)
+                if (parsedOk) anyParsed = true
+                if (releases.isNotEmpty()) {
+                    futures.forEach { it.cancel(true) }
+                    return releases to true
+                }
+            }
+        } finally {
+            futures.forEach { it.cancel(true) }
+            pool.shutdownNow()
+        }
+        return emptyList<ReleaseDto>() to anyParsed
     }
 
     internal fun normalizeStormGamesWorldDownloadUrl(

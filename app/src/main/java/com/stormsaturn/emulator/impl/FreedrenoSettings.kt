@@ -7,7 +7,7 @@ import androidx.preference.PreferenceManager
 import java.util.Locale
 
 object FreedrenoSettings {
-    val variables = listOf("FD_DEV_FEATURES", "TU_DEBUG", "FD_MESA_DEBUG")
+    val variables = listOf("FD_DEV_FEATURES", "TU_DEBUG", "FD_MESA_DEBUG", "IR3_SHADER_DEBUG")
 
     fun preferenceKey(variable: String) = "video_freedreno_${variable.lowercase(Locale.ROOT)}"
 

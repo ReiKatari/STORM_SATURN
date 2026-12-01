@@ -83,11 +83,15 @@ public sealed unsafe partial class WinMmAudioOutput : IDisposable
     private int _nextSlot;
     private bool _timerPeriodActive;
     private bool _disposed;
+    private long _backpressureWaits;
+    private long _droppedBuffers;
 
     public bool IsMuted { get; set; }
     public float Volume { get; set; } = 1.0f;
     public int SampleRate => _sampleRate;
     public bool IsOpened => _hWaveOut != nint.Zero;
+    public long BackpressureWaits => Interlocked.Read(ref _backpressureWaits);
+    public long DroppedBuffers => Interlocked.Read(ref _droppedBuffers);
 
     public WinMmAudioOutput(int initialSampleRate = 44100)
     {
@@ -223,72 +227,94 @@ public sealed unsafe partial class WinMmAudioOutput : IDisposable
         int sampleCount = frames * Channels;
         if (interleavedStereo.Length < sampleCount) return;
 
-        lock (_lock)
+        int chosen = -1;
+        for (int waitAttempt = 0; waitAttempt < 24; waitAttempt++)
         {
-            if (_hWaveOut == nint.Zero || _disposed) return;
-
-            for (int i = 0; i < PoolCount; i++)
+            lock (_lock)
             {
-                if (_inFlight[i] && _headers[i] != nint.Zero)
+                if (_hWaveOut == nint.Zero || _disposed) return;
+
+                ReclaimCompletedHeadersLocked();
+
+                for (int step = 0; step < PoolCount; step++)
                 {
-                    var h = (WAVEHDR*)_headers[i];
-                    if ((h->dwFlags & WHDR_DONE) != 0)
+                    int idx = (_nextSlot + step) % PoolCount;
+                    if (!_inFlight[idx])
                     {
-                        waveOutUnprepareHeader(_hWaveOut, h, (uint)sizeof(WAVEHDR));
-                        _inFlight[i] = false;
+                        chosen = idx;
+                        _nextSlot = (idx + 1) % PoolCount;
+                        break;
                     }
                 }
-            }
 
-            int chosen = -1;
-            for (int step = 0; step < PoolCount; step++)
-            {
-                int idx = (_nextSlot + step) % PoolCount;
-                if (!_inFlight[idx])
+                if (chosen >= 0)
                 {
-                    chosen = idx;
-                    _nextSlot = (idx + 1) % PoolCount;
-                    break;
+                    WriteAndSubmitSlotLocked(chosen, interleavedStereo, sampleCount);
+                    return;
                 }
             }
-            if (chosen < 0) return;
 
-            var hdr = (WAVEHDR*)_headers[chosen];
-            var dst = new Span<short>((void*)_pcmBuffers[chosen], sampleCount);
+            // Backpressure: pace cleanly in 1ms steps (timeBeginPeriod(1) active) instead of silently dropping frames.
+            Interlocked.Increment(ref _backpressureWaits);
+            Thread.Sleep(1);
+        }
 
-            if (IsMuted || Volume <= 0.001f)
+        Interlocked.Increment(ref _droppedBuffers);
+    }
+
+    private void ReclaimCompletedHeadersLocked()
+    {
+        for (int i = 0; i < PoolCount; i++)
+        {
+            if (_inFlight[i] && _headers[i] != nint.Zero)
             {
-                dst.Clear();
+                var h = (WAVEHDR*)_headers[i];
+                if ((h->dwFlags & WHDR_DONE) != 0)
+                {
+                    waveOutUnprepareHeader(_hWaveOut, h, (uint)sizeof(WAVEHDR));
+                    _inFlight[i] = false;
+                }
             }
-            else if (Math.Abs(Volume - 1.0f) < 0.01f)
+        }
+    }
+
+    private void WriteAndSubmitSlotLocked(int chosen, ReadOnlySpan<short> interleavedStereo, int sampleCount)
+    {
+        var hdr = (WAVEHDR*)_headers[chosen];
+        var dst = new Span<short>((void*)_pcmBuffers[chosen], sampleCount);
+
+        if (IsMuted || Volume <= 0.001f)
+        {
+            dst.Clear();
+        }
+        else if (Math.Abs(Volume - 1.0f) < 0.01f)
+        {
+            interleavedStereo[..sampleCount].CopyTo(dst);
+        }
+        else
+        {
+            float vol = Math.Clamp(Volume, 0f, 2f);
+            var src = interleavedStereo[..sampleCount];
+            for (int i = 0; i < sampleCount; i++)
             {
-                interleavedStereo[..sampleCount].CopyTo(dst);
+                int scaled = (int)MathF.Round(src[i] * vol);
+                dst[i] = (short)Math.Clamp(scaled, short.MinValue, short.MaxValue);
+            }
+        }
+
+        hdr->lpData = _pcmBuffers[chosen];
+        hdr->dwBufferLength = (uint)(sampleCount * sizeof(short));
+        hdr->dwFlags = 0;
+
+        if (waveOutPrepareHeader(_hWaveOut, hdr, (uint)sizeof(WAVEHDR)) == 0)
+        {
+            if (waveOutWrite(_hWaveOut, hdr, (uint)sizeof(WAVEHDR)) == 0)
+            {
+                _inFlight[chosen] = true;
             }
             else
             {
-                float vol = Math.Clamp(Volume, 0f, 2f);
-                var src = interleavedStereo[..sampleCount];
-                for (int i = 0; i < sampleCount; i++)
-                {
-                    int scaled = (int)MathF.Round(src[i] * vol);
-                    dst[i] = (short)Math.Clamp(scaled, short.MinValue, short.MaxValue);
-                }
-            }
-
-            hdr->lpData = _pcmBuffers[chosen];
-            hdr->dwBufferLength = (uint)(sampleCount * sizeof(short));
-            hdr->dwFlags = 0;
-
-            if (waveOutPrepareHeader(_hWaveOut, hdr, (uint)sizeof(WAVEHDR)) == 0)
-            {
-                if (waveOutWrite(_hWaveOut, hdr, (uint)sizeof(WAVEHDR)) == 0)
-                {
-                    _inFlight[chosen] = true;
-                }
-                else
-                {
-                    waveOutUnprepareHeader(_hWaveOut, hdr, (uint)sizeof(WAVEHDR));
-                }
+                waveOutUnprepareHeader(_hWaveOut, hdr, (uint)sizeof(WAVEHDR));
             }
         }
     }

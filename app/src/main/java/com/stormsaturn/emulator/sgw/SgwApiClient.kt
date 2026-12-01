@@ -28,7 +28,7 @@ object SgwApiClient {
         "https://storm-games.world",
     )
 
-    private const val USER_AGENT = "STORM-SATURN/1.8.0 (Android)"
+    private const val USER_AGENT = "STORM-SATURN/1.9.0 (Android)"
     private const val CACHE_TTL_MS = 10 * 60_000L
 
     private val REGION_TOKEN_REGEX = Regex("""[\[\(]([A-Za-z\s]{2,24}(?:[,/+][A-Za-z\s]{2,24})*)[\]\)]""")
@@ -43,7 +43,13 @@ object SgwApiClient {
     }
 
     val imageClient: OkHttpClient by lazy {
-        SgwSmartDns.createHttpClient(readTimeoutSeconds = 20L)
+        SgwSmartDns.createFastHttpClient(
+            connectTimeoutSec = 12L,
+            readTimeoutSec = 25L,
+            writeTimeoutSec = 12L,
+            callTimeoutSec = 30L,
+            maxRequestsPerHost = 16,
+        )
     }
 
     private val downloadClient: OkHttpClient by lazy {
@@ -65,6 +71,7 @@ object SgwApiClient {
         val translations = mutableListOf<SgwTranslationRelease>()
         var anyPlatformSuccess = false
         var lastError: Throwable? = null
+        var overviewJsonCache: String? = null
 
         for (platform in SgwPlatform.entries) {
             runCatching {
@@ -79,13 +86,31 @@ object SgwApiClient {
                 lastError = err
             }
 
-            runCatching {
+            val parsedForPlatform = runCatching {
                 val trJson = fetchWithCache(
                     cacheFile = File(context.cacheDir, "sgw_saturn_tr_${platform.platformId}.json"),
                     path = "/api/translations?mode=games&platformId=${platform.platformId}&onlyTranslated=true",
                     forceRefresh = forceRefresh,
                 )
-                translations.addAll(parseTranslations(trJson, platform))
+                parseTranslations(trJson, platform)
+            }.getOrElse { emptyList() }
+
+            if (parsedForPlatform.isNotEmpty()) {
+                translations.addAll(parsedForPlatform)
+            } else {
+                val overviewBody = overviewJsonCache ?: runCatching {
+                    fetchWithCache(
+                        cacheFile = File(context.cacheDir, "sgw_saturn_tr_overview.json"),
+                        path = "/api/translations?mode=overview",
+                        forceRefresh = forceRefresh,
+                    )
+                }.getOrNull()?.also { overviewJsonCache = it }
+                if (!overviewBody.isNullOrBlank()) {
+                    translations.addAll(
+                        parseTranslations(overviewBody, platform, extraArrayKeys = arrayOf("translatedGames"))
+                            .filter { it.platformId == platform.platformId },
+                    )
+                }
             }
         }
 
@@ -203,6 +228,42 @@ object SgwApiClient {
             if (urlIndex > 0 && destPartFile.exists()) {
                 destPartFile.delete()
             }
+
+            // Fresh download: probe Range support and race 4 concurrent slices when >= 4 MB.
+            if (!destPartFile.exists() || destPartFile.length() == 0L) {
+                val probe = ParallelRangeDownloader.probeUrl(downloadClient, url, USER_AGENT)
+                if (probe.httpCode == 404) {
+                    lastStatusCode = 404
+                    lastErrorMessage = "HTTP 404"
+                    continue
+                }
+                if (probe.ok &&
+                    probe.supportsRange &&
+                    probe.totalBytes >= ParallelRangeDownloader.DEFAULT_PARALLEL_THRESHOLD_BYTES
+                ) {
+                    val parallelOk = ParallelRangeDownloader.downloadParallelToFile(
+                        client = downloadClient,
+                        url = url,
+                        targetFile = destPartFile,
+                        totalBytes = probe.totalBytes,
+                        maxChunks = ParallelRangeDownloader.DEFAULT_MAX_CHUNKS,
+                        userAgent = USER_AGENT,
+                        onProgress = onProgress,
+                        isCancelled = isCancelled,
+                    )
+                    if (isCancelled() || !currentCoroutineContext().isActive) {
+                        throw CancellationException("Download cancelled")
+                    }
+                    if (parallelOk && destPartFile.isFile && destPartFile.length() > 0L) {
+                        val suggested = probe.suggestedFileName ?: inferFilenameFromUrl(url)
+                        return@withContext Pair(suggested, destPartFile.length())
+                    }
+                    if (destPartFile.exists()) {
+                        destPartFile.delete()
+                    }
+                }
+            }
+
             var useRange = true
             for (attempt in 0..1) {
                 if (isCancelled() || !currentCoroutineContext().isActive) {
@@ -283,7 +344,8 @@ object SgwApiClient {
                         var currentBytes = startOffset
                         onProgress(currentBytes, totalBytes)
 
-                        val buffer = ByteArray(64 * 1024)
+                        val buffer = ByteArray(ParallelRangeDownloader.IO_BUFFER_BYTES)
+                        var lastEmitMs = 0L
                         RandomAccessFile(destPartFile, "rw").use { raf ->
                             raf.seek(startOffset)
                             body.byteStream().use { input ->
@@ -295,10 +357,17 @@ object SgwApiClient {
                                     if (read < 0) break
                                     raf.write(buffer, 0, read)
                                     currentBytes += read
-                                    onProgress(currentBytes, totalBytes)
+                                    val nowMs = System.nanoTime() / 1_000_000L
+                                    if (nowMs - lastEmitMs >= ParallelRangeDownloader.PROGRESS_THROTTLE_MS ||
+                                        (totalBytes > 0L && currentBytes >= totalBytes)
+                                    ) {
+                                        lastEmitMs = nowMs
+                                        onProgress(currentBytes, totalBytes)
+                                    }
                                 }
                             }
                         }
+                        onProgress(currentBytes, totalBytes)
 
                         if (currentBytes <= 0L) {
                             lastErrorMessage = "Downloaded file is empty"
@@ -435,9 +504,13 @@ object SgwApiClient {
         }
     }
 
-    private fun parseTranslations(jsonText: String?, requestedPlatform: SgwPlatform): List<SgwTranslationRelease> {
+    private fun parseTranslations(
+        jsonText: String?,
+        requestedPlatform: SgwPlatform,
+        vararg extraArrayKeys: String,
+    ): List<SgwTranslationRelease> {
         if (jsonText.isNullOrBlank()) return emptyList()
-        val gamesArr = extractArray(jsonText, "games", "items", "data")
+        val gamesArr = extractArray(jsonText, *extraArrayKeys, "games", "items", "data")
         val releasesOut = mutableListOf<SgwTranslationRelease>()
 
         for (i in 0 until gamesArr.length()) {

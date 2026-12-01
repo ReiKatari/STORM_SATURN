@@ -6,6 +6,7 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -15,6 +16,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import com.stormsaturn.emulator.extensions.installImmersiveGuard
+import com.stormsaturn.emulator.impl.AdrenoVulkanDriverSupport
+import com.stormsaturn.emulator.impl.FreedrenoSettings
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.ImageView
@@ -47,9 +50,32 @@ data class SearchPreferenceItem(
     val sectionTitle: String,
     val fragmentClassName: String,
     val iconRes: Int = 0,
+    val targetPreferenceKey: String? = key,
+    val preferenceRootKey: String? = null,
 )
 
 class SettingsSearchIndex(private val context: Context) {
+
+    private fun buildExcludedKeys(): Set<String> {
+        val excluded = HashSet<String>()
+        if (Build.SUPPORTED_64_BIT_ABIS.isEmpty()) {
+            excluded.add("enable_storm_compiler")
+        }
+        if (!AdrenoVulkanDriverSupport.isSupported(context)) {
+            excluded.add("video_vulkan_driver_manager")
+            excluded.add("video_vulkan_driver_mode")
+            excluded.add("video_vulkan_driver_import")
+            excluded.add("video_vulkan_driver_remove")
+            excluded.add("video_vulkan_adreno_turbo")
+        }
+        if (!AdrenoVulkanDriverSupport.supportsFreedreno(context)) {
+            excluded.add("video_freedreno_settings")
+            FreedrenoSettings.variables.forEach { variable ->
+                excluded.add(FreedrenoSettings.preferenceKey(variable))
+            }
+        }
+        return excluded
+    }
 
     private data class ScreenDescriptor(
         val xmlResId: Int,
@@ -83,6 +109,7 @@ class SettingsSearchIndex(private val context: Context) {
     private fun buildIndex(): List<SearchPreferenceItem> {
         val items = ArrayList<SearchPreferenceItem>()
         val seenKeys = HashSet<String>()
+        val excludedKeys = buildExcludedKeys()
 
         for (screen in screenDescriptors) {
             val parser = runCatching { context.resources.getXml(screen.xmlResId) }.getOrNull() ?: continue
@@ -90,11 +117,74 @@ class SettingsSearchIndex(private val context: Context) {
                 var eventType = parser.eventType
                 var currentCategory: String? = null
                 var currentCategoryVisible = true
+                val screenStack = ArrayDeque<String?>()
 
                 while (eventType != XmlPullParser.END_DOCUMENT) {
                     if (eventType == XmlPullParser.START_TAG) {
                         val tagName = parser.name
-                        if (tagName == "PreferenceCategory") {
+                        if (tagName == "PreferenceScreen") {
+                            val isRootScreen = screenStack.isEmpty()
+                            var screenKey: String? = null
+                            var title: String? = null
+                            var summary: String? = null
+                            var isVisible = true
+                            for (i in 0 until parser.attributeCount) {
+                                when (parser.getAttributeName(i)) {
+                                    "key" -> screenKey = parser.getAttributeValue(i)
+                                    "title" -> {
+                                        val resId = parser.getAttributeResourceValue(i, 0)
+                                        title = if (resId != 0) {
+                                            runCatching { context.getString(resId) }.getOrNull()
+                                        } else {
+                                            parser.getAttributeValue(i)
+                                        }
+                                    }
+                                    "summary" -> {
+                                        val resId = parser.getAttributeResourceValue(i, 0)
+                                        summary = if (resId != 0) {
+                                            runCatching { context.getString(resId) }.getOrNull()
+                                        } else {
+                                            parser.getAttributeValue(i)
+                                        }
+                                    }
+                                    "isPreferenceVisible" -> {
+                                        val resId = parser.getAttributeResourceValue(i, 0)
+                                        isVisible = if (resId != 0) {
+                                            runCatching { context.resources.getBoolean(resId) }.getOrDefault(true)
+                                        } else {
+                                            parser.getAttributeBooleanValue(i, true)
+                                        }
+                                    }
+                                }
+                            }
+                            val parentRootKey = screenStack.lastOrNull()
+                            if (!isRootScreen && currentCategoryVisible && isVisible && !title.isNullOrBlank() && !screenKey.isNullOrBlank() && screenKey !in excludedKeys) {
+                                val uniqueKey = "${screen.fragmentClass}::$screenKey"
+                                if (!seenKeys.contains(uniqueKey)) {
+                                    seenKeys.add(uniqueKey)
+                                    if (summary == "%s") summary = null
+                                    val baseSection = context.getString(screen.titleResId)
+                                    val fullSection = if (currentCategory != null && currentCategory != baseSection) {
+                                        "$baseSection › $currentCategory"
+                                    } else {
+                                        baseSection
+                                    }
+                                    items.add(
+                                        SearchPreferenceItem(
+                                            key = screenKey,
+                                            title = title,
+                                            summary = summary,
+                                            sectionTitle = fullSection,
+                                            fragmentClassName = screen.fragmentClass,
+                                            iconRes = screen.iconResId,
+                                            targetPreferenceKey = screenKey,
+                                            preferenceRootKey = parentRootKey,
+                                        )
+                                    )
+                                }
+                            }
+                            screenStack.addLast(if (isRootScreen) null else screenKey)
+                        } else if (tagName == "PreferenceCategory") {
                             currentCategory = null
                             currentCategoryVisible = true
                             for (i in 0 until parser.attributeCount) {
@@ -117,7 +207,7 @@ class SettingsSearchIndex(private val context: Context) {
                                     }
                                 }
                             }
-                        } else if (tagName != "PreferenceScreen") {
+                        } else {
                             var key: String? = null
                             var title: String? = null
                             var summary: String? = null
@@ -155,7 +245,7 @@ class SettingsSearchIndex(private val context: Context) {
                                 }
                             }
 
-                            if (currentCategoryVisible && isVisible && !title.isNullOrBlank() && !key.isNullOrBlank()) {
+                            if (currentCategoryVisible && isVisible && !title.isNullOrBlank() && !key.isNullOrBlank() && key !in excludedKeys) {
                                 val uniqueKey = "${screen.fragmentClass}::$key"
                                 if (!seenKeys.contains(uniqueKey)) {
                                     seenKeys.add(uniqueKey)
@@ -176,10 +266,16 @@ class SettingsSearchIndex(private val context: Context) {
                                             sectionTitle = fullSection,
                                             fragmentClassName = targetFragment ?: screen.fragmentClass,
                                             iconRes = screen.iconResId,
+                                            targetPreferenceKey = key,
+                                            preferenceRootKey = screenStack.lastOrNull(),
                                         )
                                     )
                                 }
                             }
+                        }
+                    } else if (eventType == XmlPullParser.END_TAG && parser.name == "PreferenceScreen") {
+                        if (screenStack.isNotEmpty()) {
+                            screenStack.removeLast()
                         }
                     }
                     eventType = parser.next()
@@ -395,7 +491,7 @@ class SettingsSearchDialog(
 
         adapter.onItemClick = { item ->
             dismiss()
-            activity.navigateToPreference(item.fragmentClassName, item.key)
+            activity.navigateToPreference(item.fragmentClassName, item.targetPreferenceKey, item.preferenceRootKey)
         }
 
         searchInput.post {

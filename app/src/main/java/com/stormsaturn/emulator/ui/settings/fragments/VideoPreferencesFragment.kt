@@ -13,9 +13,11 @@ import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Tune
 import androidx.lifecycle.lifecycleScope
+import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
+import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceManager
 import androidx.preference.SeekBarPreference
 import androidx.preference.SwitchPreference
@@ -27,6 +29,7 @@ import com.stormsaturn.emulator.domain.model.VulkanDriverMode
 import com.stormsaturn.emulator.domain.repositories.SettingsRepository
 import com.stormsaturn.emulator.impl.AdrenoVulkanDriverManager
 import com.stormsaturn.emulator.impl.AdrenoVulkanDriverSupport
+import com.stormsaturn.emulator.impl.FreedrenoSettings
 import com.stormsaturn.emulator.impl.RetroArchShaderLibraryManager
 import com.stormsaturn.emulator.impl.vulkandriver.OnlineVulkanDriverRepository
 import com.stormsaturn.emulator.ui.emulator.skin.SaturnSkinPickerDialog
@@ -49,12 +52,14 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
 
     companion object {
         private const val VULKAN_SYSTEM_DRIVER_VALUE = "system"
+        const val FREEDRENO_SETTINGS_KEY = "video_freedreno_settings"
     }
 
     @Inject lateinit var settingsRepository: SettingsRepository
     @Inject lateinit var shaderLibraryManager: RetroArchShaderLibraryManager
 
     private lateinit var adrenoVulkanDriverManager: AdrenoVulkanDriverManager
+    private var activeVulkanDriverValue: String = VULKAN_SYSTEM_DRIVER_VALUE
 
     private val vulkanDriverImportLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -76,6 +81,10 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.pref_video, rootKey)
+        if (rootKey == FREEDRENO_SETTINGS_KEY) {
+            setupFreedrenoSettingsSubScreen()
+            return
+        }
         adrenoVulkanDriverManager = AdrenoVulkanDriverManager(requireContext(), settingsRepository)
 
         val launchedInGame = isLaunchedInGame()
@@ -119,6 +128,10 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
                     }
                 }
                 updateVulkanDriverCategoryState(targetRenderer)
+                updateFsrVisibility(
+                    modeVal = findPreference<ListPreference>("video_fsr_mode")?.value,
+                    rendererValue = targetRenderer,
+                )
                 true
             }
         }
@@ -128,9 +141,9 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         val fsrQualityPref = findPreference<ListPreference>("video_fsr_quality_mode")
         val fsrSharpnessPref = findPreference<SeekBarPreference>("video_fsr_sharpness")
 
-        updateFsrVisibility(fsrModePref?.value)
+        updateFsrVisibility(fsrModePref?.value, rendererPref?.value)
         fsrModePref?.setOnPreferenceChangeListener { _, newValue ->
-            updateFsrVisibility(newValue as? String)
+            updateFsrVisibility(newValue as? String, findPreference<ListPreference>("video_renderer")?.value)
             true
         }
         fsrQualityPref?.setOnPreferenceChangeListener { _, newValue ->
@@ -283,15 +296,21 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
     override fun onResume() {
         super.onResume()
         val ctx = context ?: return
+        if (arguments?.getString(PreferenceFragmentCompat.ARG_PREFERENCE_ROOT) == FREEDRENO_SETTINGS_KEY) {
+            return
+        }
         PreferenceManager.getDefaultSharedPreferences(ctx).registerOnSharedPreferenceChangeListener(prefChangeListener)
         updateRetroArchShaderSummary()
         val rendererValue = findPreference<ListPreference>("video_renderer")?.value
         updateVulkanDriverCategoryState(rendererValue)
+        updateFsrVisibility(findPreference<ListPreference>("video_fsr_mode")?.value, rendererValue)
     }
 
     override fun onPause() {
-        context?.let {
-            PreferenceManager.getDefaultSharedPreferences(it).unregisterOnSharedPreferenceChangeListener(prefChangeListener)
+        if (arguments?.getString(PreferenceFragmentCompat.ARG_PREFERENCE_ROOT) != FREEDRENO_SETTINGS_KEY) {
+            context?.let {
+                PreferenceManager.getDefaultSharedPreferences(it).unregisterOnSharedPreferenceChangeListener(prefChangeListener)
+            }
         }
         super.onPause()
     }
@@ -301,10 +320,13 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         return if (signed > 0) "+$signed%" else "$signed%"
     }
 
-    private fun updateFsrVisibility(modeVal: String?) {
-        val active = (modeVal?.toIntOrNull() ?: 0) != 0
+    private fun updateFsrVisibility(modeVal: String?, rendererValue: String? = findPreference<ListPreference>("video_renderer")?.value) {
+        val isSoftware = rendererValue.equals("software", ignoreCase = true)
+        val active = !isSoftware && (modeVal?.toIntOrNull() ?: 0) != 0
+        findPreference<Preference>("video_fsr_mode")?.isVisible = !isSoftware
         findPreference<Preference>("video_fsr_quality_mode")?.isVisible = active
         findPreference<Preference>("video_fsr_sharpness")?.isVisible = active
+        findPreference<Preference>("video_frame_gen")?.isVisible = !isSoftware
     }
 
     private fun updateDepthVisibility(modeValue: String?) {
@@ -336,7 +358,7 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
 
     private fun setupVulkanDriverPreferences(rendererValue: String?) {
         val managerPref = findPreference<Preference>("video_vulkan_driver_manager")
-        val modePref = findPreference<ListPreference>("video_vulkan_driver_mode")
+        val modePref = findPreference<Preference>("video_vulkan_driver_mode")
         val importPref = findPreference<Preference>("video_vulkan_driver_import")
         val turboPref = findPreference<SwitchPreference>("video_vulkan_adreno_turbo")
         val removePref = findPreference<Preference>("video_vulkan_driver_remove")
@@ -423,9 +445,10 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         val launchedInGame = isLaunchedInGame()
         val category = findPreference<PreferenceCategory>("video_vulkan_driver_cat") ?: return
         val managerPref = findPreference<Preference>("video_vulkan_driver_manager")
-        val modePref = findPreference<ListPreference>("video_vulkan_driver_mode")
+        val modePref = findPreference<Preference>("video_vulkan_driver_mode")
         val importPref = findPreference<Preference>("video_vulkan_driver_import")
         val turboPref = findPreference<SwitchPreference>("video_vulkan_adreno_turbo")
+        val freedrenoPref = findPreference<Preference>(FREEDRENO_SETTINGS_KEY)
         val removePref = findPreference<Preference>("video_vulkan_driver_remove")
 
         val isVulkan = rendererValue.isNullOrBlank() || rendererValue.equals("vulkan", ignoreCase = true)
@@ -440,10 +463,11 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             managerPref?.isEnabled = false
             managerPref?.summary = blockedSummary
             modePref?.isEnabled = false
-            modePref?.value = VULKAN_SYSTEM_DRIVER_VALUE
+            activeVulkanDriverValue = VULKAN_SYSTEM_DRIVER_VALUE
             modePref?.summary = blockedSummary
             importPref?.isEnabled = false
             turboPref?.isEnabled = false
+            freedrenoPref?.isVisible = false
             removePref?.isEnabled = false
             removePref?.isVisible = false
             return
@@ -454,6 +478,7 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         modePref?.isEnabled = true
         importPref?.isEnabled = true
         turboPref?.isEnabled = true
+        freedrenoPref?.isVisible = AdrenoVulkanDriverSupport.supportsFreedreno(ctx)
         removePref?.isEnabled = true
 
         val installedDrivers = settingsRepository.getInstalledVulkanDrivers()
@@ -464,25 +489,46 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             null
         }
 
-        modePref?.let { mp ->
-            mp.entryValues = arrayOf(VULKAN_SYSTEM_DRIVER_VALUE) + installedDrivers.map { it.id }.toTypedArray()
-            mp.entries = arrayOf(getString(R.string.video_vulkan_driver_mode_system)) + installedDrivers.map { it.displayName }.toTypedArray()
-            mp.value = activeCustomDriver?.id ?: VULKAN_SYSTEM_DRIVER_VALUE
-            mp.summary = if (activeCustomDriver != null) {
-                getString(R.string.video_vulkan_driver_active_custom, activeCustomDriver.displayName)
-            } else {
-                getString(R.string.video_vulkan_driver_active_system)
-            }
+        activeVulkanDriverValue = activeCustomDriver?.id ?: VULKAN_SYSTEM_DRIVER_VALUE
+        modePref?.summary = if (activeCustomDriver != null) {
+            getString(R.string.video_vulkan_driver_active_custom, activeCustomDriver.displayName)
+        } else {
+            getString(R.string.video_vulkan_driver_active_system)
         }
 
         removePref?.isVisible = installedDrivers.isNotEmpty()
 
         val subFamily = AdrenoVulkanDriverSupport.getSubFamily()
-        val recommendedLabel = OnlineVulkanDriverRepository.getRecommendedDriverDisplayTitle(subFamily)
+        val malisx2Supported = AdrenoVulkanDriverSupport.isMalisx2Supported()
+        val recommendedLabel = OnlineVulkanDriverRepository.getRecommendedDriverDisplayTitle(subFamily, malisx2Supported)
         managerPref?.summary = when {
-            activeCustomDriver != null -> getString(R.string.video_vulkan_driver_active_custom, activeCustomDriver.displayName)
+            activeCustomDriver != null -> getString(R.string.video_vulkan_driver_manager_summary)
             recommendedLabel != null -> getString(R.string.video_prefs_recommended_driver_available, recommendedLabel)
             else -> getString(R.string.video_prefs_recommended_system_driver)
+        }
+    }
+
+    private fun setupFreedrenoSettingsSubScreen() {
+        preferenceScreen.isEnabled =
+            AdrenoVulkanDriverSupport.supportsFreedreno(requireContext()) &&
+            !isLaunchedInGame()
+        for (variable in FreedrenoSettings.variables) {
+            findPreference<EditTextPreference>(FreedrenoSettings.preferenceKey(variable))?.apply {
+                summaryProvider = Preference.SummaryProvider<EditTextPreference> {
+                    it.text?.takeIf { value -> value.isNotBlank() } ?: getString(R.string.freedreno_default)
+                }
+                setOnBindEditTextListener { it.setSingleLine(true) }
+                setOnPreferenceChangeListener { _, value ->
+                    val nextValue = value as String
+                    if (!FreedrenoSettings.isValid(nextValue)) {
+                        Toast.makeText(requireContext(), R.string.freedreno_invalid, Toast.LENGTH_LONG).show()
+                    } else if (nextValue.trim() != text.orEmpty().trim()) {
+                        FreedrenoRestartDialog.create(key, nextValue.trim())
+                            .show(childFragmentManager, "freedreno_restart")
+                    }
+                    false
+                }
+            }
         }
     }
 
@@ -492,8 +538,7 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         val values = listOf<CharSequence>(VULKAN_SYSTEM_DRIVER_VALUE) + installedDrivers.map { it.id }
         val options = listOf<CharSequence>(getString(R.string.video_vulkan_driver_mode_system)) +
             installedDrivers.map { it.displayName }
-        val modePref = findPreference<ListPreference>("video_vulkan_driver_mode")
-        val selectedValue = modePref?.value ?: VULKAN_SYSTEM_DRIVER_VALUE
+        val selectedValue = activeVulkanDriverValue
 
         showSettingsComposeDialog(ctx) { dismiss ->
             SettingsChoiceDialogContent(
@@ -735,5 +780,11 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         Toast.makeText(requireContext(), R.string.v780_video_reset_enhancements_success, Toast.LENGTH_SHORT).show()
     }
 
-    override fun getTitle(): String = getString(R.string.category_video)
+    override fun getTitle(): String {
+        val rootKey = arguments?.getString(PreferenceFragmentCompat.ARG_PREFERENCE_ROOT)
+        return when (rootKey) {
+            FREEDRENO_SETTINGS_KEY -> getString(R.string.freedreno_settings)
+            else -> getString(R.string.category_video)
+        }
+    }
 }

@@ -71,6 +71,8 @@ public enum SaturnConsoleSkin
     OledObsidian = 28,
     GoldAnniversary = 29,
     StormAuroraSaturn = 30,
+    VSaturnCrystal = 31,
+    StvArcadeCabinet = 32,
 }
 
 public enum SaturnButtonTheme
@@ -109,6 +111,36 @@ public enum SaturnButtonTheme
     Cyberpunk2099 = 31,
     EmeraldMatrix = 32,
     MatteStealth = 33,
+    VSaturnRgJx1 = 34,
+    VSaturnRgJx2 = 35,
+}
+
+public sealed class SaturnScreenRectSettings
+{
+    public bool UseCustom { get; set; } = false;
+    // 0 = 4:3 Classic, 1 = 16:9 Widescreen, 2 = Integer Pixel-Perfect, 3 = Fullscreen Stretch, 4 = Custom
+    public int ScreenPreset { get; set; } = 0;
+    public bool HideSkinInFullscreen { get; set; } = true;
+    public float CenterX { get; set; } = 0.50f;
+    public float CenterY { get; set; } = 0.46f;
+    public float WidthFraction { get; set; } = 0.84f;
+    public float HeightFraction { get; set; } = 0.80f;
+    public int RotationDeg { get; set; } = 0; // 0, 90, 180, 270
+}
+
+public sealed class SaturnSystemOverlayProfile
+{
+    public SaturnConsoleSkin ConsoleSkin { get; set; } = SaturnConsoleSkin.JpModel1Gray;
+    public SaturnButtonTheme ButtonTheme { get; set; } = SaturnButtonTheme.Model2RoundRgb;
+    public SaturnBezelStyle BezelStyle { get; set; } = SaturnBezelStyle.GlassDeck;
+    public SaturnPadType PadType { get; set; } = SaturnPadType.Standard6Btn;
+    public SaturnVideoFilter VideoFilter { get; set; } = SaturnVideoFilter.DitherBlend;
+    public string RetroArchShaderPath { get; set; } = string.Empty;
+    public float Opacity { get; set; } = 0.88f;
+    public float Scale { get; set; } = 1.0f;
+    public bool ShowControlsDeck { get; set; } = true;
+    public bool ShowShoulders { get; set; } = true;
+    public SaturnScreenRectSettings ScreenRect { get; set; } = new();
 }
 
 public sealed class SaturnSettings
@@ -144,8 +176,11 @@ public sealed class SaturnSettings
     public bool ShowCartBadge { get; set; } = true;
 
     // Core & Hardware
-    public SaturnCoreId PreferredCore { get; set; } = SaturnCoreId.Emir;
+    public SaturnCoreId PreferredCore { get; set; } = SaturnCoreId.Unified;
+    public SaturnExecutionProfile ExecutionProfile { get; set; } = SaturnExecutionProfile.AutoHybrid;
+    public SaturnConsoleModel ConsoleModel { get; set; } = SaturnConsoleModel.Auto;
     public Dictionary<string, int> PerGameCores { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, int> PerGameConsoleModels { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public string YmirStandalonePath { get; set; } = string.Empty;
     public int ResolutionScale { get; set; } = 1; // 1, 2, 3, 4, 6, 8
     public SaturnCartridge Cartridge { get; set; } = SaturnCartridge.Auto;
@@ -157,13 +192,18 @@ public sealed class SaturnSettings
     public bool TransparentMesh { get; set; } = true;
     public bool Sh2CacheEmulation { get; set; } = false;
     public bool ThreadedVdp { get; set; } = true;
+    public bool ThreadedScsp { get; set; } = true;
+    public bool RbgCompute { get; set; } = true;
+    public bool FastCd { get; set; } = true;
     public bool StormCompilerEnabled { get; set; } = true;
+    public SaturnCompilerMode CompilerMode { get; set; } = SaturnCompilerMode.Supercharged;
+    public int JitCacheMb { get; set; } = 128;
     public SaturnPerfMode PerformanceMode { get; set; } = SaturnPerfMode.Auto;
     public int Sh2OverclockPct { get; set; } = 100;
     public string CustomBiosDirectory { get; set; } = string.Empty;
 
     // Video, Shaders & 3D Depth
-    public int OverscanCrop { get; set; } = 1; // 0=Off, 1=Auto, 2=Custom
+    public int OverscanCrop { get; set; } = 0; // 0=Off (safe default for Beetle), 1=Auto, 2=Custom
     public int FirstScanline { get; set; } = 0;
     public int LastScanline { get; set; } = 239;
     public bool Widescreen169 { get; set; } = false;
@@ -197,6 +237,31 @@ public sealed class SaturnSettings
     public bool ShowTouchOverlay { get; set; } = false;
     public float OverlayOpacity { get; set; } = 0.88f;
     public float OverlayScale { get; set; } = 1.0f;
+    public SaturnSystemOverlayProfile SaturnProfile { get; set; } = new()
+    {
+        ConsoleSkin = SaturnConsoleSkin.JpModel1Gray,
+        ButtonTheme = SaturnButtonTheme.Model2RoundRgb,
+        BezelStyle = SaturnBezelStyle.GlassDeck,
+    };
+    public SaturnSystemOverlayProfile VSaturnProfile { get; set; } = new()
+    {
+        ConsoleSkin = SaturnConsoleSkin.VSaturnRgJx1,
+        ButtonTheme = SaturnButtonTheme.VSaturnRgJx1,
+        BezelStyle = SaturnBezelStyle.GlassDeck,
+    };
+    public SaturnSystemOverlayProfile StvProfile { get; set; } = new()
+    {
+        ConsoleSkin = SaturnConsoleSkin.StvArcadeCabinet,
+        ButtonTheme = SaturnButtonTheme.ArcadeStvNeon,
+        BezelStyle = SaturnBezelStyle.SaturnNeonDeck,
+    };
+
+    public SaturnSystemOverlayProfile GetOverlayProfileForPlatform(SaturnPlatformKind platform) => platform switch
+    {
+        SaturnPlatformKind.VictorVSaturn => VSaturnProfile,
+        SaturnPlatformKind.SegaStv => StvProfile,
+        _ => SaturnProfile,
+    };
 
     // Keyboard Mappings (Avalonia Key names)
     public Dictionary<string, string> KeyBindings { get; set; } = new()
@@ -270,6 +335,7 @@ public sealed class SaturnGameRecord
     public int RaGameId { get; set; }
     public int RecommendedCart { get; set; }
     public bool Supports3DPad { get; set; }
+    public SaturnPlatformKind PlatformKind { get; set; } = SaturnPlatformKind.SegaSaturn;
     public ulong FileSizeBytes { get; set; }
     public string? CoverLocalPath { get; set; }
     public bool IsFavorite { get; set; }
@@ -280,6 +346,14 @@ public sealed class SaturnGameRecord
 
     [JsonIgnore]
     public bool IsMultiDisc => DiscTotal > 1;
+
+    [JsonIgnore]
+    public string PlatformBadgeText => PlatformKind switch
+    {
+        SaturnPlatformKind.VictorVSaturn => "V-SATURN",
+        SaturnPlatformKind.SegaStv => "ST-V",
+        _ => "SATURN",
+    };
 
     [JsonIgnore]
     public string RegionBadgeCode => Region switch
@@ -342,6 +416,8 @@ public sealed class RetroAchievementsQueueItem
 
 [JsonSourceGenerationOptions(WriteIndented = true)]
 [JsonSerializable(typeof(SaturnSettings))]
+[JsonSerializable(typeof(SaturnScreenRectSettings))]
+[JsonSerializable(typeof(SaturnSystemOverlayProfile))]
 [JsonSerializable(typeof(List<SaturnGameRecord>))]
 [JsonSerializable(typeof(List<SaturnCheatEntry>))]
 [JsonSerializable(typeof(List<RetroAchievementsQueueItem>))]
@@ -439,12 +515,21 @@ public static class SaturnConfigService
     private static void Normalize(SaturnSettings s)
     {
         s.PerGameCores ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        s.PerGameConsoleModels ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         s.KeyBindings ??= new Dictionary<string, string>();
         s.GameDirectories ??= [];
         s.FavoriteGames ??= [];
         s.RecentGames ??= [];
         s.PlayTimeSeconds ??= new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        s.SaturnProfile ??= new SaturnSystemOverlayProfile { ConsoleSkin = s.ConsoleSkin, ButtonTheme = s.ButtonTheme, BezelStyle = s.BezelStyle };
+        s.SaturnProfile.ScreenRect ??= new SaturnScreenRectSettings();
+        s.VSaturnProfile ??= new SaturnSystemOverlayProfile { ConsoleSkin = SaturnConsoleSkin.VSaturnRgJx1, ButtonTheme = SaturnButtonTheme.VSaturnRgJx1 };
+        s.VSaturnProfile.ScreenRect ??= new SaturnScreenRectSettings();
+        s.StvProfile ??= new SaturnSystemOverlayProfile { ConsoleSkin = SaturnConsoleSkin.StvArcadeCabinet, ButtonTheme = SaturnButtonTheme.ArcadeStvNeon };
+        s.StvProfile.ScreenRect ??= new SaturnScreenRectSettings();
 
+        s.JitCacheMb = Math.Clamp(s.JitCacheMb, 16, 512);
+        s.Sh2OverclockPct = Math.Clamp(s.Sh2OverclockPct, 50, 200);
         if (s.ResolutionScale is not (1 or 2 or 3 or 4 or 6 or 8))
         {
             s.ResolutionScale = Math.Clamp(s.ResolutionScale, 1, 8);

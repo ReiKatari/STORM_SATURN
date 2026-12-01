@@ -125,20 +125,40 @@ open class SaturnRomFileProcessor(
         val referencedNames = LinkedHashSet<String>()
         when (ext) {
             "cue" -> {
-                val text = runCatching { stagedFile.readText(Charsets.UTF_8) }.getOrNull() ?: return
-                val quotedRegex = Regex("""FILE\s+"([^"]+)"(?:\s+\S+)?""", RegexOption.IGNORE_CASE)
-                quotedRegex.findAll(text).forEach { m ->
-                    m.groupValues.getOrNull(1)?.trim()?.takeIf { it.isNotBlank() }?.let { referencedNames.add(it) }
+                val originalText = runCatching { stagedFile.readText(Charsets.UTF_8) }.getOrNull() ?: return
+                val quotedRegex = Regex("""(FILE\s+")([^"]+)("(?:\s+\S+)?)""", RegexOption.IGNORE_CASE)
+                var rewritten = quotedRegex.replace(originalText) { m ->
+                    val rawRef = m.groupValues[2].trim()
+                    val clean = rawRef.replace('\\', '/').substringAfterLast('/').trim()
+                    if (clean.isNotEmpty()) referencedNames.add(clean)
+                    "${m.groupValues[1]}$clean${m.groupValues[3]}"
                 }
-                val unquotedRegex = Regex("""^\s*FILE\s+([^\s"]\S*)(?:\s+\S+)?""", setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE))
-                unquotedRegex.findAll(text).forEach { m ->
-                    m.groupValues.getOrNull(1)?.trim()?.takeIf { it.isNotBlank() }?.let { referencedNames.add(it) }
+                val unquotedRegex = Regex("""^(\s*FILE\s+)([^\s"]\S*)((?:\s+\S+)?)$""", setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE))
+                rewritten = unquotedRegex.replace(rewritten) { m ->
+                    val rawRef = m.groupValues[2].trim()
+                    val clean = rawRef.replace('\\', '/').substringAfterLast('/').trim()
+                    if (clean.isNotEmpty()) referencedNames.add(clean)
+                    "${m.groupValues[1]}$clean${m.groupValues[3]}"
+                }
+                if (rewritten != originalText) {
+                    runCatching { stagedFile.writeText(rewritten, Charsets.UTF_8) }
                 }
             }
             "m3u" -> {
-                val text = runCatching { stagedFile.readText(Charsets.UTF_8) }.getOrNull() ?: return
-                text.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.forEach { line ->
-                    referencedNames.add(line)
+                val originalText = runCatching { stagedFile.readText(Charsets.UTF_8) }.getOrNull() ?: return
+                val rewrittenLines = originalText.lines().map { line ->
+                    val trimmed = line.trim()
+                    if (trimmed.isEmpty() || trimmed.startsWith("#")) {
+                        line
+                    } else {
+                        val clean = trimmed.replace('\\', '/').substringAfterLast('/').trim()
+                        if (clean.isNotEmpty()) referencedNames.add(clean)
+                        clean.ifEmpty { trimmed }
+                    }
+                }
+                val rewritten = rewrittenLines.joinToString("\n")
+                if (rewritten != originalText) {
+                    runCatching { stagedFile.writeText(rewritten, Charsets.UTF_8) }
                 }
             }
             "ccd" -> {

@@ -91,8 +91,11 @@ class InternalLayoutsRepository(
         return layouts
             .onStart { ensureLayoutsAreLoaded() }
             .filter { areLayoutsLoaded }
-            .map { layouts -> layouts.firstOrNull { !it.isDeleted && it.data.id == id }?.data }
-            .takeWhile { it != null }
+            .map { list ->
+                list.firstOrNull { !it.isDeleted && it.data.id == id }?.data
+                    ?: list.firstOrNull { !it.isDeleted && it.data.id == LayoutConfiguration.DEFAULT_ID }?.data
+                    ?: list.firstOrNull { !it.isDeleted }?.data
+            }
             .filterNotNull()
             .distinctUntilChanged()
     }

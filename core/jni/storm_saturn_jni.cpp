@@ -28,6 +28,13 @@ void gles_destroy();
 bool librashader_is_available();
 void librashader_set_preset(const std::string& path);
 
+bool vk_configure_driver(int mode, const std::string& driver_path,
+                         const std::string& hook_dir, const std::string& tmp_dir);
+bool vk_probe_full_info(uint32_t& out_vendor_id,
+                        std::string& out_device_name,
+                        std::string& out_device_api_ver,
+                        std::string& out_instance_api_ver,
+                        std::string& out_driver_info);
 bool vk_probe_info(std::string& out_device_name, std::string& out_device_api_ver, std::string& out_instance_api_ver);
 bool vk_probe_support(std::string& device_name);
 bool vk_supports_custom_driver();
@@ -645,8 +652,21 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeRaPollEvent(JNIEnv* en
     if (!storm_saturn_ra_poll_event(reinterpret_cast<StormSaturnContext*>(handle), &ev)) {
         return nullptr;
     }
+    const char* type_str = "none";
+    switch (ev.type) {
+        case STORM_RA_EVENT_ACH_TRIGGERED:    type_str = "achievement_triggered"; break;
+        case STORM_RA_EVENT_ACH_PRIMED:       type_str = "achievement_primed"; break;
+        case STORM_RA_EVENT_ACH_UNPRIMED:     type_str = "achievement_unprimed"; break;
+        case STORM_RA_EVENT_ACH_MEASURED:     type_str = "achievement_measured"; break;
+        case STORM_RA_EVENT_LBOARD_STARTED:   type_str = "leaderboard_started"; break;
+        case STORM_RA_EVENT_LBOARD_UPDATED:   type_str = "leaderboard_updated"; break;
+        case STORM_RA_EVENT_LBOARD_CANCELED:  type_str = "leaderboard_canceled"; break;
+        case STORM_RA_EVENT_LBOARD_TRIGGERED: type_str = "leaderboard_submitted"; break;
+        case STORM_RA_EVENT_ACH_RESET:        type_str = "achievement_reset"; break;
+        default: break;
+    }
     return make_string_array(env, {
-        std::to_string(ev.type),
+        type_str,
         std::to_string(ev.id),
         std::to_string(ev.value),
         std::to_string(ev.target),
@@ -785,6 +805,47 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeSetCompilerOptions(
     return storm_saturn_set_compiler_options(ctx, enabled == JNI_TRUE ? 1 : 0, perfMode, sh2OverclockPct);
 }
 
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeSetConsoleModel(
+    JNIEnv*, jobject, jlong handle, jint consoleModel
+) {
+    return storm_saturn_set_console_model(reinterpret_cast<StormSaturnContext*>(handle), consoleModel);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeSetCompilerConfig(
+    JNIEnv*, jobject, jlong handle,
+    jint compilerMode, jint cacheMb, jint sh2OverclockPct,
+    jboolean threadedVdp, jboolean threadedScsp, jboolean rbgCompute, jboolean fastCd,
+    jint execProfile
+) {
+    return storm_saturn_set_compiler_config(
+        reinterpret_cast<StormSaturnContext*>(handle),
+        compilerMode, cacheMb, sh2OverclockPct,
+        threadedVdp == JNI_TRUE ? 1 : 0,
+        threadedScsp == JNI_TRUE ? 1 : 0,
+        rbgCompute == JNI_TRUE ? 1 : 0,
+        fastCd == JNI_TRUE ? 1 : 0,
+        execProfile);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeGetCompilerTelemetry(JNIEnv* env, jobject, jlong handle) {
+    char buf[256]{};
+    storm_saturn_get_compiler_telemetry(reinterpret_cast<StormSaturnContext*>(handle), buf, sizeof(buf));
+    return safe_new_string_utf(env, buf);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVkConfigureDriver(
+    JNIEnv* env, jobject, jint mode, jstring driverPath, jstring hookDir, jstring tmpDir
+) {
+    std::string dpath = jstr_to_std(env, driverPath);
+    std::string hdir = jstr_to_std(env, hookDir);
+    std::string tdir = jstr_to_std(env, tmpDir);
+    return storm_saturn_vk_configure_driver(mode, dpath.c_str(), hdir.c_str(), tdir.c_str());
+}
+
 JNIEXPORT void JNICALL
 Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeSetGyroTilt(JNIEnv*, jobject, jfloat tiltX, jfloat tiltY) {
     auto& pp = storm::post_process_state();
@@ -812,11 +873,14 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVkProbeSupport(JNIEnv*
 
 JNIEXPORT jstring JNICALL
 Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVkProbeInfo(JNIEnv* env, jobject) {
-    std::string dev, dev_ver, inst_ver;
-    if (!storm::vk_probe_info(dev, dev_ver, inst_ver)) {
-        return safe_new_string_utf(env, "Vulkan unavailable");
+    uint32_t vendor_id = 0;
+    std::string dev, dev_ver, inst_ver, drv_info;
+    if (!storm::vk_probe_full_info(vendor_id, dev, dev_ver, inst_ver, drv_info)) {
+        return safe_new_string_utf(env, "");
     }
-    std::string info = dev + " (Vulkan " + dev_ver + " / Instance " + inst_ver + ")";
+    char vbuf[32];
+    std::snprintf(vbuf, sizeof(vbuf), "0x%X", vendor_id);
+    std::string info = std::string(vbuf) + "|" + dev + "|" + dev_ver + "|" + drv_info;
     return safe_new_string_utf(env, info.c_str());
 }
 

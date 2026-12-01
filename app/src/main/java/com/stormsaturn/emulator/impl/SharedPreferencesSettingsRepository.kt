@@ -29,10 +29,19 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.*
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromStream
 import kotlinx.serialization.json.encodeToStream
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
 import java.io.File
 import java.util.UUID
 
@@ -58,6 +67,122 @@ class SharedPreferencesSettingsRepository(
             parameterOverrides = emptyMap(),
             clearHistory = false,
         )
+
+        private val driverJson = Json { ignoreUnknownKeys = true }
+
+        internal fun parseAndRepairInstalledVulkanDriversJson(raw: String): Pair<List<VulkanDriverInfo>, Boolean> {
+            val arr = runCatching { driverJson.parseToJsonElement(raw).jsonArray }.getOrNull()
+                ?: return emptyList<VulkanDriverInfo>() to false
+            var needsRepair = false
+            val parsed = buildList {
+                for (el in arr) {
+                    val obj = (el as? JsonObject) ?: continue
+                    val id = obj["id"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                    val rawDriverDir = obj["driverDir"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                    val rawDriverName = obj["driverName"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                    val rawDisplayName = obj["displayName"]?.jsonPrimitive?.contentOrNull.orEmpty()
+
+                    // Auto-repair entries corrupted by positional-arg permutation in 1.7.0/1.8.0:
+                    // (id, driverDir, driverName, displayName) stored as (displayName=driverDir, driverDir=driverName, driverName=displayName)
+                    val isSwappedCorruption = rawDisplayName.startsWith("/") &&
+                        (rawDriverDir.endsWith(".so", ignoreCase = true) || !rawDriverDir.startsWith("/"))
+                    val fixedDriverDir: String
+                    val fixedDriverName: String
+                    val fixedDisplayName: String
+                    if (isSwappedCorruption) {
+                        fixedDriverDir = rawDisplayName
+                        fixedDriverName = rawDriverDir
+                        fixedDisplayName = rawDriverName.ifBlank { rawDriverDir }
+                        needsRepair = true
+                    } else {
+                        fixedDriverDir = rawDriverDir
+                        fixedDriverName = rawDriverName
+                        fixedDisplayName = rawDisplayName
+                    }
+
+                    add(
+                        VulkanDriverInfo(
+                            id = id,
+                            displayName = fixedDisplayName,
+                            driverDir = fixedDriverDir,
+                            driverName = fixedDriverName,
+                            author = obj["author"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
+                            vendor = obj["vendor"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
+                            driverVersion = obj["driverVersion"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
+                            description = obj["description"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
+                            minApi = obj["minApi"]?.jsonPrimitive?.intOrNull?.takeIf { it > 0 },
+                            sourceRepo = obj["sourceRepo"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
+                            assetFileName = obj["assetFileName"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
+                            installedAtEpochMs = obj["installedAtEpochMs"]?.jsonPrimitive?.longOrNull ?: 0L,
+                        )
+                    )
+                }
+            }
+            return parsed to needsRepair
+        }
+
+        internal fun serializeInstalledVulkanDriversJson(drivers: List<VulkanDriverInfo>): String {
+            val arr: JsonArray = buildJsonArray {
+                drivers.forEach { d ->
+                    add(
+                        buildJsonObject {
+                            put("id", d.id)
+                            put("driverDir", d.driverDir)
+                            put("driverName", d.driverName)
+                            put("displayName", d.displayName)
+                            d.author?.let { put("author", it) }
+                            d.vendor?.let { put("vendor", it) }
+                            d.driverVersion?.let { put("driverVersion", it) }
+                            d.description?.let { put("description", it) }
+                            d.minApi?.let { put("minApi", it) }
+                            d.sourceRepo?.let { put("sourceRepo", it) }
+                            d.assetFileName?.let { put("assetFileName", it) }
+                            put("installedAtEpochMs", d.installedAtEpochMs)
+                        }
+                    )
+                }
+            }
+            return arr.toString()
+        }
+
+        internal fun readAndRepairInstalledDrivers(preferences: SharedPreferences): List<VulkanDriverInfo> {
+            val raw = preferences.getString("installed_vulkan_drivers_json", null) ?: return emptyList()
+            val (parsed, needsRepair) = parseAndRepairInstalledVulkanDriversJson(raw)
+            if (needsRepair) {
+                preferences.edit {
+                    putString("installed_vulkan_drivers_json", serializeInstalledVulkanDriversJson(parsed))
+                }
+            }
+            return parsed
+        }
+
+        internal fun writeCustomDriverEntry(
+            preferences: SharedPreferences,
+            info: VulkanDriverInfo,
+        ) {
+            val existing = readAndRepairInstalledDrivers(preferences).filterNot { it.id == info.id } + info
+            val serialized = serializeInstalledVulkanDriversJson(existing)
+            preferences.edit {
+                putString("installed_vulkan_drivers_json", serialized)
+                putString("selected_vulkan_driver_id", info.id)
+                putString("vulkan_driver_mode", "custom")
+            }
+        }
+
+        internal fun removeCustomDriverEntry(
+            preferences: SharedPreferences,
+            id: String,
+        ) {
+            val remaining = readAndRepairInstalledDrivers(preferences).filterNot { it.id == id }
+            val serialized = serializeInstalledVulkanDriversJson(remaining)
+            preferences.edit {
+                putString("installed_vulkan_drivers_json", serialized)
+                if (preferences.getString("selected_vulkan_driver_id", null) == id) {
+                    remove("selected_vulkan_driver_id")
+                    putString("vulkan_driver_mode", "system")
+                }
+            }
+        }
     }
 
     private val preferenceChangedFlow = MutableSharedFlow<String?>(
@@ -68,7 +193,15 @@ class SharedPreferencesSettingsRepository(
     private val controllerConfigurationState = MutableStateFlow(loadControllerConfiguration())
 
     init {
+        migrateLegacyPreferences()
         preferences.registerOnSharedPreferenceChangeListener(this)
+    }
+
+    private fun migrateLegacyPreferences() {
+        if (preferences.contains("soft_input_opacity") && !preferences.contains("input_opacity")) {
+            val legacyOpacity = preferences.getInt("soft_input_opacity", 75).coerceIn(15, 100)
+            preferences.edit { putInt("input_opacity", legacyOpacity) }
+        }
     }
 
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
@@ -158,7 +291,7 @@ class SharedPreferencesSettingsRepository(
     override fun observeTheme(): Flow<Theme> = observePreference("theme") { getTheme() }
 
     override fun getSaturnCoreEngine(): SaturnCoreEngine =
-        SaturnCoreEngine.fromPreference(preferences.getString("saturn_core_engine", "emir"))
+        SaturnCoreEngine.fromPreference(preferences.getString("saturn_core_engine", "unified"))
 
     override fun setSaturnCoreEngine(engine: SaturnCoreEngine) {
         preferences.edit { putString("saturn_core_engine", engine.preferenceValue) }
@@ -306,19 +439,19 @@ class SharedPreferencesSettingsRepository(
     }
 
     override fun isBoxArtEnabled(): Boolean =
-        preferences.getBoolean("rom_libretro_covers_enabled", false)
+        preferences.getBoolean("rom_libretro_covers_enabled", true)
 
     override fun observeBoxArtEnabled(): Flow<Boolean> =
         observePreference("rom_libretro_covers_enabled") { isBoxArtEnabled() }
 
     override fun isRaCoverEnabled(): Boolean =
-        preferences.getBoolean("rom_ra_covers_enabled", false)
+        preferences.getBoolean("rom_ra_covers_enabled", true)
 
     override fun observeRaCoverEnabled(): Flow<Boolean> =
         observePreference("rom_ra_covers_enabled") { isRaCoverEnabled() }
 
     override fun isRaBadgesEnabled(): Boolean =
-        preferences.getBoolean("rom_ra_badges_enabled", false)
+        preferences.getBoolean("rom_ra_badges_enabled", true)
 
     override fun observeRaBadgesEnabled(): Flow<Boolean> =
         observePreference("rom_ra_badges_enabled") { isRaBadgesEnabled() }
@@ -487,25 +620,81 @@ class SharedPreferencesSettingsRepository(
         val mode = getVulkanDriverMode()
         val selectedId = getSelectedVulkanDriverId()
         val driver = getInstalledVulkanDrivers().firstOrNull { it.id == selectedId }
+        val tmpDir = File(context.cacheDir, "adrenotools/tmp").apply { mkdirs() }.absolutePath
         return if (mode == VulkanDriverMode.CUSTOM && driver != null && File(driver.driverDir).isDirectory) {
+            val driverDirWithSlash = if (driver.driverDir.endsWith(File.separator)) {
+                driver.driverDir
+            } else {
+                driver.driverDir + File.separator
+            }
             VulkanDriverConfiguration(
                 mode = VulkanDriverMode.CUSTOM,
-                tmpLibDir = context.cacheDir.absolutePath,
+                tmpLibDir = tmpDir,
                 hookLibDir = nativeLibraryDir,
-                customDriverDir = driver.driverDir,
+                customDriverDir = driverDirWithSlash,
                 customDriverName = driver.driverName,
                 customDriverDisplayName = driver.displayName,
             )
         } else {
             VulkanDriverConfiguration(
                 mode = VulkanDriverMode.SYSTEM,
-                tmpLibDir = context.cacheDir.absolutePath,
+                tmpLibDir = tmpDir,
                 hookLibDir = nativeLibraryDir,
                 customDriverDir = null,
                 customDriverName = null,
                 customDriverDisplayName = "System Driver",
             )
         }
+    }
+
+    override fun getVulkanDriverConfigurationForRom(
+        nativeLibraryDir: String,
+        customDriverName: String?,
+    ): VulkanDriverConfiguration {
+        val defaultConfiguration = getVulkanDriverConfiguration(nativeLibraryDir)
+        if (customDriverName == null) {
+            return defaultConfiguration
+        }
+        val tmpDir = File(context.cacheDir, "adrenotools/tmp").apply { mkdirs() }.absolutePath
+        if (customDriverName == "__SYSTEM__") {
+            return VulkanDriverConfiguration(
+                mode = VulkanDriverMode.SYSTEM,
+                tmpLibDir = tmpDir,
+                hookLibDir = nativeLibraryDir,
+                customDriverDir = null,
+                customDriverName = null,
+                customDriverDisplayName = null,
+            )
+        }
+        val installedDrivers = getInstalledVulkanDrivers()
+        val matchingDriver = installedDrivers.firstOrNull {
+            it.id == customDriverName || it.displayName == customDriverName || it.driverName == customDriverName
+        }
+        if (matchingDriver != null && AdrenoVulkanDriverSupport.isSupported(context)) {
+            val resolvedDriver = if (File(matchingDriver.driverDir, matchingDriver.driverName).isFile) {
+                matchingDriver
+            } else {
+                File(context.filesDir, "adreno-drivers")
+                    .walkTopDown()
+                    .firstOrNull { it.isFile && it.name == matchingDriver.driverName }
+                    ?.let { matchingDriver.copy(driverDir = it.parentFile?.absolutePath ?: matchingDriver.driverDir) }
+                    ?: matchingDriver
+            }
+            val driverDirWithSlash = if (resolvedDriver.driverDir.endsWith(File.separator)) {
+                resolvedDriver.driverDir
+            } else {
+                resolvedDriver.driverDir + File.separator
+            }
+            return VulkanDriverConfiguration(
+                mode = VulkanDriverMode.CUSTOM,
+                tmpLibDir = tmpDir,
+                hookLibDir = nativeLibraryDir,
+                customDriverDir = driverDirWithSlash,
+                customDriverName = resolvedDriver.driverName,
+                customDriverDisplayName = resolvedDriver.displayName,
+            )
+        }
+        return defaultConfiguration
     }
 
     override fun getVulkanDriverMode(): VulkanDriverMode =
@@ -515,31 +704,8 @@ class SharedPreferencesSettingsRepository(
         preferences.edit { putString("vulkan_driver_mode", if (mode == VulkanDriverMode.CUSTOM) "custom" else "system") }
     }
 
-    override fun getInstalledVulkanDrivers(): List<VulkanDriverInfo> {
-        val raw = preferences.getString("installed_vulkan_drivers_json", null) ?: return emptyList()
-        val arr = runCatching { JSONArray(raw) }.getOrNull() ?: return emptyList()
-        return buildList {
-            for (i in 0 until arr.length()) {
-                val obj = arr.optJSONObject(i) ?: continue
-                add(
-                    VulkanDriverInfo(
-                        id = obj.optString("id"),
-                        driverDir = obj.optString("driverDir"),
-                        driverName = obj.optString("driverName"),
-                        displayName = obj.optString("displayName"),
-                        author = obj.optString("author").takeIf { it.isNotBlank() },
-                        vendor = obj.optString("vendor").takeIf { it.isNotBlank() },
-                        driverVersion = obj.optString("driverVersion").takeIf { it.isNotBlank() },
-                        description = obj.optString("description").takeIf { it.isNotBlank() },
-                        minApi = obj.optInt("minApi", 0).takeIf { it > 0 },
-                        sourceRepo = obj.optString("sourceRepo").takeIf { it.isNotBlank() },
-                        assetFileName = obj.optString("assetFileName").takeIf { it.isNotBlank() },
-                        installedAtEpochMs = obj.optLong("installedAtEpochMs", 0L),
-                    )
-                )
-            }
-        }
-    }
+    override fun getInstalledVulkanDrivers(): List<VulkanDriverInfo> =
+        readAndRepairInstalledDrivers(preferences)
 
     override fun getSelectedVulkanDriverId(): String? =
         preferences.getString("selected_vulkan_driver_id", null)?.takeIf { it.isNotBlank() }
@@ -570,52 +736,27 @@ class SharedPreferencesSettingsRepository(
         assetFileName: String?,
         installedAtEpochMs: Long,
     ) {
-        val existing = getInstalledVulkanDrivers().filterNot { it.id == id } + VulkanDriverInfo(
-            id, driverDir, driverName, displayName, author, vendor, driverVersion, description, minApi, sourceRepo, assetFileName, installedAtEpochMs,
+        writeCustomDriverEntry(
+            preferences = preferences,
+            info = VulkanDriverInfo(
+                id = id,
+                displayName = displayName,
+                driverDir = driverDir,
+                driverName = driverName,
+                author = author,
+                vendor = vendor,
+                driverVersion = driverVersion,
+                description = description,
+                minApi = minApi,
+                sourceRepo = sourceRepo,
+                assetFileName = assetFileName,
+                installedAtEpochMs = installedAtEpochMs,
+            ),
         )
-        val arr = JSONArray()
-        existing.forEach { d ->
-            arr.put(JSONObject().apply {
-                put("id", d.id)
-                put("driverDir", d.driverDir)
-                put("driverName", d.driverName)
-                put("displayName", d.displayName)
-                d.author?.let { put("author", it) }
-                d.vendor?.let { put("vendor", it) }
-                d.driverVersion?.let { put("driverVersion", it) }
-                d.description?.let { put("description", it) }
-                d.minApi?.let { put("minApi", it) }
-                d.sourceRepo?.let { put("sourceRepo", it) }
-                d.assetFileName?.let { put("assetFileName", it) }
-                put("installedAtEpochMs", d.installedAtEpochMs)
-            })
-        }
-        preferences.edit {
-            putString("installed_vulkan_drivers_json", arr.toString())
-            putString("selected_vulkan_driver_id", id)
-            putString("vulkan_driver_mode", "custom")
-        }
     }
 
     override fun removeCustomVulkanDriver(id: String) {
-        val remaining = getInstalledVulkanDrivers().filterNot { it.id == id }
-        val arr = JSONArray()
-        remaining.forEach { d ->
-            arr.put(JSONObject().apply {
-                put("id", d.id)
-                put("driverDir", d.driverDir)
-                put("driverName", d.driverName)
-                put("displayName", d.displayName)
-                put("installedAtEpochMs", d.installedAtEpochMs)
-            })
-        }
-        preferences.edit {
-            putString("installed_vulkan_drivers_json", arr.toString())
-            if (getSelectedVulkanDriverId() == id) {
-                remove("selected_vulkan_driver_id")
-                putString("vulkan_driver_mode", "system")
-            }
-        }
+        removeCustomDriverEntry(preferences, id)
     }
 
     override fun clearCustomVulkanDrivers() {
@@ -713,8 +854,14 @@ class SharedPreferencesSettingsRepository(
     }
 
     override fun getSelectedLayoutId(): UUID {
+        val defaultId = com.stormsaturn.emulator.domain.model.layout.LayoutConfiguration.DEFAULT_ID
         val raw = preferences.getString("selected_layout_id", null)
-        return runCatching { UUID.fromString(raw) }.getOrElse { UUID(0L, 1L) }
+        val parsed = runCatching { UUID.fromString(raw) }.getOrElse { defaultId }
+        return if (parsed == com.stormsaturn.emulator.domain.model.layout.LayoutConfiguration.EVEN_LANDSCAPE_ID) {
+            defaultId
+        } else {
+            parsed
+        }
     }
 
     override fun setSelectedLayoutId(layoutId: UUID) {
@@ -734,7 +881,74 @@ class SharedPreferencesSettingsRepository(
         preferences.getInt("touch_haptic_strength", 40).coerceIn(10, 100)
 
     override fun getSoftInputOpacity(): Flow<Int> =
-        observePreference("soft_input_opacity") { preferences.getInt("soft_input_opacity", 75).coerceIn(15, 100) }
+        observePreference("soft_input_opacity", "input_opacity") {
+            val raw = when {
+                preferences.contains("input_opacity") -> preferences.getInt("input_opacity", 75)
+                preferences.contains("soft_input_opacity") -> preferences.getInt("soft_input_opacity", 75)
+                else -> 75
+            }
+            raw.coerceIn(15, 100)
+        }
+
+    override fun getConsoleModel(): String =
+        preferences.getString("saturn_console_model", "auto") ?: "auto"
+
+    fun setConsoleModel(model: String) {
+        preferences.edit { putString("saturn_console_model", model) }
+    }
+
+    override fun getStormCompilerMode(): String =
+        preferences.getString("storm_compiler_mode", "2") ?: "2"
+
+    fun setStormCompilerMode(mode: String) {
+        preferences.edit { putString("storm_compiler_mode", mode) }
+    }
+
+    override fun getStormJitCacheMb(): Int =
+        preferences.getInt("storm_jit_cache_mb", 64).coerceIn(16, 512)
+
+    fun setStormJitCacheMb(mb: Int) {
+        preferences.edit { putInt("storm_jit_cache_mb", mb.coerceIn(16, 512)) }
+    }
+
+    fun setThreadedVdpEnabled(enabled: Boolean) {
+        preferences.edit { putBoolean("saturn_threaded_vdp", enabled) }
+    }
+
+    override fun isThreadedScspEnabled(): Boolean =
+        preferences.getBoolean("saturn_threaded_scsp", true)
+
+    fun setThreadedScspEnabled(enabled: Boolean) {
+        preferences.edit { putBoolean("saturn_threaded_scsp", enabled) }
+    }
+
+    override fun isRbgComputeEnabled(): Boolean =
+        preferences.getBoolean("saturn_rbg_compute", true)
+
+    fun setRbgComputeEnabled(enabled: Boolean) {
+        preferences.edit { putBoolean("saturn_rbg_compute", enabled) }
+    }
+
+    override fun isFastCdEnabled(): Boolean =
+        preferences.getBoolean("saturn_fast_cd", true)
+
+    fun setFastCdEnabled(enabled: Boolean) {
+        preferences.edit { putBoolean("saturn_fast_cd", enabled) }
+    }
+
+    override fun getExecProfile(): String =
+        preferences.getString("saturn_exec_profile", "auto") ?: "auto"
+
+    fun setExecProfile(profile: String) {
+        preferences.edit { putString("saturn_exec_profile", profile) }
+    }
+
+    fun shouldHideSkinInFullscreen(): Boolean =
+        preferences.getBoolean("hide_skin_in_fullscreen", false)
+
+    fun setHideSkinInFullscreen(hide: Boolean) {
+        preferences.edit { putBoolean("hide_skin_in_fullscreen", hide) }
+    }
 
     override fun isSaturn3dAnalogOverlayEnabled(): Boolean =
         preferences.getBoolean("saturn_3d_analog_overlay", false)

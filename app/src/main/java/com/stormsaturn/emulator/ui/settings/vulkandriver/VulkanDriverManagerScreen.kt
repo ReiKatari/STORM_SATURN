@@ -137,6 +137,7 @@ fun VulkanDriverManagerScreen(
     Scaffold(
         modifier = Modifier
             .fillMaxSize()
+            .background(colors.bg)
             .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Top))
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
         topBar = {

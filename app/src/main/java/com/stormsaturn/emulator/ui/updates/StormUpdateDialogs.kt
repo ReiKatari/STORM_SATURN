@@ -130,17 +130,32 @@ internal fun selectLocalizedReleaseNotes(raw: String, locale: Locale = Locale.ge
     val normalizedRaw = raw.replace("\r\n", "\n")
     val lines = normalizedRaw.lines()
 
-    // Pass 1: explicit <!-- lang:XX --> ... <!-- /lang --> blocks
+    // Pass 1: explicit <!-- lang:XX --> ... <!-- /lang --> blocks (supports inline and multi-line)
     val markerSections = LinkedHashMap<String, StringBuilder>()
     var activeMarkerLang: String? = null
     for (line in lines) {
         val startMatch = LANG_START_TAG_REGEX.find(line)
         if (startMatch != null) {
             activeMarkerLang = normalizeReleaseLocaleCode(startMatch.groupValues[1])
-            markerSections.getOrPut(activeMarkerLang) { StringBuilder() }
+            val sb = markerSections.getOrPut(activeMarkerLang) { StringBuilder() }
+            val afterStart = line.substring(startMatch.range.last + 1)
+            val endInSame = LANG_END_TAG_REGEX.find(afterStart)
+            if (endInSame != null) {
+                val inlineContent = afterStart.substring(0, endInSame.range.first).trim()
+                if (inlineContent.isNotEmpty()) sb.appendLine(inlineContent)
+                activeMarkerLang = null
+            } else if (afterStart.isNotBlank()) {
+                sb.appendLine(afterStart.trim())
+            }
             continue
         }
-        if (LANG_END_TAG_REGEX.containsMatchIn(line)) {
+        val endMatch = LANG_END_TAG_REGEX.find(line)
+        if (endMatch != null) {
+            val current = activeMarkerLang
+            val beforeEnd = line.substring(0, endMatch.range.first).trim()
+            if (current != null && beforeEnd.isNotEmpty()) {
+                markerSections[current]?.appendLine(beforeEnd)
+            }
             activeMarkerLang = null
             continue
         }

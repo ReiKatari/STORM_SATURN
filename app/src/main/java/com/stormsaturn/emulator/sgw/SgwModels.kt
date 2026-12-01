@@ -2,20 +2,33 @@ package com.stormsaturn.emulator.sgw
 
 import kotlinx.serialization.Serializable
 
-enum class SgwPlatform(val platformId: Int, val label: String) {
-    SATURN(246, "Sega Saturn");
+enum class SgwPlatform(
+    val platformId: Int,
+    val label: String,
+    val slug: String,
+    val badgeLabel: String,
+) {
+    SATURN(246, "Sega Saturn", "saturn", "Saturn"),
+    V_SATURN(118, "JVC Victor V-Saturn", "vsaturn", "V-Saturn"),
+    STV(259, "Sega ST-V", "stv", "ST-V");
 
     companion object {
         fun fromPlatformIdOrName(platformId: Int, platformName: String?): SgwPlatform? {
-            if (platformId == 246) return SATURN
+            when (platformId) {
+                246 -> return SATURN
+                118 -> return V_SATURN
+                259 -> return STV
+            }
             val norm = platformName?.trim().orEmpty()
-            return if (
+            return when {
+                norm.contains("V-Saturn", ignoreCase = true) ||
+                    norm.contains("Victor", ignoreCase = true) -> V_SATURN
+                norm.contains("ST-V", ignoreCase = true) ||
+                    norm.contains("STV", ignoreCase = true) ||
+                    norm.contains("Titan Video", ignoreCase = true) -> STV
                 norm.equals("Sega Saturn", ignoreCase = true) ||
-                (norm.contains("Saturn", ignoreCase = true) && !norm.contains("Android", ignoreCase = true))
-            ) {
-                SATURN
-            } else {
-                null
+                    (norm.contains("Saturn", ignoreCase = true) && !norm.contains("Android", ignoreCase = true)) -> SATURN
+                else -> null
             }
         }
     }
@@ -134,6 +147,9 @@ data class SgwStoreItem(
     val isStormTeam: Boolean = false,
     val downloadUrls: List<String> = emptyList(),
 ) {
+    val platformSlug: String
+        get() = platform.slug
+
     val latestTranslation: SgwTranslationRelease?
         get() = translations.maxWithOrNull(
             compareBy<SgwTranslationRelease> { it.isCurrent }

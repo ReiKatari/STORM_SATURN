@@ -115,7 +115,8 @@ object AdrenoVulkanDriverSupport {
     }
 
     fun supportsFreedreno(context: Context): Boolean {
-        return supportsCustomDrivers(context) && isAdrenoDevice(allowNativeProbe = false)
+        val allowNative = Looper.myLooper() != Looper.getMainLooper()
+        return supportsCustomDrivers(context) && isAdrenoDevice(allowNativeProbe = allowNative)
     }
 
     internal fun isAdrenoGpu(gpuModel: String?): Boolean {
@@ -158,9 +159,13 @@ object AdrenoVulkanDriverSupport {
         }
     }
 
+    private fun isOnMainThread(): Boolean {
+        return runCatching { Looper.myLooper() == Looper.getMainLooper() }.getOrDefault(false)
+    }
+
     fun getVulkanHardwareInfo(): VulkanGpuHardwareInfo? {
         if (vulkanHwProbed) return cachedVulkanHwInfo
-        if (Looper.myLooper() == Looper.getMainLooper()) {
+        if (isOnMainThread()) {
             warmUpGpuProbeAsync()
             return cachedVulkanHwInfo
         }
@@ -172,7 +177,7 @@ object AdrenoVulkanDriverSupport {
 
     fun readSysfsGpuModel(): String {
         cachedSysfsGpuModel?.let { return it }
-        if (Looper.myLooper() == Looper.getMainLooper()) {
+        if (isOnMainThread()) {
             warmUpGpuProbeAsync()
             return ""
         }
@@ -184,6 +189,8 @@ object AdrenoVulkanDriverSupport {
             "/sys/class/kgsl/kgsl-3d0/gpu_model",
             "/sys/class/kgsl/kgsl-3d0/gpu_model_name",
             "/sys/class/misc/mali0/device/gpuinfo",
+            "/sys/devices/platform/mali.0/gpuinfo",
+            "/sys/kernel/gpu/gpu_model",
             "/proc/gpuinfo",
         ).firstNotNullOfOrNull { path ->
             runCatching {
@@ -511,7 +518,8 @@ object AdrenoVulkanDriverSupport {
             combined.contains("powervr") || combined.contains("rogue") || combined.contains("b-series") ->
                 GpuVendorFamily.POWERVR
             combined.contains("mali") || combined.contains("immortalis") || hardware.startsWith("mt") ||
-                soc.startsWith("mt") || combined.contains("dimensity") || hasMaliKbaseKernel() ->
+                soc.startsWith("mt") || combined.contains("dimensity") || hasMaliKbaseKernel() ||
+                hasPanfrostOrPanthorKernel() ->
                 GpuVendorFamily.ARM_MALI
             else -> GpuVendorFamily.OTHER
         }

@@ -266,9 +266,31 @@ public sealed class SaturnLibraryService
             rec.IsRussianTranslation = true;
         }
 
+        rec.PlatformKind = DetectPlatformKind(rec);
+
         string cachedCover = FindCachedCover(rec);
         if (!string.IsNullOrEmpty(cachedCover)) rec.CoverLocalPath = cachedCover;
         return rec;
+    }
+
+    public static SaturnPlatformKind DetectPlatformKind(SaturnGameRecord rec)
+    {
+        string combined = $"{rec.FilePath} {rec.FileName} {rec.Title} {rec.Maker} {rec.ProductId}";
+        if (combined.Contains("V-SATURN", StringComparison.OrdinalIgnoreCase) ||
+            combined.Contains("VSATURN", StringComparison.OrdinalIgnoreCase) ||
+            combined.Contains("RG-JX", StringComparison.OrdinalIgnoreCase) ||
+            combined.Contains("VICTOR", StringComparison.OrdinalIgnoreCase))
+        {
+            return SaturnPlatformKind.VictorVSaturn;
+        }
+        if (combined.Contains("ST-V", StringComparison.OrdinalIgnoreCase) ||
+            combined.Contains("STV", StringComparison.OrdinalIgnoreCase) ||
+            combined.Contains("TITAN", StringComparison.OrdinalIgnoreCase) ||
+            rec.ProductId.StartsWith("STV", StringComparison.OrdinalIgnoreCase))
+        {
+            return SaturnPlatformKind.SegaStv;
+        }
+        return SaturnPlatformKind.SegaSaturn;
     }
 
     public void SyncFromSettings(SaturnSettings settings)

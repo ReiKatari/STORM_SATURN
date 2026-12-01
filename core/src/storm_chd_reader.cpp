@@ -281,20 +281,31 @@ struct ChdTrackHandle {
     std::vector<uint8_t> hunk_buf;
 };
 
-static std::string resolve_companion_disc_path(const char* path) {
-    if (!path) return {};
+static std::string resolve_companion_disc_path(const char* path, int depth = 0) {
+    if (!path || depth > 2) return {};
     std::string ext = storm_ext_lower(path);
     if (ext == ".m3u") {
         auto list = parse_m3u_playlist(path);
-        if (!list.empty()) return list[0];
+        if (!list.empty()) return resolve_companion_disc_path(list[0].c_str(), depth + 1);
     } else if (ext == ".ccd") {
         std::string s(path);
         auto dot = s.rfind('.');
         if (dot != std::string::npos) {
-            std::string img = s.substr(0, dot) + ".img";
-            if (storm_file_exists_utf8(img.c_str())) return img;
-            std::string bin = s.substr(0, dot) + ".bin";
-            if (storm_file_exists_utf8(bin.c_str())) return bin;
+            static const char* const kCcdExts[] = { ".img", ".IMG", ".bin", ".BIN", ".iso", ".ISO" };
+            for (const char* ce : kCcdExts) {
+                std::string cand = s.substr(0, dot) + ce;
+                if (storm_file_exists_utf8(cand.c_str())) return cand;
+            }
+        }
+    } else if (ext == ".mds") {
+        std::string s(path);
+        auto dot = s.rfind('.');
+        if (dot != std::string::npos) {
+            static const char* const kMdsExts[] = { ".mdf", ".MDF", ".bin", ".BIN", ".iso", ".ISO" };
+            for (const char* me : kMdsExts) {
+                std::string cand = s.substr(0, dot) + me;
+                if (storm_file_exists_utf8(cand.c_str())) return cand;
+            }
         }
     }
     return path;
@@ -775,6 +786,26 @@ bool inspect_saturn_disc(const char* disc_path, StormSaturnDiscInfo* out_info, b
     }
     rc_hash_destroy_iterator(&iter);
 
+    // Direct header-sector fallback for large .iso/.bin/.mdf/.img files (never loads whole disc)
+    if (!has_ip && storm_ext_lower(resolved.c_str()) != ".chd") {
+        FILE* hf = storm_fopen_utf8(resolved.c_str(), "rb");
+        if (hf) {
+            uint8_t hdr_buf[4096]{};
+            size_t hgot = std::fread(hdr_buf, 1, sizeof(hdr_buf), hf);
+            std::fclose(hf);
+            if (hgot >= 256 && std::memcmp(hdr_buf, "SEGA SEGASATURN ", 16) == 0) {
+                std::memcpy(ip_bin, hdr_buf, 256);
+                has_ip = true;
+            } else if (hgot >= 272 && std::memcmp(hdr_buf + 16, "SEGA SEGASATURN ", 16) == 0) {
+                std::memcpy(ip_bin, hdr_buf + 16, 256);
+                has_ip = true;
+            } else if (hgot >= 280 && std::memcmp(hdr_buf + 24, "SEGA SEGASATURN ", 16) == 0) {
+                std::memcpy(ip_bin, hdr_buf + 24, 256);
+                has_ip = true;
+            }
+        }
+    }
+
     if (has_ip) {
         std::string maker = extract_trimmed_ascii(ip_bin + 0x10, 16);
         std::string prod = extract_trimmed_ascii(ip_bin + 0x20, 10);
@@ -854,6 +885,71 @@ STORM_SATURN_API int storm_saturn_inspect_bios(const char* system_dir, StormSatu
     return STORM_OK;
 }
 
+static bool bytes_contain_ci(const uint8_t* buf, size_t len, const char* needle) {
+    if (!buf || !needle || !needle[0]) return false;
+    size_t nlen = std::strlen(needle);
+    if (len < nlen) return false;
+    for (size_t i = 0; i + nlen <= len; ++i) {
+        bool ok = true;
+        for (size_t j = 0; j < nlen; ++j) {
+            char a = static_cast<char>(std::tolower(static_cast<unsigned char>(buf[i + j])));
+            char b = static_cast<char>(std::tolower(static_cast<unsigned char>(needle[j])));
+            if (a != b) {
+                ok = false;
+                break;
+            }
+        }
+        if (ok) return true;
+    }
+    return false;
+}
+
+static bool compute_bytes_md5_hex(const uint8_t* data, size_t len, char out_hex33[33]) {
+    if (!data || len == 0 || !out_hex33) return false;
+    md5_state_t md5;
+    md5_init(&md5);
+    md5_append(&md5, data, static_cast<int>(len));
+    uint8_t digest[16]{};
+    md5_finish(&md5, digest);
+    static const char hex[] = "0123456789abcdef";
+    for (int i = 0; i < 16; ++i) {
+        out_hex33[i * 2 + 0] = hex[(digest[i] >> 4) & 0xF];
+        out_hex33[i * 2 + 1] = hex[digest[i] & 0xF];
+    }
+    out_hex33[32] = '\0';
+    return true;
+}
+
+// Returns: 0 = unknown, 1 = JP (incl. V-Saturn/Hi-Saturn), 2 = US/EU
+static int classify_saturn_bios_bytes(const uint8_t* data, size_t len) {
+    if (!data || len < 512u * 1024u) return 0;
+    char md5[33]{};
+    if (compute_bytes_md5_hex(data, len, md5)) {
+        if (std::strcmp(md5, "f273555d7d91e8a5a6bfd9bcf066331c") == 0 ||
+            std::strcmp(md5, "af5828fdff51384f99b3c4926be27762") == 0) {
+            return 2;
+        }
+        if (std::strcmp(md5, "85ec9ca47d8f6807718151cbcca8b964") == 0 ||
+            std::strcmp(md5, "3240872c70984b6cbfda1586cab68dbe") == 0 ||
+            std::strcmp(md5, "b03503f8a3be72172f46f18ef4021bc5") == 0) {
+            return 1;
+        }
+    }
+    if (bytes_contain_ci(data, len, "V-SATURN") ||
+        bytes_contain_ci(data, len, "HI-SATURN") ||
+        bytes_contain_ci(data, len, "VICTOR") ||
+        bytes_contain_ci(data, std::min<size_t>(len, 4096u), "JAPAN")) {
+        return 1;
+    }
+    if (bytes_contain_ci(data, std::min<size_t>(len, 4096u), "EUROPE") ||
+        bytes_contain_ci(data, std::min<size_t>(len, 4096u), "NORTH AMERICA") ||
+        bytes_contain_ci(data, std::min<size_t>(len, 4096u), "U.S.A") ||
+        bytes_contain_ci(data, std::min<size_t>(len, 4096u), "OVERSEAS")) {
+        return 2;
+    }
+    return 0;
+}
+
 STORM_SATURN_API int storm_saturn_sync_bios_aliases(const char* system_dir) {
     if (!system_dir || !system_dir[0]) return STORM_ERR_INVALID_ARG;
     std::string dir(system_dir);
@@ -864,40 +960,73 @@ STORM_SATURN_API int storm_saturn_sync_bios_aliases(const char* system_dir) {
     std::string gen_path = storm::storm_join_path(dir, "saturn_bios.bin");
     std::string kronos_dir = storm::storm_join_path(dir, "kronos");
     std::string kronos_path = storm::storm_join_path(kronos_dir, "saturn_bios.bin");
+    std::string stv_path = storm::storm_join_path(dir, "stvbios.zip");
+    std::string kronos_stv_path = storm::storm_join_path(kronos_dir, "stvbios.zip");
 
-    std::vector<uint8_t> jp_bytes, us_bytes, gen_bytes;
+    std::vector<uint8_t> jp_bytes, us_bytes, gen_bytes, vsat_bytes;
     bool has_jp = storm::storm_read_file_bytes(jp_path.c_str(), jp_bytes) && jp_bytes.size() >= 512u * 1024u;
     bool has_us = storm::storm_read_file_bytes(us_path.c_str(), us_bytes) && us_bytes.size() >= 512u * 1024u;
     bool has_gen = storm::storm_read_file_bytes(gen_path.c_str(), gen_bytes) && gen_bytes.size() >= 512u * 1024u;
+    bool has_vsat = false;
+    static const char* const kVsatNames[] = { "vsaturn_bios.bin", "vsaturn.bin", "mpr-17940.bin", "jvc_vsaturn.bin" };
+    for (const char* vn : kVsatNames) {
+        std::string vp = storm::storm_join_path(dir, vn);
+        if (storm::storm_read_file_bytes(vp.c_str(), vsat_bytes) && vsat_bytes.size() >= 512u * 1024u) {
+            has_vsat = true;
+            break;
+        }
+    }
+    bool has_stv = storm::storm_file_exists_utf8(stv_path.c_str());
 
-    if (!has_jp && !has_us && !has_gen) {
+    if (!has_jp && !has_us && !has_gen && !has_vsat && !has_stv) {
         return STORM_ERR_BIOS_MISSING;
     }
 
-    const std::vector<uint8_t>& preferred_gen = has_us ? us_bytes : (has_jp ? jp_bytes : gen_bytes);
     int synced = 0;
 
-    if (!has_gen) {
-        if (storm::storm_write_file_bytes(gen_path.c_str(), preferred_gen.data(), preferred_gen.size())) {
+    // Never poison regions by copying sega_101.bin (JP) <-> mpr-17933.bin (US/EU)!
+    // Only saturn_bios.bin may alias into the matching region slot if classified.
+    if (has_gen) {
+        int gen_region = classify_saturn_bios_bytes(gen_bytes.data(), gen_bytes.size());
+        if (!has_jp && gen_region == 1) {
+            if (storm::storm_write_file_bytes(jp_path.c_str(), gen_bytes.data(), gen_bytes.size())) {
+                jp_bytes = gen_bytes;
+                has_jp = true;
+                ++synced;
+            }
+        } else if (!has_us && gen_region == 2) {
+            if (storm::storm_write_file_bytes(us_path.c_str(), gen_bytes.data(), gen_bytes.size())) {
+                us_bytes = gen_bytes;
+                has_us = true;
+                ++synced;
+            }
+        }
+    }
+
+    const std::vector<uint8_t>* preferred_gen = nullptr;
+    if (has_us) preferred_gen = &us_bytes;
+    else if (has_jp) preferred_gen = &jp_bytes;
+    else if (has_gen) preferred_gen = &gen_bytes;
+    else if (has_vsat) preferred_gen = &vsat_bytes;
+
+    if (!has_gen && preferred_gen != nullptr) {
+        if (storm::storm_write_file_bytes(gen_path.c_str(), preferred_gen->data(), preferred_gen->size())) {
             ++synced;
         }
     }
-    if (!has_jp) {
-        const std::vector<uint8_t>& src = has_gen ? gen_bytes : us_bytes;
-        if (storm::storm_write_file_bytes(jp_path.c_str(), src.data(), src.size())) {
-            ++synced;
-        }
-    }
-    if (!has_us) {
-        const std::vector<uint8_t>& src = has_gen ? gen_bytes : jp_bytes;
-        if (storm::storm_write_file_bytes(us_path.c_str(), src.data(), src.size())) {
-            ++synced;
-        }
-    }
-    if (!storm::storm_file_exists_utf8(kronos_path.c_str())) {
+    if (preferred_gen != nullptr && !storm::storm_file_exists_utf8(kronos_path.c_str())) {
         storm::storm_mkdir_utf8(kronos_dir.c_str());
-        if (storm::storm_write_file_bytes(kronos_path.c_str(), preferred_gen.data(), preferred_gen.size())) {
+        if (storm::storm_write_file_bytes(kronos_path.c_str(), preferred_gen->data(), preferred_gen->size())) {
             ++synced;
+        }
+    }
+    if (has_stv && !storm::storm_file_exists_utf8(kronos_stv_path.c_str())) {
+        std::vector<uint8_t> stv_bytes;
+        if (storm::storm_read_file_bytes(stv_path.c_str(), stv_bytes) && !stv_bytes.empty()) {
+            storm::storm_mkdir_utf8(kronos_dir.c_str());
+            if (storm::storm_write_file_bytes(kronos_stv_path.c_str(), stv_bytes.data(), stv_bytes.size())) {
+                ++synced;
+            }
         }
     }
 

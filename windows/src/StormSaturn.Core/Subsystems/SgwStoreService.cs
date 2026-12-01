@@ -124,6 +124,16 @@ public sealed record SgwDownloadResult(
     string? ErrorMessage = null
 );
 
+public sealed record SgwGameVariant(
+    string Format,
+    string FileName,
+    long SizeBytes,
+    string SizeText,
+    string DownloadUrl,
+    string Title,
+    string Region
+);
+
 public sealed class SgwSaturnCatalogCache
 {
     public DateTime FetchedAtUtc { get; set; }
@@ -144,9 +154,10 @@ internal partial class SgwSaturnJsonContext : JsonSerializerContext
 }
 
 /// <summary>
-/// Connects to https://stormgamesworld.ru (fallback https://storm-games.world) for Sega Saturn (platformId = 246):
-/// fetches games and STORM TEAM translations, checks updates against local library,
-/// supports HTTP Range resume downloads and automatic archive extraction (.zip / .7z).
+/// Connects to https://stormgamesworld.ru (fallback https://storm-games.world) for Sega Saturn (246),
+/// JVC Victor V-Saturn (118), and Sega ST-V (259): fetches games and STORM TEAM translations,
+/// checks updates against local library, supports HTTP Range resume downloads, multi-variant selection,
+/// and automatic archive extraction (.zip / .7z).
 /// </summary>
 public sealed class SgwStoreService
 {
@@ -154,6 +165,9 @@ public sealed class SgwStoreService
     public const string FallbackHost = "https://storm-games.world";
     private const string SgwFallbackIp = "87.255.6.63";
     public const int SaturnPlatformId = 246;
+    public const int VSaturnPlatformId = 118;
+    public const int StvPlatformId = 259;
+    public static readonly int[] AllSaturnPlatformIds = [SaturnPlatformId, VSaturnPlatformId, StvPlatformId];
 
     private static readonly TimeSpan s_cacheTtl = TimeSpan.FromMinutes(15);
     private static readonly Regex s_bracketTagRegex = new(@"\s*[\(\[][^\)\]]*[\)\]]", RegexOptions.Compiled);
@@ -198,7 +212,7 @@ public sealed class SgwStoreService
             ConnectCallback = ConnectWithSgwSmartDnsAsync,
         };
         _http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(90) };
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("STORM_SATURN/1.8.0 (Windows; Desktop)");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("STORM_SATURN/1.9.0 (Windows; Desktop)");
     }
 
     private static async ValueTask<Stream> ConnectWithSgwSmartDnsAsync(
@@ -333,6 +347,7 @@ public sealed class SgwStoreService
                 if (string.IsNullOrWhiteSpace(tr.TranslationVersion)) tr.TranslationVersion = existing.TranslationVersion;
                 tr.IsStormTeam = tr.IsStormTeam || existing.IsStormTeam;
                 tr.FileExists = tr.FileExists || existing.FileExists;
+                if (tr.PlatformId <= 0) tr.PlatformId = existing.PlatformId;
                 tr.CandidateDownloadUrls = BuildDownloadUrls(host, tr.GameId, tr.TranslationReleaseId, tr.DirectFileUrl, existing.FileExists, null);
             }
             merged[tr.GameId] = tr;
@@ -348,129 +363,169 @@ public sealed class SgwStoreService
 
     private async Task<List<SgwSaturnItem>> FetchSaturnGamesAsync(string host, CancellationToken ct)
     {
-        var list = new List<SgwSaturnItem>();
-        string[] endpoints =
-        [
-            $"{host}/api/games?platformId={SaturnPlatformId}",
-            $"{host}/api/games/index?platformId={SaturnPlatformId}"
-        ];
-
-        foreach (string endpoint in endpoints)
+        var byGameId = new Dictionary<int, SgwSaturnItem>();
+        foreach (int targetPlatformId in AllSaturnPlatformIds)
         {
-            try
+            string[] endpoints =
+            [
+                $"{host}/api/games?platformId={targetPlatformId}",
+                $"{host}/api/games/index?platformId={targetPlatformId}"
+            ];
+
+            foreach (string endpoint in endpoints)
             {
-                using var resp = await _http.GetAsync(endpoint, ct).ConfigureAwait(false);
-                if (!resp.IsSuccessStatusCode) continue;
-
-                await using var stream = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-                using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
-                JsonElement arr = UnwrapArray(doc.RootElement, "games", "data", "items");
-                if (arr.ValueKind != JsonValueKind.Array) continue;
-
-                foreach (var item in arr.EnumerateArray())
+                bool loadedThisEndpoint = false;
+                try
                 {
-                    int platId = GetInt(item, "platformId");
-                    if (platId > 0 && platId != SaturnPlatformId) continue;
+                    using var resp = await _http.GetAsync(endpoint, ct).ConfigureAwait(false);
+                    if (!resp.IsSuccessStatusCode) continue;
 
-                    int id = GetInt(item, "id");
-                    if (id <= 0) continue;
+                    await using var stream = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+                    using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
+                    JsonElement arr = UnwrapArray(doc.RootElement, "games", "data", "items");
+                    if (arr.ValueKind != JsonValueKind.Array) continue;
 
-                    string siteTitle = FirstNonEmpty(
-                        GetString(item, "title"),
-                        GetString(item, "correctTitle"),
-                        GetString(item, "correctTitle2"),
-                        GetString(item, "name"),
-                        GetString(item, "finalTitle"));
-                    if (string.IsNullOrWhiteSpace(siteTitle)) continue;
-
-                    string finalTitle = FirstNonEmpty(GetString(item, "finalTitle"), siteTitle);
-                    var langs = GetStringList(item, "textLangs");
-                    var regions = GetStringList(item, "regions");
-                    if (regions.Count == 0) regions = ExtractRegionsFromTitle(finalTitle);
-
-                    string ver = CleanVersionString(GetString(item, "version"));
-                    string codeName = ExtractCodeName(item);
-                    if (string.IsNullOrWhiteSpace(codeName)) codeName = ExtractSaturnCodeName(finalTitle);
-                    string serialId = ExtractSerialId(item, finalTitle);
-                    if (string.IsNullOrWhiteSpace(serialId)) serialId = ExtractEightHexSerial(finalTitle);
-                    var (modAuthor, modTrVer, isStormTeam, hasRusMod) = ParseModsTranslationInfo(item);
-                    bool fileExists = GetBool(item, "fileExists", false) || GetBool(item, "hasFile", false);
-                    bool isRus = hasRusMod || !string.IsNullOrWhiteSpace(modAuthor) || IsRussianMeta(siteTitle, finalTitle, langs, regions);
-                    if (!isStormTeam && isRus && string.IsNullOrWhiteSpace(modAuthor) && HasSgwStormModSignature(finalTitle, siteTitle))
+                    foreach (var item in arr.EnumerateArray())
                     {
-                        isStormTeam = true;
-                        modAuthor = "STORM TEAM";
+                        int platId = GetInt(item, "platformId");
+                        if (platId > 0 && Array.IndexOf(AllSaturnPlatformIds, platId) < 0) continue;
+                        int effPlatId = platId > 0 ? platId : targetPlatformId;
+
+                        int id = GetInt(item, "id");
+                        if (id <= 0) continue;
+
+                        string siteTitle = FirstNonEmpty(
+                            GetString(item, "title"),
+                            GetString(item, "correctTitle"),
+                            GetString(item, "correctTitle2"),
+                            GetString(item, "name"),
+                            GetString(item, "finalTitle"));
+                        if (string.IsNullOrWhiteSpace(siteTitle)) continue;
+
+                        string finalTitle = FirstNonEmpty(GetString(item, "finalTitle"), siteTitle);
+                        var langs = GetStringList(item, "textLangs");
+                        var regions = GetStringList(item, "regions");
+                        if (regions.Count == 0) regions = ExtractRegionsFromTitle(finalTitle);
+
+                        string ver = CleanVersionString(GetString(item, "version"));
+                        string codeName = ExtractCodeName(item);
+                        if (string.IsNullOrWhiteSpace(codeName)) codeName = ExtractSaturnCodeName(finalTitle);
+                        string serialId = ExtractSerialId(item, finalTitle);
+                        if (string.IsNullOrWhiteSpace(serialId)) serialId = ExtractEightHexSerial(finalTitle);
+                        var (modAuthor, modTrVer, isStormTeam, hasRusMod) = ParseModsTranslationInfo(item);
+                        bool fileExists = GetBool(item, "fileExists", false) || GetBool(item, "hasFile", false);
+                        bool isRus = hasRusMod || !string.IsNullOrWhiteSpace(modAuthor) || IsRussianMeta(siteTitle, finalTitle, langs, regions);
+                        if (!isStormTeam && isRus && string.IsNullOrWhiteSpace(modAuthor) && HasSgwStormModSignature(finalTitle, siteTitle))
+                        {
+                            isStormTeam = true;
+                            modAuthor = "STORM TEAM";
+                        }
+                        long sizeBytes = GetLong(item, "fileSizeBytes");
+                        if (sizeBytes <= 0) sizeBytes = GetLong(item, "sizeBytes");
+                        if (sizeBytes <= 0) sizeBytes = GetLong(item, "fileSize");
+
+                        var urls = BuildDownloadUrls(host, id, 0, string.Empty, fileExists, null);
+                        byGameId[id] = new SgwSaturnItem
+                        {
+                            GameId = id,
+                            PlatformId = effPlatId,
+                            Title = siteTitle,
+                            OriginalTitle = finalTitle,
+                            Version = ver,
+                            CodeName = codeName,
+                            SerialId = serialId,
+                            Crc = GetString(item, "crc"),
+                            Md5 = GetString(item, "md5"),
+                            FileSizeBytes = sizeBytes,
+                            SizeText = GetString(item, "size"),
+                            FileExists = fileExists,
+                            TextLangs = langs,
+                            Regions = regions,
+                            CoverUrl = ResolveHostUrl(host, GetString(item, "cover")),
+                            Description = GetString(item, "description"),
+                            HasRetroAchievements = HasRaFlag(item),
+                            Downloads = GetInt(item, "downloads"),
+                            AverageRating = GetDouble(item, "averageRating"),
+                            IsTranslationRelease = false,
+                            TranslationAuthor = modAuthor,
+                            TranslationVersion = modTrVer,
+                            IsStormTeam = isStormTeam,
+                            DownloadUrl = urls.FirstOrDefault() ?? $"{host}/api/games/{id}/download",
+                            CandidateDownloadUrls = urls,
+                            BaseHost = host,
+                            IsRussianTranslation = isRus,
+                            CreatedAt = FirstNonEmpty(GetString(item, "updatedAt"), GetString(item, "createdAt"))
+                        };
+                        loadedThisEndpoint = true;
                     }
-                    long sizeBytes = GetLong(item, "fileSizeBytes");
-                    if (sizeBytes <= 0) sizeBytes = GetLong(item, "sizeBytes");
-                    if (sizeBytes <= 0) sizeBytes = GetLong(item, "fileSize");
 
-                    var urls = BuildDownloadUrls(host, id, 0, string.Empty, fileExists, null);
-                    list.Add(new SgwSaturnItem
-                    {
-                        GameId = id,
-                        PlatformId = SaturnPlatformId,
-                        Title = siteTitle,
-                        OriginalTitle = finalTitle,
-                        Version = ver,
-                        CodeName = codeName,
-                        SerialId = serialId,
-                        Crc = GetString(item, "crc"),
-                        Md5 = GetString(item, "md5"),
-                        FileSizeBytes = sizeBytes,
-                        SizeText = GetString(item, "size"),
-                        FileExists = fileExists,
-                        TextLangs = langs,
-                        Regions = regions,
-                        CoverUrl = ResolveHostUrl(host, GetString(item, "cover")),
-                        Description = GetString(item, "description"),
-                        HasRetroAchievements = HasRaFlag(item),
-                        Downloads = GetInt(item, "downloads"),
-                        AverageRating = GetDouble(item, "averageRating"),
-                        IsTranslationRelease = false,
-                        TranslationAuthor = modAuthor,
-                        TranslationVersion = modTrVer,
-                        IsStormTeam = isStormTeam,
-                        DownloadUrl = urls.FirstOrDefault() ?? $"{host}/api/games/{id}/download",
-                        CandidateDownloadUrls = urls,
-                        BaseHost = host,
-                        IsRussianTranslation = isRus
-                    });
+                    if (loadedThisEndpoint) break;
                 }
-
-                if (list.Count > 0) break;
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch
-            {
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch
+                {
+                }
             }
         }
-        return list;
+
+        return byGameId.Values.ToList();
     }
 
     private async Task<List<SgwSaturnItem>> FetchSaturnTranslationsAsync(string host, CancellationToken ct)
     {
-        var list = new List<SgwSaturnItem>();
+        var byGameId = new Dictionary<int, SgwSaturnItem>();
+        foreach (int targetPlatformId in AllSaturnPlatformIds)
+        {
+            await FetchTranslationEndpointIntoAsync(
+                host,
+                $"{host}/api/translations?mode=games&platformId={targetPlatformId}&onlyTranslated=true",
+                targetPlatformId,
+                byGameId,
+                ct).ConfigureAwait(false);
+        }
+
+        // Fallback to /api/translations?mode=overview when per-platform endpoints return empty
+        if (byGameId.Count == 0)
+        {
+            await FetchTranslationEndpointIntoAsync(
+                host,
+                $"{host}/api/translations?mode=overview",
+                SaturnPlatformId,
+                byGameId,
+                ct).ConfigureAwait(false);
+        }
+
+        return byGameId.Values.ToList();
+    }
+
+    private async Task FetchTranslationEndpointIntoAsync(
+        string host,
+        string url,
+        int defaultPlatformId,
+        Dictionary<int, SgwSaturnItem> byGameId,
+        CancellationToken ct)
+    {
         try
         {
-            string url = $"{host}/api/translations?mode=games&platformId={SaturnPlatformId}&onlyTranslated=true";
             using var resp = await _http.GetAsync(url, ct).ConfigureAwait(false);
-            if (!resp.IsSuccessStatusCode) return list;
+            if (!resp.IsSuccessStatusCode) return;
 
             await using var stream = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
             using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
-            JsonElement arr = UnwrapArray(doc.RootElement, "games", "translatedGames", "data");
-            if (arr.ValueKind != JsonValueKind.Array) return list;
+            JsonElement arr = UnwrapArray(doc.RootElement, "games", "translatedGames", "releases", "data", "items");
+            if (arr.ValueKind != JsonValueKind.Array) return;
 
             foreach (var item in arr.EnumerateArray())
             {
                 int platId = GetInt(item, "platformId");
-                if (platId > 0 && platId != SaturnPlatformId) continue;
+                if (platId > 0 && Array.IndexOf(AllSaturnPlatformIds, platId) < 0) continue;
+                int effPlatId = platId > 0 ? platId : defaultPlatformId;
 
                 int gameId = GetInt(item, "id");
+                if (gameId <= 0) gameId = GetInt(item, "gameId");
                 if (gameId <= 0) continue;
 
                 JsonElement chosenRel = default;
@@ -499,6 +554,11 @@ public sealed class SgwStoreService
                             hasRel = true;
                         }
                     }
+                }
+                else if (item.TryGetProperty("latestRelease", out var latestObj) && latestObj.ValueKind == JsonValueKind.Object)
+                {
+                    chosenRel = latestObj;
+                    hasRel = true;
                 }
 
                 if (!hasRel)
@@ -551,7 +611,7 @@ public sealed class SgwStoreService
                 var sgw = new SgwSaturnItem
                 {
                     GameId = gameId,
-                    PlatformId = SaturnPlatformId,
+                    PlatformId = effPlatId,
                     Title = siteTitle,
                     OriginalTitle = finalTitle,
                     Version = gameVer,
@@ -591,7 +651,7 @@ public sealed class SgwStoreService
                 {
                     sgw.TextLangs.Add("RUS");
                 }
-                list.Add(sgw);
+                byGameId[gameId] = sgw;
             }
         }
         catch (OperationCanceledException)
@@ -601,7 +661,6 @@ public sealed class SgwStoreService
         catch
         {
         }
-        return list;
     }
 
     private async Task<JsonElement> FetchLatestTranslationReleaseAsync(string host, int gameId, CancellationToken ct)
@@ -1078,15 +1137,80 @@ public sealed class SgwStoreService
         return TryCompareVersions(remClean, locClean, out int cmp) && cmp > 0;
     }
 
+    public async Task<IReadOnlyList<SgwGameVariant>> FetchGameVariantsAsync(SgwSaturnItem item, CancellationToken ct = default)
+    {
+        var variants = new List<SgwGameVariant>();
+        var seenUrls = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string baseHost = string.IsNullOrWhiteSpace(item.BaseHost) ? PrimaryHost : item.BaseHost;
+
+        if (item.Releases.Count > 1)
+        {
+            foreach (var rel in item.Releases.OrderByDescending(r => r.IsCurrent).ThenByDescending(r => r.Id))
+            {
+                if (rel.Id <= 0) continue;
+                string url = $"{baseHost}/dl/{rel.Id}";
+                if (!seenUrls.Add(url)) continue;
+                string verLabel = string.IsNullOrWhiteSpace(rel.Version) ? "Release" : rel.Version;
+                string authorLabel = string.IsNullOrWhiteSpace(rel.Author) ? item.TranslationAuthor : rel.Author;
+                variants.Add(new SgwGameVariant(
+                    Format: "RUS",
+                    FileName: $"{item.Title} ({verLabel})",
+                    SizeBytes: rel.FileSizeBytes,
+                    SizeText: FormatSize(rel.FileSizeBytes, string.Empty),
+                    DownloadUrl: url,
+                    Title: $"{authorLabel} {verLabel}".Trim(),
+                    Region: item.Regions.FirstOrDefault() ?? "RUS"));
+            }
+        }
+
+        if (item.GameId > 0)
+        {
+            foreach (string host in new[] { baseHost, PrimaryHost, FallbackHost }.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    using var resp = await _http.GetAsync($"{host}/api/games/{item.GameId}/download?variants=1", ct).ConfigureAwait(false);
+                    if (!resp.IsSuccessStatusCode) continue;
+                    await using var s = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+                    using var doc = await JsonDocument.ParseAsync(s, cancellationToken: ct).ConfigureAwait(false);
+                    if (!doc.RootElement.TryGetProperty("variants", out var arr) || arr.ValueKind != JsonValueKind.Array) continue;
+
+                    foreach (var v in arr.EnumerateArray())
+                    {
+                        string fmt = FirstNonEmpty(GetString(v, "format"), GetString(v, "ext"), "CHD").ToUpperInvariant();
+                        string dlRaw = FirstNonEmpty(GetString(v, "downloadUrl"), GetString(v, "url"));
+                        string dlUrl = !string.IsNullOrWhiteSpace(dlRaw)
+                            ? ResolveHostUrl(host, dlRaw)
+                            : $"{host}/api/games/{item.GameId}/download?format={Uri.EscapeDataString(fmt.ToLowerInvariant())}";
+                        if (!seenUrls.Add(dlUrl)) continue;
+                        long sz = GetLong(v, "fileSizeBytes");
+                        if (sz <= 0) sz = GetLong(v, "sizeBytes");
+                        if (sz <= 0) sz = GetLong(v, "size");
+                        string szText = FirstNonEmpty(GetString(v, "sizeText"), FormatSize(sz, string.Empty));
+                        string fn = FirstNonEmpty(GetString(v, "fileName"), GetString(v, "name"), $"{item.Title}.{fmt.ToLowerInvariant()}");
+                        string reg = FirstNonEmpty(GetString(v, "region"), item.Regions.FirstOrDefault() ?? "WORLD");
+                        variants.Add(new SgwGameVariant(fmt, fn, sz, szText, dlUrl, fn, reg));
+                    }
+                    if (variants.Count > 0) break;
+                }
+                catch (OperationCanceledException) { throw; }
+                catch { }
+            }
+        }
+
+        return variants;
+    }
+
     public async Task<SgwDownloadResult> DownloadOrUpdateGameAsync(
         SgwSaturnItem item,
         SaturnSettings settings,
         SaturnLibraryService library,
         SaturnGameRecord? replacingGame = null,
         IProgress<SgwDownloadProgress>? progress = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        SgwGameVariant? chosenVariant = null)
     {
-        if (string.IsNullOrWhiteSpace(item.DownloadUrl))
+        if (string.IsNullOrWhiteSpace(item.DownloadUrl) && string.IsNullOrWhiteSpace(chosenVariant?.DownloadUrl))
         {
             return new SgwDownloadResult(false, null, string.Empty, "Missing download URL");
         }
@@ -1097,13 +1221,21 @@ public sealed class SgwStoreService
 
         try
         {
-            string? preferredFormat = await FetchPreferredVariantFormatAsync(item.BaseHost, item.GameId, ct).ConfigureAwait(false);
+            string? preferredFormat = chosenVariant?.Format?.ToLowerInvariant()
+                ?? await FetchPreferredVariantFormatAsync(item.BaseHost, item.GameId, ct).ConfigureAwait(false);
             string? headerFileName = null;
             bool downloaded = false;
             string? lastErr = null;
             int urlIdx = 0;
 
-            foreach (string url in BuildMirrorCandidates(item, preferredFormat))
+            var candidates = new List<string>();
+            if (!string.IsNullOrWhiteSpace(chosenVariant?.DownloadUrl))
+            {
+                candidates.Add(chosenVariant.DownloadUrl);
+            }
+            candidates.AddRange(BuildMirrorCandidates(item, preferredFormat));
+
+            foreach (string url in candidates.Distinct(StringComparer.OrdinalIgnoreCase))
             {
                 ct.ThrowIfCancellationRequested();
                 if (urlIdx > 0 && File.Exists(partialPath))
@@ -1204,6 +1336,12 @@ public sealed class SgwStoreService
             }
 
             if (item.IsRussianTranslation) rec.IsRussianTranslation = true;
+            rec.PlatformKind = item.PlatformId switch
+            {
+                VSaturnPlatformId => Native.SaturnPlatformKind.VictorVSaturn,
+                StvPlatformId => Native.SaturnPlatformKind.SegaStv,
+                _ => rec.PlatformKind,
+            };
             RecordInstalledMeta(finalDiscPath, item);
             SaturnConfigService.Save(settings);
 

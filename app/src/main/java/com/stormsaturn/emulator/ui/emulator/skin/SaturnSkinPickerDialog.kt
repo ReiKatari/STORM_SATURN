@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Icon
@@ -83,6 +85,14 @@ private fun SaturnSkinPickerContent(
     var skinEnabled by remember { mutableStateOf(prefs.getBoolean("console_skin_enabled", true)) }
     var selectedKey by remember { mutableStateOf(settingsRepository.getSelectedSkinTheme()) }
     var brightness by remember { mutableIntStateOf(settingsRepository.getSkinBrightness().coerceIn(30, 100)) }
+    var selectedCategory by remember { mutableStateOf(SaturnSkinCategory.ALL) }
+    val filteredThemes = remember(selectedCategory) {
+        if (selectedCategory == SaturnSkinCategory.ALL) {
+            SaturnSkinTheme.entries
+        } else {
+            SaturnSkinTheme.entries.filter { it == SaturnSkinTheme.NONE || it.category == selectedCategory }
+        }
+    }
 
     SettingsDialogScaffold(
         title = stringResource(R.string.saturn_console_skin_title),
@@ -143,17 +153,56 @@ private fun SaturnSkinPickerContent(
                 )
             }
 
+            // Category tabs: [All] [Saturn] [V-Saturn] [ST-V]
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 14.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val tabs = listOf(
+                    SaturnSkinCategory.ALL to stringResource(R.string.saturn_skin_tab_all),
+                    SaturnSkinCategory.SATURN to stringResource(R.string.saturn_skin_tab_saturn),
+                    SaturnSkinCategory.VSATURN to stringResource(R.string.saturn_skin_tab_vsaturn),
+                    SaturnSkinCategory.STV to stringResource(R.string.saturn_skin_tab_stv),
+                )
+                tabs.forEach { (cat, title) ->
+                    val tabSelected = selectedCategory == cat
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (tabSelected) colors.green.copy(alpha = 0.20f) else colors.surface2)
+                            .border(
+                                width = if (tabSelected) 1.5.dp else 1.dp,
+                                color = if (tabSelected) colors.green else colors.line,
+                                shape = RoundedCornerShape(10.dp),
+                            )
+                            .clickable { selectedCategory = cat }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            text = title,
+                            color = if (tabSelected) colors.green else colors.text2,
+                            fontFamily = SpaceGrotesk,
+                            fontSize = 12.sp,
+                            fontWeight = if (tabSelected) FontWeight.Bold else FontWeight.Medium,
+                        )
+                    }
+                }
+            }
+
             // 2-column 3D live preview skin grid (STORM DS ConsoleSkinPickerDialog parity)
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 460.dp),
+                    .heightIn(max = 430.dp),
                 contentPadding = PaddingValues(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                items(SaturnSkinTheme.entries, key = { it.key }) { theme ->
+                items(filteredThemes, key = { it.key }) { theme ->
                     val isSelected = theme.key.equals(selectedKey, ignoreCase = true)
                     Column(
                         modifier = Modifier
@@ -168,6 +217,9 @@ private fun SaturnSkinPickerContent(
                             .clickable {
                                 selectedKey = theme.key
                                 settingsRepository.setSelectedSkinTheme(theme.key)
+                                val enable = theme != SaturnSkinTheme.NONE
+                                skinEnabled = enable
+                                prefs.edit().putBoolean("console_skin_enabled", enable).apply()
                             }
                             .padding(8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,

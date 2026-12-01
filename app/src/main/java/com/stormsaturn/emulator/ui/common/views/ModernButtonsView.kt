@@ -103,7 +103,7 @@ class ModernButtonsView @JvmOverloads constructor(
     private fun animateButton(input: Input, pressed: Boolean) {
         buttonAnimators.remove(input)?.cancel()
         val startScale = buttonScales[input] ?: 1.0f
-        val targetScale = if (pressed) 0.88f else 1.0f
+        val targetScale = if (pressed) 0.90f else 1.0f
         val startGlow = buttonGlows[input] ?: if (pressed) 0f else 1f
         val targetGlow = if (pressed || input in stickyLockedInputs) 1.0f else 0.0f
 
@@ -232,25 +232,51 @@ class ModernButtonsView @JvmOverloads constructor(
                 canvas.drawCircle(bx, by, r * (1.06f + 0.14f * glow), activeGlowPaint)
             }
 
-            // 3. 3D RadialGradient beveled cap shading (matching STORM DS depth flip on press)
-            val topColor = if (active) palette.thumbDark else Color.rgb(
-                (Color.red(palette.housingBg) + 28).coerceAtMost(255),
-                (Color.green(palette.housingBg) + 28).coerceAtMost(255),
-                (Color.blue(palette.housingBg) + 28).coerceAtMost(255),
-            )
-            val bottomColor = palette.thumbDark
+            // 3. 3D RadialGradient concave cap shading with distinct ABC/XYZ per-cap colors
+            val customCap = palette.capColorFor(button.label)
+            val baseDark = if (customCap != null) {
+                Color.rgb(
+                    (Color.red(customCap) * 0.58f).toInt().coerceIn(0, 255),
+                    (Color.green(customCap) * 0.58f).toInt().coerceIn(0, 255),
+                    (Color.blue(customCap) * 0.58f).toInt().coerceIn(0, 255),
+                )
+            } else {
+                palette.thumbDark
+            }
+            val topColor = if (customCap != null) {
+                if (active) customCap else Color.rgb(
+                    (Color.red(customCap) + 34).coerceAtMost(255),
+                    (Color.green(customCap) + 34).coerceAtMost(255),
+                    (Color.blue(customCap) + 34).coerceAtMost(255),
+                )
+            } else if (active) {
+                palette.thumbDark
+            } else {
+                Color.rgb(
+                    (Color.red(palette.housingBg) + 28).coerceAtMost(255),
+                    (Color.green(palette.housingBg) + 28).coerceAtMost(255),
+                    (Color.blue(palette.housingBg) + 28).coerceAtMost(255),
+                )
+            }
+            val centerHighlight = if (active) baseDark else topColor
+            val edgeColor = if (active) topColor else baseDark
             buttonBodyPaint.shader = RadialGradient(
-                bx - r * 0.28f,
-                by - r * 0.32f,
-                r * 1.35f,
-                if (active) bottomColor else topColor,
-                bottomColor,
+                bx - r * 0.25f,
+                by - r * 0.28f,
+                r * 1.25f,
+                centerHighlight,
+                edgeColor,
                 Shader.TileMode.CLAMP,
             )
             canvas.drawCircle(bx, by, r, buttonBodyPaint)
             buttonBodyPaint.shader = null
 
-            // 4. Inner rim bevel highlight & dark lower bevel
+            // Concave finger depression ring on face caps
+            val dishR = r * 0.72f
+            canvas.drawCircle(bx, by, dishR, buttonBevelDarkPaint.apply { strokeWidth = 2f })
+            buttonBevelDarkPaint.strokeWidth = 3.5f
+
+            // 4. Inner specular top rim & lower shadow rim
             canvas.drawArc(
                 bx - r + 2f, by - r + 2f, bx + r - 2f, by + r - 2f,
                 200f, 140f, false, buttonBevelLightPaint,
@@ -261,12 +287,14 @@ class ModernButtonsView @JvmOverloads constructor(
             )
 
             // 5. Outer contour stroke
-            activeStrokePaint.color = if (glow > 0.2f) palette.accentGlow else palette.housingStroke
+            val capGlow = customCap ?: palette.accentGlow
+            activeStrokePaint.color = if (glow > 0.2f) palette.accentGlow else if (customCap != null) Color.argb(175, Color.red(capGlow), Color.green(capGlow), Color.blue(capGlow)) else palette.housingStroke
             activeStrokePaint.strokeWidth = 3f + glow * 1.8f
             canvas.drawCircle(bx, by, r, activeStrokePaint)
 
             // 6. Lettering
-            textPaint.color = if (glow > 0.2f) palette.accentGlow else palette.labelText
+            val lightBg = (Color.red(topColor) * 0.299 + Color.green(topColor) * 0.587 + Color.blue(topColor) * 0.114) > 180
+            textPaint.color = if (glow > 0.2f) palette.accentGlow else if (customCap != null && lightBg) 0xFF0F172A.toInt() else palette.labelText
             val ty = by - textBaselineOffset
             canvas.drawText(button.label, bx, ty + 1.5f, textShadowPaint)
             canvas.drawText(button.label, bx, ty, textPaint)

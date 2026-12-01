@@ -1293,6 +1293,8 @@
         <item>Sega Saturn US/EU (Obsidian Black)</item>
         <item>Sega Saturn Skeleton (Smoked Translucent)</item>
         <item>V-Saturn Victor (Teal and Slate)</item>
+        <item>V-Saturn RG-JX1 (Graphite, Purple &amp; Teal)</item>
+        <item>V-Saturn RG-JX2 (Pearl Silver &amp; Cobalt)</item>
         <item>Hi-Saturn Hitachi (Gold and Charcoal)</item>
         <item>Sakura Taisen Edition (Cherry Rose)</item>
         <item>NiGHTS into dreams (Violet Dream)</item>
@@ -1329,6 +1331,8 @@
         <item>saturn_black_useu</item>
         <item>saturn_skeleton</item>
         <item>v_saturn_teal</item>
+        <item>vsaturn_rg_jx1</item>
+        <item>vsaturn_rg_jx2</item>
         <item>hi_saturn_gold</item>
         <item>sakura_taisen</item>
         <item>nights_violet</item>
@@ -1775,6 +1779,9 @@
     <string name="about_credits_watermelonds_summary">Jetpack Compose material architecture, themes, 3D console skins, Live OCR translator and touch controls</string>
     <string name="about_credits_libraries_title">Open source libraries and tools</string>
     <string name="about_credits_libraries_summary">librashader (RetroArch Slang shaders), rcheevos 12.5.0, Oboe, libchdr, Zstd, Adrenotools, Jetpack Compose, ML Kit</string>
+    <string name="credits_drivers_vulkan">Vulkan, Mesa Turnip, PanVK and libadrenotools</string>
+    <string name="about_credits_drivers_vulkan_title">Vulkan, Mesa Turnip, PanVK and libadrenotools</string>
+    <string name="about_credits_drivers_vulkan_summary">Khronos Group (Vulkan, OpenGL ES, SPIR-V), Mesa Freedreno / Turnip, malisx2 PanVK and bylaws (libadrenotools custom driver loader)</string>
     <string name="freedreno_settings">Freedreno settings</string>
     <string name="freedreno_summary">Advanced Turnip/Freedreno options. Leave empty for driver defaults. Changes require an app restart. Unsupported options may be ignored by your driver.</string>
     <string name="freedreno_default">Driver default</string>
@@ -1791,6 +1798,7 @@
     <string name="freedreno_name_fd_dev_features" translatable="false">FD_DEV_FEATURES</string>
     <string name="freedreno_name_tu_debug" translatable="false">TU_DEBUG</string>
     <string name="freedreno_name_fd_mesa_debug" translatable="false">FD_MESA_DEBUG</string>
+    <string name="freedreno_name_ir3_shader_debug" translatable="false">IR3_SHADER_DEBUG</string>
     <string name="translator_quick_settings_title">AI Translator Settings</string>
     <string name="ra_hardcore_enable_confirm_title">Enable Hardcore Mode?</string>
     <string name="ra_hardcore_enable_confirm_message">Hardcore mode enforces authentic challenge rules: Load State, Rewind, Cheats, and Slowdown are blocked. Enabling Hardcore mode during an active session will perform a hard reset.</string>

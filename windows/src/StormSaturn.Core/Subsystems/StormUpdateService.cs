@@ -49,19 +49,30 @@ public sealed class SaturnMirrorRepoBlock
     [JsonPropertyName("releases")] public List<SaturnMirrorRelease>? Releases { get; set; }
 }
 
+public sealed class SaturnMirrorProgramEntry
+{
+    [JsonPropertyName("slug")] public string Slug { get; set; } = string.Empty;
+    [JsonPropertyName("repo")] public string Repo { get; set; } = string.Empty;
+    [JsonPropertyName("releases")] public List<SaturnMirrorRelease>? Releases { get; set; }
+}
+
 public sealed class SaturnMirrorReleasesResponse
 {
     [JsonPropertyName("success")] public bool Success { get; set; }
     [JsonPropertyName("releases")] public List<SaturnMirrorRelease>? Releases { get; set; }
     [JsonPropertyName("repository")] public SaturnMirrorRepoBlock? Repository { get; set; }
+    [JsonPropertyName("program")] public SaturnMirrorProgramEntry? Program { get; set; }
+    [JsonPropertyName("programs")] public List<SaturnMirrorProgramEntry>? Programs { get; set; }
     [JsonPropertyName("version")] public string Version { get; set; } = string.Empty;
     [JsonPropertyName("download_url")] public string DownloadUrl { get; set; } = string.Empty;
     [JsonPropertyName("sha256")] public string Sha256 { get; set; } = string.Empty;
     [JsonPropertyName("changelog")] public string Changelog { get; set; } = string.Empty;
+    [JsonPropertyName("publishedAt")] public string PublishedAt { get; set; } = string.Empty;
 }
 
 [JsonSerializable(typeof(SaturnGitHubRelease))]
 [JsonSerializable(typeof(List<SaturnGitHubRelease>))]
+[JsonSerializable(typeof(SaturnMirrorProgramEntry))]
 [JsonSerializable(typeof(SaturnMirrorReleasesResponse))]
 internal partial class StormUpdateJsonContext : JsonSerializerContext
 {
@@ -76,7 +87,8 @@ public sealed record StormUpdateMirrorOption(
     string? ExpectedSha256,
     string ReleasePageUrl,
     string AssetName,
-    long AssetSizeBytes
+    long AssetSizeBytes,
+    string PublishedAt = ""
 );
 
 public sealed record StormUpdateCheckResult(
@@ -93,7 +105,8 @@ public sealed record StormUpdateCheckResult(
     bool CheckSucceeded = false,
     string? ErrorMessage = null,
     StormUpdateMirrorOption? GitHubOption = null,
-    StormUpdateMirrorOption? StormOption = null
+    StormUpdateMirrorOption? StormOption = null,
+    string PublishedAt = ""
 );
 
 public sealed record StormUpdateProgress(long DownloadedBytes, long TotalBytes, double SpeedMbPerSec);
@@ -106,6 +119,7 @@ public sealed class StormUpdateService
 {
     public const string GitHubOwner = "ReiKatari";
     public const string GitHubRepo = "STORM_SATURN";
+    public const string PrimaryUploadSlug = "storm_saturn";
 
     private static readonly Regex s_commentLangStartRegex = new(@"<!--\s*lang\s*:\s*([a-zA-Z_-]+)\s*-->", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex s_commentLangEndRegex = new(@"<!--\s*/lang\s*-->", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -116,11 +130,11 @@ public sealed class StormUpdateService
     public StormUpdateService()
     {
         _http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("STORM_SATURN-Updater/1.8.0 (Windows; Desktop)");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("STORM_SATURN-Updater/1.9.0 (Windows; Desktop)");
     }
 
     public static string StripVersionPrefix(string? raw)
-        => string.IsNullOrWhiteSpace(raw) ? "1.8.0" : raw.Trim().TrimStart('v', 'V').Trim();
+        => string.IsNullOrWhiteSpace(raw) ? "1.9.0" : raw.Trim().TrimStart('v', 'V').Trim();
 
     public static bool TryParseVersion(string? raw, out Version version)
     {
@@ -151,10 +165,10 @@ public sealed class StormUpdateService
 
         var ghOpt = ghBest == null ? null : new StormUpdateMirrorOption(
             "github", "GitHub", ghBest.LatestVersion, ghBest.DownloadUrl, ghBest.Changelog,
-            ghBest.ExpectedSha256, ghBest.ReleasePageUrl, ghBest.AssetName, ghBest.AssetSizeBytes);
+            ghBest.ExpectedSha256, ghBest.ReleasePageUrl, ghBest.AssetName, ghBest.AssetSizeBytes, ghBest.PublishedAt);
         var sgwOpt = sgwBest == null ? null : new StormUpdateMirrorOption(
             "storm", "STORM GAMES WORLD", sgwBest.LatestVersion, sgwBest.DownloadUrl, sgwBest.Changelog,
-            sgwBest.ExpectedSha256, sgwBest.ReleasePageUrl, sgwBest.AssetName, sgwBest.AssetSizeBytes);
+            sgwBest.ExpectedSha256, sgwBest.ReleasePageUrl, sgwBest.AssetName, sgwBest.AssetSizeBytes, sgwBest.PublishedAt);
 
         bool preferGh = string.Equals(preferredSource, "github", StringComparison.OrdinalIgnoreCase);
         StormUpdateCheckResult? best = (ghBest, sgwBest) switch
@@ -209,7 +223,8 @@ public sealed class StormUpdateService
                 {
                     best = new StormUpdateCheckResult(
                         true, currentVersion, ver, asset.DownloadUrl, rel.Body ?? string.Empty,
-                        null, "GitHub", rel.HtmlUrl, asset.Name, asset.Size, true);
+                        null, "GitHub", rel.HtmlUrl, asset.Name, asset.Size, true,
+                        PublishedAt: rel.PublishedAt);
                 }
             }
             return (true, best);
@@ -220,61 +235,88 @@ public sealed class StormUpdateService
 
     private async Task<(bool Ok, StormUpdateCheckResult? Best)> CheckStormMirrorAsync(Version currentVersion, CancellationToken ct)
     {
-        string[] urls =
+        string[] hosts = ["https://stormgamesworld.ru", "https://storm-games.world"];
+        string[] pathTemplates =
         [
-            $"https://stormgamesworld.ru/api/programs/releases?repo={GitHubRepo}",
-            $"https://storm-games.world/api/programs/releases?repo={GitHubRepo}"
+            $"/api/programs/releases?repo={PrimaryUploadSlug}",
+            $"/api/programs/releases?repo={GitHubRepo}",
+            $"/api/programs?repo={GitHubRepo}",
+            $"/api/programs?repo={PrimaryUploadSlug}",
         ];
 
         bool ok = false;
         StormUpdateCheckResult? best = null;
-        foreach (string url in urls)
+        foreach (string host in hosts)
         {
-            try
+            foreach (string path in pathTemplates)
             {
-                string host = url.Contains("storm-games.world", StringComparison.OrdinalIgnoreCase)
-                    ? "https://storm-games.world"
-                    : "https://stormgamesworld.ru";
-
-                using var resp = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
-                if (!resp.IsSuccessStatusCode) continue;
-                ok = true;
-
-                await using var stream = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-                var data = await JsonSerializer.DeserializeAsync(stream, StormUpdateJsonContext.Default.SaturnMirrorReleasesResponse, ct).ConfigureAwait(false);
-                if (data == null) continue;
-
-                var releases = data.Repository?.Releases ?? data.Releases;
-                if (releases != null)
+                try
                 {
-                    foreach (var item in releases.Where(r => !r.IsPrerelease))
+                    string url = host + path;
+                    using var resp = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+                    if (!resp.IsSuccessStatusCode) continue;
+                    ok = true;
+
+                    await using var stream = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+                    var data = await JsonSerializer.DeserializeAsync(stream, StormUpdateJsonContext.Default.SaturnMirrorReleasesResponse, ct).ConfigureAwait(false);
+                    if (data == null) continue;
+
+                    var matchedProg = data.Programs?.FirstOrDefault(p =>
+                        string.Equals(p.Slug, PrimaryUploadSlug, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(p.Repo, GitHubRepo, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(p.Slug, GitHubRepo, StringComparison.OrdinalIgnoreCase)) ?? data.Programs?.FirstOrDefault();
+
+                    var releases = data.Repository?.Releases
+                        ?? data.Program?.Releases
+                        ?? matchedProg?.Releases
+                        ?? data.Releases;
+
+                    if (releases != null)
                     {
-                        if (!TryParseVersion(item.Version, out var ver) || ver <= currentVersion) continue;
-                        var assets = (item.Assets ?? []).Select(a => new SaturnGitHubAsset
+                        foreach (var item in releases.Where(r => !r.IsPrerelease))
                         {
-                            Name = a.Name,
-                            DownloadUrl = NormalizeUrl(a.DownloadUrl, a.Name, host),
-                            Size = a.Size
-                        }).ToList();
+                            if (!TryParseVersion(item.Version, out var ver) || ver <= currentVersion) continue;
+                            var assets = (item.Assets ?? []).Select(a => new SaturnGitHubAsset
+                            {
+                                Name = a.Name,
+                                DownloadUrl = NormalizeUrl(a.DownloadUrl, a.Name, host),
+                                Size = a.Size
+                            }).ToList();
 
-                        var asset = SelectBestWindowsAsset(assets) ?? new SaturnGitHubAsset
-                        {
-                            Name = $"{GitHubRepo}_{ver}_Setup.exe",
-                            DownloadUrl = $"{host}/uploads/programs/{GitHubRepo}/{GitHubRepo}_{ver}_Setup.exe"
-                        };
+                            var asset = SelectBestWindowsAsset(assets) ?? new SaturnGitHubAsset
+                            {
+                                Name = $"{GitHubRepo}_{ver}_Setup.exe",
+                                DownloadUrl = $"{host}/uploads/programs/{PrimaryUploadSlug}/{GitHubRepo}_{ver}_Setup.exe"
+                            };
 
-                        if (best == null || ver > best.LatestVersion)
-                        {
-                            best = new StormUpdateCheckResult(
-                                true, currentVersion, ver, asset.DownloadUrl, item.Notes ?? string.Empty,
-                                null, "STORM GAMES WORLD", $"{host}/programs?repo={GitHubRepo}", asset.Name, asset.Size, true);
+                            if (best == null || ver > best.LatestVersion)
+                            {
+                                best = new StormUpdateCheckResult(
+                                    true, currentVersion, ver, asset.DownloadUrl, item.Notes ?? string.Empty,
+                                    null, "STORM GAMES WORLD", $"{host}/programs?repo={PrimaryUploadSlug}", asset.Name, asset.Size, true,
+                                    PublishedAt: item.PublishedAt);
+                            }
                         }
                     }
+                    else if (TryParseVersion(data.Version, out var directVer) && directVer > currentVersion && !string.IsNullOrWhiteSpace(data.DownloadUrl))
+                    {
+                        string dl = NormalizeUrl(data.DownloadUrl, $"{GitHubRepo}_{directVer}_Setup.exe", host);
+                        if (best == null || directVer > best.LatestVersion)
+                        {
+                            best = new StormUpdateCheckResult(
+                                true, currentVersion, directVer, dl, data.Changelog ?? string.Empty,
+                                string.IsNullOrWhiteSpace(data.Sha256) ? null : data.Sha256,
+                                "STORM GAMES WORLD", $"{host}/programs?repo={PrimaryUploadSlug}",
+                                $"{GitHubRepo}_{directVer}_Setup.exe", 0, true,
+                                PublishedAt: data.PublishedAt);
+                        }
+                    }
+
+                    if (best != null) return (ok, best);
                 }
-                if (best != null) break;
+                catch (OperationCanceledException) { throw; }
+                catch { }
             }
-            catch (OperationCanceledException) { throw; }
-            catch { }
         }
         return (ok, best);
     }
@@ -466,10 +508,10 @@ public sealed class StormUpdateService
     private static string NormalizeUrl(string raw, string name, string host)
     {
         string t = (raw ?? string.Empty).Trim();
-        if (string.IsNullOrEmpty(t)) return $"{host}/uploads/programs/{GitHubRepo}/{name}";
+        if (string.IsNullOrEmpty(t)) return $"{host}/uploads/programs/{PrimaryUploadSlug}/{name}";
         if (t.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || t.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) return t;
         if (t.StartsWith('/')) return host + t;
-        return t.Contains('/') ? $"{host}/{t}" : $"{host}/uploads/programs/{GitHubRepo}/{t}";
+        return t.Contains('/') ? $"{host}/{t}" : $"{host}/uploads/programs/{PrimaryUploadSlug}/{t}";
     }
 
     private static bool VerifyMagic(string path)

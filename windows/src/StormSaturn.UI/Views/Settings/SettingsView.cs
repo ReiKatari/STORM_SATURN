@@ -1,13 +1,11 @@
 // Copyright (c) 2026 STORM TEAM. All rights reserved.
 // Licensed under the Mozilla Public License, Version 2.0 (MPL-2.0).
 
-using System.Security.Cryptography;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Storm.AuroraFluid.Kit.Controls;
 using Storm.AuroraFluid.Kit.Icons;
@@ -205,6 +203,41 @@ public sealed class SettingsView : Grid
         sp.Children.Add(coreBox);
         sp.Children.Add(coreDescCard);
 
+        bool isRu = string.Equals(LocalizationService.CurrentLanguage, "ru", StringComparison.OrdinalIgnoreCase);
+
+        // Unified Execution Profile & Console Model (including JVC Victor V-Saturn)
+        sp.Children.Add(LabelRow(
+            isRu ? "Профиль Unified-ядра" : "Unified Core Execution Profile",
+            MakeEnumCombo(
+                [
+                    "Auto-Hybrid (Recommended)",
+                    "Performance HW (OpenGL Compute)",
+                    "Accuracy SW JIT (Beetle Cycle)",
+                    "Ymir Threaded (Dual SH-2)"
+                ],
+                (int)s.ExecutionProfile,
+                v => { s.ExecutionProfile = (SaturnExecutionProfile)Math.Clamp(v, 0, 3); SaveNow(); })));
+
+        SaturnConsoleModel[] modelValues =
+        [
+            SaturnConsoleModel.Auto,
+            SaturnConsoleModel.SegaSaturn,
+            SaturnConsoleModel.VictorVSaturn,
+            SaturnConsoleModel.SegaStv
+        ];
+        int modelIdx = Math.Max(0, Array.IndexOf(modelValues, s.ConsoleModel));
+        sp.Children.Add(LabelRow(
+            isRu ? "Модель консоли" : "Console Hardware Model",
+            MakeEnumCombo(
+                [
+                    isRu ? "Авто (по образу диска)" : "Auto (Detect from Disc)",
+                    "Sega Saturn (MK-80000 / HST-3200)",
+                    "JVC Victor V-Saturn (RG-JX1 / RG-JX2)",
+                    "Sega ST-V Titan Arcade"
+                ],
+                modelIdx,
+                v => { s.ConsoleModel = modelValues[Math.Clamp(v, 0, modelValues.Length - 1)]; SaveNow(); })));
+
         // Expansion Cartridge & Region
         sp.Children.Add(LabelRow(LocalizationService.T("LblExpCart"), MakeEnumCombo(
             [
@@ -243,6 +276,27 @@ public sealed class SettingsView : Grid
         // STORM Compiler & Performance
         sp.Children.Add(SectionTitle(LocalizationService.T("SecStormCompilerTitle")));
         sp.Children.Add(MakeCheck(LocalizationService.T("ChkStormCompiler"), s.StormCompilerEnabled, v => { s.StormCompilerEnabled = v; SaveNow(); }));
+        sp.Children.Add(LabelRow(
+            isRu ? "Режим компилятора STORM" : "STORM Compiler Mode",
+            MakeEnumCombo(
+                [
+                    isRu ? "Отключен (Интерпретатор)" : "Off (Interpreter)",
+                    isRu ? "Сбалансированный JIT" : "Balanced JIT",
+                    "Supercharged (SH-2 + DSP)",
+                    isRu ? "Максимум (Агрессивный)" : "Maximum (Aggressive)"
+                ],
+                (int)s.CompilerMode,
+                v => { s.CompilerMode = (SaturnCompilerMode)Math.Clamp(v, 0, 3); SaveNow(); })));
+
+        int[] cacheSizes = [32, 64, 128, 256, 512];
+        int cacheIdx = Math.Max(0, Array.IndexOf(cacheSizes, s.JitCacheMb));
+        sp.Children.Add(LabelRow(
+            isRu ? "Кэш JIT-компилятора" : "JIT Code Cache Size",
+            MakeEnumCombo(
+                ["32 MB", "64 MB", "128 MB", "256 MB", "512 MB"],
+                cacheIdx,
+                v => { s.JitCacheMb = cacheSizes[Math.Clamp(v, 0, cacheSizes.Length - 1)]; SaveNow(); })));
+
         sp.Children.Add(LabelRow(LocalizationService.T("LblPerfMode"), MakeEnumCombo(
             [
                 LocalizationService.T("PerfAuto"),
@@ -259,58 +313,35 @@ public sealed class SettingsView : Grid
         ocCombo.IsEnabled = !s.RetroAchievementsHardcoreMode;
         sp.Children.Add(LabelRow(LocalizationService.T("LblSh2Overclock"), ocCombo));
 
-        // BIOS Status Summary Card
+        sp.Children.Add(MakeCheck(isRu ? "Многопоточный аудиопроцессор SCSP" : "Threaded SCSP Sound Processor", s.ThreadedScsp, v => { s.ThreadedScsp = v; SaveNow(); }));
+        sp.Children.Add(MakeCheck(isRu ? "Вычисления RBG (поворотные фоны VDP2)" : "RBG Compute Acceleration (VDP2 Rotation)", s.RbgCompute, v => { s.RbgCompute = v; SaveNow(); }));
+        sp.Children.Add(MakeCheck(isRu ? "Ускорение чтения CD-ROM (Fast CD)" : "Fast CD-ROM Drive Seek", s.FastCd, v => { s.FastCd = v; SaveNow(); }));
+
+        string telemetry = StormSaturnUiState.Instance.Emulator.GetCompilerTelemetry();
+        if (!string.IsNullOrWhiteSpace(telemetry))
+        {
+            sp.Children.Add(new Border
+            {
+                Padding = new Thickness(10, 6),
+                CornerRadius = new CornerRadius(8),
+                Background = StormThemeBrushes.RowSurface,
+                BorderBrush = StormThemeBrushes.SubtleBorder,
+                BorderThickness = new Thickness(1),
+                Child = new TextBlock
+                {
+                    Text = $"Telemetry: {telemetry}",
+                    FontSize = 11,
+                    FontFamily = new FontFamily("Consolas, monospace"),
+                    Foreground = StormThemeBrushes.Accent,
+                    TextWrapping = TextWrapping.Wrap
+                }
+            });
+        }
+
+        // BIOS Status Summary Card (including dedicated JVC Victor V-Saturn BIOS)
         sp.Children.Add(SectionTitle(LocalizationService.T("SecBiosTitle")));
         string biosDir = !string.IsNullOrWhiteSpace(s.CustomBiosDirectory) ? s.CustomBiosDirectory : SaturnPaths.BiosDirectory;
-        sp.Children.Add(BuildBiosSummaryCard(biosDir));
-
-        var biosBtns = new WrapPanel { Orientation = Orientation.Horizontal, ItemSpacing = 8, LineSpacing = 6 };
-        var dlBiosBtn = new AuroraVolumetricButton { Height = 32, Padding = new Thickness(12, 0) };
-        var dlBiosLbl = new TextBlock { Text = LocalizationService.T("BtnDownloadBiosTools"), FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
-        dlBiosBtn.Content = dlBiosLbl;
-        dlBiosBtn.Click += async (_, _) =>
-        {
-            dlBiosBtn.IsEnabled = false;
-            dlBiosLbl.Text = LocalizationService.T("BiosDownloadingMsg");
-            var res = await StormSaturnToolsDownloader.DownloadAndInstallAsync(biosDir);
-            dlBiosBtn.IsEnabled = true;
-            dlBiosLbl.Text = LocalizationService.T("BtnDownloadBiosTools");
-            StormSaturnUiState.Instance.NotifyStatus(res.Success
-                ? LocalizationService.T("BiosDownloadSuccessMsg")
-                : $"{LocalizationService.T("BiosDownloadFailedMsg")} ({res.ErrorMessage})");
-            LoadTab(0);
-        };
-        biosBtns.Children.Add(dlBiosBtn);
-
-        var importSyncBtn = new AuroraVolumetricButton { Height = 32, Padding = new Thickness(12, 0) };
-        importSyncBtn.Content = new TextBlock { Text = LocalizationService.T("BtnImportBiosSync"), FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-        importSyncBtn.Click += async (_, _) => await ImportBiosAndSyncAsync(biosDir);
-        biosBtns.Children.Add(importSyncBtn);
-
-        var syncOnlyBtn = new AuroraVolumetricButton { Height = 32, Padding = new Thickness(12, 0) };
-        syncOnlyBtn.Content = new TextBlock { Text = LocalizationService.T("BtnSyncAliases"), VerticalAlignment = VerticalAlignment.Center };
-        syncOnlyBtn.Click += (_, _) =>
-        {
-            Directory.CreateDirectory(biosDir);
-            if (NativeSaturnInterop.IsAvailable) NativeSaturnInterop.storm_saturn_sync_bios_aliases(biosDir);
-            StormSaturnUiState.Instance.NotifyStatus(LocalizationService.T("BiosAliasesSyncedMsg"));
-            LoadTab(0);
-        };
-        biosBtns.Children.Add(syncOnlyBtn);
-
-        var browseBiosBtn = new AuroraVolumetricButton { Height = 32, Padding = new Thickness(12, 0) };
-        browseBiosBtn.Content = new TextBlock { Text = LocalizationService.T("BtnBrowseBiosDir"), VerticalAlignment = VerticalAlignment.Center };
-        browseBiosBtn.Click += async (_, _) =>
-        {
-            var top = TopLevel.GetTopLevel(this);
-            if (top?.StorageProvider == null) return;
-            var res = await top.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = LocalizationService.T("BtnBrowseBiosDir"), AllowMultiple = false });
-            string? dir = res.Count > 0 ? res[0].TryGetLocalPath() : null;
-            if (!string.IsNullOrWhiteSpace(dir)) { s.CustomBiosDirectory = dir; SaveNow(); LoadTab(0); }
-        };
-        biosBtns.Children.Add(browseBiosBtn);
-
-        sp.Children.Add(biosBtns);
+        sp.Children.Add(new BiosManagerView(biosDir, () => LoadTab(0)));
         return sp;
     }
 
@@ -323,175 +354,6 @@ public sealed class SettingsView : Grid
         if (desc.SupportsRetroAchievements) tags.Add("RetroAchievements");
         if (desc.SupportsStvArcade) tags.Add("Sega ST-V");
         return $"{summary} [{string.Join(" | ", tags)}]";
-    }
-
-    private async Task ImportBiosAndSyncAsync(string biosDir)
-    {
-        var top = TopLevel.GetTopLevel(this);
-        if (top?.StorageProvider == null) return;
-        var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = LocalizationService.T("BiosImportPickerTitle"),
-            AllowMultiple = true,
-            FileTypeFilter =
-            [
-                new FilePickerFileType("Saturn BIOS / ROM") { Patterns = ["*.bin", "*.ic1", "*.zip", "*.rom"] },
-                FilePickerFileTypes.All
-            ]
-        });
-
-        Directory.CreateDirectory(biosDir);
-        foreach (var f in files)
-        {
-            string? src = f.TryGetLocalPath();
-            if (!string.IsNullOrWhiteSpace(src) && File.Exists(src))
-            {
-                string dest = Path.Combine(biosDir, Path.GetFileName(src));
-                if (!string.Equals(Path.GetFullPath(src), Path.GetFullPath(dest), StringComparison.OrdinalIgnoreCase))
-                {
-                    File.Copy(src, dest, overwrite: true);
-                }
-            }
-        }
-
-        if (NativeSaturnInterop.IsAvailable)
-        {
-            NativeSaturnInterop.storm_saturn_sync_bios_aliases(biosDir);
-        }
-        StormSaturnUiState.Instance.NotifyStatus(LocalizationService.T("BiosAliasesSyncedMsg"));
-        LoadTab(0);
-    }
-
-    private static unsafe Control BuildBiosSummaryCard(string biosDir)
-    {
-        var entries = new List<(string FileName, string Role, bool Exists, bool Valid, string Md5)>();
-        if (NativeSaturnInterop.IsAvailable)
-        {
-            StormSaturnBiosStatus st = default;
-            NativeSaturnInterop.storm_saturn_inspect_bios(biosDir, &st);
-            entries.Add(("sega_101.bin", LocalizationService.T("BiosRoleJp"), st.has_jp_bios != 0, st.jp_md5_valid != 0, FirstMd5(st.GetJpMd5(), Path.Combine(biosDir, "sega_101.bin"))));
-            entries.Add(("mpr-17933.bin", LocalizationService.T("BiosRoleUsEu"), st.has_us_eu_bios != 0, st.us_eu_md5_valid != 0, FirstMd5(st.GetUsEuMd5(), Path.Combine(biosDir, "mpr-17933.bin"))));
-            entries.Add(("saturn_bios.bin", LocalizationService.T("BiosRoleGeneric"), st.has_generic_bios != 0, st.has_generic_bios != 0, FirstMd5(st.GetGenericMd5(), Path.Combine(biosDir, "saturn_bios.bin"))));
-            entries.Add(("mpr-18811-mx.ic1", LocalizationService.T("BiosRoleKof95"), st.has_kof95_rom != 0, st.has_kof95_rom != 0, ComputeMd5IfExists(Path.Combine(biosDir, "mpr-18811-mx.ic1"))));
-            entries.Add(("mpr-19367-mx.ic1", LocalizationService.T("BiosRoleUltraman"), st.has_ultraman_rom != 0, st.has_ultraman_rom != 0, ComputeMd5IfExists(Path.Combine(biosDir, "mpr-19367-mx.ic1"))));
-            entries.Add(("stvbios.zip", LocalizationService.T("BiosRoleStv"), st.has_stv_bios != 0, st.has_stv_bios != 0, ComputeMd5IfExists(Path.Combine(biosDir, "stvbios.zip"))));
-        }
-        else
-        {
-            (string FileName, string Role)[] defs =
-            [
-                ("sega_101.bin", LocalizationService.T("BiosRoleJp")),
-                ("mpr-17933.bin", LocalizationService.T("BiosRoleUsEu")),
-                ("saturn_bios.bin", LocalizationService.T("BiosRoleGeneric")),
-                ("mpr-18811-mx.ic1", LocalizationService.T("BiosRoleKof95")),
-                ("mpr-19367-mx.ic1", LocalizationService.T("BiosRoleUltraman")),
-                ("stvbios.zip", LocalizationService.T("BiosRoleStv"))
-            ];
-            foreach (var (fn, role) in defs)
-            {
-                string p = Path.Combine(biosDir, fn);
-                bool ok = File.Exists(p);
-                entries.Add((fn, role, ok, ok, ComputeMd5IfExists(p)));
-            }
-        }
-
-        int readyCount = entries.Count(e => e.Exists && e.Valid);
-        var cardStack = new StackPanel { Spacing = 8 };
-
-        var headerRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 10 };
-        headerRow.Children.Add(new TextBlock
-        {
-            Text = $"{LocalizationService.T("BiosDirLabel")}: {biosDir}",
-            FontSize = 11.5,
-            Foreground = StormThemeBrushes.SecondaryText,
-            TextWrapping = TextWrapping.Wrap,
-            VerticalAlignment = VerticalAlignment.Center
-        });
-        var summaryBadge = new Border
-        {
-            Padding = new Thickness(8, 3),
-            CornerRadius = new CornerRadius(6),
-            Background = new SolidColorBrush(Color.Parse(readyCount > 0 ? "#065F46" : "#334155")),
-            Child = new TextBlock
-            {
-                Text = LocalizationService.F("BiosSummaryReadyFmt", readyCount, entries.Count),
-                FontSize = 10.5,
-                FontWeight = FontWeight.Bold,
-                Foreground = Brushes.White
-            }
-        };
-        headerRow.Children.Add(summaryBadge);
-        Grid.SetColumn(summaryBadge, 1);
-        cardStack.Children.Add(headerRow);
-
-        var table = new Grid { ColumnDefinitions = new ColumnDefinitions("175,*,Auto,Auto"), RowSpacing = 6, ColumnSpacing = 10 };
-        for (int i = 0; i < entries.Count; i++)
-        {
-            table.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            var (fn, role, exists, valid, md5) = entries[i];
-
-            string statusText = exists
-                ? (valid ? LocalizationService.T("BiosStatusVerified") : LocalizationService.T("BiosStatusMismatch"))
-                : LocalizationService.T("BiosStatusMissingHle");
-            string statusHex = exists ? (valid ? "#10B981" : "#F59E0B") : "#64748B";
-
-            var nameTb = new TextBlock { Text = fn, FontSize = 11.5, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.PrimaryText, VerticalAlignment = VerticalAlignment.Center };
-            var roleTb = new TextBlock { Text = role, FontSize = 11, Foreground = StormThemeBrushes.SecondaryText, VerticalAlignment = VerticalAlignment.Center };
-            var statusPill = new Border
-            {
-                Padding = new Thickness(7, 2),
-                CornerRadius = new CornerRadius(5),
-                Background = new SolidColorBrush(Color.Parse(statusHex)),
-                VerticalAlignment = VerticalAlignment.Center,
-                Child = new TextBlock { Text = statusText, FontSize = 10, FontWeight = FontWeight.Bold, Foreground = Brushes.White }
-            };
-            var md5Tb = new TextBlock
-            {
-                Text = !string.IsNullOrWhiteSpace(md5) ? $"MD5: {md5}" : "-",
-                FontSize = 10,
-                FontFamily = new FontFamily("Consolas, monospace"),
-                Foreground = StormThemeBrushes.SecondaryText,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-
-            Grid.SetRow(nameTb, i); Grid.SetColumn(nameTb, 0);
-            Grid.SetRow(roleTb, i); Grid.SetColumn(roleTb, 1);
-            Grid.SetRow(statusPill, i); Grid.SetColumn(statusPill, 2);
-            Grid.SetRow(md5Tb, i); Grid.SetColumn(md5Tb, 3);
-            table.Children.Add(nameTb);
-            table.Children.Add(roleTb);
-            table.Children.Add(statusPill);
-            table.Children.Add(md5Tb);
-        }
-        cardStack.Children.Add(table);
-
-        return new Border
-        {
-            Padding = new Thickness(14),
-            CornerRadius = new CornerRadius(12),
-            Background = StormThemeBrushes.RowSurface,
-            BorderBrush = StormThemeBrushes.SubtleBorder,
-            BorderThickness = new Thickness(1),
-            Child = cardStack
-        };
-    }
-
-    private static string FirstMd5(string nativeMd5, string filePath)
-        => !string.IsNullOrWhiteSpace(nativeMd5) ? nativeMd5 : ComputeMd5IfExists(filePath);
-
-    private static string ComputeMd5IfExists(string filePath)
-    {
-        try
-        {
-            if (!File.Exists(filePath)) return string.Empty;
-            using var fs = File.OpenRead(filePath);
-            byte[] hash = MD5.HashData(fs);
-            return Convert.ToHexStringLower(hash);
-        }
-        catch
-        {
-            return string.Empty;
-        }
     }
 
     private Control BuildVideoShadersTab()
@@ -654,13 +516,13 @@ public sealed class SettingsView : Grid
         var skinBox = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
         skinBox.Items.Add(LocalizationService.T("ShellNone"));
         foreach (var sk in SaturnSkinCanvasControl.AllSkins) skinBox.Items.Add(sk.DisplayName);
-        skinBox.SelectedIndex = Math.Clamp((int)s.ConsoleSkin, 0, 30);
+        skinBox.SelectedIndex = Math.Clamp((int)s.ConsoleSkin, 0, Math.Max(0, skinBox.Items.Count - 1));
         skinBox.SelectionChanged += (_, _) => { s.ConsoleSkin = (SaturnConsoleSkin)skinBox.SelectedIndex; StormSaturnUiState.Instance.NotifySkinOrOverlayChanged(); };
         sp.Children.Add(LabelRow(LocalizationService.T("LblConsoleShell30"), skinBox));
 
         var btnThemeBox = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
         foreach (var bt in SaturnTouchOverlayControl.AllButtonThemes) btnThemeBox.Items.Add(bt.DisplayName);
-        btnThemeBox.SelectedIndex = Math.Clamp((int)s.ButtonTheme, 0, 33);
+        btnThemeBox.SelectedIndex = Math.Clamp((int)s.ButtonTheme, 0, Math.Max(0, btnThemeBox.Items.Count - 1));
         btnThemeBox.SelectionChanged += (_, _) => { s.ButtonTheme = (SaturnButtonTheme)btnThemeBox.SelectedIndex; StormSaturnUiState.Instance.NotifySkinOrOverlayChanged(); };
         sp.Children.Add(LabelRow(LocalizationService.T("LblButtonTheme34"), btnThemeBox));
 
@@ -880,15 +742,14 @@ public sealed class SettingsView : Grid
         return cb;
     }
 
-    private static CheckBox MakeCheck(string label, bool value, Action<bool> onChanged)
+    private static AuroraNeonCheckBox MakeCheck(string label, bool value, Action<bool> onChanged)
     {
-        var chk = new CheckBox
+        var chk = new AuroraNeonCheckBox
         {
-            Content = new TextBlock { Text = label, Foreground = StormThemeBrushes.PrimaryText, TextWrapping = TextWrapping.Wrap },
+            Label = label,
             IsChecked = value,
-            Foreground = StormThemeBrushes.PrimaryText
         };
-        chk.IsCheckedChanged += (_, _) => onChanged(chk.IsChecked == true);
+        chk.IsCheckedChanged += (_, v) => onChanged(v);
         return chk;
     }
 
