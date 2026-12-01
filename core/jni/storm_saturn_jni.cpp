@@ -59,9 +59,23 @@ static int g_gl_surface_h = 0;
 
 static std::mutex g_vk_frame_mu;
 static std::vector<uint32_t> g_vk_frame_staging;
+static const StormSaturnContext* g_vk_last_ctx = nullptr;
+static uint64_t g_vk_last_seq = 0;
+static int g_vk_last_fw = 0;
+static int g_vk_last_fh = 0;
+static float g_vk_last_aspect = 4.0f / 3.0f;
+static int g_vk_last_sw = 0;
+static int g_vk_last_sh = 0;
 
 static std::mutex g_gl_frame_mu;
 static std::vector<uint32_t> g_gl_frame_staging;
+static const StormSaturnContext* g_gl_last_ctx = nullptr;
+static uint64_t g_gl_last_seq = 0;
+static int g_gl_last_fw = 0;
+static int g_gl_last_fh = 0;
+static float g_gl_last_aspect = 4.0f / 3.0f;
+static int g_gl_last_sw = 0;
+static int g_gl_last_sh = 0;
 
 static std::mutex g_custom_vp_mu;
 static int g_custom_vp_x = 0;
@@ -446,6 +460,33 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeGetVideoInfo(JNIEnv* e
     jfloatArray arr = env->NewFloatArray(4);
     if (arr) env->SetFloatArrayRegion(arr, 0, 4, vals);
     return arr;
+}
+
+JNIEXPORT jfloat JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeGetVideoFps(JNIEnv*, jobject, jlong handle) {
+    auto* ctx = reinterpret_cast<StormSaturnContext*>(handle);
+    if (!ctx) return 59.826f;
+    float fps = 59.826f;
+    storm_saturn_get_video_info(ctx, nullptr, nullptr, &fps, nullptr);
+    return fps;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeGetVideoWidth(JNIEnv*, jobject, jlong handle) {
+    auto* ctx = reinterpret_cast<StormSaturnContext*>(handle);
+    if (!ctx) return 0;
+    int w = 0;
+    storm_saturn_get_video_info(ctx, &w, nullptr, nullptr, nullptr);
+    return w;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeGetVideoHeight(JNIEnv*, jobject, jlong handle) {
+    auto* ctx = reinterpret_cast<StormSaturnContext*>(handle);
+    if (!ctx) return 0;
+    int h = 0;
+    storm_saturn_get_video_info(ctx, nullptr, &h, nullptr, nullptr);
+    return h;
 }
 
 JNIEXPORT jint JNICALL
@@ -927,9 +968,6 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVkRender(JNIEnv*, jobj
     auto* ctx = reinterpret_cast<StormSaturnContext*>(handle);
     if (!ctx) return;
     std::lock_guard<std::mutex> frame_lock(g_vk_frame_mu);
-    int fw = 0, fh = 0;
-    float fps = 59.826f, aspect = 4.0f / 3.0f;
-    if (!snapshot_frame_rgba(ctx, g_vk_frame_staging, fw, fh, fps, aspect)) return;
 
     int sw = 0, sh = 0;
     if (!storm::vk_get_extent(sw, sh) || sw <= 0 || sh <= 0) {
@@ -937,6 +975,30 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVkRender(JNIEnv*, jobj
         sw = g_vk_surface_w;
         sh = g_vk_surface_h;
     }
+
+    int fw = 0, fh = 0;
+    float fps = 59.826f, aspect = 4.0f / 3.0f;
+    const uint64_t cur_seq = storm::pp_get_frame_seq();
+    const bool can_reuse = (g_vk_last_ctx == ctx) &&
+                           (g_vk_last_seq == cur_seq) &&
+                           !g_vk_frame_staging.empty() &&
+                           (g_vk_last_fw > 0 && g_vk_last_fh > 0) &&
+                           (g_vk_last_sw == sw && g_vk_last_sh == sh);
+    if (can_reuse) {
+        fw = g_vk_last_fw;
+        fh = g_vk_last_fh;
+        aspect = g_vk_last_aspect;
+    } else {
+        if (!snapshot_frame_rgba(ctx, g_vk_frame_staging, fw, fh, fps, aspect)) return;
+        g_vk_last_ctx = ctx;
+        g_vk_last_seq = cur_seq;
+        g_vk_last_fw = fw;
+        g_vk_last_fh = fh;
+        g_vk_last_aspect = aspect;
+        g_vk_last_sw = sw;
+        g_vk_last_sh = sh;
+    }
+
     int vx = 0, vy = 0, vw = sw, vh = sh;
     compute_viewport(sw, sh, fw, fh, aspect, aspectMode, vx, vy, vw, vh);
     bool linear = (filterMode != STORM_VIDEO_FILTER_NEAREST);
@@ -945,6 +1007,15 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVkRender(JNIEnv*, jobj
 
 JNIEXPORT void JNICALL
 Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVkDestroy(JNIEnv*, jobject) {
+    {
+        std::lock_guard<std::mutex> frame_lock(g_vk_frame_mu);
+        g_vk_last_ctx = nullptr;
+        g_vk_last_seq = 0;
+        g_vk_last_fw = 0;
+        g_vk_last_fh = 0;
+        g_vk_last_sw = 0;
+        g_vk_last_sh = 0;
+    }
     {
         std::lock_guard<std::mutex> lock(g_vk_surf_mu);
         g_vk_surface_w = 0;
@@ -995,9 +1066,6 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeGlesRender(JNIEnv*, jo
     auto* ctx = reinterpret_cast<StormSaturnContext*>(handle);
     if (!ctx) return;
     std::lock_guard<std::mutex> frame_lock(g_gl_frame_mu);
-    int fw = 0, fh = 0;
-    float fps = 59.826f, aspect = 4.0f / 3.0f;
-    if (!snapshot_frame_rgba(ctx, g_gl_frame_staging, fw, fh, fps, aspect)) return;
 
     int sw = 0, sh = 0;
     {
@@ -1005,6 +1073,30 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeGlesRender(JNIEnv*, jo
         sw = g_gl_surface_w;
         sh = g_gl_surface_h;
     }
+
+    int fw = 0, fh = 0;
+    float fps = 59.826f, aspect = 4.0f / 3.0f;
+    const uint64_t cur_seq = storm::pp_get_frame_seq();
+    const bool can_reuse = (g_gl_last_ctx == ctx) &&
+                           (g_gl_last_seq == cur_seq) &&
+                           !g_gl_frame_staging.empty() &&
+                           (g_gl_last_fw > 0 && g_gl_last_fh > 0) &&
+                           (g_gl_last_sw == sw && g_gl_last_sh == sh);
+    if (can_reuse) {
+        fw = g_gl_last_fw;
+        fh = g_gl_last_fh;
+        aspect = g_gl_last_aspect;
+    } else {
+        if (!snapshot_frame_rgba(ctx, g_gl_frame_staging, fw, fh, fps, aspect)) return;
+        g_gl_last_ctx = ctx;
+        g_gl_last_seq = cur_seq;
+        g_gl_last_fw = fw;
+        g_gl_last_fh = fh;
+        g_gl_last_aspect = aspect;
+        g_gl_last_sw = sw;
+        g_gl_last_sh = sh;
+    }
+
     int vx = 0, vy = 0, vw = sw, vh = sh;
     compute_viewport(sw, sh, fw, fh, aspect, aspectMode, vx, vy, vw, vh);
     // Convert top-left layout coordinates to OpenGL bottom-left origin
@@ -1014,6 +1106,15 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeGlesRender(JNIEnv*, jo
 
 JNIEXPORT void JNICALL
 Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeGlesDestroy(JNIEnv*, jobject) {
+    {
+        std::lock_guard<std::mutex> frame_lock(g_gl_frame_mu);
+        g_gl_last_ctx = nullptr;
+        g_gl_last_seq = 0;
+        g_gl_last_fw = 0;
+        g_gl_last_fh = 0;
+        g_gl_last_sw = 0;
+        g_gl_last_sh = 0;
+    }
     {
         std::lock_guard<std::mutex> lock(g_gl_surf_mu);
         g_gl_surface_w = 0;

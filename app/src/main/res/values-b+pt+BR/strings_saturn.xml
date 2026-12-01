@@ -3,7 +3,7 @@
     <string name="saturn_category_system_summary">Saturn engine, BIOS, cartridge, region, and hardware clocks</string>
     <string name="saturn_hardware_cat">Sega Saturn Hardware &amp; Engine</string>
     <string name="saturn_core_engine_title">Nucleo de emulacao Saturn</string>
-    <string name="saturn_core_emir">Emir (Ymir 0.4.0 - Balanced &amp; Accurate)</string>
+    <string name="saturn_core_emir">Núcleo Unificado STORM (equilíbrio e precisão)</string>
     <string name="saturn_core_beetle">Beetle Saturn (1.32.1 - Maximum Accuracy &amp; RA)</string>
     <string name="saturn_core_yabasanshiro">YabaSanshiro (3.4.2 - High-Res GLES3 &amp; Fast)</string>
     <string name="saturn_core_yabause">Yabause (0.9.15 - Legacy &amp; HLE Fallback)</string>
@@ -39,8 +39,8 @@
     <string name="saturn_deinterlace_summary">Smooth interlaced 480i Saturn video output</string>
     <string name="saturn_mesh_smoothing_title">Mesh Transparency Smoothing</string>
     <string name="saturn_mesh_smoothing_summary">Blend Saturn checkerboard VDP1 mesh transparencies cleanly</string>
-    <string name="saturn_widescreen_title">Widescreen 16:9 Hack</string>
-    <string name="saturn_widescreen_summary">Expand horizontal 3D frustum to 16:9 when supported</string>
+    <string name="saturn_widescreen_title">Hack Frustum 3D 16:9</string>
+    <string name="saturn_widescreen_summary">Expande o campo de visão 3D horizontal para 16:9 (separado da proporção da tela)</string>
     <string name="saturn_aspect_ratio_title">Screen Aspect Ratio</string>
     <string name="saturn_overscan_crop_title">Overscan / Scanline Crop</string>
     <string name="saturn_overscan_crop_summary">Trim top and bottom overscan lines (0-40)</string>
@@ -65,8 +65,8 @@
     <string name="saturn_boxart_download_summary">Fetch official Sega Saturn covers from Libretro Thumbnails</string>
     <string name="saturn_clear_rom_cache_summary">Rebuild disc index and IP.BIN metadata cache</string>
     <string name="saturn_about_github_summary">https://github.com/ReiKatari/STORM_SATURN</string>
-    <string name="saturn_credits_ymir_title">Ymir (Emir Core)</string>
-    <string name="saturn_credits_ymir_summary">High-accuracy Sega Saturn emulator core by StrikerX3</string>
+    <string name="saturn_credits_ymir_title">STORM Unified Core</string>
+    <string name="saturn_credits_ymir_summary">Motor unificado C++20 de emulação Saturn para SH-2, VDP1/VDP2 e SCSP</string>
     <string name="saturn_credits_beetle_title">Beetle Saturn (Mednafen)</string>
     <string name="saturn_credits_beetle_summary">Reference-grade Sega Saturn emulation &amp; RetroAchievements support</string>
     <string name="saturn_credits_yabasanshiro_title">YabaSanshiro</string>
@@ -479,4 +479,11 @@
     <string name="video_fsr_quality_mode_title">Predefinição de qualidade FSR</string>
     <string name="video_fsr_sharpness_title">Nitidez FSR RCAS</string>
     <string name="video_fsr_sharpness_summary">Intensidade da nitidez: %1$d%%</string>
+    <string name="storm_exec_profile_ymir_threaded">Multithread de baixa latência</string>
+    <string name="storm_backup_export_title">Backup e exportação</string>
+    <string name="storm_backup_export_summary">Exportar JSON, backup em pasta ou .stormlayout</string>
+    <string name="storm_import_restore_title">Importar e restaurar</string>
+    <string name="storm_import_restore_summary">Importar JSON, restaurar backup, pasta STORM ou .stormlayout</string>
+    <string name="input_combo_config_title">Macros combo (C1 / C2)</string>
+    <string name="input_combo_config_summary">Configurar macros de múltiplos botões no mapeamento</string>
 </resources>

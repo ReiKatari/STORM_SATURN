@@ -93,6 +93,10 @@ private:
             res = builder.openStream(stream_);
             if (res != oboe::Result::OK || !stream_) return false;
         }
+        const int32_t burst = stream_->getFramesPerBurst();
+        if (burst > 0) {
+            stream_->setBufferSizeInFrames(burst * 2);
+        }
         stopping_.store(false, std::memory_order_release);
         paused_.store(false, std::memory_order_release);
         running_.store(true, std::memory_order_release);

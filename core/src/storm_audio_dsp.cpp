@@ -57,10 +57,12 @@ inline float hermite4(float y0, float y1, float y2, float y3, float mu) {
 }
 
 inline int16_t clamp_s16(float v) {
-    if (!std::isfinite(v)) return 0;
-    if (v > 32767.0f) return 32767;
-    if (v < -32768.0f) return -32768;
-    return static_cast<int16_t>(std::lrintf(v));
+    // Branchless float-to-int16 clamp + round-to-nearest (NaN -> 0)
+    const float clamped = (v > -32768.0f)
+        ? ((v < 32767.0f) ? v : 32767.0f)
+        : ((v <= -32768.0f) ? -32768.0f : 0.0f);
+    const float rounded = clamped + (clamped >= 0.0f ? 0.5f : -0.5f);
+    return static_cast<int16_t>(rounded);
 }
 
 } // namespace
@@ -70,7 +72,7 @@ void AudioDsp::reset() {
         hist_l[i] = 0.0f;
         hist_r[i] = 0.0f;
     }
-    frac_pos = 0.0f;
+    frac_pos = 0.0;
     if (out_ring.size() != kRingCapFrames * 2) {
         out_ring.assign(kRingCapFrames * 2, 0);
     }
@@ -109,7 +111,6 @@ void AudioDsp::push_source_frames(const int16_t* src_interleaved, int src_frames
 
     const double safe_src_rate = (src_rate > 8000.0 && src_rate < 192000.0) ? src_rate : 44100.0;
     const double dst_rate = 48000.0;
-    const float step = static_cast<float>((safe_src_rate * std::max(0.25f, fast_forward_mult)) / dst_rate);
     const float master = std::clamp(master_volume, 0.0f, 2.0f);
 
     if (out_ring.size() != kRingCapFrames * 2) {
@@ -118,6 +119,23 @@ void AudioDsp::push_source_frames(const int16_t* src_interleaved, int src_frames
 
     uint32_t w = ring_write.load(std::memory_order_relaxed);
     const uint32_t r = ring_read.load(std::memory_order_acquire);
+    const uint32_t avail = w - r;
+
+    // Smoothly drop stale excess > 6144 frames while keeping ~2048 frames (~42ms) queued
+    if (avail > 6144u && avail <= kRingCapFrames) {
+        const uint32_t keep_target = w - 2048u;
+        if (load_flush_target(this, w + 1u) != keep_target) {
+            record_flush_target(this, keep_target);
+            ring_flush_seq.fetch_add(1u, std::memory_order_release);
+        }
+    }
+
+    // Mild +-0.5% dynamic rate control around ~2400..4096-frame watermark for 25-65ms latency
+    double step = (safe_src_rate * std::max(0.25, static_cast<double>(fast_forward_mult))) / dst_rate;
+    if (fast_forward_mult >= 0.95f && fast_forward_mult <= 1.05f && avail <= kRingCapFrames) {
+        const double err = std::clamp((static_cast<double>(avail) - 2400.0) / 1696.0, -1.0, 1.0);
+        step *= (1.0 + 0.005 * err);
+    }
 
     for (int i = 0; i < src_frames; ++i) {
         float sl = static_cast<float>(src_interleaved[i * 2 + 0]) * master;
@@ -126,16 +144,17 @@ void AudioDsp::push_source_frames(const int16_t* src_interleaved, int src_frames
         hist_l[0] = hist_l[1]; hist_l[1] = hist_l[2]; hist_l[2] = hist_l[3]; hist_l[3] = sl;
         hist_r[0] = hist_r[1]; hist_r[1] = hist_r[2]; hist_r[2] = hist_r[3]; hist_r[3] = sr;
 
-        while (frac_pos < 1.0f) {
+        while (frac_pos < 1.0) {
             if ((w - r) < static_cast<uint32_t>(kRingCapFrames - 1)) {
+                const float mu = static_cast<float>(frac_pos);
                 float out_l = hist_l[2];
                 float out_r = hist_r[2];
                 if (interp_mode == 1) { // Linear
-                    out_l = hist_l[1] + (hist_l[2] - hist_l[1]) * frac_pos;
-                    out_r = hist_r[1] + (hist_r[2] - hist_r[1]) * frac_pos;
+                    out_l = hist_l[1] + (hist_l[2] - hist_l[1]) * mu;
+                    out_r = hist_r[1] + (hist_r[2] - hist_r[1]) * mu;
                 } else if (interp_mode == 2) { // Hermite
-                    out_l = hermite4(hist_l[0], hist_l[1], hist_l[2], hist_l[3], frac_pos);
-                    out_r = hermite4(hist_r[0], hist_r[1], hist_r[2], hist_r[3], frac_pos);
+                    out_l = hermite4(hist_l[0], hist_l[1], hist_l[2], hist_l[3], mu);
+                    out_r = hermite4(hist_r[0], hist_r[1], hist_r[2], hist_r[3], mu);
                 }
 
                 const size_t idx = (static_cast<size_t>(w) & kRingMask) * 2u;
@@ -145,7 +164,7 @@ void AudioDsp::push_source_frames(const int16_t* src_interleaved, int src_frames
             }
             frac_pos += step;
         }
-        frac_pos -= 1.0f;
+        frac_pos -= 1.0;
     }
     ring_write.store(w, std::memory_order_release);
 }

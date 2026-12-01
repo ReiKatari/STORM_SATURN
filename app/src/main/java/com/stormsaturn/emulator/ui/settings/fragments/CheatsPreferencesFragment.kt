@@ -12,7 +12,6 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.SwitchPreference
 import dagger.hilt.android.AndroidEntryPoint
@@ -28,7 +27,6 @@ import com.stormsaturn.emulator.ui.settings.dialogs.SettingsConfirmDialogContent
 import com.stormsaturn.emulator.ui.settings.dialogs.showCheatDatabaseSearchDialog
 import com.stormsaturn.emulator.ui.settings.dialogs.showSettingsComposeDialog
 import com.stormsaturn.emulator.ui.settings.viewmodel.CheatsPreferencesViewModel
-import com.stormsaturn.emulator.ui.settings.viewmodel.OnlineCheatsDownloadResult
 import com.stormsaturn.emulator.ui.theme.AppThemeManager
 import com.stormsaturn.emulator.ui.theme.LocalWatermelonColors
 import java.text.SimpleDateFormat
@@ -39,7 +37,6 @@ import java.util.Locale
 class CheatsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitleProvider {
 
     private val viewModel by viewModels<CheatsPreferencesViewModel>()
-    private var isDownloadingOnline = false
 
     private val cheatFilePickerLauncher = registerForActivityResult(FilePickerContract(Permission.READ)) {
         if (it != null) {
@@ -57,47 +54,8 @@ class CheatsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.pref_cheats, rootKey)
         val importCheatsPreference = findPreference<Preference>("cheats_import")!!
-        val downloadCheatsPreference = findPreference<Preference>("cheats_download_online")
-        val downloadMirrorPreference = findPreference<ListPreference>(CheatsPreferencesViewModel.PREF_CHEATS_DOWNLOAD_MIRROR)
         val searchDatabasePreference = findPreference<Preference>("cheats_search_database")
         val clearDatabasePreference = findPreference<Preference>("cheats_clear_database")
-
-        downloadCheatsPreference?.setOnPreferenceClickListener {
-            if (isDownloadingOnline || viewModel.areCheatsBeingImported()) {
-                if (viewModel.areCheatsBeingImported()) {
-                    CheatsImportProgressDialog().show(childFragmentManager, null)
-                }
-                return@setOnPreferenceClickListener true
-            }
-            isDownloadingOnline = true
-            downloadCheatsPreference.isEnabled = false
-            downloadCheatsPreference.summary = getString(R.string.cheats_downloading_progress)
-            val selectedMirror = downloadMirrorPreference?.value
-            lifecycleScope.launch {
-                val result = viewModel.downloadAndImportOnlineCheats(selectedMirror)
-                isDownloadingOnline = false
-                if (!isAdded) return@launch
-                downloadCheatsPreference.isEnabled = true
-                downloadCheatsPreference.summary = getString(R.string.cheats_download_online_summary)
-                when (result) {
-                    is OnlineCheatsDownloadResult.OnlineUsrCheatImportStarted -> {
-                        CheatsImportProgressDialog().show(childFragmentManager, null)
-                    }
-                    is OnlineCheatsDownloadResult.EmbeddedFallbackLoaded -> {
-                        updateDatabaseStatusSummary()
-                        Toast.makeText(
-                            requireContext(),
-                            getString(R.string.cheats_download_fallback_embedded, result.gamesCount),
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-                    is OnlineCheatsDownloadResult.Failed -> {
-                        Toast.makeText(requireContext(), R.string.cheats_import_failed, Toast.LENGTH_LONG).show()
-                    }
-                }
-            }
-            true
-        }
 
         importCheatsPreference.setOnPreferenceClickListener {
             if (!requestNotificationPermission()) {

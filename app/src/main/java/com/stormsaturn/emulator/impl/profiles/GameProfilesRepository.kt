@@ -7,7 +7,7 @@ import org.json.JSONObject
 data class GameProfile(
     val productIdPrefix: String,
     val title: String,
-    val coreEngine: SaturnCoreEngine = SaturnCoreEngine.EMIR,
+    val coreEngine: SaturnCoreEngine = SaturnCoreEngine.UNIFIED,
     val renderer: String = "VULKAN",
     val resolutionScale: Int = 2,
     val deinterlace: Boolean = true,
@@ -33,7 +33,7 @@ object GameProfilesRepository {
                         GameProfile(
                             productIdPrefix = o.optString("productIdPrefix", o.optString("titleIdPrefix", "")).uppercase(),
                             title = o.optString("title", ""),
-                            coreEngine = SaturnCoreEngine.fromPreference(o.optString("coreEngine", "emir")),
+                            coreEngine = SaturnCoreEngine.fromPreference(o.optString("coreEngine", "unified")),
                             renderer = o.optString("renderer", "VULKAN"),
                             resolutionScale = o.optInt("resolutionScale", 2),
                             deinterlace = o.optBoolean("deinterlace", true),

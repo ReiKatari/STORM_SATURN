@@ -122,11 +122,9 @@ class MainPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
             pref.summary = saveSummary
         }
 
-        // 4. System (Saturn Core Engine, Region, Cartridge)
+        // 4. System (STORM Unified Core, Region, Cartridge)
         findPreference<Preference>("settings_home_system")?.let { pref ->
-            val engine = com.stormsaturn.emulator.domain.model.SaturnCoreEngine.fromPreference(
-                prefs.getString("saturn_core_engine", "unified")
-            )
+            val coreName = getString(R.string.storm_unified_core_title)
             val region = com.stormsaturn.emulator.domain.model.SaturnRegion.fromNativeId(
                 prefs.getString("saturn_region", "0")?.toIntOrNull()
             )
@@ -134,7 +132,7 @@ class MainPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
             val cart = rawCart?.toIntOrNull()?.let {
                 com.stormsaturn.emulator.domain.model.SaturnCartridge.fromNativeId(it)
             } ?: com.stormsaturn.emulator.domain.model.SaturnCartridge.fromStringCode(rawCart)
-            pref.summary = "${engine.displayName} • ${region.code} • ${cart.localizedName(context)}"
+            pref.summary = "$coreName • ${region.code} • ${cart.localizedName(context)}"
         }
 
         // 5. Video (renderer, resolution scale, filtering, console skin)
@@ -220,9 +218,9 @@ class MainPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
             }
         }
 
-        // 11. About (STORM SATURN 1.9.0 - Android version - CPU ABI - Device model - RAM)
+        // 11. About (STORM SATURN 1.10.0 - Android version - CPU ABI - Device model - RAM)
         findPreference<Preference>("settings_home_about")?.let { pref ->
-            val vName = (runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1.9.0")
+            val vName = (runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1.10.0")
                 .removePrefix("v").removePrefix("V")
             val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
             val model = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}".trim()

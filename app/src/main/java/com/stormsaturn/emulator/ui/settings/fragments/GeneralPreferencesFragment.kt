@@ -10,6 +10,8 @@ import androidx.appcompat.app.AlertDialog
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.SettingsBackupRestore
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.ListPreference
 import androidx.preference.Preference
@@ -42,7 +44,6 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
     @Inject lateinit var settingsBackupManager: SettingsBackupManager
 
     private var rewindPreference: Preference? = null
-    private lateinit var frameLimitSpeedPreference: ListPreference
 
     private val backupLauncher = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -112,13 +113,12 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
         runCatching { setPreferencesFromResource(R.xml.pref_general, rootKey) }
 
         findPreference<Preference>("settings_export_json")?.setOnPreferenceClickListener {
-            val dateStr = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())
-            exportJsonLauncher.launch("storm_saturn_settings_$dateStr.json")
+            showExportBackupSheet()
             true
         }
 
         findPreference<Preference>("settings_import_json")?.setOnPreferenceClickListener {
-            importJsonLauncher.launch(arrayOf("application/json", "text/*"))
+            showImportRestoreSheet()
             true
         }
 
@@ -136,11 +136,6 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
                 true
             }
             updateRewindSummary()
-        }
-        findPreference<ListPreference>("frame_limit_speed_multiplier")?.let { pref ->
-            frameLimitSpeedPreference = pref
-            helper.bindPreferenceSummaryToValue(pref)
-            pref.sharedPreferences?.registerOnSharedPreferenceChangeListener(sharedPreferenceChangeListener)
         }
         findPreference<SwitchPreference>("enable_sustained_performance")?.let { pref ->
             pref.isVisible = requireContext().isSustainedPerformanceModeAvailable()
@@ -176,17 +171,6 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
             }
         }
 
-        val cardStylePreference = findPreference<ListPreference>("rom_card_style")
-        if (cardStylePreference != null) {
-            helper.bindPreferenceSummaryToValue(cardStylePreference)
-            cardStylePreference.addOnPreferenceChangeListener { _, newValue ->
-                val newStyle = newValue as String
-                com.stormsaturn.emulator.ui.theme.AppThemeManager.cardStyleState.value = newStyle
-                cardStylePreference.sharedPreferences?.edit()?.putString("rom_card_style", newStyle)?.apply()
-                true
-            }
-        }
-
         val orientationLockPreference = findPreference<ListPreference>(com.stormsaturn.emulator.ui.theme.AppThemeManager.PREF_SCREEN_ORIENTATION_LOCK)
         if (orientationLockPreference != null) {
             if (orientationLockPreference.value.isNullOrEmpty()) {
@@ -204,28 +188,6 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
             }
         }
 
-        updateFrameLimitSpeedPreferenceState()
-
-        findPreference<Preference>("import_storm_folder_settings")?.setOnPreferenceClickListener {
-            lifecycleScope.launch(Dispatchers.IO) {
-                val imported = runCatching { settingsBackupManager.syncExternalSettingsIfModified(force = true) }.getOrDefault(false)
-                withContext(Dispatchers.Main) {
-                    if (!isAdded) return@withContext
-                    val ctx = context ?: return@withContext
-                    if (imported) {
-                        AlertDialog.Builder(ctx)
-                            .setMessage(R.string.settings_restore_success)
-                            .setPositiveButton(android.R.string.ok) { _, _ ->
-                                activity?.recreate()
-                            }
-                            .create().showImmersive()
-                    } else {
-                        Toast.makeText(ctx, R.string.settings_restore_error, Toast.LENGTH_SHORT).show()
-                    }
-                }
-            }
-            true
-        }
         // Manage pause submenu
         updateManagePauseMenuSummary()
         findPreference<Preference>("manage_pause_menu")?.setOnPreferenceClickListener {
@@ -248,24 +210,10 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
             showSnapshotsDialog()
             true
         }
-        findPreference<Preference>("export_import_stormlayout")?.setOnPreferenceClickListener {
-            showStormLayoutDialog()
-            true
-        }
-        findPreference<Preference>("backup_settings")?.setOnPreferenceClickListener {
-            backupLauncher.launch(null)
-            true
-        }
-        findPreference<Preference>("restore_settings")?.setOnPreferenceClickListener {
-            restoreLauncher.launch(null)
-            true
-        }
 
         if (isLaunchedInGame()) {
             listOf(
                 "manage_setting_snapshots",
-                "backup_settings",
-                "restore_settings",
                 "settings_import_json",
                 "settings_reset_defaults",
             ).forEach { key -> lockPreferenceInGame(key) }
@@ -354,62 +302,133 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
         }
     }
 
-    private fun showStormLayoutDialog() {
-        val options = arrayOf(
+    private fun showExportBackupSheet() {
+        val ctx = context ?: return
+        val options = listOf<CharSequence>(
+            getString(R.string.v780_settings_export_json_title),
+            getString(R.string.backup_settings),
             getString(R.string.v793_general_export_layouts_opt),
-            getString(R.string.v793_general_import_layouts_opt)
         )
-        AlertDialog.Builder(requireContext())
-            .setTitle(R.string.export_import_stormlayout)
-            .setItems(options) { _, which ->
-                if (which == 0) {
-                    lifecycleScope.launch(Dispatchers.IO) {
-                        val exported = settingsBackupManager.exportLayoutsToStormFolder()
-                        withContext(Dispatchers.Main) {
-                            if (!isAdded) return@withContext
-                            val ctx = context ?: return@withContext
-                            val msg = if (exported != null) {
-                                getString(R.string.v793_general_layouts_saved_fmt, exported.name)
-                            } else {
-                                getString(R.string.settings_backup_error)
-                            }
-                            Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
+        val values = listOf<CharSequence>("json", "folder", "layouts")
+        showSettingsComposeDialog(ctx) { dismiss ->
+            SettingsChoiceDialogContent(
+                title = getString(R.string.storm_backup_export_title),
+                subtitle = getString(R.string.storm_backup_export_summary),
+                icon = Icons.Filled.Save,
+                options = options,
+                values = values,
+                selectedValue = null,
+                onSelect = { chosen ->
+                    when (chosen) {
+                        "json" -> {
+                            val dateStr = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())
+                            exportJsonLauncher.launch("storm_saturn_settings_$dateStr.json")
                         }
+                        "folder" -> backupLauncher.launch(null)
+                        "layouts" -> exportLayoutsAction()
                     }
+                },
+                onDismiss = dismiss,
+            )
+        }
+    }
+
+    private fun showImportRestoreSheet() {
+        val ctx = context ?: return
+        val options = listOf<CharSequence>(
+            getString(R.string.v780_settings_import_json_title),
+            getString(R.string.restore_settings),
+            getString(R.string.import_storm_folder_settings),
+            getString(R.string.v793_general_import_layouts_opt),
+        )
+        val values = listOf<CharSequence>("json", "folder", "storm_folder", "layouts")
+        showSettingsComposeDialog(ctx) { dismiss ->
+            SettingsChoiceDialogContent(
+                title = getString(R.string.storm_import_restore_title),
+                subtitle = getString(R.string.storm_import_restore_summary),
+                icon = Icons.Filled.SettingsBackupRestore,
+                options = options,
+                values = values,
+                selectedValue = null,
+                onSelect = { chosen ->
+                    when (chosen) {
+                        "json" -> importJsonLauncher.launch(arrayOf("application/json", "text/*"))
+                        "folder" -> restoreLauncher.launch(null)
+                        "storm_folder" -> importStormFolderAction()
+                        "layouts" -> importLayoutsAction()
+                    }
+                },
+                onDismiss = dismiss,
+            )
+        }
+    }
+
+    private fun exportLayoutsAction() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val exported = settingsBackupManager.exportLayoutsToStormFolder()
+            withContext(Dispatchers.Main) {
+                if (!isAdded) return@withContext
+                val ctx = context ?: return@withContext
+                val msg = if (exported != null) {
+                    getString(R.string.v793_general_layouts_saved_fmt, exported.name)
                 } else {
-                    lifecycleScope.launch(Dispatchers.IO) {
-                        val count = settingsBackupManager.importLayoutsFromStormFolder()
-                        withContext(Dispatchers.Main) {
-                            if (!isAdded) return@withContext
-                            val ctx = context ?: return@withContext
-                            if (count >= 0) {
-                                val msg = getString(R.string.v793_general_layouts_imported_fmt, count)
-                                Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
-                                activity?.recreate()
-                            } else {
-                                Toast.makeText(ctx, R.string.settings_restore_error, Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    }
+                    getString(R.string.settings_backup_error)
+                }
+                Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun importLayoutsAction() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val count = settingsBackupManager.importLayoutsFromStormFolder()
+            withContext(Dispatchers.Main) {
+                if (!isAdded) return@withContext
+                val ctx = context ?: return@withContext
+                if (count >= 0) {
+                    val msg = getString(R.string.v793_general_layouts_imported_fmt, count)
+                    Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
+                    activity?.recreate()
+                } else {
+                    Toast.makeText(ctx, R.string.settings_restore_error, Toast.LENGTH_SHORT).show()
                 }
             }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        }
+    }
+
+    private fun importStormFolderAction() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val imported = runCatching { settingsBackupManager.syncExternalSettingsIfModified(force = true) }.getOrDefault(false)
+            withContext(Dispatchers.Main) {
+                if (!isAdded) return@withContext
+                val ctx = context ?: return@withContext
+                if (imported) {
+                    AlertDialog.Builder(ctx)
+                        .setMessage(R.string.settings_restore_success)
+                        .setPositiveButton(android.R.string.ok) { _, _ ->
+                            activity?.recreate()
+                        }
+                        .create().showImmersive()
+                } else {
+                    Toast.makeText(ctx, R.string.settings_restore_error, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 
     override fun onResume() {
         super.onResume()
         updateRewindSummary()
-        updateFrameLimitSpeedPreferenceState()
         updateManagePauseMenuSummary()
     }
 
     private fun updateRewindSummary() {
         val pref = rewindPreference ?: return
         val sp = PreferenceManager.getDefaultSharedPreferences(requireContext())
-        val isEnabled = sp.getBoolean("enable_rewind", false)
-        val period = sp.getInt("rewind_period", 10)
-        val window = sp.getInt("rewind_window", 6) * 10
+        val isEnabled = sp.getBoolean("enable_rewind", true)
+        val period = sp.getInt("rewind_period", 5).coerceIn(1, 60)
+        val rawWindow = sp.getInt("rewind_window", 60)
+        val window = (if (rawWindow in 1..9) rawWindow * 10 else rawWindow).coerceIn(10, 300)
         pref.summary = if (isEnabled) {
             val periodStr = getString(R.string.seconds_short, period)
             val windowStr = getString(R.string.seconds_short, window)
@@ -419,38 +438,7 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
         }
     }
 
-    override fun onDestroyView() {
-        if (::frameLimitSpeedPreference.isInitialized) {
-            frameLimitSpeedPreference.sharedPreferences?.unregisterOnSharedPreferenceChangeListener(sharedPreferenceChangeListener)
-        }
-        super.onDestroyView()
-    }
-
-    override fun onDestroy() {
-        if (::frameLimitSpeedPreference.isInitialized) {
-            frameLimitSpeedPreference.sharedPreferences?.unregisterOnSharedPreferenceChangeListener(sharedPreferenceChangeListener)
-        }
-        super.onDestroy()
-    }
-
     override fun getTitle() = getString(R.string.category_general)
-
-    private val sharedPreferenceChangeListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (::frameLimitSpeedPreference.isInitialized && (key == "ra_hardcore_enabled" || key == frameLimitSpeedPreference.key)) {
-            updateFrameLimitSpeedPreferenceState()
-        }
-    }
-
-    private fun updateFrameLimitSpeedPreferenceState() {
-        if (!::frameLimitSpeedPreference.isInitialized || !isAdded) return
-        val ctx = context ?: return
-        val preferences = PreferenceManager.getDefaultSharedPreferences(ctx)
-        val hardcoreEnabled = preferences.getBoolean("ra_hardcore_enabled", false)
-        frameLimitSpeedPreference.isVisible = !hardcoreEnabled
-        if (!hardcoreEnabled && frameLimitSpeedPreference.summaryProvider == null) {
-            frameLimitSpeedPreference.summary = frameLimitSpeedPreference.entry ?: getString(R.string.not_set)
-        }
-    }
     private fun exportSettingsToJson(uri: android.net.Uri) {
         val appContext = context?.applicationContext ?: return
         lifecycleScope.launch(Dispatchers.IO) {
@@ -461,7 +449,7 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
 
                 val rootJson = org.json.JSONObject()
                 rootJson.put("app", "STORM SATURN")
-                val vName = (runCatching { appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName }.getOrNull() ?: "1.9.0").removePrefix("v").removePrefix("V")
+                val vName = (runCatching { appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName }.getOrNull() ?: "1.10.0").removePrefix("v").removePrefix("V")
                 rootJson.put("version", vName)
                 rootJson.put("timestamp", System.currentTimeMillis())
 
@@ -575,7 +563,8 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
                                 appliedCount++
                             }
                             "String" -> {
-                                editor.putString(key, objOrVal.getString("value"))
+                                val strVal = if (key == "saturn_core_engine") "unified" else objOrVal.getString("value")
+                                editor.putString(key, strVal)
                                 appliedCount++
                             }
                             "StringSet" -> {
@@ -589,7 +578,8 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
                             }
                         }
                     } else {
-                        if (com.stormsaturn.emulator.impl.SettingsBackupManager.putTypedPreference(editor, key, objOrVal, existingValues[key])) {
+                        val normalized = if (key == "saturn_core_engine") "unified" else objOrVal
+                        if (com.stormsaturn.emulator.impl.SettingsBackupManager.putTypedPreference(editor, key, normalized, existingValues[key])) {
                             appliedCount++
                         }
                     }

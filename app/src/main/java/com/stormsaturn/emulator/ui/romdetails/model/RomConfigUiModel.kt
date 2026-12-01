@@ -11,7 +11,7 @@ data class RomConfigUiModel(
     val globalLayoutName: String? = null,
     val inputMode: RomInputMode = RomInputMode.GLOBAL,
     val coreEngine: SaturnCoreEngine? = null,
-    val globalCoreEngine: SaturnCoreEngine = SaturnCoreEngine.EMIR,
+    val globalCoreEngine: SaturnCoreEngine = SaturnCoreEngine.UNIFIED,
     val cartridge: SaturnCartridge? = null,
     val globalCartridge: SaturnCartridge = SaturnCartridge.AUTO,
     val region: SaturnRegion? = null,

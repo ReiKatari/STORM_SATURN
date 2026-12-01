@@ -1690,12 +1690,12 @@
     <string name="cheats_import_failed">チートデータベースのインポートに失敗しました</string>
     <string name="rom_search_dir_saf_fallback_hint">ディレクトリにアクセスできませんでした。もう一度選択してください</string>
 
-    <string name="about_app_description">High-performance multi-core Sega Saturn emulator for Android powered by Ymir (Emir), Beetle Saturn (Mednafen), YabaSanshiro and Yabause cores, RetroArch .slangp shaders via librashader, RetroAchievements 12.5.0 and STORM UI.</string>
-    <string name="about_app_summary">Ymir (Emir), Beetle Saturn, YabaSanshiro, Yabause, librashader and licenses</string>
-    <string name="about_fork_info_title">Architecture: Ymir + Beetle Saturn + YabaSanshiro + STORM UI</string>
-    <string name="about_fork_info_summary">STORM SATURN combines four Sega Saturn emulation cores (Ymir, Beetle Saturn, YabaSanshiro, Yabause) with librashader RetroArch .slangp shaders, RetroAchievements 12.5.0, Adrenotools Vulkan drivers and Jetpack Compose STORM UI.</string>
-    <string name="about_credits_azahar_title">Ymir (Emir Saturn Core)</string>
-    <string name="about_credits_azahar_summary">StrikerX3 and Ymir contributors - modern C++20 high-accuracy Sega Saturn emulation core</string>
+    <string name="about_app_description">High-performance Sega Saturn emulator for Android powered by STORM Unified Core (with Beetle Saturn, YabaSanshiro and Yabause compatibility), RetroArch .slangp shaders via librashader, RetroAchievements 12.5.0 and STORM UI.</string>
+    <string name="about_app_summary">STORM Unified Core, Beetle Saturn, YabaSanshiro, Yabause, librashader and licenses</string>
+    <string name="about_fork_info_title">Architecture: STORM Unified Core + Multi-Pipeline Engine + STORM UI</string>
+    <string name="about_fork_info_summary">STORM SATURN combines the STORM Unified Core multi-pipeline architecture with librashader RetroArch .slangp shaders, RetroAchievements 12.5.0, Adrenotools Vulkan drivers and Jetpack Compose STORM UI.</string>
+    <string name="about_credits_azahar_title">STORM Unified Core</string>
+    <string name="about_credits_azahar_summary">Modern C++20 multi-pipeline Sega Saturn emulation core</string>
     <string name="about_credits_citra_mmj_title">Beetle Saturn (Mednafen)</string>
     <string name="about_credits_citra_mmj_summary">Mednafen and Libretro team - reference-grade Sega Saturn emulation and RetroAchievements support</string>
     <string name="about_credits_borked3ds_title">YabaSanshiro</string>

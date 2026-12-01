@@ -62,7 +62,7 @@ public sealed class CustomTitleBar : Grid
         Children.Add(titleStack);
 
         var badgesStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Spacing = 8 };
-        _coreText = new TextBlock { Text = "Emir (Ymir 0.4.0)", FontSize = 10.5, FontWeight = FontWeight.Medium, VerticalAlignment = VerticalAlignment.Center };
+        _coreText = new TextBlock { Text = "STORM Unified Core", FontSize = 10.5, FontWeight = FontWeight.Medium, VerticalAlignment = VerticalAlignment.Center };
         _corePill = CreatePill(AuroraIconKind.ShaderPrism, _coreText, Color.Parse("#10B981"));
         badgesStack.Children.Add(_corePill);
 

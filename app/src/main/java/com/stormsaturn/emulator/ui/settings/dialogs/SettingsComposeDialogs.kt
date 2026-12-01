@@ -572,16 +572,18 @@ fun SettingsRewindDialogContent(
     val sharedPreferences = remember { androidx.preference.PreferenceManager.getDefaultSharedPreferences(context) }
 
     var isRewindEnabled by remember {
-        mutableStateOf(sharedPreferences.getBoolean("enable_rewind", false))
+        mutableStateOf(sharedPreferences.getBoolean("enable_rewind", true))
     }
     var rewindPeriod by remember {
-        mutableIntStateOf(sharedPreferences.getInt("rewind_period", 10).coerceIn(1, 60))
+        mutableIntStateOf(sharedPreferences.getInt("rewind_period", 5).coerceIn(1, 60))
     }
     var rewindWindow by remember {
-        mutableIntStateOf(sharedPreferences.getInt("rewind_window", 6).coerceIn(1, 30))
+        val rawWindow = sharedPreferences.getInt("rewind_window", 60)
+        val normalized = if (rawWindow in 1..9) rawWindow * 10 else rawWindow
+        mutableIntStateOf(normalized.coerceIn(10, 300))
     }
 
-    val maxStates = (rewindWindow * 10) / rewindPeriod
+    val maxStates = (rewindWindow / rewindPeriod).coerceAtLeast(1)
     val approxMemoryMb = maxStates * 20
 
     SettingsDialogScaffold(
@@ -708,7 +710,7 @@ fun SettingsRewindDialogContent(
                             fontWeight = FontWeight.Medium,
                         )
                         Text(
-                            text = stringResource(R.string.seconds_short, rewindWindow * 10),
+                            text = stringResource(R.string.seconds_short, rewindWindow),
                             color = colors.green,
                             fontFamily = WatermelonMono,
                             fontSize = 13.sp,
@@ -718,10 +720,12 @@ fun SettingsRewindDialogContent(
                     Slider(
                         value = rewindWindow.toFloat(),
                         onValueChange = {
-                            rewindWindow = it.toInt()
+                            val snapped = (((it.toInt() + 5) / 10) * 10).coerceIn(10, 300)
+                            rewindWindow = snapped
                             sharedPreferences.edit().putInt("rewind_window", rewindWindow).apply()
                         },
-                        valueRange = 1f..30f,
+                        valueRange = 10f..300f,
+                        steps = 28,
                         colors = SliderDefaults.colors(
                             thumbColor = colors.green,
                             activeTrackColor = colors.green,

@@ -31,28 +31,28 @@ class SaveFilesPreferencesFragment : BasePreferenceFragment(), PreferenceFragmen
     @Inject lateinit var directoryAccessValidator: DirectoryAccessValidator
     @Inject lateinit var settingsBackupManager: SettingsBackupManager
 
-    private var useRomDirPref: SwitchPreference? = null
-    private var sramDirPref: StoragePickerPreference? = null
+    private var saveNextToRomPref: SwitchPreference? = null
+    private var saveFileDirPref: StoragePickerPreference? = null
     private var autoLoadStatePref: SwitchPreference? = null
 
     override fun getTitle() = getString(R.string.category_save_files)
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.pref_save_files, rootKey)
-        useRomDirPref = findPreference("use_rom_dir")
-        sramDirPref = findPreference("sram_dir")
+        saveNextToRomPref = findPreference("save_next_to_rom_file")
+        saveFileDirPref = findPreference("save_file_dir")
         autoLoadStatePref = findPreference("auto_load_state_on_launch")
 
-        sramDirPref?.let { pref ->
+        saveFileDirPref?.let { pref ->
             helper.bindPreferenceSummaryToValue(pref)
             helper.setupStoragePickerPreference(pref) { uri, persistDirectory ->
                 handleSettingsMirror(uri, persistDirectory)
             }
         }
-        syncSramDirVisibility(useRomDirPref?.isChecked ?: false)
-        useRomDirPref?.addOnPreferenceChangeListener { _, newValue ->
+        syncSaveFileDirVisibility(saveNextToRomPref?.isChecked ?: false)
+        saveNextToRomPref?.addOnPreferenceChangeListener { _, newValue ->
             if (newValue is Boolean) {
-                syncSramDirVisibility(newValue)
+                syncSaveFileDirVisibility(newValue)
             }
             true
         }
@@ -89,7 +89,7 @@ class SaveFilesPreferencesFragment : BasePreferenceFragment(), PreferenceFragmen
 
     override fun onResume() {
         super.onResume()
-        syncSramDirVisibility(useRomDirPref?.isChecked ?: false)
+        syncSaveFileDirVisibility(saveNextToRomPref?.isChecked ?: false)
         val saturnRoot = com.stormsaturn.emulator.StormSaturnApplication.resolveSaturnRootDir(requireContext()).absolutePath
         findPreference<androidx.preference.Preference>("saturn_backup_saves_info")?.summary =
             getString(R.string.pref_saturn_backup_saves_summary_path, "$saturnRoot/saves")
@@ -99,8 +99,8 @@ class SaveFilesPreferencesFragment : BasePreferenceFragment(), PreferenceFragmen
         updateAutoLoadStateSummary()
     }
 
-    private fun syncSramDirVisibility(useRomDir: Boolean) {
-        sramDirPref?.isVisible = !useRomDir
+    private fun syncSaveFileDirVisibility(saveNextToRom: Boolean) {
+        saveFileDirPref?.isVisible = !saveNextToRom
     }
 
     private fun updateAutoLoadStateSummary() {

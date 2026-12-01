@@ -327,8 +327,6 @@ class SettingsActivity :
                 R.drawable.ic_input to getString(R.string.settings_sub_input)
             is com.stormsaturn.emulator.ui.settings.fragments.RetroAchievementsPreferencesFragment ->
                 R.drawable.ic_trophy to getString(R.string.settings_sub_ra)
-            is com.stormsaturn.emulator.ui.settings.fragments.RewindPreferencesFragment ->
-                R.drawable.ic_clock to getString(R.string.settings_sub_rewind)
             is com.stormsaturn.emulator.ui.settings.fragments.TranslatorPreferencesFragment ->
                 R.drawable.ic_translate to getString(R.string.settings_sub_translator)
             is com.stormsaturn.emulator.ui.settings.fragments.SystemPreferencesFragment ->

@@ -5,13 +5,13 @@
 <h1 align="center">STORM SATURN</h1>
 
 <p align="center">
-  <strong>Android + Windows x64 | Emir (Ymir) + Ymir 0.4.1 + Beetle Saturn + Kronos + YabaSanshiro + Yabause | Vulkan + OpenGL ES 3.2 + интерфейс STORM</strong><br />
-  Версия <code>1.9.0</code> | <code>Android 10+ & Windows x64</code> | <code>GPL-3.0-or-later</code>
+  <strong>Android + Windows x64 | STORM Unified Core + STORM Standalone (D3D12) + Beetle Saturn + Kronos + YabaSanshiro + Yabause | Vulkan + OpenGL ES 3.2 + интерфейс STORM</strong><br />
+  Версия <code>1.10.0</code> | <code>Android 10+ & Windows x64</code> | <code>GPL-3.0-or-later</code>
 </p>
 
 <p align="center">
   <a href="https://github.com/ReiKatari/STORM_SATURN">GitHub Repository</a> -
-  <a href="https://github.com/ReiKatari/STORM_SATURN/releases/tag/1.9.0">Релиз STORM SATURN 1.9.0</a> -
+  <a href="https://github.com/ReiKatari/STORM_SATURN/releases/tag/1.10.0">Релиз STORM SATURN 1.10.0</a> -
   <a href="https://stormgamesworld.ru/programs?repo=STORM_SATURN">Страница на STORM GAMES WORLD</a>
 </p>
 
@@ -19,9 +19,9 @@
 
 ## О проекте
 
-**STORM SATURN** - это высокопроизводительный мультиядерный эмулятор **Sega Saturn** и аркадной платы **ST-V (Sega Titan Video)** для **Android 10+** (API 29+) и **Windows x64** (`Windows 10/11`), объединяющий лучшие движки эмуляции Sega Saturn (**Emir / Ymir 0.4.0**, **Ymir Standalone 0.4.1**, **Beetle Saturn 1.32.1**, **Kronos 2.7.0**, **YabaSanshiro 3.4.2** и **Yabause 0.9.15**) внутри единого флагманского интерфейса семейства **STORM** (эстетика и эргономика **STORM DS / STORM 3DS**, полностью очищенная от наследия NDS/3DS и на 100% посвященная Sega Saturn).
+**STORM SATURN** - это высокопроизводительный мультиядерный эмулятор **Sega Saturn** и аркадной платы **ST-V (Sega Titan Video)** для **Android 10+** (API 29+) и **Windows x64** (`Windows 10/11`), объединяющий лучшие движки эмуляции Sega Saturn (**STORM Saturn Core**, **STORM Standalone Engine**, **Beetle Saturn 1.32.1**, **Kronos 2.7.0**, **YabaSanshiro 3.4.2** и **Yabause 0.9.15**) внутри единого флагманского интерфейса семейства **STORM** (эстетика и эргономика **STORM DS / STORM 3DS**, полностью очищенная от наследия NDS/3DS и на 100% посвященная Sega Saturn).
 
-Проект сочетает цикл-точную эмуляцию двух процессоров `SH-2`, контроллеров `VDP1`/`VDP2`, звукового процессора `SCSP` и `SCU DSP` с современным графическим конвейером **Vulkan**, **OpenGL ES 3.2** и **D3D12** (в Ymir 0.4.1 на Windows x64), постобработкой **librashader** (`.slangp`), 7-режимным движком 3D-глубины, нативной интеграцией **RetroAchievements** (`rcheevos 12.5.0`), каталогом **STORM GAMES WORLD** и 30 объемными 3D-скинами корпусов Sega Saturn.
+Проект сочетает цикл-точную эмуляцию двух процессоров `SH-2`, контроллеров `VDP1`/`VDP2`, звукового процессора `SCSP` и `SCU DSP` с современным графическим конвейером **Vulkan**, **OpenGL ES 3.2** и **Direct3D 12** (на Windows x64), постобработкой **librashader** (`.slangp`), 7-режимным движком 3D-глубины, нативной интеграцией **RetroAchievements** (`rcheevos 12.5.0`), каталогом **STORM GAMES WORLD** и 30 объемными 3D-скинами корпусов Sega Saturn.
 
 ---
 
@@ -29,8 +29,8 @@
 
 ### 1. Мультиядерный движок Sega Saturn и поддержка всех форматов образов
 - **6 встроенных ядер с автоподбором и ручным переключением под каждую игру**:
-  - **Emir (Ymir 0.4.0)**: быстрый мобильный C++20 порт Ymir с низкими задержками и высокой точностью таймингов `SH-2` и `VDP1`/`VDP2`;
-  - **Ymir Standalone 0.4.1**: эталонная точность Ymir (включая нативный рендерер **Direct3D 12** на Windows x64);
+  - **STORM Saturn Core (Unified)**: быстрый C++20 движок с низкими задержками, профилями `Auto-Hybrid`, `Performance HW`, `Accuracy SW JIT`, `STORM Threaded` и высокой точностью таймингов `SH-2` и `VDP1`/`VDP2`;
+  - **STORM Standalone Engine**: автономный высокоточный движок (включая нативный рендерер **Direct3D 12** на Windows x64);
   - **Beetle Saturn 1.32.1**: высокая совместимость на базе Mednafen и точная эмуляция редких эффектов VDP2;
   - **Kronos 2.7.0**: аппаратное ускорение и поддержка аркадных автоматов **Sega ST-V (Titan Video)**;
   - **YabaSanshiro 3.4.2** и **Yabause 0.9.15**: альтернативные аппаратные и программные профили для максимального FPS на слабых и старых устройствах.
@@ -39,7 +39,7 @@
 - **Полная эмуляция картриджей расширения и Multi-Disc Tray Swapper**: поддержка `1MB RAM`, `4MB RAM`, `Backup RAM`, специализированных ROM-картриджей *The King of Fighters '95* (`KoF95`) и *Ultraman*, а также встроенный **Multi-Disc Tray Swapper** для смены дисков на лету без перезагрузки эмулятора.
 
 ### 2. Графика Vulkan / OpenGL ES 3.2, разрешения 1x-8x, librashader .slangp и база GPU-драйверов
-- **Графические API**: современный аппаратный конвейер **Vulkan** и **OpenGL ES 3.2** (а также Software-рендерер для максимальной точности и Direct3D 12 в Ymir 0.4.1 на Windows x64).
+- **Графические API**: современный аппаратный конвейер **Vulkan** и **OpenGL ES 3.2** (а также Software-рендерер для максимальной точности и Direct3D 12 на Windows x64).
 - **Трехуровневый загрузчик драйверов (`libadrenotools`) и база GPU-драйверов**: безопасная установка и переключение кастомных драйверов через `libadrenotools` с разделением по профилям и прямой интеграцией базы **STORM_DRIVER** (драйверы **Mesa Turnip**, **Qualcomm Adreno**, **ARM Mali PanVK / `malisx2`**).
 - **Шейдерный конвейер `librashader` (`.slangp`)**: встроенные пресеты специально для Sega Saturn, включая `saturn-dither-blend` (сглаживание фирменного дитеринга и псевдопрозрачности Saturn), `saturn-ntsc-composite`, `crt-scanlines`, `sharp-bilinear`, `vibrant-hd` и `grayscale-pocket`, плюс импорт пользовательских пакетов шейдеров **RetroArch Slang**.
 - **Масштабирование `1x-8x`, апскейлинг и кадрирование**: внутреннее 3D-разрешение от нативного `1x` до `8x`, фильтры **FSR 1 / FSR 3** и генерация кадров **FrameGen**, а также точная обрезка оверскана и сканлайнов (`overscan / scanline crop`) для широкоэкранных и 4:3 дисплеев.
@@ -64,7 +64,7 @@
 - **Нативная интеграция RetroAchievements (`rcheevos 12.5.0`, `RC_CONSOLE_SATURN`)**:
   - Точное хеширование `.chd`, `.cue` и `.m3u` образов через `libchdr`;
   - Строгий **Hardcore Gatekeeper** на уровне C++ ядра и UI (блокировка сохранений, читов, замедления и перемотки в Hardcore-режиме);
-  - Уникальный клиентский `User-Agent` (`STORM_SATURN/1.9.0 (<OS>) <Core>/<Ver>`);
+  - Уникальный клиентский `User-Agent` (`STORM_SATURN/1.10.0 (<OS>) <Core>/<Ver>`);
   - Безопасное хранение токена сессии через **Android Keystore (`AES/GCM`)** и **Windows DPAPI**;
   - **Offline Ledger + SmartSync** (накопление и доотправка достижений), **Rich Presence** и **Leaderboards**.
 - **Интеграция со STORM GAMES WORLD**: прямой доступ к базе игр Sega Saturn (`platformId = 246`, `https://stormgamesworld.ru/`) и базе русских переводов (`https://stormgamesworld.ru/translations`) с проверкой подлинности переводов и бейджами обновлений.
@@ -77,13 +77,13 @@
 
 ---
 
-## Релиз 1.9.0
+## Релиз 1.10.0
 
 | Файл релиза | Платформа и формат | Ключевые возможности |
 | --- | --- | --- |
-| `STORM_SATURN_1.9.0.apk` | Android `10+` (`arm64-v8a` + `x86_64`) | Полный мультиядерный эмулятор Sega Saturn (Emir, Beetle Saturn, Kronos, YabaSanshiro, Yabause), Vulkan + Adrenotools (`STORM_DRIVER`), `librashader`, 3D-глубина, 30 3D-скинов, `rcheevos 12.5.0`, AI OCR+TTS |
-| `STORM_SATURN_1.9.0_Setup.exe` | Установщик для Windows 10/11 (x64) | Нативный клиент на Avalonia UI + SkiaSharp с Ymir 0.4.1 (D3D12/Vulkan), Beetle Saturn, Kronos, YabaSanshiro, Yabause, `librashader`, поддержкой XInput / 8BitDo M30 и автообновлением |
-| `STORM_SATURN_1.9.0_Windows_x64.zip` | Портативная сборка для Windows 10/11 (x64) | Полный автономный пакет без установки в систему с хранением настроек, BIOS, сохранений и кэша шейдеров рядом с исполняемым файлом |
+| `STORM_SATURN_1.10.0.apk` | Android `10+` (`arm64-v8a` + `x86_64`) | Полный мультиядерный эмулятор Sega Saturn (STORM Unified Core, Beetle Saturn, Kronos, YabaSanshiro, Yabause), Vulkan + Adrenotools (`STORM_DRIVER`), `librashader`, 3D-глубина, 30 3D-скинов, `rcheevos 12.5.0`, AI OCR+TTS |
+| `STORM_SATURN_1.10.0_Setup.exe` | Установщик для Windows 10/11 (x64) | Нативный клиент на Avalonia UI + SkiaSharp с STORM Unified Core, STORM Standalone (D3D12), Beetle Saturn, Kronos, YabaSanshiro, Yabause, `librashader`, поддержкой XInput / 8BitDo M30 и автообновлением |
+| `STORM_SATURN_1.10.0_Windows_x64.zip` | Портативная сборка для Windows 10/11 (x64) | Полный автономный пакет без установки в систему с хранением настроек, BIOS, сохранений и кэша шейдеров рядом с исполняемым файлом |
 
 ---
 
@@ -99,7 +99,7 @@
 ### Требования (Windows x64)
 - **.NET SDK**: `8.0+` (для **Avalonia UI** и **SkiaSharp**)
 - **Visual Studio / MSVC 14.38+**, **CMake**, **Ninja**, **Windows SDK 10.0**
-- **Inno Setup 6** (опционально, для сборки инсталлятора `STORM_SATURN_1.9.0_Setup.exe`)
+- **Inno Setup 6** (опционально, для сборки инсталлятора `STORM_SATURN_1.10.0_Setup.exe`)
 
 ### Команды сборки (Android и Windows x64)
 ```bash
@@ -117,9 +117,9 @@ powershell -ExecutionPolicy Bypass -File .\windows\Build_Installer.ps1
 ```
 
 Готовые артефакты релиза сохраняются в папку `releases/`:
-- `releases/STORM_SATURN_1.9.0.apk`
-- `releases/STORM_SATURN_1.9.0_Setup.exe`
-- `releases/STORM_SATURN_1.9.0_Windows_x64.zip`
+- `releases/STORM_SATURN_1.10.0.apk`
+- `releases/STORM_SATURN_1.10.0_Setup.exe`
+- `releases/STORM_SATURN_1.10.0_Windows_x64.zip`
 
 ---
 
@@ -127,8 +127,7 @@ powershell -ExecutionPolicy Bypass -File .\windows\Build_Installer.ps1
 
 Проект **STORM SATURN** создан благодаря труду разработчиков и сообществ следующих открытых проектов:
 
-- **[Ymir](https://github.com/ymir-emu/Ymir)** (**StrikerX3**) - современное высокоточное C++20 ядро эмуляции Sega Saturn (`Ymir 0.4.1`), включая Direct3D 12 бэкенд и эталонную эмуляцию `SH-2` / `VDP` / `SCSP`.
-- **[Emir](https://github.com/warmenhoven/Emir)** (**Eric Warmenhoven**) - оптимизированная мобильная адаптация ядра Ymir (`0.4.0`) для высокой производительности на Android.
+- **STORM Saturn Core & Standalone C++20 Engine** - высокоточный конвейер эмуляции `SH-2` / `VDP1` / `VDP2` / `SCSP` с поддержкой Direct3D 12, Vulkan и профилей STORM Threaded.
 - **[Beetle Saturn / Mednafen](https://github.com/libretro/beetle-saturn-libretro)** (**Mednafen Team** и **Libretro**) - проверенное временем точное ядро Sega Saturn (`1.32.1`).
 - **[Kronos](https://github.com/FCare/Kronos)** (**FCare**) - расширенное ядро (`2.7.0`) с аппаратным рендерингом и поддержкой аркадной системы Sega ST-V.
 - **[YabaSanshiro](https://github.com/devmiyax/yabause)** (**devmiyax**) - быстрое аппаратно-ускоренное ядро Sega Saturn (`3.4.2`) для мобильных и настольных систем.
@@ -147,7 +146,7 @@ powershell -ExecutionPolicy Bypass -File .\windows\Build_Installer.ps1
 
 - **Политика конфиденциальности:** [PRIVACY_POLICY.md](PRIVACY_POLICY.md) (строго локальное хранение данных, шифрование токенов через Android Keystore `AES/GCM` и Windows DPAPI, ноль рекламы и телеметрии, полный перечень сетевых узлов).
 - **Лицензии компонентов открытого ПО:** [LICENSES.md](LICENSES.md) (точные версии и лицензии всех 6 ядер Sega Saturn и сторонних библиотек).
-- **Идентификация и соответствие правилам RetroAchievements:** STORM SATURN использует нативную библиотеку `rcheevos 12.5.0` (`RC_CONSOLE_SATURN`), передает собственный уникальный `User-Agent` формата `STORM_SATURN/1.9.0 (<OS>) <Core>/<Ver>` и обеспечивает строгий **Hardcore Gatekeeper** как в нативном C++ коде, так и на уровне пользовательского интерфейса.
+- **Идентификация и соответствие правилам RetroAchievements:** STORM SATURN использует нативную библиотеку `rcheevos 12.5.0` (`RC_CONSOLE_SATURN`), передает собственный уникальный `User-Agent` формата `STORM_SATURN/1.10.0 (<OS>) <Core>/<Ver>` и обеспечивает строгий **Hardcore Gatekeeper** как в нативном C++ коде, так и на уровне пользовательского интерфейса.
 
 ---
 

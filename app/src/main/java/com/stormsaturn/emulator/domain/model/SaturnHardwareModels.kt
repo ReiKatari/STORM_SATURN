@@ -77,17 +77,17 @@ enum class SaturnCoreEngine(
         nativeId = NativeSaturnCore.CORE_UNIFIED,
         preferenceValue = "unified",
         displayName = "STORM Unified Core",
-        version = "1.9.0",
+        version = "1.10.0",
         soFileName = "libymir_libretro_android.so",
-        userAgentToken = "storm_unified/1.9.0",
+        userAgentToken = "storm_saturn/1.10.0",
     ),
     EMIR(
         nativeId = NativeSaturnCore.CORE_EMIR,
         preferenceValue = "emir",
-        displayName = "Emir (Ymir 0.4.0)",
-        version = "0.4.0",
+        displayName = "STORM Unified Core",
+        version = "1.10.0",
         soFileName = "libymir_libretro_android.so",
-        userAgentToken = "emir_ymir/0.4.0",
+        userAgentToken = "storm_saturn/1.10.0",
     ),
     BEETLE(
         nativeId = NativeSaturnCore.CORE_BEETLE,
@@ -116,8 +116,10 @@ enum class SaturnCoreEngine(
 
     companion object {
         fun fromPreference(value: String?): SaturnCoreEngine {
-            val normalized = value?.trim()
-            if (normalized.equals("auto", ignoreCase = true)) return UNIFIED
+            val normalized = value?.trim()?.lowercase().orEmpty()
+            if (normalized.isEmpty() || normalized == "auto" || normalized == "unified" || normalized == "emir") {
+                return UNIFIED
+            }
             return entries.firstOrNull {
                 it.preferenceValue.equals(normalized, ignoreCase = true)
             } ?: UNIFIED

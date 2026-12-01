@@ -1003,7 +1003,7 @@
     <string name="volume_percentage">Громкость: %1$d%%</string>
     <string name="microphone_source">Источник микрофона</string>
     <string name="controller_layout">Макет кнопок управления</string>
-    <string name="save_next_rom">Автосохранение следующей игры</string>
+    <string name="save_next_rom">Сохранять рядом с файлом ROM</string>
     <string name="save_file_directory">Папка файлов сохранений</string>
     <string name="save_file_use_srm_extension">Расширение .srm</string>
     <string name="save_file_use_srm_extension_summary">Использовать расширение .srm вместо .sav</string>
@@ -1676,12 +1676,12 @@
     <string name="cheats_import_finished">База чит-кодов успешно импортирована</string>
     <string name="cheats_import_failed">Ошибка импорта базы читов (неподдерживаемый или повреждённый файл)</string>
     <string name="rom_search_dir_saf_fallback_hint">Не удалось получить доступ к каталогу, выберите снова</string>
-    <string name="about_app_description">Высокопроизводительный мультиядерный эмулятор Sega Saturn для Android на базе ядер Ymir (Emir), Beetle Saturn (Mednafen), YabaSanshiro и Yabause с шейдерами RetroArch .slangp через librashader, RetroAchievements 12.5.0 и интерфейсом STORM UI.</string>
-    <string name="about_app_summary">Ymir (Emir), Beetle Saturn, YabaSanshiro, Yabause, librashader и лицензии</string>
-    <string name="about_fork_info_title">Архитектура: Ymir + Beetle Saturn + YabaSanshiro + STORM UI</string>
-    <string name="about_fork_info_summary">STORM SATURN объединяет четыре ядра эмуляции Sega Saturn (Ymir, Beetle Saturn, YabaSanshiro, Yabause) с шейдерами RetroArch .slangp через librashader, RetroAchievements 12.5.0, драйверами Vulkan и интерфейсом STORM UI.</string>
-    <string name="about_credits_azahar_title">Ymir (ядро Emir Saturn)</string>
-    <string name="about_credits_azahar_summary">StrikerX3 и авторы Ymir - современное C++20 ядро эмуляции Sega Saturn высокой точности</string>
+    <string name="about_app_description">Высокопроизводительный эмулятор Sega Saturn для Android на базе Единого ядра STORM (с совместимостью Beetle Saturn, YabaSanshiro и Yabause), с шейдерами RetroArch .slangp через librashader, RetroAchievements 12.5.0 и интерфейсом STORM UI.</string>
+    <string name="about_app_summary">Единое ядро STORM, Beetle Saturn, YabaSanshiro, Yabause, librashader и лицензии</string>
+    <string name="about_fork_info_title">Архитектура: Единое ядро STORM + Multi-Pipeline + STORM UI</string>
+    <string name="about_fork_info_summary">STORM SATURN объединяет единую многоконвейерную архитектуру STORM с шейдерами RetroArch .slangp через librashader, RetroAchievements 12.5.0, драйверами Vulkan и интерфейсом STORM UI.</string>
+    <string name="about_credits_azahar_title">Единое ядро STORM</string>
+    <string name="about_credits_azahar_summary">Современное C++20 многоконвейерное ядро эмуляции Sega Saturn</string>
     <string name="about_credits_citra_mmj_title">Beetle Saturn (Mednafen)</string>
     <string name="about_credits_citra_mmj_summary">Команда Mednafen и Libretro - эталонная эмуляция Sega Saturn и поддержка RetroAchievements</string>
     <string name="about_credits_borked3ds_title">YabaSanshiro</string>

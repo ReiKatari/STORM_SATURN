@@ -104,6 +104,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.locks.LockSupport
 import javax.inject.Inject
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
@@ -137,7 +138,6 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     @Volatile private var isDestroying = false
     private val nativeResourcesReleased = AtomicBoolean(false)
     @Volatile private var emuThread: Thread? = null
-    @Volatile private var pendingVkRender = AtomicBoolean(false)
     private val renderSurfaceLock = Any()
     private val pendingVkInitSurface = AtomicReference<Triple<Surface, Int, Int>?>(null)
     private val pendingVkResize = AtomicReference<Pair<Int, Int>?>(null)
@@ -169,7 +169,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 val discPath = lastDiscPath
                 val rom = activeRom
                 if (rom != null && !discPath.isNullOrBlank()) {
-                    viewModel.startRetroAchievements(h, discPath, rom, activeConfig?.coreEngine ?: SaturnCoreEngine.EMIR)
+                    viewModel.startRetroAchievements(h, discPath, rom, activeConfig?.coreEngine ?: SaturnCoreEngine.UNIFIED)
                 }
                 showBanner(getString(R.string.saturn_hardcore_reset))
             }
@@ -1170,7 +1170,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
 
                     val h = nativeHandle
                     if (h == 0L || viewModel.isPaused.value || activityPaused) {
-                        Thread.sleep(16L)
+                        LockSupport.parkNanos(16_000_000L)
                         nextFrameDeadlineNs = System.nanoTime()
                         continue
                     }
@@ -1179,14 +1179,11 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                     if (useVulkan) {
                         synchronized(renderSurfaceLock) {
                             if (vulkanInitialized && !activityPaused && !pendingVkDestroy.get()) {
-                                pendingVkRender.set(true)
-                                if (pendingVkRender.getAndSet(false)) {
-                                    NativeSaturnCore.nativeVkRender(
-                                        h,
-                                        toNativeFilterMode(cfg?.rendererConfiguration?.videoFiltering),
-                                        cfg?.aspectRatio?.nativeAspectMode ?: 0,
-                                    )
-                                }
+                                NativeSaturnCore.nativeVkRender(
+                                    h,
+                                    toNativeFilterMode(cfg?.rendererConfiguration?.videoFiltering),
+                                    cfg?.aspectRatio?.nativeAspectMode ?: 0,
+                                )
                             }
                         }
                     } else if (glesInitialized) {
@@ -1203,9 +1200,8 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                     }
                     if (now - lastFpsSyncMs >= 1000L) {
                         lastFpsSyncMs = now
-                        val info = runCatching { NativeSaturnCore.nativeGetVideoInfo(h) }.getOrNull()
-                        val fps = info?.getOrNull(2)
-                        if (fps != null && fps in 45f..65f) {
+                        val fps = runCatching { NativeSaturnCore.nativeGetVideoFps(h) }.getOrDefault(0f)
+                        if (fps in 45f..65f) {
                             targetFps = fps
                         }
                     }
@@ -1215,10 +1211,14 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                         nextFrameDeadlineNs += periodNs
                         val nowNs = System.nanoTime()
                         val remainingNs = nextFrameDeadlineNs - nowNs
-                        if (remainingNs > 2_000_000L) {
-                            val sleepMs = (remainingNs - 1_500_000L) / 1_000_000L
-                            if (sleepMs > 0L) {
-                                Thread.sleep(sleepMs)
+                        if (remainingNs > 0L) {
+                            if (remainingNs > 450_000L) {
+                                LockSupport.parkNanos(remainingNs - 450_000L)
+                            }
+                            while (running.get() && !activityPaused && !pendingVkDestroy.get() &&
+                                System.nanoTime() < nextFrameDeadlineNs
+                            ) {
+                                Thread.onSpinWait()
                             }
                         } else if (remainingNs < -periodNs * 4L) {
                             nextFrameDeadlineNs = nowNs
@@ -1371,10 +1371,9 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         val showFps = binding.textFps.isVisible
         val showRes = binding.textResolution.isVisible
         if (!showFps && !showRes) return
-        val info = runCatching { NativeSaturnCore.nativeGetVideoInfo(handle) }.getOrNull() ?: return
-        val w = info.getOrNull(0)?.toInt()?.coerceAtLeast(1) ?: 320
-        val h = info.getOrNull(1)?.toInt()?.coerceAtLeast(1) ?: 240
-        val fps = info.getOrNull(2)?.coerceAtLeast(0f) ?: 0f
+        val w = runCatching { NativeSaturnCore.nativeGetVideoWidth(handle) }.getOrDefault(0).coerceAtLeast(1)
+        val h = runCatching { NativeSaturnCore.nativeGetVideoHeight(handle) }.getOrDefault(0).coerceAtLeast(1)
+        val fps = runCatching { NativeSaturnCore.nativeGetVideoFps(handle) }.getOrDefault(0f).coerceAtLeast(0f)
         if (showFps) {
             val frameMs = if (fps > 0.1f) 1000f / fps else 0f
             binding.textFps.text = String.format(Locale.US, "%.1f FPS | %.1f ms", fps, frameMs)
@@ -1496,10 +1495,12 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         pendingVkResize.set(null)
         if (!useVulkan) return
         pendingVkDestroy.set(true)
-        if (emuThread?.isAlive == true && vulkanInitialized) {
+        val thread = emuThread
+        if (thread?.isAlive == true && vulkanInitialized) {
             val latch = CountDownLatch(1)
             vkDestroySignal.set(latch)
-            runCatching { latch.await(350L, TimeUnit.MILLISECONDS) }
+            LockSupport.unpark(thread)
+            runCatching { latch.await(2000L, TimeUnit.MILLISECONDS) }
             vkDestroySignal.compareAndSet(latch, null)
         } else {
             synchronized(renderSurfaceLock) {
@@ -1691,7 +1692,21 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         }
         translatorManager?.onHostPause()
         sensorManager?.unregisterListener(this)
-        if (!useVulkan) binding.glSurfaceMain.onPause()
+        if (!useVulkan) {
+            if (isFinishing && glesInitialized) {
+                glesInitialized = false
+                val latch = CountDownLatch(1)
+                binding.glSurfaceMain.queueEvent {
+                    try {
+                        NativeSaturnCore.nativeGlesDestroy()
+                    } finally {
+                        latch.countDown()
+                    }
+                }
+                runCatching { latch.await(250L, TimeUnit.MILLISECONDS) }
+            }
+            binding.glSurfaceMain.onPause()
+        }
         NativeSaturnCore.nativeAudioPause(true)
     }
 
@@ -1728,9 +1743,9 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         isDestroying = true
         translatorManager?.onDestroy()
         translatorManager = null
-        super.onDestroy()
         running.set(false)
         val thread = emuThread
+        LockSupport.unpark(thread)
         runCatching { thread?.join(2500L) }
         emuThread = null
         activeRom?.let { rom ->
@@ -1743,6 +1758,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         if (thread?.isAlive != true) {
             releaseNativeResourcesIfNeeded()
         }
+        super.onDestroy()
     }
 
     private fun releaseNativeResourcesIfNeeded() {
@@ -1758,10 +1774,16 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         }
         if (!useVulkan && glesInitialized) {
             glesInitialized = false
-            // Never call nativeGlesDestroy off the GL thread
+            // Never call nativeGlesDestroy off the GL thread; complete before glSurfaceMain.onPause()/super.onDestroy()
+            val latch = CountDownLatch(1)
             binding.glSurfaceMain.queueEvent {
-                NativeSaturnCore.nativeGlesDestroy()
+                try {
+                    NativeSaturnCore.nativeGlesDestroy()
+                } finally {
+                    latch.countDown()
+                }
             }
+            runCatching { latch.await(300L, TimeUnit.MILLISECONDS) }
         }
         val h = nativeHandle
         val rom = activeRom

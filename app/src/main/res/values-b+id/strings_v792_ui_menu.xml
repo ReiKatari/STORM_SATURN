@@ -70,8 +70,8 @@
     <string name="v794_audio_preset_night_mode">Mode Malam (Soft Limit)</string>
     <string name="v794_audio_preset_applied">Profil audio diterapkan: %s</string>
     <string name="v794_cat_cfw_mode">Mode Firmware dan BIOS</string>
-    <string name="v794_cat_cfw_ds_bios">Ymir BIOS dan Firmware Sega Saturn</string>
-    <string name="v794_cat_cfw_dsi_bios">Ymir BIOS, NAND dan Firmware Saturn</string>
+    <string name="v794_cat_cfw_ds_bios">BIOS dan Firmware Sega Saturn</string>
+    <string name="v794_cat_cfw_dsi_bios">BIOS, NAND dan Firmware Saturn</string>
 
     <!-- v800 Manual Update Checker -->
     <string name="v800_check_updates_title">Periksa pembaruan</string>

@@ -77,15 +77,6 @@
             android:summary="@string/storm_fast_cd_summary"
             app:iconSpaceReserved="false"
             android:defaultValue="true" />
-
-        <ListPreference
-            android:key="saturn_frame_skip"
-            android:title="@string/saturn_frame_skip_title"
-            android:summary="%s"
-            app:iconSpaceReserved="false"
-            android:entries="@array/saturn_frame_skip_options"
-            android:entryValues="@array/saturn_frame_skip_values"
-            android:defaultValue="0" />
     </PreferenceCategory>
 
     <PreferenceCategory
@@ -115,15 +106,6 @@
             app:iconSpaceReserved="false"
             android:entries="@array/saturn_region_options"
             android:entryValues="@array/saturn_region_values"
-            android:defaultValue="0" />
-
-        <ListPreference
-            android:key="saturn_pad_type_p1"
-            android:title="@string/saturn_pad_type_title"
-            android:summary="%s"
-            app:iconSpaceReserved="false"
-            android:entries="@array/saturn_pad_type_options"
-            android:entryValues="@array/saturn_pad_type_values"
             android:defaultValue="0" />
 
         <SwitchPreference

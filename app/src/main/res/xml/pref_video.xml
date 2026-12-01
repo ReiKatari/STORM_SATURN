@@ -113,6 +113,15 @@
             android:summary="@string/saturn_frame_gen_summary"
             app:iconSpaceReserved="false"
             android:defaultValue="false" />
+
+        <ListPreference
+            android:key="saturn_frame_skip"
+            android:title="@string/saturn_frame_skip_title"
+            android:summary="%s"
+            app:iconSpaceReserved="false"
+            android:entries="@array/saturn_frame_skip_options"
+            android:entryValues="@array/saturn_frame_skip_values"
+            android:defaultValue="0" />
     </PreferenceCategory>
 
     <PreferenceCategory

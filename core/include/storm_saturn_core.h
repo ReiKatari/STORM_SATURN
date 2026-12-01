@@ -20,7 +20,7 @@ extern "C" {
   #define STORM_SATURN_API __attribute__((visibility("default")))
 #endif
 
-#define STORM_SATURN_VERSION_STRING "1.9.0"
+#define STORM_SATURN_VERSION_STRING "1.10.0"
 
 /* Sega Saturn Controller Buttons Bitmask */
 enum {
@@ -237,7 +237,7 @@ typedef struct StormSaturnConfig {
     int   audio_interp_mode;        /* 0=Nearest, 1=Linear, 2=Hermite */
     int   rewind_enabled;           /* 0 or 1 */
     int   rewind_buffer_mb;         /* 16..256 */
-    int   rewind_interval;          /* frames between snapshots (default 4) */
+    int   rewind_interval;          /* frames between snapshots (default 15) */
     char  cores_dir[512];           /* directory with libretro .dll / .so cores */
     char  system_dir[512];          /* BIOS + cartridge ROMs directory */
     char  save_dir[512];            /* Backup RAM (.bkr/.srm) directory */

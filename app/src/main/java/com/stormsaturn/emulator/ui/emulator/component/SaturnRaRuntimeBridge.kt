@@ -48,7 +48,7 @@ class SaturnRaRuntimeBridge(
     @Volatile
     private var activeHardcore: Boolean = false
     @Volatile
-    private var activeCore: SaturnCoreEngine = SaturnCoreEngine.EMIR
+    private var activeCore: SaturnCoreEngine = SaturnCoreEngine.UNIFIED
 
     fun setHardcoreMode(enabled: Boolean) {
         activeHardcore = enabled

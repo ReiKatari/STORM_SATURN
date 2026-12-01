@@ -3,7 +3,7 @@
     <string name="saturn_category_system_summary">Ядро Saturn, BIOS, картриджи, регион и тайминги</string>
     <string name="saturn_hardware_cat">Оборудование и ядро Sega Saturn</string>
     <string name="saturn_core_engine_title">Ядро эмуляции Saturn</string>
-    <string name="saturn_core_emir">Emir (Ymir 0.4.0 - баланс и точность)</string>
+    <string name="saturn_core_emir">Единое ядро STORM (баланс и точность)</string>
     <string name="saturn_core_beetle">Beetle Saturn (1.32.1 - максимальная точность и RA)</string>
     <string name="saturn_core_yabasanshiro">YabaSanshiro (3.4.2 - высокое разрешение GLES3)</string>
     <string name="saturn_core_yabause">Yabause (0.9.15 - классическое ядро и HLE)</string>
@@ -39,8 +39,8 @@
     <string name="saturn_deinterlace_summary">Сглаживание чересстрочного сигнала 480i</string>
     <string name="saturn_mesh_smoothing_title">Сглаживание сетчатой прозрачности</string>
     <string name="saturn_mesh_smoothing_summary">Плавное смешивание шахматной прозрачности VDP1</string>
-    <string name="saturn_widescreen_title">Широкоэкранный режим 16:9</string>
-    <string name="saturn_widescreen_summary">Расширять горизонтальный обзор 3D-сцен до 16:9</string>
+    <string name="saturn_widescreen_title">3D-фрустум 16:9 (хак перспективы)</string>
+    <string name="saturn_widescreen_summary">Расширяет горизонтальный обзор 3D-камеры до 16:9 (независимо от соотношения сторон экрана)</string>
     <string name="saturn_aspect_ratio_title">Соотношение сторон экрана</string>
     <string name="saturn_overscan_crop_title">Обрезка оверскана и строк развертки</string>
     <string name="saturn_overscan_crop_summary">Обрезать верхние и нижние строки оверскана (0-40)</string>
@@ -65,8 +65,8 @@
     <string name="saturn_boxart_download_summary">Загружать официальные обложки Sega Saturn из Libretro Thumbnails</string>
     <string name="saturn_clear_rom_cache_summary">Пересканировать библиотеку и метаданные IP.BIN</string>
     <string name="saturn_about_github_summary">https://github.com/ReiKatari/STORM_SATURN</string>
-    <string name="saturn_credits_ymir_title">Ymir (ядро Emir)</string>
-    <string name="saturn_credits_ymir_summary">Высокоточное ядро эмулятора Sega Saturn от StrikerX3</string>
+    <string name="saturn_credits_ymir_title">Единое ядро STORM</string>
+    <string name="saturn_credits_ymir_summary">Единый C++20 движок эмуляции Saturn: SH-2, VDP1/VDP2 и SCSP</string>
     <string name="saturn_credits_beetle_title">Beetle Saturn (Mednafen)</string>
     <string name="saturn_credits_beetle_summary">Эталонная эмуляция Sega Saturn и поддержка RetroAchievements</string>
     <string name="saturn_credits_yabasanshiro_title">YabaSanshiro</string>
@@ -498,7 +498,7 @@
     <string name="storm_exec_profile_auto_hybrid">Авто-гибрид (Баланс)</string>
     <string name="storm_exec_profile_hw_upscale">Производительность + 3D-апскейл (HW)</string>
     <string name="storm_exec_profile_max_accuracy">Максимальная точность (SW+JIT)</string>
-    <string name="storm_exec_profile_ymir_threaded">Многопоточный Ymir (Низкая задержка)</string>
+    <string name="storm_exec_profile_ymir_threaded">Низколатентный многопоточный</string>
 
     <string name="storm_compiler_mode_title">Режим компилятора STORM</string>
     <string name="storm_compiler_mode_safe">Безопасный интерпретатор</string>
@@ -531,4 +531,10 @@
     <string name="saturn_pause_sec_screen">ЭКРАН И УПРАВЛЕНИЕ</string>
     <string name="saturn_pause_sec_tools">ИНСТРУМЕНТЫ И НАСТРОЙКИ</string>
     <string name="saturn_pause_sec_system">СИСТЕМА</string>
+    <string name="storm_backup_export_title">Резервная копия и экспорт настроек</string>
+    <string name="storm_backup_export_summary">Экспорт в JSON, копия в папку или .stormlayout</string>
+    <string name="storm_import_restore_title">Импорт и восстановление настроек</string>
+    <string name="storm_import_restore_summary">Импорт JSON, восстановление из папки, STORM или .stormlayout</string>
+    <string name="input_combo_config_title">Комбо-макросы (C1 / C2)</string>
+    <string name="input_combo_config_summary">Настройка комбо-кнопок в привязке клавиш</string>
 </resources>

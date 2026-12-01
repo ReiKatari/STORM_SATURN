@@ -156,6 +156,8 @@ public sealed class SettingsView : Grid
     {
         var s = StormSaturnUiState.Instance.Settings;
         var sp = new StackPanel { Spacing = 12 };
+        bool isRu = string.Equals(LocalizationService.CurrentLanguage, "ru", StringComparison.OrdinalIgnoreCase);
+
         sp.Children.Add(SectionTitle(LocalizationService.T("SecEnginesTitle")));
 
         var coreBox = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -182,11 +184,9 @@ public sealed class SettingsView : Grid
         };
         var coreDescCard = new Border
         {
-            Padding = new Thickness(12, 8),
-            CornerRadius = new CornerRadius(8),
-            Background = StormThemeBrushes.RowSurface,
-            BorderBrush = StormThemeBrushes.SubtleBorder,
-            BorderThickness = new Thickness(1),
+            Padding = new Thickness(10, 6),
+            BorderBrush = StormThemeBrushes.Accent,
+            BorderThickness = new Thickness(2, 0, 0, 0),
             Child = coreDescText
         };
 
@@ -200,24 +200,103 @@ public sealed class SettingsView : Grid
                 SaveNow();
             }
         };
-        sp.Children.Add(coreBox);
-        sp.Children.Add(coreDescCard);
 
-        bool isRu = string.Equals(LocalizationService.CurrentLanguage, "ru", StringComparison.OrdinalIgnoreCase);
+        // Consolidated Unified Engine Card (Core + Execution Profile + STORM Compiler + JIT Cache + SH-2 Clock + Threading)
+        var engineStack = new StackPanel { Spacing = 10 };
+        engineStack.Children.Add(new TextBlock
+        {
+            Text = isRu ? "Единый движок STORM Unified" : "STORM Unified Engine",
+            FontSize = 12.5,
+            FontWeight = FontWeight.Bold,
+            Foreground = StormThemeBrushes.Accent
+        });
+        engineStack.Children.Add(LabelRow(isRu ? "Ядро STORM Unified" : "STORM Unified Core", coreBox));
+        engineStack.Children.Add(coreDescCard);
 
-        // Unified Execution Profile & Console Model (including JVC Victor V-Saturn)
-        sp.Children.Add(LabelRow(
-            isRu ? "Профиль Unified-ядра" : "Unified Core Execution Profile",
+        engineStack.Children.Add(LabelRow(
+            isRu ? "Профиль исполнения" : "Execution Profile",
             MakeEnumCombo(
                 [
                     "Auto-Hybrid (Recommended)",
                     "Performance HW (OpenGL Compute)",
                     "Accuracy SW JIT (Beetle Cycle)",
-                    "Ymir Threaded (Dual SH-2)"
+                    "Low-Latency Threaded (Dual SH-2)"
                 ],
                 (int)s.ExecutionProfile,
-                v => { s.ExecutionProfile = (SaturnExecutionProfile)Math.Clamp(v, 0, 3); SaveNow(); })));
+                v =>
+                {
+                    s.ExecutionProfile = (SaturnExecutionProfile)Math.Clamp(v, 0, 3);
+                    SyncDerivedEngineSettings(s);
+                    SaveNow();
+                })));
 
+        int effCompilerIdx = s.StormCompilerEnabled
+            ? Math.Clamp((int)s.CompilerMode, 0, 3)
+            : (int)SaturnCompilerMode.Off;
+        engineStack.Children.Add(LabelRow(
+            isRu ? "Режим компилятора STORM" : "STORM Compiler Mode",
+            MakeEnumCombo(
+                [
+                    isRu ? "Отключен (Безопасный интерпретатор)" : "Off (Safe Interpreter)",
+                    isRu ? "Сбалансированный JIT" : "Balanced JIT",
+                    "Supercharged (SH-2 + DSP)",
+                    isRu ? "Максимум (Агрессивный)" : "Maximum (Aggressive)"
+                ],
+                effCompilerIdx,
+                v =>
+                {
+                    s.CompilerMode = (SaturnCompilerMode)Math.Clamp(v, 0, 3);
+                    SyncDerivedEngineSettings(s);
+                    SaveNow();
+                })));
+
+        int[] cacheSizes = [32, 64, 128, 256, 512];
+        int cacheIdx = Math.Max(0, Array.IndexOf(cacheSizes, s.JitCacheMb));
+        engineStack.Children.Add(LabelRow(
+            isRu ? "Кэш JIT-компилятора" : "JIT Code Cache Size",
+            MakeEnumCombo(
+                ["32 MB", "64 MB", "128 MB", "256 MB", "512 MB"],
+                cacheIdx,
+                v => { s.JitCacheMb = cacheSizes[Math.Clamp(v, 0, cacheSizes.Length - 1)]; SaveNow(); })));
+
+        int[] ocSteps = [50, 75, 100, 125, 150, 175, 200];
+        int ocIdx = Math.Max(0, Array.IndexOf(ocSteps, s.Sh2OverclockPct));
+        var ocCombo = MakeEnumCombo(
+            ["50%", "75%", "100% (Native)", "125%", "150%", "175%", "200%"],
+            ocIdx, v => { s.Sh2OverclockPct = ocSteps[Math.Clamp(v, 0, ocSteps.Length - 1)]; SaveNow(); });
+        ocCombo.IsEnabled = !s.RetroAchievementsHardcoreMode;
+        engineStack.Children.Add(LabelRow(LocalizationService.T("LblSh2Overclock"), ocCombo));
+
+        engineStack.Children.Add(MakeCheck(LocalizationService.T("ChkThreadedVdp"), s.ThreadedVdp, v => { s.ThreadedVdp = v; SaveNow(); }));
+        engineStack.Children.Add(MakeCheck(isRu ? "Многопоточный аудиопроцессор SCSP" : "Threaded SCSP Sound Processor", s.ThreadedScsp, v => { s.ThreadedScsp = v; SaveNow(); }));
+        engineStack.Children.Add(MakeCheck(isRu ? "Вычисления RBG (поворотные фоны VDP2)" : "RBG Compute Acceleration (VDP2 Rotation)", s.RbgCompute, v => { s.RbgCompute = v; SaveNow(); }));
+        engineStack.Children.Add(MakeCheck(LocalizationService.T("ChkSh2Cache"), s.Sh2CacheEmulation, v => { s.Sh2CacheEmulation = v; SaveNow(); }));
+        engineStack.Children.Add(MakeCheck(isRu ? "Ускорение чтения CD-ROM (Fast CD)" : "Fast CD-ROM Drive Seek", s.FastCd, v => { s.FastCd = v; SaveNow(); }));
+
+        string telemetry = StormSaturnUiState.Instance.Emulator.GetCompilerTelemetry();
+        if (!string.IsNullOrWhiteSpace(telemetry))
+        {
+            engineStack.Children.Add(new TextBlock
+            {
+                Text = $"Telemetry: {telemetry}",
+                FontSize = 11,
+                FontFamily = new FontFamily("Consolas, monospace"),
+                Foreground = StormThemeBrushes.Accent,
+                TextWrapping = TextWrapping.Wrap
+            });
+        }
+
+        sp.Children.Add(new Border
+        {
+            Padding = new Thickness(14, 12),
+            CornerRadius = new CornerRadius(10),
+            Background = StormThemeBrushes.RowSurface,
+            BorderBrush = StormThemeBrushes.SubtleBorder,
+            BorderThickness = new Thickness(1),
+            Child = engineStack
+        });
+
+        // Hardware, Cartridge, Region, Controllers & Compatibility
         SaturnConsoleModel[] modelValues =
         [
             SaturnConsoleModel.Auto,
@@ -238,7 +317,6 @@ public sealed class SettingsView : Grid
                 modelIdx,
                 v => { s.ConsoleModel = modelValues[Math.Clamp(v, 0, modelValues.Length - 1)]; SaveNow(); })));
 
-        // Expansion Cartridge & Region
         sp.Children.Add(LabelRow(LocalizationService.T("LblExpCart"), MakeEnumCombo(
             [
                 LocalizationService.T("CartAuto"),
@@ -269,80 +347,24 @@ public sealed class SettingsView : Grid
         sp.Children.Add(MakeCheck(LocalizationService.T("ChkHleBios"), s.HleBiosFallback, v => { s.HleBiosFallback = v; SaveNow(); }));
         sp.Children.Add(MakeCheck(LocalizationService.T("ChkDeinterlace"), s.Deinterlace, v => { s.Deinterlace = v; SaveNow(); }));
         sp.Children.Add(MakeCheck(LocalizationService.T("ChkTransMesh"), s.TransparentMesh, v => { s.TransparentMesh = v; SaveNow(); }));
-        sp.Children.Add(MakeCheck(LocalizationService.T("ChkSh2Cache"), s.Sh2CacheEmulation, v => { s.Sh2CacheEmulation = v; SaveNow(); }));
-        sp.Children.Add(MakeCheck(LocalizationService.T("ChkThreadedVdp"), s.ThreadedVdp, v => { s.ThreadedVdp = v; SaveNow(); }));
         sp.Children.Add(MakeCheck(LocalizationService.T("ChkRewind"), s.RewindEnabled, v => { s.RewindEnabled = v; SaveNow(); }));
-
-        // STORM Compiler & Performance
-        sp.Children.Add(SectionTitle(LocalizationService.T("SecStormCompilerTitle")));
-        sp.Children.Add(MakeCheck(LocalizationService.T("ChkStormCompiler"), s.StormCompilerEnabled, v => { s.StormCompilerEnabled = v; SaveNow(); }));
-        sp.Children.Add(LabelRow(
-            isRu ? "Режим компилятора STORM" : "STORM Compiler Mode",
-            MakeEnumCombo(
-                [
-                    isRu ? "Отключен (Интерпретатор)" : "Off (Interpreter)",
-                    isRu ? "Сбалансированный JIT" : "Balanced JIT",
-                    "Supercharged (SH-2 + DSP)",
-                    isRu ? "Максимум (Агрессивный)" : "Maximum (Aggressive)"
-                ],
-                (int)s.CompilerMode,
-                v => { s.CompilerMode = (SaturnCompilerMode)Math.Clamp(v, 0, 3); SaveNow(); })));
-
-        int[] cacheSizes = [32, 64, 128, 256, 512];
-        int cacheIdx = Math.Max(0, Array.IndexOf(cacheSizes, s.JitCacheMb));
-        sp.Children.Add(LabelRow(
-            isRu ? "Кэш JIT-компилятора" : "JIT Code Cache Size",
-            MakeEnumCombo(
-                ["32 MB", "64 MB", "128 MB", "256 MB", "512 MB"],
-                cacheIdx,
-                v => { s.JitCacheMb = cacheSizes[Math.Clamp(v, 0, cacheSizes.Length - 1)]; SaveNow(); })));
-
-        sp.Children.Add(LabelRow(LocalizationService.T("LblPerfMode"), MakeEnumCombo(
-            [
-                LocalizationService.T("PerfAuto"),
-                LocalizationService.T("PerfBattery"),
-                LocalizationService.T("PerfBalanced"),
-                LocalizationService.T("PerfMax")
-            ],
-            (int)s.PerformanceMode, v => { s.PerformanceMode = (SaturnPerfMode)v; SaveNow(); })));
-        int[] ocSteps = [50, 75, 100, 125, 150, 175, 200];
-        int ocIdx = Math.Max(0, Array.IndexOf(ocSteps, s.Sh2OverclockPct));
-        var ocCombo = MakeEnumCombo(
-            ["50%", "75%", "100% (Native)", "125%", "150%", "175%", "200%"],
-            ocIdx, v => { s.Sh2OverclockPct = ocSteps[Math.Clamp(v, 0, ocSteps.Length - 1)]; SaveNow(); });
-        ocCombo.IsEnabled = !s.RetroAchievementsHardcoreMode;
-        sp.Children.Add(LabelRow(LocalizationService.T("LblSh2Overclock"), ocCombo));
-
-        sp.Children.Add(MakeCheck(isRu ? "Многопоточный аудиопроцессор SCSP" : "Threaded SCSP Sound Processor", s.ThreadedScsp, v => { s.ThreadedScsp = v; SaveNow(); }));
-        sp.Children.Add(MakeCheck(isRu ? "Вычисления RBG (поворотные фоны VDP2)" : "RBG Compute Acceleration (VDP2 Rotation)", s.RbgCompute, v => { s.RbgCompute = v; SaveNow(); }));
-        sp.Children.Add(MakeCheck(isRu ? "Ускорение чтения CD-ROM (Fast CD)" : "Fast CD-ROM Drive Seek", s.FastCd, v => { s.FastCd = v; SaveNow(); }));
-
-        string telemetry = StormSaturnUiState.Instance.Emulator.GetCompilerTelemetry();
-        if (!string.IsNullOrWhiteSpace(telemetry))
-        {
-            sp.Children.Add(new Border
-            {
-                Padding = new Thickness(10, 6),
-                CornerRadius = new CornerRadius(8),
-                Background = StormThemeBrushes.RowSurface,
-                BorderBrush = StormThemeBrushes.SubtleBorder,
-                BorderThickness = new Thickness(1),
-                Child = new TextBlock
-                {
-                    Text = $"Telemetry: {telemetry}",
-                    FontSize = 11,
-                    FontFamily = new FontFamily("Consolas, monospace"),
-                    Foreground = StormThemeBrushes.Accent,
-                    TextWrapping = TextWrapping.Wrap
-                }
-            });
-        }
 
         // BIOS Status Summary Card (including dedicated JVC Victor V-Saturn BIOS)
         sp.Children.Add(SectionTitle(LocalizationService.T("SecBiosTitle")));
         string biosDir = !string.IsNullOrWhiteSpace(s.CustomBiosDirectory) ? s.CustomBiosDirectory : SaturnPaths.BiosDirectory;
         sp.Children.Add(new BiosManagerView(biosDir, () => LoadTab(0)));
         return sp;
+    }
+
+    private static void SyncDerivedEngineSettings(SaturnSettings s)
+    {
+        s.StormCompilerEnabled = s.CompilerMode != SaturnCompilerMode.Off;
+        s.PerformanceMode = s.ExecutionProfile switch
+        {
+            SaturnExecutionProfile.PerformanceHW or SaturnExecutionProfile.YmirThreaded => SaturnPerfMode.Performance,
+            SaturnExecutionProfile.AccuracySwJit => SaturnPerfMode.Balanced,
+            _ => s.CompilerMode == SaturnCompilerMode.Maximum ? SaturnPerfMode.Performance : SaturnPerfMode.Auto,
+        };
     }
 
     private static string FormatCoreDetails(SaturnCoreDescriptor desc)

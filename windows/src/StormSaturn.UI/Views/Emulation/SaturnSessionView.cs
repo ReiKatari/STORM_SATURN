@@ -539,7 +539,7 @@ public sealed class SaturnSessionView : Grid
         _srcH = 224;
         _aspect = 4f / 3f;
         _ffText.Text = $"{LocalizationService.T("HudFfPrefix")} (1x)";
-        _statsText.Text = $"59.9 FPS | {LocalizationService.T("Hud3dOff")} | Emir (Ymir 0.4.0) (320x224)";
+        _statsText.Text = $"59.9 FPS | {LocalizationService.T("Hud3dOff")} | STORM Unified Core (320x224)";
         UpdateHardcoreButtons();
         InvalidateStageLayout();
     }

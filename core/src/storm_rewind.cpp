@@ -41,8 +41,16 @@ void RewindRingBuffer::stop_worker() {
     }
 }
 
+void RewindRingBuffer::recycle_zstd_locked(std::vector<uint8_t>& buf) {
+    buf.clear();
+    if (buf.capacity() > 0 && free_zstd_pool_.size() < 32u) {
+        free_zstd_pool_.push_back(std::move(buf));
+    }
+}
+
 void RewindRingBuffer::worker_loop() {
     std::vector<uint8_t> raw_local;
+    std::vector<uint8_t> zstd_buf;
     while (true) {
         size_t max_b = 0;
         {
@@ -54,6 +62,10 @@ void RewindRingBuffer::worker_loop() {
             max_b = max_bytes_;
             if (!cctx_) {
                 cctx_ = ZSTD_createCCtx();
+            }
+            if (zstd_buf.capacity() == 0 && !free_zstd_pool_.empty()) {
+                zstd_buf = std::move(free_zstd_pool_.back());
+                free_zstd_pool_.pop_back();
             }
         }
         if (raw_local.empty()) continue;
@@ -68,14 +80,19 @@ void RewindRingBuffer::worker_loop() {
             continue;
         }
 
+        zstd_buf.assign(compress_scratch_.data(), compress_scratch_.data() + csize);
         CompressedSnapshot snap;
         snap.raw_size = raw_local.size();
-        snap.zstd_data.assign(compress_scratch_.data(), compress_scratch_.data() + csize);
+        snap.zstd_data.swap(zstd_buf);
 
         std::lock_guard<std::mutex> lk(mu_);
-        if (!enabled_.load(std::memory_order_relaxed) || stop_worker_) continue;
+        if (!enabled_.load(std::memory_order_relaxed) || stop_worker_) {
+            recycle_zstd_locked(snap.zstd_data);
+            continue;
+        }
         while (total_bytes_ + csize > max_bytes_ && !snapshots_.empty()) {
             total_bytes_ -= snapshots_.front().zstd_data.size();
+            recycle_zstd_locked(snapshots_.front().zstd_data);
             snapshots_.pop_front();
         }
         total_bytes_ += csize;
@@ -91,9 +108,13 @@ void RewindRingBuffer::configure(bool enabled, int buffer_mb, int interval) {
     max_bytes_ = static_cast<size_t>(mb) * 1024u * 1024u;
     while (total_bytes_ > max_bytes_ && !snapshots_.empty()) {
         total_bytes_ -= snapshots_.front().zstd_data.size();
+        recycle_zstd_locked(snapshots_.front().zstd_data);
         snapshots_.pop_front();
     }
     if (!enabled) {
+        for (auto& s : snapshots_) {
+            recycle_zstd_locked(s.zstd_data);
+        }
         snapshots_.clear();
         total_bytes_ = 0;
         has_pending_ = false;
@@ -103,6 +124,9 @@ void RewindRingBuffer::configure(bool enabled, int buffer_mb, int interval) {
 
 void RewindRingBuffer::reset() {
     std::lock_guard<std::mutex> lk(mu_);
+    for (auto& s : snapshots_) {
+        recycle_zstd_locked(s.zstd_data);
+    }
     snapshots_.clear();
     total_bytes_ = 0;
     has_pending_ = false;
@@ -132,6 +156,21 @@ void RewindRingBuffer::push_state(const uint8_t* state, size_t size) {
     cv_.notify_one();
 }
 
+void RewindRingBuffer::push_state(std::vector<uint8_t>& state_buf) {
+    if (!enabled_.load(std::memory_order_relaxed) || state_buf.empty()) return;
+    std::unique_lock<std::mutex> lk(mu_, std::try_to_lock);
+    if (!lk.owns_lock() || has_pending_) {
+        return;
+    }
+    if (max_bytes_ == 0) {
+        max_bytes_ = 64u * 1024u * 1024u;
+    }
+    ensure_worker_started_locked();
+    pending_raw_.swap(state_buf);
+    has_pending_ = true;
+    cv_.notify_one();
+}
+
 bool RewindRingBuffer::pop_state(std::vector<uint8_t>& out_state) {
     if (!enabled_.load(std::memory_order_relaxed)) return false;
     CompressedSnapshot snap;
@@ -152,6 +191,10 @@ bool RewindRingBuffer::pop_state(std::vector<uint8_t>& out_state) {
     const size_t dsize = dctx_local
         ? ZSTD_decompressDCtx(dctx_local, out_state.data(), snap.raw_size, snap.zstd_data.data(), snap.zstd_data.size())
         : ZSTD_decompress(out_state.data(), snap.raw_size, snap.zstd_data.data(), snap.zstd_data.size());
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        recycle_zstd_locked(snap.zstd_data);
+    }
     if (ZSTD_isError(dsize) || dsize != snap.raw_size) {
         out_state.clear();
         return false;

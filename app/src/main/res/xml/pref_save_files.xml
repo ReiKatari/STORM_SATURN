@@ -10,6 +10,20 @@
             app:iconSpaceReserved="false"
             android:persistent="false" />
 
+    <SwitchPreference
+            android:key="save_next_to_rom_file"
+            android:title="@string/save_next_rom"
+            android:defaultValue="false"
+            app:iconSpaceReserved="false" />
+
+    <com.stormsaturn.emulator.ui.settings.preferences.SavesDirectoryPickerPreference
+            android:key="save_file_dir"
+            android:title="@string/save_file_directory"
+            app:iconSpaceReserved="false"
+            app:type="directory"
+            app:permissions="read_write"
+            app:persistPermissions="true" />
+
     <Preference
             android:key="saturn_quicksaves_info"
             android:title="@string/saturn_quicksaves_title"

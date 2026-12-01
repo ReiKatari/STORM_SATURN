@@ -315,7 +315,7 @@ public sealed class StormSaturnMainView : Grid
         var sp = new StackPanel { Spacing = 10 };
         sp.Children.Add(new TextBlock { Text = $"STORM SATURN {LocalizationService.AppVersion}", FontSize = 18, FontWeight = FontWeight.Black, Foreground = StormThemeBrushes.Accent });
         sp.Children.Add(new TextBlock { Text = LocalizationService.T("AppSubtitle"), FontSize = 12.5, Foreground = StormThemeBrushes.PrimaryText, TextWrapping = TextWrapping.Wrap });
-        sp.Children.Add(new TextBlock { Text = LocalizationService.F("AboutEnginesFmt", "Emir (Ymir 0.4.0), Ymir Standalone (0.4.1 D3D12), Beetle Saturn (1.32.1), Kronos (2.7.0), YabaSanshiro (3.4.2), Yabause (0.9.15)"), FontSize = 11.5, Foreground = StormThemeBrushes.SecondaryText, TextWrapping = TextWrapping.Wrap });
+        sp.Children.Add(new TextBlock { Text = LocalizationService.F("AboutEnginesFmt", "STORM Unified Core, Beetle Saturn (1.32.1), YabaSanshiro (3.4.2), Kronos (2.7.0), Yabause (0.9.15)"), FontSize = 11.5, Foreground = StormThemeBrushes.SecondaryText, TextWrapping = TextWrapping.Wrap });
         sp.Children.Add(new TextBlock { Text = LocalizationService.F("AboutNativeVerFmt", NativeSaturnInterop.IsAvailable ? NativeSaturnInterop.GetVersionString() : LocalizationService.T("AboutNotLoaded")), FontSize = 11.5, Foreground = StormThemeBrushes.SecondaryText });
 
         var closeBtn = new AuroraVolumetricButton { Height = 32, Width = 140, HorizontalAlignment = HorizontalAlignment.Right };

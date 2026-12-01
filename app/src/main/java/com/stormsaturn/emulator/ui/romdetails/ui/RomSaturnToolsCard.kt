@@ -66,13 +66,11 @@ fun RomSaturnToolsCard(
                 selected = active == null,
                 onClick = { onSelectCoreEngine(null) },
             )
-            SaturnCoreEngine.entries.forEach { engine ->
-                CoreChoiceRow(
-                    label = engine.displayName,
-                    selected = active == engine,
-                    onClick = { onSelectCoreEngine(engine) },
-                )
-            }
+            CoreChoiceRow(
+                label = stringResource(R.string.storm_unified_core_title),
+                selected = active != null,
+                onClick = { onSelectCoreEngine(SaturnCoreEngine.UNIFIED) },
+            )
         }
     }
 }

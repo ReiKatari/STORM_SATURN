@@ -18,11 +18,11 @@
     } while (0)
 
 int main() {
-    // 1. Version check (must be "1.9.0", strictly no 'v' prefix)
+    // 1. Version check (must be "1.10.0", strictly no 'v' prefix)
     const char* ver = storm_saturn_version();
     CHECK(ver != nullptr);
     CHECK(ver[0] != 'v' && ver[0] != 'V');
-    CHECK(std::strcmp(ver, "1.9.0") == 0);
+    CHECK(std::strcmp(ver, "1.10.0") == 0);
     std::printf("[OK] Version: %s\n", ver);
 
     // 2. Context lifecycle & default config roundtrip
@@ -35,7 +35,7 @@ int main() {
     CHECK(cfg.resolution_scale == 1);
     CHECK(cfg.overscan_crop == 0);
     CHECK(cfg.rewind_buffer_mb == 64);
-    CHECK(cfg.rewind_interval == 4);
+    CHECK(cfg.rewind_interval == 15);
 
     cfg.resolution_scale = 2;
     cfg.depth_3d_mode = STORM_3D_MODE_REVERSE_INTERLACED;
@@ -60,6 +60,7 @@ int main() {
     char telemetry[256]{};
     CHECK(storm_saturn_get_compiler_telemetry(ctx, telemetry, sizeof(telemetry)) == STORM_OK);
     CHECK(telemetry[0] != '\0');
+    CHECK(std::strstr(telemetry, "STORM Threaded") != nullptr);
     CHECK(std::strstr(telemetry, "V-Saturn") != nullptr);
     CHECK(storm_saturn_vk_configure_driver(0, "", "", "") == STORM_OK);
     storm_saturn_set_keys(ctx, 0, STORM_SATURN_KEY_A | STORM_SATURN_KEY_START);

@@ -3,7 +3,7 @@
     <string name="saturn_category_system_summary">Saturn engine, BIOS, cartridge, region, and hardware clocks</string>
     <string name="saturn_hardware_cat">Sega Saturn Hardware &amp; Engine</string>
     <string name="saturn_core_engine_title">Saturn Emulation Core</string>
-    <string name="saturn_core_emir">Emir (Ymir 0.4.0 - Balanced &amp; Accurate)</string>
+    <string name="saturn_core_emir">STORM Unified Core (Balanced &amp; Accurate)</string>
     <string name="saturn_core_beetle">Beetle Saturn (1.32.1 - Maximum Accuracy &amp; RA)</string>
     <string name="saturn_core_yabasanshiro">YabaSanshiro (3.4.2 - High-Res GLES3 &amp; Fast)</string>
     <string name="saturn_core_yabause">Yabause (0.9.15 - Legacy &amp; HLE Fallback)</string>
@@ -39,8 +39,8 @@
     <string name="saturn_deinterlace_summary">Smooth interlaced 480i Saturn video output</string>
     <string name="saturn_mesh_smoothing_title">Mesh Transparency Smoothing</string>
     <string name="saturn_mesh_smoothing_summary">Blend Saturn checkerboard VDP1 mesh transparencies cleanly</string>
-    <string name="saturn_widescreen_title">Widescreen 16:9 Hack</string>
-    <string name="saturn_widescreen_summary">Expand horizontal 3D frustum to 16:9 when supported</string>
+    <string name="saturn_widescreen_title">3D Frustum 16:9 Hack</string>
+    <string name="saturn_widescreen_summary">Expand horizontal 3D camera FOV to 16:9 (separate from Screen Aspect Ratio)</string>
     <string name="saturn_aspect_ratio_title">Screen Aspect Ratio</string>
     <string name="saturn_overscan_crop_title">Overscan / Scanline Crop</string>
     <string name="saturn_overscan_crop_summary">Trim top and bottom overscan lines (0-40)</string>
@@ -65,8 +65,8 @@
     <string name="saturn_boxart_download_summary">Fetch official Sega Saturn covers from Libretro Thumbnails</string>
     <string name="saturn_clear_rom_cache_summary">Rebuild disc index and IP.BIN metadata cache</string>
     <string name="saturn_about_github_summary">https://github.com/ReiKatari/STORM_SATURN</string>
-    <string name="saturn_credits_ymir_title">Ymir (Emir Core)</string>
-    <string name="saturn_credits_ymir_summary">High-accuracy Sega Saturn emulator core by StrikerX3</string>
+    <string name="saturn_credits_ymir_title">STORM Unified Core</string>
+    <string name="saturn_credits_ymir_summary">Unified C++20 SH-2, VDP1/VDP2 &amp; SCSP Saturn emulation engine</string>
     <string name="saturn_credits_beetle_title">Beetle Saturn (Mednafen)</string>
     <string name="saturn_credits_beetle_summary">Reference-grade Sega Saturn emulation &amp; RetroAchievements support</string>
     <string name="saturn_credits_yabasanshiro_title">YabaSanshiro</string>
@@ -498,7 +498,7 @@
     <string name="storm_exec_profile_auto_hybrid">Auto Hybrid (Balanced)</string>
     <string name="storm_exec_profile_hw_upscale">Performance + 3D Upscale (HW)</string>
     <string name="storm_exec_profile_max_accuracy">Maximum Accuracy (SW+JIT)</string>
-    <string name="storm_exec_profile_ymir_threaded">Ymir Threaded (Low-Latency)</string>
+    <string name="storm_exec_profile_ymir_threaded">Low-Latency Threaded</string>
 
     <string name="storm_compiler_mode_title">STORM Compiler Mode</string>
     <string name="storm_compiler_mode_safe">Safe Interpreter</string>
@@ -531,4 +531,10 @@
     <string name="saturn_pause_sec_screen">SCREEN &amp; CONTROLS</string>
     <string name="saturn_pause_sec_tools">TOOLS &amp; SETTINGS</string>
     <string name="saturn_pause_sec_system">SYSTEM</string>
+    <string name="storm_backup_export_title">Backup &amp; Export Settings / Layouts</string>
+    <string name="storm_backup_export_summary">Export JSON, full folder backup or .stormlayout</string>
+    <string name="storm_import_restore_title">Import &amp; Restore Settings / Layouts</string>
+    <string name="storm_import_restore_summary">Import JSON, restore folder backup, STORM folder or .stormlayout</string>
+    <string name="input_combo_config_title">Combo Macros (C1 / C2)</string>
+    <string name="input_combo_config_summary">Configure multi-button combo macros in key mapping</string>
 </resources>

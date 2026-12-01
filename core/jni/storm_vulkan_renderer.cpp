@@ -469,21 +469,34 @@ static void run_rcas_cpu(const std::vector<RgbF>& stage, int w, int h, float sha
     }
 }
 
-static void fast_edge_aware_upscale_cpu(const uint32_t* src, int sw, int sh, int dw, int dh, std::vector<RgbF>& stage) {
+struct CpuUpscaleXTap {
+    int x0;
+    int x1;
+    float wx;
+    float nwx;
+};
+
+static void fast_edge_aware_upscale_cpu(const uint32_t* src, int sw, int sh, int dw, int dh,
+                                        std::vector<RgbF>& stage,
+                                        std::vector<CpuUpscaleXTap>& xtabs,
+                                        int& cached_sw, int& cached_dw) {
     stage.resize(static_cast<size_t>(dw) * static_cast<size_t>(dh));
     const float sx = static_cast<float>(sw) / static_cast<float>(dw);
     const float sy = static_cast<float>(sh) / static_cast<float>(dh);
 
-    struct XTap { int x0; int x1; float wx; float nwx; };
-    std::vector<XTap> xtabs(static_cast<size_t>(dw));
-    for (int x = 0; x < dw; ++x) {
-        float px = std::clamp((static_cast<float>(x) + 0.5f) * sx - 0.5f, 0.0f, static_cast<float>(sw - 1));
-        int x0 = static_cast<int>(px);
-        int x1 = std::min(x0 + 1, sw - 1);
-        float fx = px - static_cast<float>(x0);
-        float fx2 = fx * fx * (3.0f - 2.0f * fx);
-        float wx = fx + (fx2 - fx) * 0.65f;
-        xtabs[x] = { x0, x1, wx, 1.0f - wx };
+    if (cached_sw != sw || cached_dw != dw || static_cast<int>(xtabs.size()) != dw) {
+        xtabs.resize(static_cast<size_t>(dw));
+        for (int x = 0; x < dw; ++x) {
+            float px = std::clamp((static_cast<float>(x) + 0.5f) * sx - 0.5f, 0.0f, static_cast<float>(sw - 1));
+            int x0 = static_cast<int>(px);
+            int x1 = std::min(x0 + 1, sw - 1);
+            float fx = px - static_cast<float>(x0);
+            float fx2 = fx * fx * (3.0f - 2.0f * fx);
+            float wx = fx + (fx2 - fx) * 0.65f;
+            xtabs[x] = { x0, x1, wx, 1.0f - wx };
+        }
+        cached_sw = sw;
+        cached_dw = dw;
     }
 
     for (int y = 0; y < dh; ++y) {
@@ -500,7 +513,7 @@ static void fast_edge_aware_upscale_cpu(const uint32_t* src, int sw, int sh, int
         RgbF* dst_row = stage.data() + static_cast<size_t>(y) * dw;
 
         for (int x = 0; x < dw; ++x) {
-            const XTap& xt = xtabs[x];
+            const CpuUpscaleXTap& xt = xtabs[x];
             RgbF c00 = unpack_rgba(row0[xt.x0]);
             RgbF c10 = unpack_rgba(row0[xt.x1]);
             RgbF c01 = unpack_rgba(row1[xt.x0]);
@@ -520,16 +533,18 @@ static void fast_edge_aware_upscale_cpu(const uint32_t* src, int sw, int sh, int
 }
 
 static void run_fsr1_cpu(const uint32_t* src, int sw, int sh, int dw, int dh, float sharpness,
-                         std::vector<RgbF>& stage, std::vector<uint32_t>& out_rgba) {
-    fast_edge_aware_upscale_cpu(src, sw, sh, dw, dh, stage);
+                         std::vector<RgbF>& stage, std::vector<uint32_t>& out_rgba,
+                         std::vector<CpuUpscaleXTap>& xtabs, int& cached_sw, int& cached_dw) {
+    fast_edge_aware_upscale_cpu(src, sw, sh, dw, dh, stage, xtabs, cached_sw, cached_dw);
     run_rcas_cpu(stage, dw, dh, sharpness, out_rgba);
 }
 
 static void run_fsr3_cpu(const uint32_t* src, const uint32_t* prev_src, int sw, int sh, int dw, int dh,
                          float sharpness, bool& history_valid,
                          std::vector<RgbF>& history_stage, std::vector<RgbF>& work_stage,
-                         std::vector<uint32_t>& out_rgba) {
-    fast_edge_aware_upscale_cpu(src, sw, sh, dw, dh, work_stage);
+                         std::vector<uint32_t>& out_rgba,
+                         std::vector<CpuUpscaleXTap>& xtabs, int& cached_sw, int& cached_dw) {
+    fast_edge_aware_upscale_cpu(src, sw, sh, dw, dh, work_stage, xtabs, cached_sw, cached_dw);
     const size_t total = static_cast<size_t>(dw) * static_cast<size_t>(dh);
     if (history_valid && history_stage.size() == total) {
         const bool has_prev_raw = (prev_src != nullptr);
@@ -1183,6 +1198,11 @@ public:
         std::lock_guard<std::mutex> lock(mu_);
         if (!ready_ || !rgba || w <= 0 || h <= 0 || vp_w <= 0 || vp_h <= 0) return;
 
+        const bool want_mailbox = mailbox_supported_ && (pp_get_fast_forward() > 1.05f);
+        if ((want_mailbox && swapchain_present_mode_ != VK_PRESENT_MODE_MAILBOX_KHR) ||
+            (!want_mailbox && swapchain_present_mode_ != VK_PRESENT_MODE_FIFO_KHR)) {
+            need_recreate_ = true;
+        }
         if (need_recreate_) {
             if (!recreate_swapchain_locked()) return;
             need_recreate_ = false;
@@ -1220,8 +1240,9 @@ public:
         int upload_h = h;
         const uint32_t* upload_rgba = rgba;
         bool native_fsr_used = false;
+        const bool cpu_postprocess_active = (fg_midpoint || want_fsr || want_3d);
 
-        if (fg_midpoint || want_fsr || want_3d) {
+        if (cpu_postprocess_active) {
             const size_t raw_count = static_cast<size_t>(w) * static_cast<size_t>(h);
             const uint32_t* base_rgba = rgba;
             if (need_cpu_history) {
@@ -1256,11 +1277,13 @@ public:
                 int target_w = std::max(w, static_cast<int>(std::lround(static_cast<float>(w) * mult)));
                 int target_h = std::max(h, static_cast<int>(std::lround(static_cast<float>(h) * mult)));
                 if (post.fsr_mode == 1) {
-                    run_fsr1_cpu(base_rgba, w, h, target_w, target_h, sharp, fsr_stage_, fsr_out_rgba_);
+                    run_fsr1_cpu(base_rgba, w, h, target_w, target_h, sharp, fsr_stage_, fsr_out_rgba_,
+                                 xtabs_, xtab_sw_, xtab_dw_);
                 } else {
                     const uint32_t* prev_ptr = (prev_frame_rgba_.size() == raw_count) ? prev_frame_rgba_.data() : nullptr;
                     run_fsr3_cpu(base_rgba, prev_ptr, w, h, target_w, target_h, sharp,
-                                 fsr3_history_valid_, fsr3_history_stage_, fsr_stage_, fsr_out_rgba_);
+                                 fsr3_history_valid_, fsr3_history_stage_, fsr_stage_, fsr_out_rgba_,
+                                 xtabs_, xtab_sw_, xtab_dw_);
                 }
                 upload_w = target_w;
                 upload_h = target_h;
@@ -1300,9 +1323,10 @@ public:
         }
         bool acq_suboptimal = (acq == VK_SUBOPTIMAL_KHR);
 
-        size_t bytes = static_cast<size_t>(upload_w) * static_cast<size_t>(upload_h) * 4;
+        const size_t bytes = static_cast<size_t>(upload_w) * static_cast<size_t>(upload_h) * 4;
         if (mapped_ptr_[fi]) {
-            std::memcpy(mapped_ptr_[fi], upload_rgba, bytes);
+            const uint32_t* direct_src = cpu_postprocess_active ? upload_rgba : rgba;
+            std::memcpy(mapped_ptr_[fi], direct_src, bytes);
         }
 
         vk_.resetCommandBuffer(cmd, 0);
@@ -1525,7 +1549,7 @@ private:
             comp_alpha = VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR;
         }
 
-        VkPresentModeKHR chosen_present_mode = VK_PRESENT_MODE_FIFO_KHR;
+        mailbox_supported_ = false;
         if (vk_.getPhysicalDeviceSurfacePresentModesKHR) {
             uint32_t pm_count = 0;
             if (vk_.getPhysicalDeviceSurfacePresentModesKHR(phys_, surface_, &pm_count, nullptr) == VK_SUCCESS && pm_count > 0) {
@@ -1533,13 +1557,18 @@ private:
                 if (vk_.getPhysicalDeviceSurfacePresentModesKHR(phys_, surface_, &pm_count, pms.data()) == VK_SUCCESS) {
                     for (VkPresentModeKHR pm : pms) {
                         if (pm == VK_PRESENT_MODE_MAILBOX_KHR) {
-                            chosen_present_mode = VK_PRESENT_MODE_MAILBOX_KHR;
+                            mailbox_supported_ = true;
                             break;
                         }
                     }
                 }
             }
         }
+        const VkPresentModeKHR chosen_present_mode =
+            (mailbox_supported_ && pp_get_fast_forward() > 1.05f)
+                ? VK_PRESENT_MODE_MAILBOX_KHR
+                : VK_PRESENT_MODE_FIFO_KHR;
+        swapchain_present_mode_ = chosen_present_mode;
 
         VkImageUsageFlags swap_usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT;
         if (caps.supportedUsageFlags & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) {
@@ -1773,8 +1802,12 @@ private:
         depth_buf_.clear();
         depth_out_rgba_.clear();
         cached_w_ = cached_h_ = 0;
+        xtab_sw_ = xtab_dw_ = 0;
+        xtabs_.clear();
         last_uploaded_seq_ = 0;
         fsr3_history_valid_ = false;
+        mailbox_supported_ = false;
+        swapchain_present_mode_ = VK_PRESENT_MODE_FIFO_KHR;
     }
 
     static constexpr int kMaxFramesInFlight = 2;
@@ -1824,6 +1857,10 @@ private:
     std::vector<uint32_t> fsr_out_rgba_;
     std::vector<float> depth_buf_;
     std::vector<uint32_t> depth_out_rgba_;
+    std::vector<CpuUpscaleXTap> xtabs_;
+    int xtab_sw_ = 0, xtab_dw_ = 0;
+    bool mailbox_supported_ = false;
+    VkPresentModeKHR swapchain_present_mode_ = VK_PRESENT_MODE_FIFO_KHR;
     int cached_w_ = 0, cached_h_ = 0;
     uint64_t last_uploaded_seq_ = 0;
     bool fsr3_history_valid_ = false;

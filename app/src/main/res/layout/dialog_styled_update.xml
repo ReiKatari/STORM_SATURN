@@ -65,7 +65,7 @@
                 android:paddingEnd="8dp"
                 android:paddingTop="3dp"
                 android:paddingBottom="3dp"
-                android:text="1.9.0"
+                android:text="1.10.0"
                 android:textColor="@color/colorPrimary"
                 android:textSize="12sp"
                 android:fontFamily="monospace"

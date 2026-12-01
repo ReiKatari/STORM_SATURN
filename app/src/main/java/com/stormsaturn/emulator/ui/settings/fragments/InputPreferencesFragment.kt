@@ -85,11 +85,7 @@ class InputPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             true
         }
 
-        findPreference<Preference>("input_combo_1_config")?.setOnPreferenceClickListener {
-            startActivity(InputSetupActivity.getGlobalIntent(requireContext()))
-            true
-        }
-        findPreference<Preference>("input_combo_2_config")?.setOnPreferenceClickListener {
+        findPreference<Preference>("input_combo_config")?.setOnPreferenceClickListener {
             startActivity(InputSetupActivity.getGlobalIntent(requireContext()))
             true
         }

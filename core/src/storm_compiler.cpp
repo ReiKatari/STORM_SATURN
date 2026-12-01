@@ -75,7 +75,11 @@ bool bytes_contain_ascii_ci(const uint8_t* data, size_t len, const char* needle)
 }
 
 bool copy_file_if_present(const std::string& src_path, const std::string& dst_path) {
-    if (!storm_file_exists_utf8(src_path.c_str())) return false;
+    const uint64_t src_sz = storm_file_size_utf8(src_path.c_str());
+    if (src_sz == 0) return false;
+    if (storm_file_size_utf8(dst_path.c_str()) == src_sz) {
+        return true;
+    }
     std::vector<uint8_t> bytes;
     if (!storm_read_file_bytes(src_path.c_str(), bytes) || bytes.empty()) return false;
     return storm_write_file_bytes(dst_path.c_str(), bytes.data(), bytes.size());
@@ -98,10 +102,14 @@ void* storm_jit_exec_mem_alloc(size_t size, unsigned* out_mode, void** out_rw) {
     if (size == 0) return nullptr;
 
     const size_t aligned = align_up_page(size);
-    const size_t budget = g_jit_budget_bytes.load(std::memory_order_relaxed);
-    const size_t cur = g_jit_total_bytes.load(std::memory_order_relaxed);
-    if (cur + aligned > std::max<size_t>(budget, 64u * 1024u * 1024u)) {
-        return nullptr;
+    const size_t budget = std::max<size_t>(g_jit_budget_bytes.load(std::memory_order_relaxed), 64u * 1024u * 1024u);
+    {
+        std::lock_guard<std::mutex> lock(g_jit_mu);
+        const size_t cur = g_jit_total_bytes.load(std::memory_order_relaxed);
+        if (aligned > budget || cur + aligned > budget) {
+            return nullptr;
+        }
+        g_jit_total_bytes.store(cur + aligned, std::memory_order_relaxed);
     }
 
     void* ptr = nullptr;
@@ -132,13 +140,17 @@ void* storm_jit_exec_mem_alloc(size_t size, unsigned* out_mode, void** out_rw) {
     }
 #endif
 
-    if (!ptr) return nullptr;
+    if (!ptr) {
+        std::lock_guard<std::mutex> lock(g_jit_mu);
+        const size_t cur = g_jit_total_bytes.load(std::memory_order_relaxed);
+        g_jit_total_bytes.store(cur >= aligned ? (cur - aligned) : 0, std::memory_order_relaxed);
+        return nullptr;
+    }
 
     {
         std::lock_guard<std::mutex> lock(g_jit_mu);
         g_jit_allocs[ptr] = aligned;
     }
-    g_jit_total_bytes.fetch_add(aligned, std::memory_order_relaxed);
     if (out_mode) *out_mode = mode;
     if (out_rw) *out_rw = ptr;
     return ptr;
@@ -154,6 +166,10 @@ void storm_jit_exec_mem_free(void* ptr, size_t size) {
             freed_bytes = it->second;
             g_jit_allocs.erase(it);
         }
+        if (freed_bytes > 0) {
+            const size_t cur = g_jit_total_bytes.load(std::memory_order_relaxed);
+            g_jit_total_bytes.store(cur >= freed_bytes ? (cur - freed_bytes) : 0, std::memory_order_relaxed);
+        }
     }
     if (freed_bytes == 0) return;
 
@@ -162,10 +178,6 @@ void storm_jit_exec_mem_free(void* ptr, size_t size) {
 #else
     munmap(ptr, freed_bytes);
 #endif
-    size_t prev = g_jit_total_bytes.load(std::memory_order_relaxed);
-    while (prev >= freed_bytes &&
-           !g_jit_total_bytes.compare_exchange_weak(prev, prev - freed_bytes, std::memory_order_relaxed)) {
-    }
 }
 
 void storm_jit_clear_icache(void* ptr, size_t size) {
@@ -340,7 +352,7 @@ std::string format_compiler_telemetry(int32_t active_core_id,
             break;
         }
         case STORM_SATURN_CORE_EMIR: {
-            out = cfg.threaded_vdp ? "Ymir Threaded" : "Ymir Sync";
+            out = cfg.threaded_vdp ? "STORM Threaded" : "STORM Sync";
             if (cfg.threaded_vdp && cfg.threaded_scsp) {
                 out += " | VDP1+VDP2+SCSP";
             } else if (cfg.threaded_vdp) {
@@ -479,8 +491,8 @@ std::string prepare_vsaturn_session_dir(const char* system_dir,
     std::string session_dir = storm_join_path(base_root, ".sys_session_vsaturn");
     storm_mkdir_utf8(session_dir.c_str());
 
-    std::vector<uint8_t> v_bytes;
-    if (!storm_read_file_bytes(vsaturn_bios_path.c_str(), v_bytes) || v_bytes.size() < 512u * 1024u) {
+    const uint64_t vsaturn_sz = storm_file_size_utf8(vsaturn_bios_path.c_str());
+    if (vsaturn_sz < 512u * 1024u) {
         return {};
     }
 
@@ -489,12 +501,26 @@ std::string prepare_vsaturn_session_dir(const char* system_dir,
     const std::string kronos_dir = storm_join_path(session_dir, "kronos");
     const std::string kronos_bios = storm_join_path(kronos_dir, "saturn_bios.bin");
 
-    if (!storm_write_file_bytes(sega101.c_str(), v_bytes.data(), v_bytes.size())) {
-        return {};
-    }
-    storm_write_file_bytes(genbios.c_str(), v_bytes.data(), v_bytes.size());
     storm_mkdir_utf8(kronos_dir.c_str());
-    storm_write_file_bytes(kronos_bios.c_str(), v_bytes.data(), v_bytes.size());
+
+    const bool need_sega101 = (storm_file_size_utf8(sega101.c_str()) != vsaturn_sz);
+    const bool need_genbios = (storm_file_size_utf8(genbios.c_str()) != vsaturn_sz);
+    const bool need_kronos = (storm_file_size_utf8(kronos_bios.c_str()) != vsaturn_sz);
+    if (need_sega101 || need_genbios || need_kronos) {
+        std::vector<uint8_t> v_bytes;
+        if (!storm_read_file_bytes(vsaturn_bios_path.c_str(), v_bytes) || v_bytes.size() < 512u * 1024u) {
+            return {};
+        }
+        if (need_sega101 && !storm_write_file_bytes(sega101.c_str(), v_bytes.data(), v_bytes.size())) {
+            return {};
+        }
+        if (need_genbios) {
+            storm_write_file_bytes(genbios.c_str(), v_bytes.data(), v_bytes.size());
+        }
+        if (need_kronos) {
+            storm_write_file_bytes(kronos_bios.c_str(), v_bytes.data(), v_bytes.size());
+        }
+    }
 
     if (system_dir && system_dir[0]) {
         std::string sdir(system_dir);

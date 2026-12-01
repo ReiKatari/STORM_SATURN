@@ -59,7 +59,7 @@
 
     <PreferenceCategory android:title="@string/about_credits_title" app:iconSpaceReserved="false">
         <Preference
-            android:key="credits_ymir"
+            android:key="credits_unified_core"
             android:title="@string/saturn_credits_ymir_title"
             android:summary="@string/saturn_credits_ymir_summary"
             app:iconSpaceReserved="false" />

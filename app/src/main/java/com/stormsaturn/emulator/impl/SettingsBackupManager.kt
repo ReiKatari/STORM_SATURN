@@ -171,7 +171,8 @@ class SettingsBackupManager @Inject constructor(
             for ((key, value) in entries) {
                 if (key == SETTINGS_MIRROR_ENABLED) continue
                 if (!includeLocalKeys && key in EXCLUDED_PREF_KEYS) continue
-                putTypedPreference(editor, key, value, existingValues[key])
+                val normalizedValue = if (key == "saturn_core_engine") "unified" else value
+                putTypedPreference(editor, key, normalizedValue, existingValues[key])
             }
             editor.apply()
         }
@@ -546,9 +547,23 @@ class SettingsBackupManager @Inject constructor(
         }
     }
 
+    private fun readPreferenceUriList(key: String): List<Uri> {
+        return when (val raw = preferences.all[key]) {
+            is String -> listOfNotNull(raw.takeIf { it.isNotBlank() }?.toUri())
+            is Set<*> -> raw.mapNotNull { it?.toString()?.takeIf { s -> s.isNotBlank() }?.toUri() }
+            else -> emptyList()
+        }
+    }
+
     private fun getConfiguredMirrorDirectory(): Uri? {
-        if (!preferences.getBoolean("use_rom_dir", false)) {
-            preferences.getStringSet("sram_dir", null)?.firstOrNull()?.let { return it.toUri() }
+        val saveNextToRom = if (preferences.contains("save_next_to_rom_file")) {
+            preferences.getBoolean("save_next_to_rom_file", false)
+        } else {
+            preferences.getBoolean("use_rom_dir", false)
+        }
+        if (!saveNextToRom) {
+            readPreferenceUriList("save_file_dir").firstOrNull()?.let { return it }
+            readPreferenceUriList("sram_dir").firstOrNull()?.let { return it }
         }
         preferences.getString(SETTINGS_MIRROR_FALLBACK_URI, null)?.let { return it.toUri() }
         return preferences.getStringSet("rom_search_dirs", null)?.firstOrNull()?.toUri()
@@ -573,7 +588,8 @@ class SettingsBackupManager @Inject constructor(
 
     private fun pruneStaleMirrors(currentMirrorDirectory: Uri?) {
         val candidates = mutableSetOf<Uri>()
-        preferences.getStringSet("sram_dir", null)?.forEach { candidates.add(it.toUri()) }
+        candidates.addAll(readPreferenceUriList("save_file_dir"))
+        candidates.addAll(readPreferenceUriList("sram_dir"))
         preferences.getStringSet("rom_search_dirs", null)?.forEach { candidates.add(it.toUri()) }
         preferences.getString(SETTINGS_MIRROR_FALLBACK_URI, null)?.let { candidates.add(it.toUri()) }
         candidates

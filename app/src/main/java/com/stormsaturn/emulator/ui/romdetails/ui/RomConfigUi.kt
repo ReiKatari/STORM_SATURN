@@ -141,7 +141,15 @@ private fun RomConfigContent(
                 ?: SaturnConsoleSystem.AUTO,
         )
     }
-    val coreEngineDialogState = rememberSingleChoiceDialogState<SaturnCoreEngine?>()
+    val romExecProfilePrefKey = remember(rom) {
+        "rom_exec_profile_${rom.retroAchievementsHash.ifBlank { rom.fileName }}"
+    }
+    var selectedExecProfile by remember(romExecProfilePrefKey) {
+        mutableStateOf(
+            PreferenceManager.getDefaultSharedPreferences(context).getString(romExecProfilePrefKey, null),
+        )
+    }
+    val execProfileDialogState = rememberSingleChoiceDialogState<String?>()
     val cartridgeDialogState = rememberSingleChoiceDialogState<SaturnCartridge?>()
     val regionDialogState = rememberSingleChoiceDialogState<SaturnRegion?>()
     val hleBiosDialogState = rememberSingleChoiceDialogState<Boolean?>()
@@ -177,8 +185,19 @@ private fun RomConfigContent(
 
     val saturnResolutionOptions = stringArrayResource(R.array.saturn_resolution_options)
     val saturnResolutionValues = stringArrayResource(R.array.saturn_resolution_values).mapNotNull { it.toIntOrNull() }
+    val execProfileOptions = stringArrayResource(R.array.storm_execution_profile_options)
+    val execProfileValues = stringArrayResource(R.array.storm_execution_profile_values)
     val videoFilteringOptions = stringArrayResource(R.array.video_filtering_options)
     val inputModeOptions = stringArrayResource(R.array.rom_input_mode_options)
+
+    fun execProfileLabel(value: String): String {
+        val idx = execProfileValues.indexOfFirst { it.equals(value, ignoreCase = true) }
+        return execProfileOptions.getOrNull(idx) ?: execProfileOptions.firstOrNull().orEmpty()
+    }
+
+    val globalExecProfileValue = remember {
+        PreferenceManager.getDefaultSharedPreferences(context).getString("saturn_exec_profile", "auto") ?: "auto"
+    }
 
     fun useGlobalWithValue(value: String): String =
         context.getString(R.string.use_global_preference_with_value, value)
@@ -213,10 +232,10 @@ private fun RomConfigContent(
         listOf(null, VideoRenderer.VULKAN, VideoRenderer.OPENGL, VideoRenderer.SOFTWARE)
     }
 
-    val activeOverridesCount = remember(romConfig) {
+    val activeOverridesCount = remember(romConfig, selectedExecProfile) {
         var count = 0
         if (romConfig.customName != null) count++
-        if (romConfig.coreEngine != null) count++
+        if (selectedExecProfile != null || romConfig.coreEngine != null) count++
         if (romConfig.cartridge != null) count++
         if (romConfig.region != null) count++
         if (romConfig.hleBiosFallback != null) count++
@@ -403,16 +422,33 @@ private fun RomConfigContent(
                     },
                 )
                 ConfigRow(
-                    title = stringResource(R.string.saturn_core_engine_title),
-                    value = romConfig.coreEngine?.displayName ?: useGlobalWithValue(romConfig.globalCoreEngine.displayName),
+                    title = stringResource(R.string.storm_exec_profile_title),
+                    value = selectedExecProfile?.let { execProfileLabel(it) }
+                        ?: useGlobalWithValue(execProfileLabel(globalExecProfileValue)),
                     showDivider = true,
                     onClick = {
-                        coreEngineDialogState.show(
-                            title = context.getString(R.string.saturn_core_engine_title),
-                            items = listOf(null) + SaturnCoreEngine.entries,
-                            labelOf = { it?.displayName ?: useGlobalWithValue(romConfig.globalCoreEngine.displayName) },
-                            selected = romConfig.coreEngine,
-                            onSelect = { onConfigUpdate(RomConfigUpdateEvent.CoreEngineUpdate(it)) },
+                        execProfileDialogState.show(
+                            title = context.getString(R.string.storm_exec_profile_title),
+                            items = listOf(null) + execProfileValues.toList(),
+                            labelOf = { chosen ->
+                                chosen?.let { execProfileLabel(it) }
+                                    ?: useGlobalWithValue(execProfileLabel(globalExecProfileValue))
+                            },
+                            selected = selectedExecProfile,
+                            onSelect = { chosen ->
+                                selectedExecProfile = chosen
+                                val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+                                if (chosen == null) {
+                                    prefs.edit().remove(romExecProfilePrefKey).apply()
+                                    onConfigUpdate(RomConfigUpdateEvent.CoreEngineUpdate(null))
+                                } else {
+                                    prefs.edit().putString(romExecProfilePrefKey, chosen).apply()
+                                    onConfigUpdate(RomConfigUpdateEvent.CoreEngineUpdate(SaturnCoreEngine.UNIFIED))
+                                    if (chosen == "ymir_threaded" || chosen == "hw_upscale") {
+                                        onConfigUpdate(RomConfigUpdateEvent.ThreadedVdpUpdate(true))
+                                    }
+                                }
+                            },
                         )
                     },
                 )
@@ -847,7 +883,11 @@ private fun RomConfigContent(
                     onClick = {
                         showResetConfirmDialog = false
                         selectedConsoleModel = SaturnConsoleSystem.AUTO
-                        PreferenceManager.getDefaultSharedPreferences(context).edit().remove(romModelPrefKey).apply()
+                        selectedExecProfile = null
+                        PreferenceManager.getDefaultSharedPreferences(context).edit()
+                            .remove(romModelPrefKey)
+                            .remove(romExecProfilePrefKey)
+                            .apply()
                         onConfigUpdate(RomConfigUpdateEvent.ResetToDefaults(preserveCustomName = true))
                     },
                 ) {
@@ -882,7 +922,7 @@ private fun RomConfigContent(
         onDelete = { onConfigUpdate(RomConfigUpdateEvent.RetroArchShaderPresetPathUpdate(null)) },
     )
     SingleChoiceDialog(consoleModelDialogState)
-    SingleChoiceDialog(coreEngineDialogState)
+    SingleChoiceDialog(execProfileDialogState)
     SingleChoiceDialog(cartridgeDialogState)
     SingleChoiceDialog(regionDialogState)
     SingleChoiceDialog(hleBiosDialogState)

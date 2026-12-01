@@ -11,23 +11,6 @@
             android:defaultValue="true" />
 
     <Preference
-            android:key="cheats_download_online"
-            app:isPreferenceVisible="false"
-            android:title="@string/cheats_download_online"
-            android:summary="@string/cheats_download_online_summary"
-            app:iconSpaceReserved="false" />
-
-    <ListPreference
-            android:key="cheats_download_mirror"
-            app:isPreferenceVisible="false"
-            android:title="@string/cheats_download_mirror_title"
-            android:entries="@array/cheats_download_mirror_options"
-            android:entryValues="@array/cheats_download_mirror_values"
-            android:defaultValue="auto"
-            app:useSimpleSummaryProvider="true"
-            app:iconSpaceReserved="false" />
-
-    <Preference
             android:key="cheats_import"
             android:title="@string/import_cheats"
             android:summary="@string/import_cheats_summary"

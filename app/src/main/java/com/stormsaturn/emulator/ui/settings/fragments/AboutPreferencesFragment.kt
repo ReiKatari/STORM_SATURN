@@ -60,8 +60,8 @@ class AboutPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             true
         }
 
-        findPreference<Preference>("credits_ymir")?.setOnPreferenceClickListener {
-            openExternalUrl("https://github.com/StrikerX3/Ymir")
+        findPreference<Preference>("credits_unified_core")?.setOnPreferenceClickListener {
+            openExternalUrl("https://github.com/ReiKatari/STORM_SATURN")
             true
         }
 
@@ -89,7 +89,7 @@ class AboutPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             AlertDialog.Builder(requireContext())
                 .setTitle(R.string.about_credits_libraries_title)
                 .setMessage(
-                    "- Ymir (StrikerX3), Beetle Saturn (Mednafen / Libretro), YabaSanshiro (devmiyax), Yabause\n" +
+                    "- STORM Unified Core, Beetle Saturn (Mednafen / Libretro), YabaSanshiro (devmiyax), Yabause\n" +
                         "- Khronos Vulkan, OpenGL ES, SPIR-V & PanVK\n" +
                         "- Mesa Freedreno / Turnip, malisx2 PanVK & libadrenotools (bylaws)\n" +
                         "- librashader (SnowflakePowered) & Libretro Slang Shaders\n" +

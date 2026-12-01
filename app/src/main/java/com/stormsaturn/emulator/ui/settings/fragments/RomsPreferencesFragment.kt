@@ -14,9 +14,9 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceManager
-import androidx.preference.SeekBarPreference
 import androidx.preference.SwitchPreference
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
@@ -25,7 +25,6 @@ import kotlinx.coroutines.withContext
 import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.common.DirectoryAccessValidator
 import com.stormsaturn.emulator.common.UriPermissionManager
-import com.stormsaturn.emulator.domain.model.SizeUnit
 import com.stormsaturn.emulator.extensions.addOnPreferenceChangeListener
 import com.stormsaturn.emulator.impl.SettingsBackupManager
 import com.stormsaturn.emulator.ui.settings.PreferenceFragmentHelper
@@ -35,7 +34,6 @@ import com.stormsaturn.emulator.ui.settings.viewmodel.RomPreferencesViewModel
 import com.stormsaturn.emulator.utils.FileUtils
 import com.stormsaturn.emulator.utils.SizeUtils
 import javax.inject.Inject
-import kotlin.math.pow
 
 @AndroidEntryPoint
 class RomsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitleProvider {
@@ -55,7 +53,6 @@ class RomsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.pref_roms, rootKey)
-        val cacheSizePreference = findPreference<SeekBarPreference>("rom_cache_max_size")
         clearRomCachePreference = findPreference<Preference>("rom_cache_clear") ?: findPreference("clear_rom_cache")
 
         romSearchDirsPref = findPreference<StoragePickerPreference>("rom_search_dirs")
@@ -70,12 +67,12 @@ class RomsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
             updateRomSearchDirsSummary()
         }
 
-        cacheSizePreference?.let { pref ->
-            updateMaxCacheSizePreferenceSummary(pref, pref.value)
-            pref.setOnPreferenceChangeListener { preference, newValue ->
-                (preference as? SeekBarPreference)?.let { seekPref ->
-                    updateMaxCacheSizePreferenceSummary(seekPref, (newValue as? Int) ?: seekPref.value)
-                }
+        findPreference<ListPreference>("rom_card_style")?.let { cardStylePreference ->
+            helper.bindPreferenceSummaryToValue(cardStylePreference)
+            cardStylePreference.addOnPreferenceChangeListener { _, newValue ->
+                val newStyle = newValue as String
+                com.stormsaturn.emulator.ui.theme.AppThemeManager.cardStyleState.value = newStyle
+                cardStylePreference.sharedPreferences?.edit()?.putString("rom_card_style", newStyle)?.apply()
                 true
             }
         }
@@ -179,11 +176,6 @@ class RomsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
                 }
             }
         }
-    }
-
-    private fun updateMaxCacheSizePreferenceSummary(maxCacheSizePreference: SeekBarPreference, cacheSizeStep: Int) {
-        val cacheSize = SizeUnit.MB(128) * 2.toDouble().pow(cacheSizeStep).toLong()
-        maxCacheSizePreference.summary = SizeUtils.getBestSizeStringRepresentation(requireContext(), cacheSize)
     }
 
     private fun handleSettingsMirror(uri: Uri, persistDirectory: () -> Unit) {

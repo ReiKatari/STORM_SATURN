@@ -34,13 +34,7 @@ class SystemPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
         val execPref = findPreference<ListPreference>("saturn_exec_profile")
         execPref?.setOnPreferenceChangeListener { _, newValue ->
             val profile = newValue as? String ?: "auto"
-            val mappedEngine = when (profile) {
-                "hw_upscale" -> "yabasanshiro"
-                "max_accuracy" -> "beetle"
-                "ymir_threaded" -> "emir"
-                else -> "unified"
-            }
-            prefs.edit().putString("saturn_core_engine", mappedEngine).apply()
+            prefs.edit().putString("saturn_core_engine", "unified").apply()
             if (profile == "ymir_threaded") {
                 findPreference<SwitchPreference>("saturn_threaded_vdp")?.isChecked = true
                 findPreference<SwitchPreference>("saturn_threaded_scsp")?.isChecked = true

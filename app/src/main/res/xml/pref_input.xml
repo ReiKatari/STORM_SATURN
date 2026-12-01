@@ -27,6 +27,15 @@
             android:entryValues="@array/soft_input_behaviour"
             android:defaultValue="hide_system_buttons_when_controller_connected"
             app:iconSpaceReserved="false" />
+
+        <ListPreference
+            android:key="saturn_pad_type_p1"
+            android:title="@string/saturn_pad_type_title"
+            android:summary="%s"
+            app:iconSpaceReserved="false"
+            android:entries="@array/saturn_pad_type_options"
+            android:entryValues="@array/saturn_pad_type_values"
+            android:defaultValue="0" />
     </PreferenceCategory>
 
     <PreferenceCategory
@@ -65,15 +74,9 @@
             android:max="100" />
 
         <Preference
-            android:key="input_combo_1_config"
-            android:title="@string/input_combo_1"
-            android:summary="@string/saturn_combo_1_summary"
-            app:iconSpaceReserved="false" />
-
-        <Preference
-            android:key="input_combo_2_config"
-            android:title="@string/input_combo_2"
-            android:summary="@string/saturn_combo_2_summary"
+            android:key="input_combo_config"
+            android:title="@string/input_combo_config_title"
+            android:summary="@string/input_combo_config_summary"
             app:iconSpaceReserved="false" />
 
         <SwitchPreference

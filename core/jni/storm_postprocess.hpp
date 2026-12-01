@@ -16,6 +16,16 @@ inline uint64_t pp_get_frame_seq() {
     return g_real_frame_seq.load(std::memory_order_acquire);
 }
 
+inline std::atomic<float> g_fast_forward_mult{1.0f};
+
+inline void pp_set_fast_forward(float mult) {
+    g_fast_forward_mult.store(mult, std::memory_order_relaxed);
+}
+
+inline float pp_get_fast_forward() {
+    return g_fast_forward_mult.load(std::memory_order_relaxed);
+}
+
 struct PostProcessParams {
     int   fsr_mode = 0;            // 0=off, 1=FSR1, 2=FSR3
     float rcas_sharpness = 0.50f;  // 0.0..1.0

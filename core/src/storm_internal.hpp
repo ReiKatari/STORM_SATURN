@@ -42,7 +42,7 @@ struct AudioDsp {
 
     float hist_l[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     float hist_r[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-    float frac_pos = 0.0f;
+    double frac_pos = 0.0;
 
     std::vector<int16_t> out_ring = std::vector<int16_t>(kRingCapFrames * 2, 0);
     std::atomic<uint32_t> ring_read{0};
@@ -76,6 +76,7 @@ public:
     void reset();
     bool should_capture_frame();
     void push_state(const uint8_t* state, size_t size);
+    void push_state(std::vector<uint8_t>& state_buf);
     bool pop_state(std::vector<uint8_t>& out_state);
     int available_frames() const;
     bool enabled() const { return enabled_.load(std::memory_order_relaxed); }
@@ -85,13 +86,15 @@ private:
     void ensure_worker_started_locked();
     void stop_worker();
     void worker_loop();
+    void recycle_zstd_locked(std::vector<uint8_t>& buf);
 
     std::atomic<bool> enabled_{false};
-    std::atomic<int> interval_{4};
+    std::atomic<int> interval_{15};
     int frame_divider_ = 0;
     size_t max_bytes_ = 64u * 1024u * 1024u;
     size_t total_bytes_ = 0;
     std::deque<CompressedSnapshot> snapshots_;
+    std::vector<std::vector<uint8_t>> free_zstd_pool_;
 
     void* cctx_ = nullptr;
     void* dctx_ = nullptr;
@@ -264,6 +267,7 @@ struct StormSaturnContext {
     std::vector<std::string> advertised_var_keys;
     std::unordered_map<std::string, std::vector<std::string>> advertised_var_values;
     std::unordered_map<std::string, std::string> core_vars;
+    std::string active_system_dir;
     bool vars_dirty = true;
 
     bool hardcore_mode = false;

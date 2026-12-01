@@ -76,7 +76,7 @@ public sealed unsafe partial class WinMmAudioOutput : IDisposable
 
     private readonly object _lock = new();
     private nint _hWaveOut;
-    private int _sampleRate = 44100;
+    private int _sampleRate = 48000;
     private readonly nint[] _headers = new nint[PoolCount];
     private readonly nint[] _pcmBuffers = new nint[PoolCount];
     private readonly bool[] _inFlight = new bool[PoolCount];
@@ -93,7 +93,7 @@ public sealed unsafe partial class WinMmAudioOutput : IDisposable
     public long BackpressureWaits => Interlocked.Read(ref _backpressureWaits);
     public long DroppedBuffers => Interlocked.Read(ref _droppedBuffers);
 
-    public WinMmAudioOutput(int initialSampleRate = 44100)
+    public WinMmAudioOutput(int initialSampleRate = 48000)
     {
         _sampleRate = Math.Clamp(initialSampleRate, 22050, 96000);
         if (!OperatingSystem.IsWindows()) return;
@@ -230,11 +230,17 @@ public sealed unsafe partial class WinMmAudioOutput : IDisposable
         int chosen = -1;
         for (int waitAttempt = 0; waitAttempt < 24; waitAttempt++)
         {
+            int activeCount = 0;
             lock (_lock)
             {
                 if (_hWaveOut == nint.Zero || _disposed) return;
 
                 ReclaimCompletedHeadersLocked();
+
+                for (int i = 0; i < PoolCount; i++)
+                {
+                    if (_inFlight[i]) activeCount++;
+                }
 
                 for (int step = 0; step < PoolCount; step++)
                 {
@@ -254,7 +260,13 @@ public sealed unsafe partial class WinMmAudioOutput : IDisposable
                 }
             }
 
-            // Backpressure: pace cleanly in 1ms steps (timeBeginPeriod(1) active) instead of silently dropping frames.
+            // Skip backpressure Thread.Sleep when queue is >75% full so audio never stalls video frame cadence.
+            if (activeCount * 4 > PoolCount * 3)
+            {
+                Interlocked.Increment(ref _droppedBuffers);
+                return;
+            }
+
             Interlocked.Increment(ref _backpressureWaits);
             Thread.Sleep(1);
         }

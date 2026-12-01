@@ -198,10 +198,83 @@ class SharedPreferencesSettingsRepository(
     }
 
     private fun migrateLegacyPreferences() {
-        if (preferences.contains("soft_input_opacity") && !preferences.contains("input_opacity")) {
-            val legacyOpacity = preferences.getInt("soft_input_opacity", 75).coerceIn(15, 100)
-            preferences.edit { putInt("input_opacity", legacyOpacity) }
+        preferences.edit {
+            if (preferences.contains("soft_input_opacity") && !preferences.contains("input_opacity")) {
+                val legacyOpacity = preferences.getInt("soft_input_opacity", 75).coerceIn(15, 100)
+                putInt("input_opacity", legacyOpacity)
+            }
+            if (preferences.contains("saturn_core_engine")) {
+                val rawEngine = preferences.getString("saturn_core_engine", null)
+                if (rawEngine != "unified") {
+                    putString("saturn_core_engine", "unified")
+                }
+            }
+            if (preferences.contains("rewind_window")) {
+                val rawWindow = runCatching { preferences.getInt("rewind_window", 60) }.getOrNull()
+                if (rawWindow != null && rawWindow in 1..9) {
+                    putInt("rewind_window", rawWindow * 10)
+                }
+            }
+            val booleanMigrations = listOf(
+                "audio_mute_on_fast_forward" to "mute_on_fast_forward",
+                "enable_sustained_performance" to "sustained_performance_mode",
+                "extended_pause_menu_enabled" to "extended_pause_menu",
+                "input_touch_haptic_feedback_enabled" to "input_touch_haptic_feedback",
+                "input_turbo_macros_enabled" to "turbo_macros_enabled",
+                "cheats_enabled" to "enable_cheats",
+                "ra_rich_presence" to "ra_rich_presence_enabled",
+                "ra_active_challenge_indicators" to "ra_challenge_indicators",
+                "save_next_to_rom_file" to "use_rom_dir",
+            )
+            for ((canonical, legacy) in booleanMigrations) {
+                if (!preferences.contains(canonical) && preferences.contains(legacy)) {
+                    runCatching { preferences.getBoolean(legacy, false) }.getOrNull()?.let {
+                        putBoolean(canonical, it)
+                    }
+                }
+            }
+            if (!preferences.contains("input_touch_haptic_feedback_strength") && preferences.contains("touch_haptic_strength")) {
+                runCatching { preferences.getInt("touch_haptic_strength", 40) }.getOrNull()?.let {
+                    putInt("input_touch_haptic_feedback_strength", it)
+                }
+            }
+            if (!preferences.contains("periodic_auto_save_interval_minutes") && preferences.contains("periodic_autosave_minutes")) {
+                runCatching { preferences.getString("periodic_autosave_minutes", "0") }.getOrNull()?.let {
+                    putString("periodic_auto_save_interval_minutes", it)
+                }
+            }
+            if (!preferences.contains("save_file_dir") && preferences.contains("sram_dir")) {
+                readPreferenceUriString("sram_dir")?.let {
+                    putStringSet("save_file_dir", setOf(it))
+                }
+            }
         }
+    }
+
+    private fun readPreferenceUriString(key: String): String? {
+        return when (val value = preferences.all[key]) {
+            is String -> value.takeIf { it.isNotBlank() }
+            is Set<*> -> value.firstOrNull()?.toString()?.takeIf { it.isNotBlank() }
+            else -> runCatching { preferences.getString(key, null) }.getOrNull()?.takeIf { it.isNotBlank() }
+        }
+    }
+
+    private fun readBooleanWithFallback(canonical: String, legacy: String, default: Boolean): Boolean = when {
+        preferences.contains(canonical) -> preferences.getBoolean(canonical, default)
+        preferences.contains(legacy) -> preferences.getBoolean(legacy, default)
+        else -> default
+    }
+
+    private fun readIntWithFallback(canonical: String, legacy: String, default: Int): Int = when {
+        preferences.contains(canonical) -> preferences.getInt(canonical, default)
+        preferences.contains(legacy) -> preferences.getInt(legacy, default)
+        else -> default
+    }
+
+    private fun readStringWithFallback(canonical: String, legacy: String, default: String): String = when {
+        preferences.contains(canonical) -> preferences.getString(canonical, default) ?: default
+        preferences.contains(legacy) -> preferences.getString(legacy, default) ?: default
+        else -> default
     }
 
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
@@ -290,11 +363,16 @@ class SharedPreferencesSettingsRepository(
 
     override fun observeTheme(): Flow<Theme> = observePreference("theme") { getTheme() }
 
-    override fun getSaturnCoreEngine(): SaturnCoreEngine =
-        SaturnCoreEngine.fromPreference(preferences.getString("saturn_core_engine", "unified"))
+    override fun getSaturnCoreEngine(): SaturnCoreEngine {
+        val raw = preferences.getString("saturn_core_engine", "unified")
+        if (raw != "unified") {
+            preferences.edit { putString("saturn_core_engine", "unified") }
+        }
+        return SaturnCoreEngine.UNIFIED
+    }
 
     override fun setSaturnCoreEngine(engine: SaturnCoreEngine) {
-        preferences.edit { putString("saturn_core_engine", engine.preferenceValue) }
+        preferences.edit { putString("saturn_core_engine", "unified") }
     }
 
     override fun getSaturnRegion(): SaturnRegion =
@@ -352,19 +430,21 @@ class SharedPreferencesSettingsRepository(
     override fun getFrameLimitSpeedMultiplier(): Float = 1f
 
     override fun isMuteOnFastForwardEnabled(): Boolean =
-        preferences.getBoolean("mute_on_fast_forward", false)
+        readBooleanWithFallback("audio_mute_on_fast_forward", "mute_on_fast_forward", false)
 
     override fun isRewindEnabled(): Boolean =
         preferences.getBoolean("enable_rewind", true)
 
     override fun getRewindPeriodSeconds(): Int =
-        preferences.getInt("rewind_period", 5).coerceIn(1, 30)
+        preferences.getInt("rewind_period", 5).coerceIn(1, 60)
 
-    override fun getRewindWindowSeconds(): Int =
-        preferences.getInt("rewind_window", 60).coerceIn(10, 300)
+    override fun getRewindWindowSeconds(): Int {
+        val raw = preferences.getInt("rewind_window", 60)
+        return (if (raw in 1..9) raw * 10 else raw).coerceIn(10, 300)
+    }
 
     override fun isSustainedPerformanceModeEnabled(): Boolean =
-        preferences.getBoolean("sustained_performance_mode", false)
+        readBooleanWithFallback("enable_sustained_performance", "sustained_performance_mode", false)
 
     override fun getSlowMotionSpeed(): Float =
         preferences.getFloatCompat("slow_motion_speed", 0.5f).coerceIn(0.1f, 0.9f)
@@ -796,18 +876,20 @@ class SharedPreferencesSettingsRepository(
     override fun getAudioVolume(): Int = preferences.getInt("audio_volume", 100).coerceIn(0, 100)
     override fun getAudioLatency(): AudioLatency = getEnumPreference("audio_latency", AudioLatency.MEDIUM)
 
-    override fun saveNextToRomFile(): Boolean = preferences.getBoolean("save_next_to_rom_file", false)
+    override fun saveNextToRomFile(): Boolean =
+        readBooleanWithFallback("save_next_to_rom_file", "use_rom_dir", false)
     override fun useSrmExtensionForSaveFiles(): Boolean = preferences.getBoolean("use_srm_extension", false)
     override fun isAutoSaveStateOnExitEnabled(): Boolean = preferences.getBoolean("auto_save_state_on_exit", false)
     override fun isAutoLoadStateOnLaunchEnabled(): Boolean = preferences.getBoolean("auto_load_state_on_launch", false)
-    override fun getPeriodicAutoSaveIntervalMinutes(): Int = preferences.getString("periodic_autosave_minutes", "0")?.toIntOrNull() ?: 0
+    override fun getPeriodicAutoSaveIntervalMinutes(): Int =
+        readStringWithFallback("periodic_auto_save_interval_minutes", "periodic_autosave_minutes", "0").toIntOrNull() ?: 0
     override fun getActiveQuickSlot(): Int = preferences.getInt("active_quick_slot", 1).coerceIn(1, 11)
     override fun setActiveQuickSlot(slot: Int) {
         preferences.edit { putInt("active_quick_slot", slot.coerceIn(1, 11)) }
     }
 
     override fun getSaveFileDirectory(): Uri? =
-        preferences.getString("save_file_dir", null)?.takeIf { it.isNotBlank() }?.toUri()
+        (readPreferenceUriString("save_file_dir") ?: readPreferenceUriString("sram_dir"))?.toUri()
 
     override fun getSaveFileDirectory(rom: Rom): Uri {
         getSaveFileDirectory()?.let { return it }
@@ -819,7 +901,7 @@ class SharedPreferencesSettingsRepository(
         getEnumPreference("save_state_location", SaveStateLocation.SAVE_DIR)
 
     override fun getSaveStateCustomDirectory(): Uri? =
-        preferences.getString("save_state_custom_dir", null)?.takeIf { it.isNotBlank() }?.toUri()
+        readPreferenceUriString("save_state_custom_dir")?.toUri()
 
     override fun getSaveStateDirectory(rom: Rom): Uri? {
         val dir = File(StormSaturnApplication.resolveSaturnRootDir(context), "quicksaves").apply { mkdirs() }
@@ -875,10 +957,12 @@ class SharedPreferencesSettingsRepository(
         observePreference("soft_input_behaviour") { getEnumPreference("soft_input_behaviour", SoftInputBehaviour.ALWAYS_VISIBLE) }
 
     override fun isTouchHapticFeedbackEnabled(): Flow<Boolean> =
-        observePreference("input_touch_haptic_feedback") { preferences.getBoolean("input_touch_haptic_feedback", true) }
+        observePreference("input_touch_haptic_feedback_enabled", "input_touch_haptic_feedback") {
+            readBooleanWithFallback("input_touch_haptic_feedback_enabled", "input_touch_haptic_feedback", true)
+        }
 
     override fun getTouchHapticFeedbackStrength(): Int =
-        preferences.getInt("touch_haptic_strength", 40).coerceIn(10, 100)
+        readIntWithFallback("input_touch_haptic_feedback_strength", "touch_haptic_strength", 40).coerceIn(1, 100)
 
     override fun getSoftInputOpacity(): Flow<Int> =
         observePreference("soft_input_opacity", "input_opacity") {
@@ -957,13 +1041,19 @@ class SharedPreferencesSettingsRepository(
         preferences.edit { putBoolean("saturn_3d_analog_overlay", enabled) }
     }
 
-    override fun isTurboMacrosEnabled(): Boolean = preferences.getBoolean("turbo_macros_enabled", true)
-    override fun isExtendedPauseMenuEnabled(): Boolean = preferences.getBoolean("extended_pause_menu", false)
+    override fun isTurboMacrosEnabled(): Boolean =
+        readBooleanWithFallback("input_turbo_macros_enabled", "turbo_macros_enabled", true)
+    override fun isExtendedPauseMenuEnabled(): Boolean =
+        readBooleanWithFallback("extended_pause_menu_enabled", "extended_pause_menu", false)
     override fun setExtendedPauseMenuEnabled(enabled: Boolean) {
-        preferences.edit { putBoolean("extended_pause_menu", enabled) }
+        preferences.edit {
+            putBoolean("extended_pause_menu_enabled", enabled)
+            remove("extended_pause_menu")
+        }
     }
 
-    override fun isRetroAchievementsRichPresenceEnabled(): Boolean = preferences.getBoolean("ra_rich_presence_enabled", true)
+    override fun isRetroAchievementsRichPresenceEnabled(): Boolean =
+        readBooleanWithFallback("ra_rich_presence", "ra_rich_presence_enabled", true)
     override fun isRetroAchievementsEnabled(): Boolean = preferences.getBoolean("ra_enabled", true)
     override fun observeRetroAchievementsEnabled(): Flow<Boolean> = observePreference("ra_enabled") { isRetroAchievementsEnabled() }
     override fun isRetroAchievementsHardcoreEnabled(): Boolean = preferences.getBoolean("ra_hardcore_enabled", false)
@@ -982,7 +1072,8 @@ class SharedPreferencesSettingsRepository(
     override fun isRetroAchievementsEncoreModeEnabled(): Boolean = preferences.getBoolean("ra_encore_enabled", false)
     override fun isRaSpectatorModeEnabled(): Boolean = preferences.getBoolean("ra_spectator_mode", false)
     override fun observeRaSpectatorModeEnabled(): Flow<Boolean> = observePreference("ra_spectator_mode") { isRaSpectatorModeEnabled() }
-    override fun areRetroAchievementsActiveChallengeIndicatorsEnabled(): Boolean = preferences.getBoolean("ra_challenge_indicators", true)
+    override fun areRetroAchievementsActiveChallengeIndicatorsEnabled(): Boolean =
+        readBooleanWithFallback("ra_active_challenge_indicators", "ra_challenge_indicators", true)
     override fun areRetroAchievementsProgressIndicatorsEnabled(): Boolean = preferences.getBoolean("ra_progress_indicators", true)
     override fun areRetroAchievementsLeaderboardIndicatorsEnabled(): Boolean = preferences.getBoolean("ra_leaderboard_indicators", true)
     override fun getRetroAchievementsNotificationPosition(): String = preferences.getString("ra_notification_position", "top") ?: "top"
@@ -992,8 +1083,12 @@ class SharedPreferencesSettingsRepository(
     override fun getRetroAchievementsNotificationSound(): String = preferences.getString("ra_notification_sound", "default") ?: "default"
     override fun observeRetroAchievementsNotificationSound(): Flow<String> = observePreference("ra_notification_sound") { getRetroAchievementsNotificationSound() }
 
-    override fun areCheatsEnabled(): Boolean = preferences.getBoolean("enable_cheats", false)
+    override fun areCheatsEnabled(): Boolean =
+        readBooleanWithFallback("cheats_enabled", "enable_cheats", true)
     override fun setCheatsEnabled(enabled: Boolean) {
-        preferences.edit { putBoolean("enable_cheats", enabled) }
+        preferences.edit {
+            putBoolean("cheats_enabled", enabled)
+            remove("enable_cheats")
+        }
     }
 }

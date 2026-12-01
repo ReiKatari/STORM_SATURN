@@ -29,38 +29,38 @@ public static class SaturnCoreCatalog
         new(
             SaturnCoreId.Unified,
             "STORM Saturn Core (Unified)",
-            "1.9.0",
+            "1.10.0",
             "storm_saturn_core.dll",
-            "storm_saturn/1.9.0",
+            "storm_saturn/1.10.0",
             IsStandalone: false,
             SupportsHighResGl: true,
             SupportsRetroAchievements: true,
             SupportsStvArcade: true,
-            Summary: "Unified STORM Saturn engine with Auto-Hybrid, Performance HW, Accuracy SW JIT, and Ymir Threaded profiles"
+            Summary: "Unified STORM Saturn engine with Auto-Hybrid, Performance HW, Accuracy SW JIT, and STORM Threaded profiles"
         ),
         new(
             SaturnCoreId.Emir,
-            "Emir (Ymir 0.4.0)",
-            "0.4.0",
+            "STORM Saturn Core",
+            "1.10.0",
             "ymir_libretro.dll",
-            "ymir/0.4.0",
+            "storm_saturn_core/1.10.0",
             IsStandalone: false,
             SupportsHighResGl: false,
             SupportsRetroAchievements: true,
             SupportsStvArcade: false,
-            Summary: "Default Ymir Libretro core with deinterlacing, SH-2 cache accuracy, and integrated RetroAchievements"
+            Summary: "Default balanced SH-2 & VDP1/VDP2 Saturn pipeline with deinterlacing, SH-2 cache accuracy, and integrated RetroAchievements"
         ),
         new(
             SaturnCoreId.YmirStandalone,
-            "Ymir Standalone (0.4.1)",
-            "0.4.1",
+            "STORM Standalone Engine",
+            "1.10.0",
             "ymir-sdl3.exe",
-            "ymir-standalone/0.4.1",
+            "storm_standalone/1.10.0",
             IsStandalone: true,
             SupportsHighResGl: true,
             SupportsRetroAchievements: false,
             SupportsStvArcade: false,
-            Summary: "Launches bundled cores/ymir/ymir-sdl3.exe with D3D12 hardware acceleration and full BIOS integration"
+            Summary: "Launches bundled Direct3D 12 standalone engine with hardware acceleration and full BIOS integration"
         ),
         new(
             SaturnCoreId.Beetle,

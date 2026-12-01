@@ -136,6 +136,9 @@ object NativeSaturnCore {
     external fun nativeRunFrame(handle: Long): Int
     external fun nativeSetFastForward(handle: Long, mult: Float)
     external fun nativeGetVideoInfo(handle: Long): FloatArray // [w, h, fps, aspect]
+    external fun nativeGetVideoFps(handle: Long): Float
+    external fun nativeGetVideoWidth(handle: Long): Int
+    external fun nativeGetVideoHeight(handle: Long): Int
     external fun nativeCopyFrameRgba(handle: Long, dstPixels: IntArray, dstStride: Int): Int
 
     // Audio (Oboe)

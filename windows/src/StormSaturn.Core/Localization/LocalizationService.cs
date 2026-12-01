@@ -10,12 +10,12 @@ namespace StormSaturn.Core.Localization;
 public sealed record SaturnLanguageInfo(string Code, string NativeName, string EnglishName);
 
 /// <summary>
-/// Full 10-language localization service for STORM SATURN 1.9.0.
+/// Full 10-language localization service for STORM SATURN 1.10.0.
 /// Enforces zero em-dashes and zero unexplained abbreviations across all UI strings.
 /// </summary>
 public static class LocalizationService
 {
-    public const string AppVersion = "1.9.0";
+    public const string AppVersion = "1.10.0";
 
     private static readonly Regex s_sizeSuffixRegex = new(@"^\s*([\d.,]+)\s*(KB|MB|GB|TB)\s*$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
@@ -337,9 +337,9 @@ public static class LocalizationService
             ["SecEnginesTitle"] = "Ядро эмуляции Sega Saturn (STORM Unified + 6 ядер)",
             ["CoreStatusReady"] = "Готово",
             ["CoreStatusMissing"] = "Не найдено",
-            ["CoreSummaryUnified"] = "Единое ядро STORM Saturn: профили Auto-Hybrid, Performance HW, Accuracy SW JIT и Ymir Threaded с компилятором STORM.",
-            ["CoreSummaryEmir"] = "Основное ядро Libretro с деинтерлейсингом VDP2, кэшем SH-2 и встроенной поддержкой RetroAchievements.",
-            ["CoreSummaryYmirStandalone"] = "Запускает встроенный ymir-sdl3.exe с аппаратным ускорением Direct3D 12 и полной поддержкой BIOS.",
+            ["CoreSummaryUnified"] = "Единое ядро STORM Saturn: профили Auto-Hybrid, Performance HW, Accuracy SW JIT и STORM Threaded с компилятором STORM.",
+            ["CoreSummaryEmir"] = "Сбалансированное ядро STORM Saturn (SH-2, VDP1/VDP2) с деинтерлейсингом VDP2, кэшем SH-2 и встроенной поддержкой RetroAchievements.",
+            ["CoreSummaryYmirStandalone"] = "Запускает встроенный автономный движок Direct3D 12 с аппаратным ускорением и полной поддержкой BIOS.",
             ["CoreSummaryBeetle"] = "Эталонная потактовая точность эмуляции и основное ядро для RetroAchievements.",
             ["CoreSummaryKronos"] = "Аппаратный рендер OpenGL 4.3 высокого разрешения (1x..8x) и поддержка аркадной системы Sega ST-V.",
             ["CoreSummaryYabaSanshiro"] = "Аппаратный OpenGL высокого разрешения (1x..8x) с быстрым динамическим рекомпилятором SH-2 и широким экраном.",
@@ -364,7 +364,7 @@ public static class LocalizationService
             ["Pad6Btn"] = "Стандартный 6-кнопочный геймпад",
             ["Pad3dAnalog"] = "Аналоговый 3D Control Pad",
             ["ChkHleBios"] = "Резервный HLE BIOS (YabaSanshiro / Yabause)",
-            ["ChkDeinterlace"] = "Деинтерлейсинг VDP2 (Emir / Ymir)",
+            ["ChkDeinterlace"] = "Деинтерлейсинг VDP2 (STORM Core / HW)",
             ["ChkTransMesh"] = "Сглаживание полупрозрачных сеток (Saturn VDP1)",
             ["ChkSh2Cache"] = "Эмуляция кэша SH-2 (потактовая точность)",
             ["ChkThreadedVdp"] = "Многопоточный рендер VDP",
@@ -438,7 +438,7 @@ public static class LocalizationService
             ["ScaleInteger"] = "Целочисленный Pixel-Perfect",
             ["ScaleStretch"] = "Растянуть на весь экран",
             ["ScaleWide"] = "Широкий экран 16:9",
-            ["ChkWidescreen169"] = "Хак широкого экрана 16:9 (YabaSanshiro / Kronos)",
+            ["ChkWidescreen169"] = "Хак широкого экрана 3D Frustum 16:9 (YabaSanshiro / Kronos)",
             ["LblOverscan"] = "Обрезка краёв (Overscan)",
             ["OverscanOff"] = "Выключена",
             ["OverscanAuto"] = "Автоматическая",
@@ -808,9 +808,9 @@ public static class LocalizationService
             ["SecEnginesTitle"] = "Sega Saturn Emulation Engine (STORM Unified + 6 Engines)",
             ["CoreStatusReady"] = "Ready",
             ["CoreStatusMissing"] = "Missing",
-            ["CoreSummaryUnified"] = "Unified STORM Saturn Core with Auto-Hybrid, Performance HW, Accuracy SW JIT, and Ymir Threaded profiles.",
-            ["CoreSummaryEmir"] = "Default Libretro core with VDP2 deinterlacing, SH-2 cache accuracy, and integrated RetroAchievements.",
-            ["CoreSummaryYmirStandalone"] = "Launches bundled cores/ymir/ymir-sdl3.exe with Direct3D 12 hardware acceleration and full BIOS integration.",
+            ["CoreSummaryUnified"] = "Unified STORM Saturn Core with Auto-Hybrid, Performance HW, Accuracy SW JIT, and STORM Threaded profiles.",
+            ["CoreSummaryEmir"] = "Default balanced SH-2 & VDP1/VDP2 Saturn pipeline with VDP2 deinterlacing, SH-2 cache accuracy, and integrated RetroAchievements.",
+            ["CoreSummaryYmirStandalone"] = "Launches bundled Direct3D 12 standalone engine with hardware acceleration and full BIOS integration.",
             ["CoreSummaryBeetle"] = "Reference cycle-level accuracy and primary RetroAchievements Saturn core.",
             ["CoreSummaryKronos"] = "High-Resolution OpenGL 4.3 hardware renderer (1x..8x) and Sega ST-V arcade hardware support.",
             ["CoreSummaryYabaSanshiro"] = "High-Resolution OpenGL (1x..8x) with fast SH-2 dynarec and 16:9 widescreen support.",
@@ -835,7 +835,7 @@ public static class LocalizationService
             ["Pad6Btn"] = "Standard 6-Button Control Pad",
             ["Pad3dAnalog"] = "3D Control Pad (Analog)",
             ["ChkHleBios"] = "HLE BIOS Fallback (YabaSanshiro / Yabause)",
-            ["ChkDeinterlace"] = "VDP2 Deinterlacing (Emir / Ymir)",
+            ["ChkDeinterlace"] = "VDP2 Deinterlacing (STORM Core / HW)",
             ["ChkTransMesh"] = "Transparent Mesh Smoothing (Saturn VDP1)",
             ["ChkSh2Cache"] = "SH-2 Cache Emulation (Cycle Accuracy)",
             ["ChkThreadedVdp"] = "Threaded VDP Renderer",
@@ -908,7 +908,7 @@ public static class LocalizationService
             ["ScaleInteger"] = "Integer Pixel-Perfect",
             ["ScaleStretch"] = "Stretch Fill",
             ["ScaleWide"] = "Widescreen 16:9",
-            ["ChkWidescreen169"] = "16:9 Widescreen Hack (YabaSanshiro / Kronos)",
+            ["ChkWidescreen169"] = "3D Frustum 16:9 Widescreen Hack (YabaSanshiro / Kronos)",
             ["LblOverscan"] = "Overscan Crop",
             ["OverscanOff"] = "Off",
             ["OverscanAuto"] = "Auto",

@@ -26,18 +26,25 @@ public readonly record struct SaturnFrameMetrics(
 
 /// <summary>
 /// Thread-safe Sega Saturn emulation session driving storm_saturn_core.dll (5 Libretro cores)
-/// OR launching bundled Ymir Standalone 0.4.1 (cores/ymir/ymir-sdl3.exe) with D3D12 acceleration.
+/// OR launching bundled STORM Standalone Engine (Direct3D 12 acceleration).
 /// </summary>
 public sealed class SaturnEmulatorSession : IDisposable
 {
     public const double NominalSaturnFps = 59.94;
+    private const int StormMemBackupRam = 3;
 
     private readonly object _coreLock = new();
     private readonly object _frameLock = new();
-    private readonly WinMmAudioOutput _audioOut = new(44100);
+    private readonly object _backupIoLock = new();
+    private readonly WinMmAudioOutput _audioOut = new(48000);
     private readonly XInputGamepadService _gamepad = new();
     private readonly SaveStateService _saveStates = new();
     private readonly short[] _audioScratch = new short[8192 * 2];
+    private readonly short[] _audioPending = new short[16384 * 2];
+    private readonly byte[] _backupRamScratch = new byte[512 * 1024];
+    private byte[]? _lastFlushedBackupRam;
+    private long _backupWriteSeq;
+    private long _lastWrittenBackupSeq;
 
     private nint _ctx;
     private Thread? _runnerThread;
@@ -322,6 +329,7 @@ public sealed class SaturnEmulatorSession : IDisposable
                 : raService.ComputeDiscHash(game.FilePath);
 
             _activeBackupRamPath = SaturnPaths.GetBackupRamPath(_activeGameKey);
+            _lastFlushedBackupRam = null;
             if (File.Exists(_activeBackupRamPath))
             {
                 NativeSaturnInterop.storm_saturn_load_backup_ram(_ctx, _activeBackupRamPath);
@@ -359,7 +367,7 @@ public sealed class SaturnEmulatorSession : IDisposable
         string exePath = SaturnCoreCatalog.ResolveYmirStandaloneExe(settings.YmirStandalonePath);
         if (!File.Exists(exePath))
         {
-            StatusMessage?.Invoke($"Ymir Standalone not found at {exePath}");
+            StatusMessage?.Invoke($"STORM Standalone Engine not found at {exePath}");
             return false;
         }
 
@@ -418,12 +426,12 @@ public sealed class SaturnEmulatorSession : IDisposable
             };
 
             _isRunning = true;
-            StatusMessage?.Invoke($"Launched Ymir Standalone (0.4.1 D3D12): {game.GetDisplayTitle()}");
+            StatusMessage?.Invoke($"Launched STORM Standalone Engine (D3D12): {game.GetDisplayTitle()}");
             return true;
         }
         catch (Exception ex)
         {
-            StatusMessage?.Invoke($"Failed to launch Ymir Standalone: {ex.Message}");
+            StatusMessage?.Invoke($"Failed to launch STORM Standalone Engine: {ex.Message}");
             return false;
         }
     }
@@ -887,6 +895,11 @@ public sealed class SaturnEmulatorSession : IDisposable
             int steps = effFf ? Math.Clamp((int)Math.Round(effSpeed), 2, 8) : 1;
             int rwAvail = 0;
 
+            bool submitAudio = effSpeed >= 0.99f && (!effFf || steps <= 2);
+            int pendingAudioFrames = 0;
+            string? bkrPath = null;
+            byte[]? bkrSnapshot = null;
+
             lock (_coreLock)
             {
                 if (_ctx == nint.Zero || _stopRequested) break;
@@ -904,18 +917,26 @@ public sealed class SaturnEmulatorSession : IDisposable
                     NativeSaturnInterop.storm_saturn_run_frame(_ctx);
                 }
 
-                fixed (short* aPtr = _audioScratch)
+                // Drain audio samples under _coreLock into local buffer; submit to WinMM outside lock.
+                fixed (short* pPtr = _audioPending)
+                fixed (short* sPtr = _audioScratch)
                 {
-                    bool submitAudio = effSpeed >= 0.99f && (!effFf || steps <= 2);
                     while (true)
                     {
-                        int got = NativeSaturnInterop.storm_saturn_read_audio(_ctx, aPtr, 8192);
-                        if (got <= 0) break;
-                        if (submitAudio)
+                        int remaining = (_audioPending.Length / 2) - pendingAudioFrames;
+                        if (submitAudio && remaining > 0)
                         {
-                            _audioOut.SubmitSamples(_audioScratch.AsSpan(0, got * 2), got);
+                            int want = Math.Min(8192, remaining);
+                            int got = NativeSaturnInterop.storm_saturn_read_audio(_ctx, pPtr + (pendingAudioFrames * 2), want);
+                            if (got <= 0) break;
+                            pendingAudioFrames += got;
+                            if (got < want) break;
                         }
-                        if (got < 8192) break;
+                        else
+                        {
+                            int got = NativeSaturnInterop.storm_saturn_read_audio(_ctx, sPtr, 8192);
+                            if (got < 8192) break;
+                        }
                     }
                 }
 
@@ -927,8 +948,27 @@ public sealed class SaturnEmulatorSession : IDisposable
                 if (bkrTick >= 240)
                 {
                     bkrTick = 0;
-                    FlushBackupRamLocked();
+                    if (!TrySnapshotBackupRamLocked(out bkrPath, out bkrSnapshot))
+                    {
+                        FlushBackupRamLocked();
+                    }
                 }
+            }
+
+            if (pendingAudioFrames > 0)
+            {
+                int offset = 0;
+                while (offset < pendingAudioFrames)
+                {
+                    int chunk = Math.Min(8192, pendingAudioFrames - offset);
+                    _audioOut.SubmitSamples(_audioPending.AsSpan(offset * 2, chunk * 2), chunk);
+                    offset += chunk;
+                }
+            }
+
+            if (bkrSnapshot != null && !string.IsNullOrWhiteSpace(bkrPath))
+            {
+                QueueBackupRamWrite(bkrPath, bkrSnapshot);
             }
 
             fpsSampleFrames++;
@@ -963,8 +1003,9 @@ public sealed class SaturnEmulatorSession : IDisposable
             {
                 double rem = nextFrameDueSec - sw.Elapsed.TotalSeconds;
                 if (rem <= 0 || _stopRequested) break;
-                if (rem > 0.0025) Thread.Sleep(1);
-                else Thread.SpinWait(30);
+                if (rem > 0.0010) Thread.Sleep(1);
+                else if (rem > 0.00025) Thread.Yield();
+                else Thread.SpinWait(20);
             }
         }
     }
@@ -998,18 +1039,20 @@ public sealed class SaturnEmulatorSession : IDisposable
             int w = Math.Max(64, _frameWidth);
             int h = Math.Max(64, _frameHeight);
             int need = w * h * 4;
+            bool sizeChanged = _frameBgra.Length != need || _prevFrameBgra.Length != need;
             if (_frameBgra.Length != need) _frameBgra = new byte[need];
             if (_prevFrameBgra.Length != need) _prevFrameBgra = new byte[need];
 
-            if (_frameSeq > 0)
+            bool initPrev = _frameSeq == 0 || sizeChanged;
+            if (!initPrev)
             {
-                Buffer.BlockCopy(_frameBgra, 0, _prevFrameBgra, 0, need);
+                (_prevFrameBgra, _frameBgra) = (_frameBgra, _prevFrameBgra);
             }
             fixed (byte* p = _frameBgra)
             {
                 NativeSaturnInterop.storm_saturn_copy_frame(_ctx, (uint*)p, w, (int)SaturnPixelFormat.Bgra8888);
             }
-            if (_frameSeq == 0)
+            if (initPrev)
             {
                 Buffer.BlockCopy(_frameBgra, 0, _prevFrameBgra, 0, need);
             }
@@ -1018,15 +1061,77 @@ public sealed class SaturnEmulatorSession : IDisposable
         }
     }
 
+    private unsafe bool TrySnapshotBackupRamLocked(out string? path, out byte[]? snapshot)
+    {
+        path = null;
+        snapshot = null;
+        if (_ctx == nint.Zero || string.IsNullOrWhiteSpace(_activeBackupRamPath) || !NativeSaturnInterop.IsAvailable)
+            return true;
+
+        nuint got;
+        fixed (byte* ptr = _backupRamScratch)
+        {
+            got = NativeSaturnInterop.storm_saturn_read_memory(_ctx, StormMemBackupRam, 0, ptr, (nuint)_backupRamScratch.Length);
+        }
+        if (got == 0) return true;
+        if (got >= (nuint)_backupRamScratch.Length) return false;
+
+        int len = (int)got;
+        var span = _backupRamScratch.AsSpan(0, len);
+        if (_lastFlushedBackupRam != null && _lastFlushedBackupRam.Length == len && span.SequenceEqual(_lastFlushedBackupRam))
+        {
+            return true;
+        }
+
+        byte[] copy = span.ToArray();
+        if (_lastFlushedBackupRam == null || _lastFlushedBackupRam.Length != len)
+        {
+            _lastFlushedBackupRam = new byte[len];
+        }
+        Buffer.BlockCopy(copy, 0, _lastFlushedBackupRam, 0, len);
+        path = _activeBackupRamPath;
+        snapshot = copy;
+        return true;
+    }
+
+    private void QueueBackupRamWrite(string path, byte[] snapshot)
+    {
+        long seq = Interlocked.Increment(ref _backupWriteSeq);
+        _ = Task.Run(() =>
+        {
+            lock (_backupIoLock)
+            {
+                if (seq < _lastWrittenBackupSeq) return;
+                _lastWrittenBackupSeq = seq;
+                try
+                {
+                    Directory.CreateDirectory(SaturnPaths.SavesDirectory);
+                    string tmp = path + ".tmp";
+                    File.WriteAllBytes(tmp, snapshot);
+                    File.Move(tmp, path, overwrite: true);
+                }
+                catch
+                {
+                    try { File.WriteAllBytes(path, snapshot); } catch { }
+                }
+            }
+        });
+    }
+
     private void FlushBackupRamLocked()
     {
         if (_ctx == nint.Zero || string.IsNullOrWhiteSpace(_activeBackupRamPath) || !NativeSaturnInterop.IsAvailable) return;
-        try
+        long seq = Interlocked.Increment(ref _backupWriteSeq);
+        lock (_backupIoLock)
         {
-            Directory.CreateDirectory(SaturnPaths.SavesDirectory);
-            NativeSaturnInterop.storm_saturn_save_backup_ram(_ctx, _activeBackupRamPath);
+            _lastWrittenBackupSeq = seq;
+            try
+            {
+                Directory.CreateDirectory(SaturnPaths.SavesDirectory);
+                NativeSaturnInterop.storm_saturn_save_backup_ram(_ctx, _activeBackupRamPath);
+            }
+            catch { }
         }
-        catch { }
     }
 
     private void StartRaPingTimer()

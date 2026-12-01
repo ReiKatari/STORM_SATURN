@@ -902,7 +902,7 @@
         <item>@string/saturn_core_yabause</item>
     </string-array>
     <string-array name="saturn_core_engine_values">
-        <item>emir</item>
+        <item>unified</item>
         <item>beetle</item>
         <item>yabasanshiro</item>
         <item>yabause</item>
