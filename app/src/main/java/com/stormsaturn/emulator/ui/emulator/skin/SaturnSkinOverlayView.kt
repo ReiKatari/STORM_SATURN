@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.preference.PreferenceManager
@@ -94,6 +95,7 @@ private data class SaturnSkinPalette(
     val ovalButtonColor: Color,
     val style: SaturnHardwareStyle,
     val screenRim: Color = Color(0xFF07090E),
+    val innerBevelDark: Color = Color(0xAA020617),
     val translucentAlpha: Float = 1f,
 )
 
@@ -110,7 +112,7 @@ private fun paletteFor(
             bodyPrimary = surfaceCard,
             bodySecondary = surfaceBg,
             bezelAccent = accentColor,
-            trimHighlight = if (isLight) Color.White else accentColor.copy(alpha = 0.72f),
+            trimHighlight = if (isLight) Color.White else accentColor.copy(alpha = 0.78f),
             powerLed = accentColor,
             accessLed = Color(0xFFF59E0B),
             ovalButtonColor = lineColor,
@@ -130,6 +132,7 @@ private fun paletteFor(
         Color(0xFFECEFF4), Color(0xFFCBD2DC), Color(0xFF0284C7), Color(0xFFFFFFFF),
         Color(0xFF10B981), Color(0xFFF59E0B), Color(0xFF94A3B8), SaturnHardwareStyle.MODEL2_ROUND,
         screenRim = Color(0xFF64748B),
+        innerBevelDark = Color(0x44475569),
     )
     SaturnSkinTheme.SATURN_MODEL2_BLACK -> SaturnSkinPalette(
         Color(0xFF1B1F27), Color(0xFF0D1016), Color(0xFF38BDF8), Color(0xFF94A3B8),
@@ -138,12 +141,12 @@ private fun paletteFor(
     SaturnSkinTheme.SATURN_THIS_IS_COOL_SMOKE -> SaturnSkinPalette(
         Color(0xFF3E4959), Color(0xFF242B36), Color(0xFF38BDF8), Color(0xFFE2E8F0),
         Color(0xFF22C55E), Color(0xFF38BDF8), Color(0xFF64748B), SaturnHardwareStyle.SKELETON_CLEAR,
-        translucentAlpha = 0.80f,
+        translucentAlpha = 0.84f,
     )
     SaturnSkinTheme.SATURN_DERBY_STALLION_CLEAR -> SaturnSkinPalette(
         Color(0xFF264973), Color(0xFF142A47), Color(0xFF60A5FA), Color(0xFFDBEAFE),
         Color(0xFF34D399), Color(0xFFFBBF24), Color(0xFF3B82F6), SaturnHardwareStyle.SKELETON_CLEAR,
-        translucentAlpha = 0.80f,
+        translucentAlpha = 0.84f,
     )
     SaturnSkinTheme.HI_SATURN_MMP1 -> SaturnSkinPalette(
         Color(0xFF373D47), Color(0xFF1F232A), Color(0xFFEC4899), Color(0xFFF9A8D4),
@@ -161,6 +164,7 @@ private fun paletteFor(
         Color(0xFFD9DEE6), Color(0xFFB5BDC9), Color(0xFFA855F7), Color(0xFFFFFFFF),
         Color(0xFF10B981), Color(0xFFA855F7), Color(0xFF64748B), SaturnHardwareStyle.MODEL2_ROUND,
         screenRim = Color(0xFF475569),
+        innerBevelDark = Color(0x44475569),
     )
     SaturnSkinTheme.SATURN_3D_CONTROL_PAD -> SaturnSkinPalette(
         Color(0xFF1E242E), Color(0xFF0F1319), Color(0xFF10B981), Color(0xFF6EE7B7),
@@ -170,6 +174,7 @@ private fun paletteFor(
         Color(0xFFCBD5E1), Color(0xFF94A3B8), Color(0xFF2563EB), Color(0xFFFFFFFF),
         Color(0xFF22C55E), Color(0xFFEF4444), Color(0xFF1D4ED8), SaturnHardwareStyle.ARCADE_CAB,
         screenRim = Color(0xFF1E293B),
+        innerBevelDark = Color(0x55334155),
     )
     SaturnSkinTheme.SATURN_SAKURA_TAISEN -> SaturnSkinPalette(
         Color(0xFF831843), Color(0xFF500724), Color(0xFFF472B6), Color(0xFFFCE7F3),
@@ -231,16 +236,18 @@ private fun paletteFor(
         Color(0xFFE5E9F0), Color(0xFFC2CAD6), Color(0xFF10B981), Color(0xFFFFFFFF),
         Color(0xFF10B981), Color(0xFFEF4444), Color(0xFF059669), SaturnHardwareStyle.ARCADE_CAB,
         screenRim = Color(0xFF1E293B),
+        innerBevelDark = Color(0x55334155),
     )
     SaturnSkinTheme.NEW_ASTRO_CITY_LIME -> SaturnSkinPalette(
         Color(0xFFEAF0EB), Color(0xFFC2CEC5), Color(0xFF84CC16), Color(0xFFFFFFFF),
         Color(0xFF84CC16), Color(0xFFEC4899), Color(0xFF65A30D), SaturnHardwareStyle.ARCADE_CAB,
         screenRim = Color(0xFF1E293B),
+        innerBevelDark = Color(0x55334155),
     )
     SaturnSkinTheme.MINIMAL_GLASS -> SaturnSkinPalette(
         Color(0xFF1E293B), Color(0xFF0B1120), Color(0xFF38BDF8), Color(0xFFE2E8F0),
         Color(0xFF38BDF8), Color(0xFF34D399), Color(0xFF334155), SaturnHardwareStyle.SKELETON_CLEAR,
-        translucentAlpha = 0.62f,
+        translucentAlpha = 0.68f,
     )
 }
 
@@ -306,19 +313,11 @@ private fun DrawScope.drawSaturn3dConsoleFrame(
     val vw = viewport.width.toFloat()
     val vh = viewport.height.toFloat()
     val isTranslucentShell = palette.translucentAlpha < 0.99f
-    // Solid hardware skins stay 100% opaque outside screenRect (no game bleed-through);
-    // brightness modulates luminance on solid shells and opacity on skeleton/frosted-glass shells.
-    val alpha = if (isTranslucentShell) (palette.translucentAlpha * brightness).coerceIn(0.25f, 0.95f) else 1f
-    val luma = brightness.coerceIn(0.35f, 1.1f)
-    fun shade(c: Color): Color = Color(
-        red = (c.red * luma).coerceIn(0f, 1f),
-        green = (c.green * luma).coerceIn(0f, 1f),
-        blue = (c.blue * luma).coerceIn(0f, 1f),
-        alpha = alpha,
-    )
+    val alpha = if (isTranslucentShell) palette.translucentAlpha.coerceIn(0.45f, 0.96f) else 1f
+    val dimAlpha = ((1f - brightness).coerceIn(0f, 0.70f)) * 0.85f
     val isPortrait = size.height >= size.width
 
-    // 1. Paint full 3D console shell OUTSIDE screenRect only (ClipOp.Difference guarantees zero video occlusion)
+    // Render all shell body and hardware details strictly OUTSIDE screenRect via ClipOp.Difference
     clipRect(
         left = vx,
         top = vy,
@@ -326,34 +325,52 @@ private fun DrawScope.drawSaturn3dConsoleFrame(
         bottom = vy + vh,
         clipOp = ClipOp.Difference,
     ) {
+        // 1. Chassis gradient shell (full hue fidelity)
         val shellBrush = Brush.linearGradient(
             colors = listOf(
-                shade(palette.bodyPrimary),
-                shade(palette.bodySecondary),
-                shade(palette.bodyPrimary.copy(alpha = 0.94f)),
+                palette.bodyPrimary.copy(alpha = alpha),
+                palette.bodySecondary.copy(alpha = alpha),
+                palette.bodyPrimary.copy(alpha = alpha * 0.94f),
             ),
             start = Offset.Zero,
             end = Offset(size.width, size.height),
         )
         drawRect(brush = shellBrush)
 
-        // Subtle overhead specular sheen
+        // 2. Family-specific micro-texture / skeleton motherboard layer
+        when (palette.style) {
+            SaturnHardwareStyle.SKELETON_CLEAR -> drawSkeletonMotherboard(palette, alpha)
+            SaturnHardwareStyle.HI_V_SATURN -> drawBrushedMetalGrain(palette, alpha)
+            SaturnHardwareStyle.AURORA_PRO -> drawCarbonMicroWeave(palette, alpha)
+            else -> Unit
+        }
+
+        // 3. Ambient curved top specular sheen
         drawRect(
             brush = Brush.verticalGradient(
                 colors = listOf(
-                    palette.trimHighlight.copy(alpha = 0.14f * alpha),
+                    palette.trimHighlight.copy(alpha = 0.16f * alpha),
                     Color.Transparent,
                 ),
                 startY = 0f,
-                endY = size.height * 0.25f,
+                endY = size.height * 0.24f,
             ),
         )
 
-        // Inner brushed bevel / Saturn top-edge cartridge & expansion seam lines
+        // 4. Outer chassis perimeter bevel
+        drawRect(
+            color = palette.innerBevelDark.copy(alpha = 0.65f * alpha),
+            topLeft = Offset(1f, 1f),
+            size = Size((size.width - 2f).coerceAtLeast(1f), (size.height - 2f).coerceAtLeast(1f)),
+            style = Stroke(width = 2.5f),
+        )
+
+        // 5. Top bay / hood hardware details
         if (vy > 22f) {
             drawSaturnTopBayDetails(vx, vy, vw, palette, alpha)
         }
 
+        // 6. Portrait Console Deck or Landscape Side Wings
         if (isPortrait) {
             drawPortraitConsoleDeck(
                 deckTopY = vy + vh,
@@ -370,24 +387,218 @@ private fun DrawScope.drawSaturn3dConsoleFrame(
                 alpha = alpha,
             )
         }
+
+        // 7. Hue-preserving brightness veil outside game viewport
+        if (dimAlpha > 0.01f) {
+            drawRect(color = Color.Black.copy(alpha = dimAlpha))
+        }
     }
 
-    // 2. Sculpted recessed 3D hardware bezel around the Saturn display cutout (STORM DS/3DS style)
-    val outerRimPad = min(size.minDimension * 0.020f, 10f)
-    drawRoundRect(
-        color = palette.screenRim.copy(alpha = 0.95f * alpha),
-        topLeft = Offset((vx - outerRimPad).coerceAtLeast(0f), (vy - outerRimPad).coerceAtLeast(0f)),
-        size = Size(vw + outerRimPad * 2f, vh + outerRimPad * 2f),
-        cornerRadius = CornerRadius(outerRimPad * 1.15f, outerRimPad * 1.15f),
-        style = Stroke(width = outerRimPad),
+    // 8. Multi-layer 3D beveled recessed display bezel around game cutout
+    drawScreenWellBezel(vx, vy, vw, vh, palette, alpha)
+}
+
+private fun DrawScope.drawSkeletonMotherboard(
+    palette: SaturnSkinPalette,
+    alpha: Float,
+) {
+    val pcbAlpha = (alpha * 0.42f).coerceIn(0.18f, 0.55f)
+    val traceColor = Color(0xFFD9A441).copy(alpha = 0.34f * alpha)
+    val icColor = Color(0xFF0A0E14).copy(alpha = 0.72f * alpha)
+    val pinColor = Color(0xFFCBD5E1).copy(alpha = 0.55f * alpha)
+
+    // Exposed emerald/slate PCB backing layer
+    drawRect(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color(0xFF0F3D2E).copy(alpha = pcbAlpha),
+                Color(0xFF091B18).copy(alpha = pcbAlpha * 0.9f),
+            ),
+            center = Offset(size.width * 0.5f, size.height * 0.55f),
+            radius = size.maxDimension * 0.65f,
+        ),
     )
-    drawRoundRect(
-        color = palette.trimHighlight.copy(alpha = 0.28f * alpha),
-        topLeft = Offset(vx - 1f, vy - 1f),
-        size = Size(vw + 2f, vh + 2f),
-        cornerRadius = CornerRadius(4f, 4f),
-        style = Stroke(width = 1.5f),
+
+    // Bus trace bundles (vertical + angled 45-deg PCB tracks)
+    val cols = 6
+    val stepX = (size.width / (cols + 1)).coerceAtLeast(24f)
+    for (i in 1..cols) {
+        val bx = stepX * i
+        drawLine(
+            color = traceColor,
+            start = Offset(bx, 8f),
+            end = Offset(bx, size.height * 0.48f),
+            strokeWidth = 1.4f,
+        )
+        drawLine(
+            color = traceColor,
+            start = Offset(bx, size.height * 0.48f),
+            end = Offset(bx + 18f, size.height * 0.54f),
+            strokeWidth = 1.4f,
+        )
+        drawLine(
+            color = traceColor,
+            start = Offset(bx + 18f, size.height * 0.54f),
+            end = Offset(bx + 18f, size.height - 12f),
+            strokeWidth = 1.4f,
+        )
+        // Gold test vias
+        drawCircle(color = traceColor, radius = 2.6f, center = Offset(bx, size.height * 0.48f))
+    }
+
+    // Saturn dual SH-2 CPUs & VDP1/VDP2/SCSP IC packages in lower corners
+    val chipSize = min(size.width * 0.14f, 44f).coerceAtLeast(18f)
+    val chips = listOf(
+        Offset(size.width * 0.12f, size.height * 0.66f),
+        Offset(size.width * 0.74f, size.height * 0.66f),
+        Offset(size.width * 0.16f, size.height * 0.84f),
+        Offset(size.width * 0.70f, size.height * 0.84f),
     )
+    for (pos in chips) {
+        drawRect(color = icColor, topLeft = pos, size = Size(chipSize, chipSize))
+        drawRect(
+            color = palette.trimHighlight.copy(alpha = 0.25f * alpha),
+            topLeft = pos,
+            size = Size(chipSize, chipSize),
+            style = Stroke(1.1f),
+        )
+        val pins = 5
+        val gap = chipSize / (pins + 1)
+        for (p in 1..pins) {
+            val d = p * gap
+            drawLine(pinColor, Offset(pos.x + d, pos.y - 3f), Offset(pos.x + d, pos.y), strokeWidth = 1.3f)
+            drawLine(pinColor, Offset(pos.x + d, pos.y + chipSize), Offset(pos.x + d, pos.y + chipSize + 3f), strokeWidth = 1.3f)
+            drawLine(pinColor, Offset(pos.x - 3f, pos.y + d), Offset(pos.x, pos.y + d), strokeWidth = 1.3f)
+            drawLine(pinColor, Offset(pos.x + chipSize, pos.y + d), Offset(pos.x + chipSize + 3f, pos.y + d), strokeWidth = 1.3f)
+        }
+    }
+
+    // Corner brass acrylic screw bosses
+    val bossInset = 14f
+    val bosses = listOf(
+        Offset(bossInset, bossInset),
+        Offset(size.width - bossInset, bossInset),
+        Offset(bossInset, size.height - bossInset),
+        Offset(size.width - bossInset, size.height - bossInset),
+    )
+    for (b in bosses) {
+        drawCircle(color = Color(0xFF94A3B8).copy(alpha = 0.55f * alpha), radius = 5f, center = b)
+        drawCircle(color = Color.Black.copy(alpha = 0.45f * alpha), radius = 2.5f, center = b)
+    }
+}
+
+private fun DrawScope.drawBrushedMetalGrain(
+    palette: SaturnSkinPalette,
+    alpha: Float,
+) {
+    val lineColor = palette.trimHighlight.copy(alpha = 0.055f * alpha)
+    val darkColor = Color.Black.copy(alpha = 0.07f * alpha)
+    var y = 6f
+    var idx = 0
+    while (y < size.height) {
+        drawLine(
+            color = if ((idx and 1) == 0) lineColor else darkColor,
+            start = Offset(0f, y),
+            end = Offset(size.width, y),
+            strokeWidth = 1f,
+        )
+        y += 6f
+        idx++
+    }
+}
+
+private fun DrawScope.drawCarbonMicroWeave(
+    palette: SaturnSkinPalette,
+    alpha: Float,
+) {
+    val rib = palette.trimHighlight.copy(alpha = 0.045f * alpha)
+    val step = 18f
+    var x = -size.height
+    while (x < size.width + size.height) {
+        drawLine(
+            color = rib,
+            start = Offset(x, 0f),
+            end = Offset(x + size.height * 0.55f, size.height),
+            strokeWidth = 1.2f,
+        )
+        x += step
+    }
+}
+
+private fun DrawScope.drawScreenWellBezel(
+    vx: Float,
+    vy: Float,
+    vw: Float,
+    vh: Float,
+    palette: SaturnSkinPalette,
+    alpha: Float,
+) {
+    val outerPad = (min(size.minDimension * 0.022f, 11f)).coerceAtLeast(4f)
+    val frameStroke = (outerPad * 0.68f).coerceAtLeast(2.5f)
+    val frameOff = outerPad - frameStroke * 0.5f
+
+    // 1. Deep outer chassis shadow bevel
+    drawRoundRect(
+        color = palette.screenRim.copy(alpha = 0.94f * alpha),
+        topLeft = Offset((vx - frameOff).coerceAtLeast(0f), (vy - frameOff).coerceAtLeast(0f)),
+        size = Size(vw + frameOff * 2f, vh + frameOff * 2f),
+        cornerRadius = CornerRadius(outerPad * 1.1f, outerPad * 1.1f),
+        style = Stroke(width = frameStroke),
+    )
+
+    // 2. Top-left shadow / bottom-right specular bevel catch
+    val bevelInset = outerPad
+    drawLine(
+        color = palette.innerBevelDark.copy(alpha = 0.78f * alpha),
+        start = Offset((vx - bevelInset).coerceAtLeast(0f), (vy - bevelInset).coerceAtLeast(0f)),
+        end = Offset((vx + vw + bevelInset).coerceAtMost(size.width), (vy - bevelInset).coerceAtLeast(0f)),
+        strokeWidth = 1.5f,
+    )
+    drawLine(
+        color = palette.innerBevelDark.copy(alpha = 0.78f * alpha),
+        start = Offset((vx - bevelInset).coerceAtLeast(0f), (vy - bevelInset).coerceAtLeast(0f)),
+        end = Offset((vx - bevelInset).coerceAtLeast(0f), (vy + vh + bevelInset).coerceAtMost(size.height)),
+        strokeWidth = 1.5f,
+    )
+    drawLine(
+        color = palette.trimHighlight.copy(alpha = 0.45f * alpha),
+        start = Offset((vx - bevelInset).coerceAtLeast(0f), (vy + vh + bevelInset).coerceAtMost(size.height)),
+        end = Offset((vx + vw + bevelInset).coerceAtMost(size.width), (vy + vh + bevelInset).coerceAtMost(size.height)),
+        strokeWidth = 1.4f,
+    )
+    drawLine(
+        color = palette.trimHighlight.copy(alpha = 0.45f * alpha),
+        start = Offset((vx + vw + bevelInset).coerceAtMost(size.width), (vy - bevelInset).coerceAtLeast(0f)),
+        end = Offset((vx + vw + bevelInset).coerceAtMost(size.width), (vy + vh + bevelInset).coerceAtMost(size.height)),
+        strokeWidth = 1.4f,
+    )
+
+    // 3. Inner metallic/neon hairline framing the actual video pixels
+    if (palette.style == SaturnHardwareStyle.AURORA_PRO) {
+        drawRoundRect(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    palette.bezelAccent.copy(alpha = 0.92f * alpha),
+                    palette.trimHighlight.copy(alpha = 0.85f * alpha),
+                    palette.bezelAccent.copy(alpha = 0.92f * alpha),
+                ),
+                start = Offset(vx, vy),
+                end = Offset(vx + vw, vy + vh),
+            ),
+            topLeft = Offset(vx - 1.2f, vy - 1.2f),
+            size = Size(vw + 2.4f, vh + 2.4f),
+            cornerRadius = CornerRadius(4f, 4f),
+            style = Stroke(width = 2.0f),
+        )
+    } else {
+        drawRoundRect(
+            color = palette.bezelAccent.copy(alpha = 0.62f * alpha),
+            topLeft = Offset(vx - 1.2f, vy - 1.2f),
+            size = Size(vw + 2.4f, vh + 2.4f),
+            cornerRadius = CornerRadius(4f, 4f),
+            style = Stroke(width = 1.8f),
+        )
+    }
 }
 
 private fun DrawScope.drawSaturnTopBayDetails(
@@ -397,56 +608,81 @@ private fun DrawScope.drawSaturnTopBayDetails(
     palette: SaturnSkinPalette,
     alpha: Float,
 ) {
-    // Cartridge slot recessed ridge above display
-    val slotW = (vw * 0.34f).coerceAtLeast(48f)
+    // Stepped cartridge bay / arcade marquee bay above screen
+    val slotW = (vw * 0.36f).coerceAtLeast(48f)
     val slotX = vx + (vw - slotW) / 2f
-    val slotY = (vy * 0.22f).coerceAtLeast(6f)
-    val slotH = (vy * 0.24f).coerceIn(6f, 16f)
-    drawRoundRect(
-        color = Color.Black.copy(alpha = 0.35f * alpha),
-        topLeft = Offset(slotX, slotY),
-        size = Size(slotW, slotH),
-        cornerRadius = CornerRadius(4f, 4f),
-    )
-    drawRoundRect(
-        color = palette.trimHighlight.copy(alpha = 0.22f * alpha),
-        topLeft = Offset(slotX, slotY),
-        size = Size(slotW, slotH),
-        cornerRadius = CornerRadius(4f, 4f),
-        style = Stroke(width = 1.5f),
-    )
+    val slotY = (vy * 0.20f).coerceAtLeast(5f)
+    val slotH = (vy * 0.28f).coerceIn(7f, 18f)
 
-    // Signature Saturn diagonal grille ribs left & right of display bezel
-    val ribSpan = (vy * 0.32f).coerceIn(10f, 36f)
-    for (i in 0..3) {
-        val off = i * 8f
-        if (vx + off + 18f < slotX) {
+    if (palette.style == SaturnHardwareStyle.ARCADE_CAB) {
+        // Arcade cabinet top marquee stripe + hex bolts
+        drawRoundRect(
+            brush = Brush.horizontalGradient(
+                colors = listOf(
+                    palette.bezelAccent.copy(alpha = 0.85f * alpha),
+                    palette.trimHighlight.copy(alpha = 0.65f * alpha),
+                    palette.bezelAccent.copy(alpha = 0.85f * alpha),
+                ),
+            ),
+            topLeft = Offset(slotX - vw * 0.12f, slotY),
+            size = Size(slotW + vw * 0.24f, slotH),
+            cornerRadius = CornerRadius(5f, 5f),
+        )
+    } else {
+        // Recessed stepped Saturn Expansion Cartridge door
+        drawRoundRect(
+            color = Color.Black.copy(alpha = 0.42f * alpha),
+            topLeft = Offset(slotX, slotY),
+            size = Size(slotW, slotH),
+            cornerRadius = CornerRadius(4f, 4f),
+        )
+        drawRoundRect(
+            color = palette.trimHighlight.copy(alpha = 0.32f * alpha),
+            topLeft = Offset(slotX + 2f, slotY + 2f),
+            size = Size((slotW - 4f).coerceAtLeast(8f), (slotH - 4f).coerceAtLeast(4f)),
+            cornerRadius = CornerRadius(3f, 3f),
+            style = Stroke(width = 1.3f),
+        )
+    }
+
+    // Family-specific left/right top bezel trim
+    val ribSpan = (vy * 0.34f).coerceIn(10f, 34f)
+    for (i in 0..4) {
+        val off = i * 7.5f
+        if (vx + off + 16f < slotX - 8f) {
             drawLine(
-                color = Color.Black.copy(alpha = 0.28f * alpha),
+                color = Color.Black.copy(alpha = 0.34f * alpha),
                 start = Offset(vx + off, vy - ribSpan),
-                end = Offset(vx + off + 12f, vy - 6f),
+                end = Offset(vx + off + 10f, vy - 5f),
                 strokeWidth = 2.4f,
+                cap = StrokeCap.Round,
+            )
+            drawLine(
+                color = palette.trimHighlight.copy(alpha = 0.18f * alpha),
+                start = Offset(vx + off + 1f, vy - ribSpan),
+                end = Offset(vx + off + 11f, vy - 5f),
+                strokeWidth = 1.0f,
                 cap = StrokeCap.Round,
             )
         }
         val rx = vx + vw - off
-        if (rx - 18f > slotX + slotW) {
+        if (rx - 16f > slotX + slotW + 8f) {
             drawLine(
-                color = Color.Black.copy(alpha = 0.28f * alpha),
+                color = Color.Black.copy(alpha = 0.34f * alpha),
                 start = Offset(rx, vy - ribSpan),
-                end = Offset(rx - 12f, vy - 6f),
+                end = Offset(rx - 10f, vy - 5f),
                 strokeWidth = 2.4f,
                 cap = StrokeCap.Round,
             )
         }
     }
 
-    // Power + CD Access LEDs above right edge of viewport
+    // Power & CD Access Chrome-Ringed LEDs
     val ledY = (vy - 12f).coerceAtLeast(10f)
-    val pwrCenter = Offset((vx + vw - 20f).coerceAtMost(size.width - 14f), ledY)
-    val accCenter = Offset(pwrCenter.x - 16f, ledY)
+    val pwrCenter = Offset((vx + vw - 22f).coerceAtMost(size.width - 14f), ledY)
+    val accCenter = Offset(pwrCenter.x - 18f, ledY)
     drawGlowLed(pwrCenter, palette.powerLed, alpha, radius = 4.2f)
-    drawGlowLed(accCenter, palette.accessLed, alpha, radius = 3.5f)
+    drawGlowLed(accCenter, palette.accessLed, alpha, radius = 3.6f)
 }
 
 private fun DrawScope.drawPortraitConsoleDeck(
@@ -458,87 +694,226 @@ private fun DrawScope.drawPortraitConsoleDeck(
     if (deckH < 36f) return
 
     val cx = size.width / 2f
-    // Upper Saturn console deck divider ridge (signature Saturn swooping double curve)
+    // Upper Saturn swooping console deck contour
     val ridgeY = deckTopY + min(20f, deckH * 0.08f)
     val swoop = Path().apply {
-        moveTo(0f, ridgeY + 6f)
-        quadraticTo(cx * 0.45f, ridgeY - 8f, cx, ridgeY)
-        quadraticTo(size.width - cx * 0.45f, ridgeY - 8f, size.width, ridgeY + 6f)
+        moveTo(0f, ridgeY + 7f)
+        quadraticTo(cx * 0.45f, ridgeY - 9f, cx, ridgeY)
+        quadraticTo(size.width - cx * 0.45f, ridgeY - 9f, size.width, ridgeY + 7f)
     }
-    drawPath(swoop, color = Color.Black.copy(alpha = 0.45f * alpha), style = Stroke(width = 3.5f))
-    drawPath(swoop, color = palette.trimHighlight.copy(alpha = 0.28f * alpha), style = Stroke(width = 1.5f))
+    drawPath(swoop, color = Color.Black.copy(alpha = 0.48f * alpha), style = Stroke(width = 3.8f))
+    drawPath(swoop, color = palette.trimHighlight.copy(alpha = 0.32f * alpha), style = Stroke(width = 1.4f))
 
-    // Iconic circular Sega Saturn CD-ROM Drive Lid contour centered in upper deck
     val cdRadius = min(size.width * 0.24f, deckH * 0.34f).coerceAtLeast(24f)
     val cdCenter = Offset(cx, deckTopY + deckH * 0.36f)
+
+    when (palette.style) {
+        SaturnHardwareStyle.ARCADE_CAB -> {
+            // CRT Studio / Arcade speaker grille perforations & calibration dials
+            drawArcadeCabinetDeck(cdCenter, cdRadius, palette, alpha)
+        }
+        SaturnHardwareStyle.AURORA_PRO -> {
+            // Sculpted CD drive bay + glowing Saturn planet & tilted orbital ring
+            drawCdLidBase(cdCenter, cdRadius, palette, alpha, recessed = false)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(palette.bezelAccent.copy(alpha = 0.32f * alpha), Color.Transparent),
+                    center = cdCenter,
+                    radius = cdRadius * 0.72f,
+                ),
+                radius = cdRadius * 0.72f,
+                center = cdCenter,
+            )
+            rotate(degrees = -18f, pivot = cdCenter) {
+                drawOval(
+                    color = palette.bezelAccent.copy(alpha = 0.75f * alpha),
+                    topLeft = Offset(cdCenter.x - cdRadius * 0.78f, cdCenter.y - cdRadius * 0.22f),
+                    size = Size(cdRadius * 1.56f, cdRadius * 0.44f),
+                    style = Stroke(width = 2.6f),
+                )
+            }
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(palette.trimHighlight.copy(alpha = 0.55f * alpha), palette.bezelAccent.copy(alpha = 0.40f * alpha)),
+                    center = Offset(cdCenter.x - cdRadius * 0.14f, cdCenter.y - cdRadius * 0.14f),
+                    radius = cdRadius * 0.36f,
+                ),
+                radius = cdRadius * 0.36f,
+                center = cdCenter,
+            )
+        }
+        else -> {
+            // Classic Sega Saturn circular CD-ROM Drive Lid
+            drawCdLidBase(
+                cdCenter = cdCenter,
+                cdRadius = cdRadius,
+                palette = palette,
+                alpha = alpha,
+                recessed = palette.style == SaturnHardwareStyle.MODEL1_OVAL || palette.style == SaturnHardwareStyle.HI_V_SATURN,
+            )
+            // Center spindle disc hub / Saturn orbit logo motif
+            drawCircle(
+                color = palette.bezelAccent.copy(alpha = 0.24f * alpha),
+                radius = cdRadius * 0.42f,
+                center = cdCenter,
+                style = Stroke(width = 1.6f),
+            )
+            drawOval(
+                color = palette.bezelAccent.copy(alpha = 0.45f * alpha),
+                topLeft = Offset(cdCenter.x - cdRadius * 0.55f, cdCenter.y - cdRadius * 0.17f),
+                size = Size(cdRadius * 1.10f, cdRadius * 0.34f),
+                style = Stroke(width = 2.0f),
+            )
+            if (palette.style == SaturnHardwareStyle.HI_V_SATURN) {
+                // Brushed VCD badge pill on lower CD lid edge
+                drawRoundRect(
+                    color = palette.bezelAccent.copy(alpha = 0.55f * alpha),
+                    topLeft = Offset(cdCenter.x - cdRadius * 0.32f, cdCenter.y + cdRadius * 0.42f),
+                    size = Size(cdRadius * 0.64f, 7f),
+                    cornerRadius = CornerRadius(3.5f, 3.5f),
+                )
+            }
+        }
+    }
+
+    // Left Hardware Buttons (Oval on Model 1 / Hi-V / Aurora, Round on Model 2 / Arcade)
+    val btnY = cdCenter.y - cdRadius * 0.35f
+    val btnX = (cx - cdRadius - min(42f, size.width * 0.12f)).coerceAtLeast(18f)
+    when (palette.style) {
+        SaturnHardwareStyle.MODEL2_ROUND, SaturnHardwareStyle.ARCADE_CAB -> {
+            drawCircle(color = Color.Black.copy(alpha = 0.45f * alpha), radius = 12f, center = Offset(btnX, btnY))
+            drawCircle(color = palette.ovalButtonColor.copy(alpha = alpha), radius = 10f, center = Offset(btnX, btnY))
+            drawCircle(color = palette.trimHighlight.copy(alpha = 0.50f * alpha), radius = 10f, center = Offset(btnX, btnY), style = Stroke(1.4f))
+            drawCircle(color = Color.Black.copy(alpha = 0.40f * alpha), radius = 10.5f, center = Offset(btnX, btnY + 28f))
+            drawCircle(color = palette.ovalButtonColor.copy(alpha = 0.9f * alpha), radius = 8.5f, center = Offset(btnX, btnY + 28f))
+        }
+        else -> {
+            drawRoundRect(
+                color = Color.Black.copy(alpha = 0.45f * alpha),
+                topLeft = Offset(btnX - 16f, btnY - 8f),
+                size = Size(32f, 16f),
+                cornerRadius = CornerRadius(8f, 8f),
+            )
+            drawRoundRect(
+                color = palette.ovalButtonColor.copy(alpha = alpha),
+                topLeft = Offset(btnX - 14f, btnY - 6f),
+                size = Size(28f, 12f),
+                cornerRadius = CornerRadius(6f, 6f),
+            )
+            drawRoundRect(
+                color = palette.trimHighlight.copy(alpha = 0.45f * alpha),
+                topLeft = Offset(btnX - 14f, btnY - 6f),
+                size = Size(28f, 12f),
+                cornerRadius = CornerRadius(6f, 6f),
+                style = Stroke(1.2f),
+            )
+            drawRoundRect(
+                color = palette.ovalButtonColor.copy(alpha = alpha * 0.85f),
+                topLeft = Offset(btnX - 12f, btnY + 15f),
+                size = Size(24f, 10f),
+                cornerRadius = CornerRadius(5f, 5f),
+            )
+        }
+    }
+
+    // Right Vent Slats / Perforations + Chrome-Ringed Dual Status LEDs
+    val rightX = (cx + cdRadius + 18f).coerceAtMost(size.width - 30f)
+    if (palette.style == SaturnHardwareStyle.MODEL2_ROUND || palette.style == SaturnHardwareStyle.ARCADE_CAB) {
+        for (row in 0..2) {
+            for (col in 0..3) {
+                drawCircle(
+                    color = Color.Black.copy(alpha = 0.42f * alpha),
+                    radius = 2.0f,
+                    center = Offset(rightX + col * 6.5f, btnY + row * 7.5f),
+                )
+            }
+        }
+    } else {
+        for (i in 0..3) {
+            val sy = btnY + i * 7f
+            drawLine(
+                color = Color.Black.copy(alpha = 0.42f * alpha),
+                start = Offset(rightX, sy),
+                end = Offset(rightX + 22f, sy),
+                strokeWidth = 2.8f,
+                cap = StrokeCap.Round,
+            )
+        }
+    }
+    drawGlowLed(Offset(rightX + 4f, btnY + 36f), palette.powerLed, alpha, radius = 3.8f)
+    drawGlowLed(Offset(rightX + 19f, btnY + 36f), palette.accessLed, alpha, radius = 3.4f)
+}
+
+private fun DrawScope.drawCdLidBase(
+    cdCenter: Offset,
+    cdRadius: Float,
+    palette: SaturnSkinPalette,
+    alpha: Float,
+    recessed: Boolean,
+) {
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
                 palette.bodyPrimary.copy(alpha = alpha),
-                palette.bodySecondary.copy(alpha = alpha * 0.95f),
+                palette.bodySecondary.copy(alpha = alpha * 0.96f),
             ),
-            center = Offset(cdCenter.x - cdRadius * 0.2f, cdCenter.y - cdRadius * 0.2f),
+            center = Offset(cdCenter.x - cdRadius * 0.22f, cdCenter.y - cdRadius * 0.22f),
             radius = cdRadius,
         ),
         radius = cdRadius,
         center = cdCenter,
     )
     drawCircle(
-        color = Color.Black.copy(alpha = 0.42f * alpha),
+        color = Color.Black.copy(alpha = 0.48f * alpha),
         radius = cdRadius,
         center = cdCenter,
-        style = Stroke(width = 3f),
+        style = Stroke(width = if (recessed) 4.0f else 2.6f),
     )
     drawCircle(
-        color = palette.trimHighlight.copy(alpha = 0.28f * alpha),
+        color = palette.trimHighlight.copy(alpha = 0.34f * alpha),
         radius = (cdRadius - 4f).coerceAtLeast(4f),
         center = cdCenter,
-        style = Stroke(width = 1.5f),
+        style = Stroke(width = 1.4f),
     )
-    // Saturn ring orbit motif across the CD lid center
-    drawOval(
-        color = palette.bezelAccent.copy(alpha = 0.38f * alpha),
-        topLeft = Offset(cdCenter.x - cdRadius * 0.52f, cdCenter.y - cdRadius * 0.16f),
-        size = Size(cdRadius * 1.04f, cdRadius * 0.32f),
-        style = Stroke(width = 2f),
+}
+
+private fun DrawScope.drawArcadeCabinetDeck(
+    center: Offset,
+    radius: Float,
+    palette: SaturnSkinPalette,
+    alpha: Float,
+) {
+    // Stereo PVM/Cabinet speaker grille bay + rotary calibration dials
+    val panelW = radius * 2.2f
+    val panelH = radius * 1.45f
+    val topLeft = Offset(center.x - panelW / 2f, center.y - panelH / 2f)
+    drawRoundRect(
+        color = Color.Black.copy(alpha = 0.36f * alpha),
+        topLeft = topLeft,
+        size = Size(panelW, panelH),
+        cornerRadius = CornerRadius(12f, 12f),
     )
-
-    // Left Power & Reset hardware buttons (oval on Model 1 / Hi-V, round on Model 2)
-    val btnY = cdCenter.y - cdRadius * 0.35f
-    val btnX = (cx - cdRadius - min(42f, size.width * 0.12f)).coerceAtLeast(18f)
-    if (palette.style == SaturnHardwareStyle.MODEL2_ROUND) {
-        drawCircle(color = palette.ovalButtonColor.copy(alpha = alpha), radius = 10f, center = Offset(btnX, btnY))
-        drawCircle(color = palette.trimHighlight.copy(alpha = 0.45f * alpha), radius = 10f, center = Offset(btnX, btnY), style = Stroke(1.5f))
-        drawCircle(color = palette.ovalButtonColor.copy(alpha = alpha), radius = 9f, center = Offset(btnX, btnY + 26f))
-    } else {
-        drawRoundRect(
-            color = palette.ovalButtonColor.copy(alpha = alpha),
-            topLeft = Offset(btnX - 14f, btnY - 6f),
-            size = Size(28f, 12f),
-            cornerRadius = CornerRadius(6f, 6f),
-        )
-        drawRoundRect(
-            color = palette.ovalButtonColor.copy(alpha = alpha * 0.85f),
-            topLeft = Offset(btnX - 12f, btnY + 14f),
-            size = Size(24f, 10f),
-            cornerRadius = CornerRadius(5f, 5f),
-        )
-    }
-
-    // Right Vent slats + Dual LED indicator next to CD drive lid
-    val rightX = (cx + cdRadius + 18f).coerceAtMost(size.width - 28f)
-    for (i in 0..3) {
-        val sy = btnY + i * 7f
+    drawRoundRect(
+        color = palette.bezelAccent.copy(alpha = 0.45f * alpha),
+        topLeft = topLeft,
+        size = Size(panelW, panelH),
+        cornerRadius = CornerRadius(12f, 12f),
+        style = Stroke(width = 2.0f),
+    )
+    // Rotary control dials in center
+    val dialR = (radius * 0.28f).coerceIn(10f, 22f)
+    for (dx in listOf(-panelW * 0.24f, 0f, panelW * 0.24f)) {
+        val dc = Offset(center.x + dx, center.y)
+        drawCircle(color = palette.ovalButtonColor.copy(alpha = alpha), radius = dialR, center = dc)
+        drawCircle(color = palette.trimHighlight.copy(alpha = 0.45f * alpha), radius = dialR, center = dc, style = Stroke(1.4f))
         drawLine(
-            color = Color.Black.copy(alpha = 0.38f * alpha),
-            start = Offset(rightX, sy),
-            end = Offset(rightX + 20f, sy),
-            strokeWidth = 2.6f,
+            color = palette.trimHighlight.copy(alpha = 0.85f * alpha),
+            start = dc,
+            end = Offset(dc.x, dc.y - dialR * 0.72f),
+            strokeWidth = 2.0f,
             cap = StrokeCap.Round,
         )
     }
-    drawGlowLed(Offset(rightX + 4f, btnY + 36f), palette.powerLed, alpha, radius = 3.8f)
-    drawGlowLed(Offset(rightX + 18f, btnY + 36f), palette.accessLed, alpha, radius = 3.4f)
 }
 
 private fun DrawScope.drawLandscapeWingDetails(
@@ -554,38 +929,58 @@ private fun DrawScope.drawLandscapeWingDetails(
     val rightWingW = size.width - rightWingX
 
     if (leftWingW > 24f) {
-        // Molded left controller grip recess + vent slats
         val pad = min(14f, leftWingW * 0.14f)
+        val rectW = (leftWingW - pad * 2f).coerceAtLeast(8f)
         drawRoundRect(
-            color = palette.bodySecondary.copy(alpha = 0.65f * alpha),
-            topLeft = Offset(pad, vy + vh * 0.12f),
-            size = Size((leftWingW - pad * 2f).coerceAtLeast(8f), vh * 0.76f),
+            color = palette.bodySecondary.copy(alpha = 0.70f * alpha),
+            topLeft = Offset(pad, vy + vh * 0.10f),
+            size = Size(rectW, vh * 0.80f),
             cornerRadius = CornerRadius(14f, 14f),
         )
         drawRoundRect(
-            color = palette.trimHighlight.copy(alpha = 0.22f * alpha),
-            topLeft = Offset(pad, vy + vh * 0.12f),
-            size = Size((leftWingW - pad * 2f).coerceAtLeast(8f), vh * 0.76f),
+            color = palette.trimHighlight.copy(alpha = 0.25f * alpha),
+            topLeft = Offset(pad, vy + vh * 0.10f),
+            size = Size(rectW, vh * 0.80f),
             cornerRadius = CornerRadius(14f, 14f),
             style = Stroke(width = 1.5f),
         )
+        if (palette.style == SaturnHardwareStyle.AURORA_PRO) {
+            drawLine(
+                color = palette.bezelAccent.copy(alpha = 0.75f * alpha),
+                start = Offset(pad + 5f, vy + vh * 0.22f),
+                end = Offset(pad + 5f, vy + vh * 0.78f),
+                strokeWidth = 2.4f,
+                cap = StrokeCap.Round,
+            )
+        }
     }
 
     if (rightWingW > 24f) {
         val pad = min(14f, rightWingW * 0.14f)
+        val rectW = (rightWingW - pad * 2f).coerceAtLeast(8f)
         drawRoundRect(
-            color = palette.bodySecondary.copy(alpha = 0.65f * alpha),
-            topLeft = Offset(rightWingX + pad, vy + vh * 0.12f),
-            size = Size((rightWingW - pad * 2f).coerceAtLeast(8f), vh * 0.76f),
+            color = palette.bodySecondary.copy(alpha = 0.70f * alpha),
+            topLeft = Offset(rightWingX + pad, vy + vh * 0.10f),
+            size = Size(rectW, vh * 0.80f),
             cornerRadius = CornerRadius(14f, 14f),
         )
         drawRoundRect(
-            color = palette.bezelAccent.copy(alpha = 0.30f * alpha),
-            topLeft = Offset(rightWingX + pad, vy + vh * 0.12f),
-            size = Size((rightWingW - pad * 2f).coerceAtLeast(8f), vh * 0.76f),
+            color = palette.bezelAccent.copy(alpha = 0.34f * alpha),
+            topLeft = Offset(rightWingX + pad, vy + vh * 0.10f),
+            size = Size(rectW, vh * 0.80f),
             cornerRadius = CornerRadius(14f, 14f),
             style = Stroke(width = 1.5f),
         )
+        if (palette.style == SaturnHardwareStyle.AURORA_PRO) {
+            val lx = rightWingX + pad + rectW - 5f
+            drawLine(
+                color = palette.bezelAccent.copy(alpha = 0.75f * alpha),
+                start = Offset(lx, vy + vh * 0.22f),
+                end = Offset(lx, vy + vh * 0.78f),
+                strokeWidth = 2.4f,
+                cap = StrokeCap.Round,
+            )
+        }
     }
 }
 
@@ -595,23 +990,41 @@ private fun DrawScope.drawGlowLed(
     alpha: Float,
     radius: Float,
 ) {
+    // 1. Soft bloom halo
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(color.copy(alpha = 0.55f * alpha), Color.Transparent),
+            colors = listOf(color.copy(alpha = 0.62f * alpha), Color.Transparent),
             center = center,
-            radius = radius * 2.5f,
+            radius = radius * 2.8f,
         ),
-        radius = radius * 2.5f,
+        radius = radius * 2.8f,
         center = center,
     )
+    // 2. Dark metallic socket collar
     drawCircle(
-        color = color.copy(alpha = 0.95f * alpha),
+        color = Color(0xFF0A0D14).copy(alpha = 0.85f * alpha),
+        radius = radius + 1.4f,
+        center = center,
+    )
+    // 3. Chrome bezel ring
+    drawCircle(
+        color = Color(0xFFCBD5E1).copy(alpha = 0.42f * alpha),
+        radius = radius + 1.0f,
+        center = center,
+        style = Stroke(width = 0.9f),
+    )
+    // 4. 3-stop luminous diode lens + specular pinpoint
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.85f * alpha),
+                color.copy(alpha = 0.96f * alpha),
+                color.copy(alpha = 0.65f * alpha),
+            ),
+            center = Offset(center.x - radius * 0.25f, center.y - radius * 0.25f),
+            radius = radius,
+        ),
         radius = radius,
         center = center,
-    )
-    drawCircle(
-        color = Color.White.copy(alpha = 0.65f * alpha),
-        radius = radius * 0.42f,
-        center = Offset(center.x - radius * 0.2f, center.y - radius * 0.2f),
     )
 }

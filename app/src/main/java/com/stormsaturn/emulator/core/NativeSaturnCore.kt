@@ -196,6 +196,6 @@ object NativeSaturnCore {
     external fun nativeGlesInit(): Boolean
     external fun nativeGlesResize(width: Int, height: Int)
     external fun nativeGlesRender(handle: Long, filterMode: Int, aspectMode: Int)
-    external fun nativeSetViewportRect(x: Int, y: Int, width: Int, height: Int)
+    external fun nativeSetViewportRect(x: Int, y: Int, width: Int, height: Int, rootWidth: Int, rootHeight: Int)
     external fun nativeGlesDestroy()
 }

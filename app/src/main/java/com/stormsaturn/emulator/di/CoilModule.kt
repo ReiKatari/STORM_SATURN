@@ -5,19 +5,18 @@ import android.os.Environment
 import coil.ImageLoader
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
-import dagger.Module
-import dagger.Provides
-import dagger.hilt.InstallIn
-import dagger.hilt.android.qualifiers.ApplicationContext
-import dagger.hilt.components.SingletonComponent
 import com.stormsaturn.emulator.impl.BackgroundThumbnailProvider
 import com.stormsaturn.emulator.impl.RomIconProvider
 import com.stormsaturn.emulator.impl.image.CoilBackgroundThumbnailFetcher
 import com.stormsaturn.emulator.impl.image.CoilRomIconFetcher
 import com.stormsaturn.emulator.impl.image.CoilURLMapper
-import okhttp3.OkHttpClient
+import com.stormsaturn.emulator.sgw.SgwSmartDns
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
 import java.io.File
-import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 
 @Module
@@ -38,7 +37,6 @@ object CoilModule {
     @Singleton
     fun provideCoilImageLoader(
         @ApplicationContext context: Context,
-        okHttpClient: OkHttpClient,
         coilBackgroundThumbnailFetcherFactory: CoilBackgroundThumbnailFetcher.Factory,
         coilRomIconFetcherFactory: CoilRomIconFetcher.Factory,
     ): ImageLoader {
@@ -66,12 +64,13 @@ object CoilModule {
                     .build()
             }
             .okHttpClient {
-                okHttpClient.newBuilder()
-                    .connectTimeout(6, TimeUnit.SECONDS)
-                    .readTimeout(10, TimeUnit.SECONDS)
-                    .callTimeout(20, TimeUnit.SECONDS)
-                    .retryOnConnectionFailure(false)
-                    .build()
+                SgwSmartDns.createFastHttpClient(
+                    connectTimeoutSec = 8L,
+                    readTimeoutSec = 15L,
+                    writeTimeoutSec = 15L,
+                    callTimeoutSec = 30L,
+                    maxRequestsPerHost = 16,
+                )
             }
             // Box art never changes: reuse the disk copy without revalidating it over the network.
             .allowRgb565(true)
@@ -82,7 +81,11 @@ object CoilModule {
     private fun isDirectoryWritable(dir: File): Boolean {
         return runCatching {
             if (!dir.exists() && !dir.mkdirs()) return@runCatching false
-            dir.isDirectory && dir.canWrite()
+            if (!dir.isDirectory) return@runCatching false
+            val probe = File(dir, ".storm_write_probe")
+            probe.writeText("ok")
+            probe.delete()
+            true
         }.getOrDefault(false)
     }
 }

@@ -1,18 +1,32 @@
 package com.stormsaturn.emulator.github
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.withContext
-import com.stormsaturn.emulator.common.network.HttpRedirectHelper
 import com.stormsaturn.emulator.github.dtos.AssetDto
 import com.stormsaturn.emulator.github.dtos.ReleaseDto
+import com.stormsaturn.emulator.sgw.SgwSmartDns
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 
 object StormUpdateMirrorClient {
     private const val USER_AGENT = "STORM-Saturn-Updater"
     private const val DEFAULT_PUBLISHED_AT = "2026-01-01T00:00:00Z"
+
+    private val mirrorHttpClient: OkHttpClient by lazy {
+        SgwSmartDns.createFastHttpClient(
+            connectTimeoutSec = 8L,
+            readTimeoutSec = 12L,
+            writeTimeoutSec = 12L,
+            callTimeoutSec = 20L,
+            maxRequestsPerHost = 8,
+        )
+    }
 
     data class MirrorFetchResult(
         val releases: List<ReleaseDto>,
@@ -89,27 +103,26 @@ object StormUpdateMirrorClient {
         }
     }
 
-    fun fetchStormGamesWorldReleases(): List<ReleaseDto> = fetchStormGamesWorldReleasesWithStatus().first
+    fun fetchStormGamesWorldReleases(): List<ReleaseDto> = runBlocking(Dispatchers.IO) {
+        fetchStormGamesWorldReleasesWithStatus().first
+    }
 
-    private fun fetchStormGamesWorldReleasesWithStatus(): Pair<List<ReleaseDto>, Boolean> {
+    private suspend fun fetchStormGamesWorldReleasesWithStatus(): Pair<List<ReleaseDto>, Boolean> = coroutineScope {
         val urls = listOf(
-            STORM_GAMES_WORLD_RELEASES_API_URL to 10_000,
-            STORM_GAMES_WORLD_API_URL to 12_000,
-            STORM_GAMES_WORLD_ALT_RELEASES_API_URL to 10_000,
-            STORM_GAMES_WORLD_ALT_API_URL to 12_000,
+            STORM_GAMES_WORLD_RELEASES_API_URL,
+            STORM_GAMES_WORLD_API_URL,
+            STORM_GAMES_WORLD_ALT_RELEASES_API_URL,
+            STORM_GAMES_WORLD_ALT_API_URL,
         )
-        var anyParsed = false
-        for ((apiUrl, readTimeoutMs) in urls) {
-            val attempt = runCatching { fetchStormGamesWorldReleasesFromUrlWithStatus(apiUrl, readTimeoutMs) }
-            if (attempt.isSuccess) {
-                val (releases, parsedOk) = attempt.getOrDefault(emptyList<ReleaseDto>() to false)
-                if (parsedOk) anyParsed = true
-                if (releases.isNotEmpty()) {
-                    return releases to true
-                }
+        val results = urls.map { apiUrl ->
+            async(Dispatchers.IO) {
+                runCatching { fetchStormGamesWorldReleasesFromUrlWithStatus(apiUrl) }
+                    .getOrDefault(emptyList<ReleaseDto>() to false)
             }
-        }
-        return emptyList<ReleaseDto>() to anyParsed
+        }.awaitAll()
+        val anyParsed = results.any { it.second }
+        val firstNonEmpty = results.firstOrNull { it.first.isNotEmpty() }?.first ?: emptyList()
+        firstNonEmpty to anyParsed
     }
 
     internal fun normalizeStormGamesWorldDownloadUrl(
@@ -271,13 +284,13 @@ object StormUpdateMirrorClient {
 
     private fun fetchGitHubLatestRedirectRelease(): ReleaseDto? {
         return runCatching {
-            val currentUrl = HttpRedirectHelper.resolveFinalRedirectUrl(
-                initialUrl = GITHUB_LATEST_REDIRECT_URL,
-                maxRedirects = 6,
-                connectTimeoutMs = 8_000,
-                readTimeoutMs = 10_000,
-                userAgent = USER_AGENT,
-            )
+            val request = Request.Builder()
+                .url(GITHUB_LATEST_REDIRECT_URL)
+                .header("User-Agent", USER_AGENT)
+                .build()
+            val currentUrl = mirrorHttpClient.newCall(request).execute().use { resp ->
+                resp.request.url.toString()
+            }
             val match = Regex("""/releases/tag/(v?[0-9]+\.[0-9]+(?:\.[0-9]+)*)""").find(currentUrl)
                 ?: return@runCatching null
             val rawTag = match.groupValues[1]
@@ -310,20 +323,16 @@ object StormUpdateMirrorClient {
         connectTimeoutMs: Int = 8_000,
         readTimeoutMs: Int = 10_000,
     ): String? {
-        val conn = runCatching {
-            HttpRedirectHelper.openConnectionWithRedirects(
-                initialUrl = url,
-                maxRedirects = 6,
-                connectTimeoutMs = connectTimeoutMs,
-                readTimeoutMs = readTimeoutMs,
-                userAgent = USER_AGENT,
-                accept = "application/json",
-            )
-        }.getOrNull() ?: return null
-        return try {
-            conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-        } finally {
-            conn.disconnect()
-        }
+        return runCatching {
+            val request = Request.Builder()
+                .url(url)
+                .header("User-Agent", USER_AGENT)
+                .header("Accept", "application/json")
+                .build()
+            mirrorHttpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return null
+                response.body?.string()
+            }
+        }.getOrNull()
     }
 }

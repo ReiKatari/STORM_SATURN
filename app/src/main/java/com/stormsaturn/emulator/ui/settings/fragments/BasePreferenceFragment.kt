@@ -148,6 +148,10 @@ abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
 
     override fun onPreferenceTreeClick(preference: Preference): Boolean {
         lastActivatedKey = preference.key
+        if (preference is SeekBarPreference) {
+            showStyledSeekBarPreferenceDialog(preference)
+            return true
+        }
         return super.onPreferenceTreeClick(preference)
     }
 
@@ -450,6 +454,9 @@ abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
             k.contains("sd") || k.contains("dldi") || k.contains("nand") -> Icons.Filled.SdCard
             k.contains("wfc") || k.contains("dns") || k.contains("server") || k.contains("wifi") -> Icons.Filled.Wifi
             k.contains("audio") || k.contains("sound") || k.contains("volume") || k.contains("mic") -> Icons.Filled.VolumeUp
+            k.contains("vulkan") || k.contains("driver") -> Icons.Filled.DeveloperBoard
+            k.contains("depth") || k.contains("3d") -> Icons.Filled.ViewInAr
+            k.contains("fsr") || k.contains("sharpness") -> Icons.Filled.HighQuality
             k.contains("video") || k.contains("renderer") || k.contains("shader") || k.contains("fps") -> Icons.Filled.Tv
             k.contains("haptic") || k.contains("vibrat") || k.contains("touch") -> Icons.Filled.TouchApp
             else -> Icons.Filled.Tune

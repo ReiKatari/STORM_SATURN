@@ -312,16 +312,16 @@ class SharedPreferencesSettingsRepository(
         observePreference("rom_libretro_covers_enabled") { isBoxArtEnabled() }
 
     override fun isRaCoverEnabled(): Boolean =
-        preferences.getBoolean("ra_cover_enabled", true)
+        preferences.getBoolean("rom_ra_covers_enabled", false)
 
     override fun observeRaCoverEnabled(): Flow<Boolean> =
-        observePreference("ra_cover_enabled") { isRaCoverEnabled() }
+        observePreference("rom_ra_covers_enabled") { isRaCoverEnabled() }
 
     override fun isRaBadgesEnabled(): Boolean =
-        preferences.getBoolean("ra_badges_enabled", true)
+        preferences.getBoolean("rom_ra_badges_enabled", false)
 
     override fun observeRaBadgesEnabled(): Flow<Boolean> =
-        observePreference("ra_badges_enabled") { isRaBadgesEnabled() }
+        observePreference("rom_ra_badges_enabled") { isRaBadgesEnabled() }
 
     override fun getCurrentVideoRenderer(): VideoRenderer {
         val defaultRenderer = if (runCatching { NativeSaturnCore.nativeVkProbeSupport() }.getOrDefault(true)) {

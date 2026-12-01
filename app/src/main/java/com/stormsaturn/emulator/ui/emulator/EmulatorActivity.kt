@@ -128,6 +128,8 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     @Volatile private var running = AtomicBoolean(false)
     @Volatile private var emuThread: Thread? = null
     @Volatile private var pendingVkRender = AtomicBoolean(false)
+    private val renderSurfaceLock = Any()
+    @Volatile private var activityPaused = false
     @Volatile private var vulkanInitialized = false
     @Volatile private var glesInitialized = false
     @Volatile private var useVulkan = true
@@ -932,7 +934,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                     if (glesInitialized && h != 0L) {
                         NativeSaturnCore.nativeGlesRender(
                             h,
-                            liveCfg.rendererConfiguration.videoFiltering.ordinal,
+                            toNativeFilterMode(liveCfg.rendererConfiguration.videoFiltering),
                             liveCfg.aspectRatio.nativeAspectMode,
                         )
                     }
@@ -974,7 +976,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             val rect = Rect(x, y, w, h)
             saturnViewportRect = rect
             runCatching {
-                NativeSaturnCore.nativeSetViewportRect(rect.x, rect.y, rect.width, rect.height)
+                NativeSaturnCore.nativeSetViewportRect(rect.x, rect.y, rect.width, rect.height, totalW, totalH)
             }
             translatorManager?.updateScreenRect(rect, totalW, totalH)
             if (!useVulkan && glesInitialized) {
@@ -1001,23 +1003,26 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         emuThread = Thread({
             while (running.get()) {
                 val h = nativeHandle
-                if (h == 0L || viewModel.isPaused.value) {
+                if (h == 0L || viewModel.isPaused.value || activityPaused) {
                     Thread.sleep(16L)
                     continue
                 }
                 NativeSaturnCore.nativeRunFrame(h)
                 val cfg = activeConfig
-                if (useVulkan && vulkanInitialized) {
-                    // Render Vulkan directly from emuThread via pendingVkRender
-                    pendingVkRender.set(true)
-                    if (pendingVkRender.getAndSet(false)) {
-                        NativeSaturnCore.nativeVkRender(
-                            h,
-                            cfg?.rendererConfiguration?.videoFiltering?.ordinal ?: 1,
-                            cfg?.aspectRatio?.nativeAspectMode ?: 0,
-                        )
+                if (useVulkan) {
+                    synchronized(renderSurfaceLock) {
+                        if (vulkanInitialized && !activityPaused) {
+                            pendingVkRender.set(true)
+                            if (pendingVkRender.getAndSet(false)) {
+                                NativeSaturnCore.nativeVkRender(
+                                    h,
+                                    toNativeFilterMode(cfg?.rendererConfiguration?.videoFiltering),
+                                    cfg?.aspectRatio?.nativeAspectMode ?: 0,
+                                )
+                            }
+                        }
                     }
-                } else if (!useVulkan && glesInitialized) {
+                } else if (glesInitialized) {
                     binding.glSurfaceMain.requestRender()
                 }
                 val now = System.currentTimeMillis()
@@ -1127,31 +1132,47 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         }
     }
 
+    private fun toNativeFilterMode(filtering: VideoFiltering?): Int = when (filtering) {
+        VideoFiltering.NONE -> 0
+        VideoFiltering.LCD, VideoFiltering.SCANLINES -> 2
+        VideoFiltering.XBR2, VideoFiltering.HQ2X, VideoFiltering.HQ4X, VideoFiltering.QUILEZ, VideoFiltering.SCALE2X -> 4
+        VideoFiltering.LINEAR, VideoFiltering.AI_UPSCALE, VideoFiltering.RETROARCH, null -> 1
+    }
+
     override fun onVulkanSurfaceReady(surface: Surface, width: Int, height: Int) {
         if (!useVulkan) return
         val driverCfg = settingsRepository.getVulkanDriverConfiguration(applicationInfo.nativeLibraryDir)
         val tmpDir = cacheDir.absolutePath
-        vulkanInitialized = NativeSaturnCore.nativeVkInit(
-            surface,
-            driverCfg.customDriverDir.orEmpty(),
-            applicationInfo.nativeLibraryDir,
-            tmpDir,
-        )
-        if (vulkanInitialized) {
-            NativeSaturnCore.nativeVkResize(width, height)
+        synchronized(renderSurfaceLock) {
+            val ok = NativeSaturnCore.nativeVkInit(
+                surface,
+                driverCfg.customDriverDir.orEmpty(),
+                applicationInfo.nativeLibraryDir,
+                tmpDir,
+            )
+            if (ok) {
+                NativeSaturnCore.nativeVkResize(width, height)
+            }
+            vulkanInitialized = ok
         }
     }
 
     override fun onVulkanSurfaceResized(width: Int, height: Int) {
-        if (useVulkan && vulkanInitialized) {
-            NativeSaturnCore.nativeVkResize(width, height)
+        if (!useVulkan) return
+        synchronized(renderSurfaceLock) {
+            if (vulkanInitialized) {
+                NativeSaturnCore.nativeVkResize(width, height)
+            }
         }
     }
 
     override fun onVulkanSurfaceDestroyed() {
-        if (useVulkan && vulkanInitialized) {
-            vulkanInitialized = false
-            NativeSaturnCore.nativeVkDestroy()
+        if (!useVulkan) return
+        synchronized(renderSurfaceLock) {
+            if (vulkanInitialized) {
+                vulkanInitialized = false
+                NativeSaturnCore.nativeVkDestroy()
+            }
         }
     }
 
@@ -1316,6 +1337,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     }
 
     override fun onPause() {
+        activityPaused = true
         super.onPause()
         val h = nativeHandle
         val rom = activeRom
@@ -1330,6 +1352,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     }
 
     override fun onResume() {
+        activityPaused = false
         super.onResume()
         hideSystemBars()
         if (!useVulkan) binding.glSurfaceMain.onResume()
@@ -1372,9 +1395,13 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         viewModel.raBridge.stopSession()
         StormSaturnForegroundService.stop(this)
         NativeSaturnCore.nativeAudioStop()
-        if (useVulkan && vulkanInitialized) {
-            vulkanInitialized = false
-            NativeSaturnCore.nativeVkDestroy()
+        if (useVulkan) {
+            synchronized(renderSurfaceLock) {
+                if (vulkanInitialized) {
+                    vulkanInitialized = false
+                    NativeSaturnCore.nativeVkDestroy()
+                }
+            }
         }
         if (!useVulkan && glesInitialized) {
             glesInitialized = false

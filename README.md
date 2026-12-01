@@ -6,12 +6,12 @@
 
 <p align="center">
   <strong>Android + Windows x64 | Emir (Ymir) + Ymir 0.4.1 + Beetle Saturn + Kronos + YabaSanshiro + Yabause | Vulkan + OpenGL ES 3.2 + интерфейс STORM</strong><br />
-  Версия <code>1.5.0</code> | <code>Android 10+ & Windows x64</code> | <code>GPL-3.0-or-later</code>
+  Версия <code>1.6.0</code> | <code>Android 10+ & Windows x64</code> | <code>GPL-3.0-or-later</code>
 </p>
 
 <p align="center">
   <a href="https://github.com/ReiKatari/STORM_SATURN">GitHub Repository</a> -
-  <a href="https://github.com/ReiKatari/STORM_SATURN/releases/tag/1.5.0">Релиз STORM SATURN 1.5.0</a> -
+  <a href="https://github.com/ReiKatari/STORM_SATURN/releases/tag/1.6.0">Релиз STORM SATURN 1.6.0</a> -
   <a href="https://stormgamesworld.ru/programs?repo=STORM_SATURN">Страница на STORM GAMES WORLD</a>
 </p>
 
@@ -64,7 +64,7 @@
 - **Нативная интеграция RetroAchievements (`rcheevos 12.5.0`, `RC_CONSOLE_SATURN`)**:
   - Точное хеширование `.chd`, `.cue` и `.m3u` образов через `libchdr`;
   - Строгий **Hardcore Gatekeeper** на уровне C++ ядра и UI (блокировка сохранений, читов, замедления и перемотки в Hardcore-режиме);
-  - Уникальный клиентский `User-Agent` (`STORM_SATURN/1.5.0 (<OS>) <Core>/<Ver>`);
+  - Уникальный клиентский `User-Agent` (`STORM_SATURN/1.6.0 (<OS>) <Core>/<Ver>`);
   - Безопасное хранение токена сессии через **Android Keystore (`AES/GCM`)** и **Windows DPAPI**;
   - **Offline Ledger + SmartSync** (накопление и доотправка достижений), **Rich Presence** и **Leaderboards**.
 - **Интеграция со STORM GAMES WORLD**: прямой доступ к базе игр Sega Saturn (`platformId = 246`, `https://stormgamesworld.ru/`) и базе русских переводов (`https://stormgamesworld.ru/translations`) с проверкой подлинности переводов и бейджами обновлений.
@@ -77,13 +77,13 @@
 
 ---
 
-## Релиз 1.5.0
+## Релиз 1.6.0
 
 | Файл релиза | Платформа и формат | Ключевые возможности |
 | --- | --- | --- |
-| `STORM_SATURN_1.5.0.apk` | Android `10+` (`arm64-v8a` + `x86_64`) | Полный мультиядерный эмулятор Sega Saturn (Emir, Beetle Saturn, Kronos, YabaSanshiro, Yabause), Vulkan + Adrenotools (`STORM_DRIVER`), `librashader`, 3D-глубина, 30 3D-скинов, `rcheevos 12.5.0`, AI OCR+TTS |
-| `STORM_SATURN_1.5.0_Setup.exe` | Установщик для Windows 10/11 (x64) | Нативный клиент на Avalonia UI + SkiaSharp с Ymir 0.4.1 (D3D12/Vulkan), Beetle Saturn, Kronos, YabaSanshiro, Yabause, `librashader`, поддержкой XInput / 8BitDo M30 и автообновлением |
-| `STORM_SATURN_1.5.0_Windows_x64.zip` | Портативная сборка для Windows 10/11 (x64) | Полный автономный пакет без установки в систему с хранением настроек, BIOS, сохранений и кэша шейдеров рядом с исполняемым файлом |
+| `STORM_SATURN_1.6.0.apk` | Android `10+` (`arm64-v8a` + `x86_64`) | Полный мультиядерный эмулятор Sega Saturn (Emir, Beetle Saturn, Kronos, YabaSanshiro, Yabause), Vulkan + Adrenotools (`STORM_DRIVER`), `librashader`, 3D-глубина, 30 3D-скинов, `rcheevos 12.5.0`, AI OCR+TTS |
+| `STORM_SATURN_1.6.0_Setup.exe` | Установщик для Windows 10/11 (x64) | Нативный клиент на Avalonia UI + SkiaSharp с Ymir 0.4.1 (D3D12/Vulkan), Beetle Saturn, Kronos, YabaSanshiro, Yabause, `librashader`, поддержкой XInput / 8BitDo M30 и автообновлением |
+| `STORM_SATURN_1.6.0_Windows_x64.zip` | Портативная сборка для Windows 10/11 (x64) | Полный автономный пакет без установки в систему с хранением настроек, BIOS, сохранений и кэша шейдеров рядом с исполняемым файлом |
 
 ---
 
@@ -99,7 +99,7 @@
 ### Требования (Windows x64)
 - **.NET SDK**: `8.0+` (для **Avalonia UI** и **SkiaSharp**)
 - **Visual Studio / MSVC 14.38+**, **CMake**, **Ninja**, **Windows SDK 10.0**
-- **Inno Setup 6** (опционально, для сборки инсталлятора `STORM_SATURN_1.5.0_Setup.exe`)
+- **Inno Setup 6** (опционально, для сборки инсталлятора `STORM_SATURN_1.6.0_Setup.exe`)
 
 ### Команды сборки (Android и Windows x64)
 ```bash
@@ -117,9 +117,9 @@ powershell -ExecutionPolicy Bypass -File .\windows\Build_Installer.ps1
 ```
 
 Готовые артефакты релиза сохраняются в папку `releases/`:
-- `releases/STORM_SATURN_1.5.0.apk`
-- `releases/STORM_SATURN_1.5.0_Setup.exe`
-- `releases/STORM_SATURN_1.5.0_Windows_x64.zip`
+- `releases/STORM_SATURN_1.6.0.apk`
+- `releases/STORM_SATURN_1.6.0_Setup.exe`
+- `releases/STORM_SATURN_1.6.0_Windows_x64.zip`
 
 ---
 
@@ -147,7 +147,7 @@ powershell -ExecutionPolicy Bypass -File .\windows\Build_Installer.ps1
 
 - **Политика конфиденциальности:** [PRIVACY_POLICY.md](PRIVACY_POLICY.md) (строго локальное хранение данных, шифрование токенов через Android Keystore `AES/GCM` и Windows DPAPI, ноль рекламы и телеметрии, полный перечень сетевых узлов).
 - **Лицензии компонентов открытого ПО:** [LICENSES.md](LICENSES.md) (точные версии и лицензии всех 6 ядер Sega Saturn и сторонних библиотек).
-- **Идентификация и соответствие правилам RetroAchievements:** STORM SATURN использует нативную библиотеку `rcheevos 12.5.0` (`RC_CONSOLE_SATURN`), передает собственный уникальный `User-Agent` формата `STORM_SATURN/1.5.0 (<OS>) <Core>/<Ver>` и обеспечивает строгий **Hardcore Gatekeeper** как в нативном C++ коде, так и на уровне пользовательского интерфейса.
+- **Идентификация и соответствие правилам RetroAchievements:** STORM SATURN использует нативную библиотеку `rcheevos 12.5.0` (`RC_CONSOLE_SATURN`), передает собственный уникальный `User-Agent` формата `STORM_SATURN/1.6.0 (<OS>) <Core>/<Ver>` и обеспечивает строгий **Hardcore Gatekeeper** как в нативном C++ коде, так и на уровне пользовательского интерфейса.
 
 ---
 

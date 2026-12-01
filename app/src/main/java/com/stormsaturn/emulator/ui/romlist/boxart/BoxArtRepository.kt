@@ -6,9 +6,9 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
 import com.stormsaturn.emulator.StormSaturnApplication
-import com.stormsaturn.emulator.common.network.SharedOkHttpClient
 import com.stormsaturn.emulator.domain.model.SaturnRegion
 import com.stormsaturn.emulator.domain.model.rom.Rom
+import com.stormsaturn.emulator.sgw.SgwSmartDns
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -85,10 +85,19 @@ class BoxArtRepository @Inject constructor(
     private val _indexReady = MutableStateFlow(false)
     val indexReady: StateFlow<Boolean> = _indexReady.asStateFlow()
     private val httpClient by lazy {
-        SharedOkHttpClient.instance.newBuilder()
-            .readTimeout(45, TimeUnit.SECONDS)
-            .callTimeout(60, TimeUnit.SECONDS)
-            .build()
+        SgwSmartDns.createFastHttpClient(
+            connectTimeoutSec = 10L,
+            readTimeoutSec = 45L,
+            writeTimeoutSec = 15L,
+            callTimeoutSec = 60L,
+            maxRequestsPerHost = 8,
+        )
+    }
+
+    sealed class BoxArtLookupResult {
+        data class Found(val url: String) : BoxArtLookupResult()
+        object IndexPending : BoxArtLookupResult()
+        object NotFound : BoxArtLookupResult()
     }
 
     private val _coverUpdates = MutableSharedFlow<Pair<String, String?>>(extraBufferCapacity = 32)
@@ -237,29 +246,45 @@ class BoxArtRepository @Inject constructor(
         }
     }
 
-    suspend fun getBoxArtUrl(rom: Rom): String? = withContext(Dispatchers.IO) {
+    suspend fun getBoxArtUrl(rom: Rom): String? = when (val result = lookupBoxArt(rom)) {
+        is BoxArtLookupResult.Found -> result.url
+        BoxArtLookupResult.IndexPending, BoxArtLookupResult.NotFound -> null
+    }
+
+    suspend fun lookupBoxArt(rom: Rom): BoxArtLookupResult = withContext(Dispatchers.IO) {
         val key = rom.uri.toString()
         val customCover = getCustomCoverFile(rom)
         if (customCover != null && customCover.exists() && customCover.length() > 0) {
             val customUrl = "file://${customCover.absolutePath}?t=${customCover.lastModified()}"
             memoryCache[key] = customUrl
-            return@withContext customUrl
+            return@withContext BoxArtLookupResult.Found(customUrl)
         }
 
         val sgwFallback = findSgwWinnerForRom(rom)
         val cached = memoryCache[key]
         if (cached != null) {
-            return@withContext if (cached == NO_MATCH) sgwFallback else encodeUrlSpaces(cached)
+            return@withContext if (cached == NO_MATCH) {
+                sgwFallback?.let(BoxArtLookupResult::Found) ?: BoxArtLookupResult.NotFound
+            } else {
+                BoxArtLookupResult.Found(encodeUrlSpaces(cached))
+            }
         }
 
         if (!isMatchesLoaded) {
             loadMatches()
             memoryCache[key]?.let {
-                return@withContext if (it == NO_MATCH) sgwFallback else encodeUrlSpaces(it)
+                return@withContext if (it == NO_MATCH) {
+                    sgwFallback?.let(BoxArtLookupResult::Found) ?: BoxArtLookupResult.NotFound
+                } else {
+                    BoxArtLookupResult.Found(encodeUrlSpaces(it))
+                }
             }
         }
 
-        val entries = indexEntries ?: loadIndex() ?: return@withContext sgwFallback
+        val entries = indexEntries ?: loadIndex()
+        if (entries == null) {
+            return@withContext sgwFallback?.let(BoxArtLookupResult::Found) ?: BoxArtLookupResult.IndexPending
+        }
 
         val candidates = buildList {
             if (rom.name.isNotBlank()) add(rom.name)
@@ -271,11 +296,24 @@ class BoxArtRepository @Inject constructor(
         val preferredRegions = extractRomPreferredRegions(rom)
         val match = findBestMatch(candidates, preferredRegions, entries)
         val resolvedUrl = match?.fullUrl?.let(::encodeUrlSpaces) ?: sgwFallback
-        if (entries.size < 200) return@withContext resolvedUrl
+        if (entries.size < 200) {
+            return@withContext resolvedUrl?.let(BoxArtLookupResult::Found) ?: BoxArtLookupResult.IndexPending
+        }
         val matchValue = resolvedUrl ?: NO_MATCH
         memoryCache[key] = matchValue
         schedulePersistMatches()
-        if (matchValue == NO_MATCH) null else matchValue
+        if (matchValue == NO_MATCH) BoxArtLookupResult.NotFound else BoxArtLookupResult.Found(matchValue)
+    }
+
+    fun getAlternateCoverUrl(url: String): String? {
+        val trimmed = url.trim()
+        return when {
+            trimmed.startsWith(BASE_URL_SATURN_GITHUB_BOXARTS) ->
+                BASE_URL_SATURN_BOXARTS + trimmed.removePrefix(BASE_URL_SATURN_GITHUB_BOXARTS)
+            trimmed.startsWith(BASE_URL_SATURN_BOXARTS) ->
+                BASE_URL_SATURN_GITHUB_BOXARTS + trimmed.removePrefix(BASE_URL_SATURN_BOXARTS)
+            else -> null
+        }
     }
 
     suspend fun resolveCoverForStoreEntry(
@@ -318,7 +356,13 @@ class BoxArtRepository @Inject constructor(
         }
     }
 
-    private fun encodeUrlSpaces(url: String): String = url.trim().replace(" ", "%20")
+    private fun encodeUrlSpaces(url: String): String {
+        val trimmed = url.trim()
+        if (trimmed.startsWith("file://", ignoreCase = true)) {
+            return trimmed
+        }
+        return trimmed.replace(" ", "%20").replace("#", "%23")
+    }
 
     private fun findSgwWinnerForRom(rom: Rom): String? {
         if (sgwWinners.isEmpty()) return null
@@ -357,7 +401,7 @@ class BoxArtRepository @Inject constructor(
             val ext = encoded.substringBefore('?').substringAfterLast('.', "webp")
                 .lowercase(Locale.ROOT)
                 .takeIf { it in setOf("png", "jpg", "jpeg", "webp") } ?: "webp"
-            val req = Request.Builder().url(encoded).header("User-Agent", "STORM_SATURN/1.5.0").build()
+            val req = Request.Builder().url(encoded).header("User-Agent", "STORM_SATURN/1.6.0").build()
             httpClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@withContext false
                 val bytes = resp.body?.bytes() ?: return@withContext false
@@ -612,7 +656,7 @@ class BoxArtRepository @Inject constructor(
         return runCatching {
             val request = Request.Builder()
                 .url(treeApiUrl)
-                .header("User-Agent", "STORM_SATURN/1.5.0")
+                .header("User-Agent", "STORM_SATURN/1.6.0")
                 .header("Accept", "application/vnd.github+json")
                 .build()
             httpClient.newCall(request).execute().use { response ->
@@ -641,7 +685,7 @@ class BoxArtRepository @Inject constructor(
         return runCatching {
             val request = Request.Builder()
                 .url(baseUrl)
-                .header("User-Agent", "STORM_SATURN/1.5.0")
+                .header("User-Agent", "STORM_SATURN/1.6.0")
                 .build()
             httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@runCatching emptyList()

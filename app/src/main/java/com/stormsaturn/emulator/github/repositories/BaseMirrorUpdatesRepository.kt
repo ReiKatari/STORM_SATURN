@@ -12,6 +12,7 @@ import com.stormsaturn.emulator.domain.model.appupdate.AppUpdate
 import com.stormsaturn.emulator.domain.repositories.UpdatesRepository
 import com.stormsaturn.emulator.github.GitHubReleaseSelector
 import com.stormsaturn.emulator.github.GitHubUpdateChannel
+import com.stormsaturn.emulator.github.GitHubUpdateCheckPolicy
 import com.stormsaturn.emulator.github.PREF_KEY_GITHUB_CHECK_FOR_UPDATES
 import com.stormsaturn.emulator.github.PREF_KEY_GITHUB_UPDATE_CHANNEL
 import com.stormsaturn.emulator.github.PREF_KEY_UPDATE_DOWNLOAD_SOURCE
@@ -35,25 +36,18 @@ open class BaseMirrorUpdatesRepository(
 
     private var sessionSkippedVersion: Version? = null
 
-    init {
-        // Clear old persistent keys on startup so updates are never permanently blocked
-        statePreferences.edit {
-            remove(KEY_SKIP_VERSION)
-            remove(KEY_LAST_UPDATE_CHECK)
-        }
-    }
-
     override suspend fun checkNewUpdate(ignorePreferences: Boolean): Result<AppUpdate?> {
         if (ignorePreferences) {
             sessionSkippedVersion = null
         }
-        statePreferences.edit {
-            remove(KEY_SKIP_VERSION)
-            remove(KEY_LAST_UPDATE_CHECK)
-        }
 
         val updatesEnabled = ignorePreferences || settingsPreferences.getBoolean(PREF_KEY_GITHUB_CHECK_FOR_UPDATES, true)
-        if (!updatesEnabled) {
+        if (!ignorePreferences) {
+            val lastCheckMillis = statePreferences.getLong(KEY_LAST_UPDATE_CHECK, -1L)
+            if (!GitHubUpdateCheckPolicy.shouldCheckProduction(updatesEnabled, lastCheckMillis, nowMillis())) {
+                return Result.success(null)
+            }
+        } else if (!updatesEnabled) {
             return Result.success(null)
         }
 
@@ -82,6 +76,14 @@ open class BaseMirrorUpdatesRepository(
                     GitHubUpdateChannel.STABLE.preferenceValue,
                 ),
             )
+            val persistedSkip = if (!ignorePreferences) {
+                runCatching {
+                    statePreferences.getString(KEY_SKIP_VERSION, null)?.let(Version::fromString)
+                }.getOrNull()
+            } else {
+                null
+            }
+            val effectiveSkip = sessionSkippedVersion ?: persistedSkip
             val preferLegacyApk = !runCatching {
                 context.resources.getBoolean(R.bool.adrenotools_enabled)
             }.getOrDefault(defaultAdrenotoolsEnabled)
@@ -106,7 +108,7 @@ open class BaseMirrorUpdatesRepository(
                 releases = releases,
                 currentVersion = currentVersion,
                 channel = channel,
-                skippedVersion = sessionSkippedVersion,
+                skippedVersion = effectiveSkip,
                 preferLegacyApk = preferLegacyApk,
             )?.let { candidate ->
                 val defaultPrefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
@@ -140,12 +142,25 @@ open class BaseMirrorUpdatesRepository(
     }
 
     override suspend fun checkNewUpdateManually(): Result<AppUpdate?> {
-        sessionSkippedVersion = null
+        clearSkippedVersion()
+        statePreferences.edit {
+            remove(KEY_LAST_UPDATE_CHECK)
+        }
         return checkNewUpdate(ignorePreferences = true)
     }
 
     override fun skipUpdate(update: AppUpdate) {
         sessionSkippedVersion = update.newVersion
+        statePreferences.edit {
+            putString(KEY_SKIP_VERSION, update.newVersion.toString())
+        }
+    }
+
+    override fun clearSkippedVersion() {
+        sessionSkippedVersion = null
+        statePreferences.edit {
+            remove(KEY_SKIP_VERSION)
+        }
     }
 
     override fun notifyUpdateDownloaded(update: AppUpdate) = Unit

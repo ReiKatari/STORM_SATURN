@@ -8,7 +8,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.SystemClock
 import android.util.Log
-import com.stormsaturn.emulator.common.network.HttpRedirectHelper
 import com.stormsaturn.emulator.common.providers.UpdateContentProvider
 import com.stormsaturn.emulator.domain.model.DownloadProgress
 import com.stormsaturn.emulator.domain.model.appupdate.AppUpdate
@@ -20,15 +19,30 @@ import com.stormsaturn.emulator.github.STORM_GAMES_WORLD_ALT_UPLOADS_PREFIX
 import com.stormsaturn.emulator.github.STORM_GAMES_WORLD_DOWNLOAD_URL_PREFIX
 import com.stormsaturn.emulator.github.STORM_GAMES_WORLD_RELEASE_URL_PREFIX
 import com.stormsaturn.emulator.github.STORM_GAMES_WORLD_UPLOADS_PREFIX
+import com.stormsaturn.emulator.sgw.SgwSmartDns
 import com.stormsaturn.emulator.utils.PackageManagerCompat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.isActive
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.io.File
 import java.security.MessageDigest
 
 class GitHubUpdateInstallManager(private val context: Context) : UpdateInstallManager {
+    private val updateHttpClient: OkHttpClient by lazy {
+        SgwSmartDns.createFastHttpClient(
+            connectTimeoutSec = 15L,
+            readTimeoutSec = 45L,
+            writeTimeoutSec = 30L,
+            callTimeoutSec = 0L,
+            maxRequestsPerHost = 16,
+        )
+    }
+
     private fun getUpdatesDirectory(): File {
         return File(context.cacheDir, "updates").apply { mkdirs() }
     }
@@ -40,7 +54,7 @@ class GitHubUpdateInstallManager(private val context: Context) : UpdateInstallMa
 
     private val notificationHelper by lazy { UpdateNotificationHelper(context) }
 
-    override fun downloadAndInstallUpdate(update: AppUpdate): Flow<DownloadProgress> = flow {
+    override fun downloadAndInstallUpdate(update: AppUpdate): Flow<DownloadProgress> = channelFlow {
         val versionLabel = update.releaseTag.ifBlank { update.newVersion.toString() }
         var finishedCleanly = false
         try {
@@ -48,24 +62,24 @@ class GitHubUpdateInstallManager(private val context: Context) : UpdateInstallMa
             if (!updatesFolder.isDirectory && !updatesFolder.mkdirs()) {
                 notificationHelper.showFailed(versionLabel)
                 finishedCleanly = true
-                emit(DownloadProgress.DownloadFailed)
-                return@flow
+                send(DownloadProgress.DownloadFailed)
+                return@channelFlow
             }
 
             val destinationFile = File(updatesFolder, "update.apk")
             if (destinationFile.isFile && !destinationFile.delete()) {
                 notificationHelper.showFailed(versionLabel)
                 finishedCleanly = true
-                emit(DownloadProgress.DownloadFailed)
-                return@flow
+                send(DownloadProgress.DownloadFailed)
+                return@channelFlow
             }
 
             if (!hasTrustedOrigin(update)) {
                 Log.w(TAG, "Rejected update with an unexpected release origin: ${update.sourceReleaseUrl}")
                 notificationHelper.showFailed(versionLabel)
                 finishedCleanly = true
-                emit(DownloadProgress.DownloadFailed)
-                return@flow
+                send(DownloadProgress.DownloadFailed)
+                return@channelFlow
             }
 
             val primaryUrl = update.downloadUri.toString()
@@ -73,33 +87,34 @@ class GitHubUpdateInstallManager(private val context: Context) : UpdateInstallMa
             var verifiedApkReady = false
 
             for (candidateUrl in candidateUrls) {
+                if (!isActive) break
                 try {
                     if (destinationFile.isFile) {
                         destinationFile.delete()
                     }
-                    val activeConnection = HttpRedirectHelper.openConnectionWithRedirects(
-                        initialUrl = candidateUrl,
-                        maxRedirects = 10,
-                        connectTimeoutMs = 20_000,
-                        readTimeoutMs = 30_000,
-                        userAgent = "STORM-Saturn-Updater",
-                        accept = "application/octet-stream, */*",
-                    )
+                    val request = Request.Builder()
+                        .url(candidateUrl)
+                        .header("User-Agent", UPDATER_USER_AGENT)
+                        .header("Accept", APK_ACCEPT_HEADER)
+                        .header("Accept-Encoding", "identity")
+                        .build()
 
                     var streamCompleted = false
-                    try {
-                        val headerSize = activeConnection.contentLengthLong.takeIf { it > 0L } ?: 0L
+                    updateHttpClient.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) return@use
+                        val body = response.body ?: return@use
+                        val headerSize = body.contentLength().takeIf { it > 0L } ?: 0L
                         val totalSize = headerSize.takeIf { it > 0L } ?: update.binarySize.takeIf { it > 0L } ?: 0L
                         var downloaded = 0L
                         var lastEmitMs = SystemClock.elapsedRealtime()
                         var lastPct = -1
-                        emit(DownloadProgress.DownloadUpdate(totalSize, 0L))
+                        trySend(DownloadProgress.DownloadUpdate(totalSize, 0L))
                         notificationHelper.showProgress(versionLabel, 0L, totalSize)
 
-                        activeConnection.inputStream.use { input ->
-                            destinationFile.outputStream().use { output ->
+                        body.byteStream().use { input ->
+                            destinationFile.outputStream().buffered(64 * 1024).use { output ->
                                 val buffer = ByteArray(64 * 1024)
-                                while (true) {
+                                while (isActive) {
                                     val read = input.read(buffer)
                                     if (read < 0) break
                                     if (read == 0) continue
@@ -108,8 +123,10 @@ class GitHubUpdateInstallManager(private val context: Context) : UpdateInstallMa
                                     val nowMs = SystemClock.elapsedRealtime()
                                     val pct = if (totalSize > 0L) ((downloaded * 100L) / totalSize).toInt().coerceIn(0, 100) else -1
                                     if ((nowMs - lastEmitMs) >= 60L || (pct >= 0 && pct > lastPct) || (totalSize > 0L && downloaded >= totalSize)) {
-                                        emit(DownloadProgress.DownloadUpdate(totalSize, downloaded))
-                                        notificationHelper.showProgress(versionLabel, downloaded, totalSize)
+                                        trySend(DownloadProgress.DownloadUpdate(totalSize, downloaded))
+                                        if ((nowMs - lastEmitMs) >= 350L || (pct >= 0 && pct >= lastPct + 5) || (totalSize > 0L && downloaded >= totalSize)) {
+                                            notificationHelper.showProgress(versionLabel, downloaded, totalSize)
+                                        }
                                         lastEmitMs = nowMs
                                         lastPct = pct
                                     }
@@ -117,12 +134,10 @@ class GitHubUpdateInstallManager(private val context: Context) : UpdateInstallMa
                                 output.flush()
                             }
                         }
-                        if (totalSize > 0L && downloaded > 0L) {
-                            emit(DownloadProgress.DownloadUpdate(totalSize, downloaded))
+                        if (isActive && totalSize > 0L && downloaded > 0L) {
+                            trySend(DownloadProgress.DownloadUpdate(totalSize, downloaded))
                         }
-                        streamCompleted = destinationFile.length() > 0L
-                    } finally {
-                        activeConnection.disconnect()
+                        streamCompleted = isActive && destinationFile.length() > 0L
                     }
 
                     if (streamCompleted) {
@@ -135,6 +150,9 @@ class GitHubUpdateInstallManager(private val context: Context) : UpdateInstallMa
                             runCatching { destinationFile.delete() }
                         }
                     }
+                } catch (e: CancellationException) {
+                    runCatching { if (destinationFile.isFile) destinationFile.delete() }
+                    throw e
                 } catch (e: Throwable) {
                     Log.w(TAG, "Download attempt failed from $candidateUrl, trying next mirror if available", e)
                     runCatching { if (destinationFile.isFile) destinationFile.delete() }
@@ -145,22 +163,22 @@ class GitHubUpdateInstallManager(private val context: Context) : UpdateInstallMa
                 runCatching { if (destinationFile.isFile) destinationFile.delete() }
                 notificationHelper.showFailed(versionLabel)
                 finishedCleanly = true
-                emit(DownloadProgress.DownloadFailed)
-                return@flow
+                send(DownloadProgress.DownloadFailed)
+                return@channelFlow
             }
 
             if (!canRequestPackageInstalls()) {
                 notificationHelper.showInstallPermissionRequired(versionLabel)
                 finishedCleanly = true
-                emit(DownloadProgress.InstallPermissionRequired(destinationFile.absolutePath))
-                return@flow
+                send(DownloadProgress.InstallPermissionRequired(destinationFile.absolutePath))
+                return@channelFlow
             }
 
             val installIntent = buildInstallIntent(destinationFile)
             if (installIntent != null && openInstaller(destinationFile)) {
                 notificationHelper.cancel()
                 finishedCleanly = true
-                emit(DownloadProgress.DownloadComplete)
+                send(DownloadProgress.DownloadComplete)
             } else {
                 if (installIntent != null) {
                     notificationHelper.showReadyToInstall(versionLabel, installIntent)
@@ -168,7 +186,7 @@ class GitHubUpdateInstallManager(private val context: Context) : UpdateInstallMa
                     notificationHelper.showFailed(versionLabel)
                 }
                 finishedCleanly = true
-                emit(DownloadProgress.DownloadFailed)
+                send(DownloadProgress.DownloadFailed)
             }
         } finally {
             if (!finishedCleanly) {
@@ -181,6 +199,9 @@ class GitHubUpdateInstallManager(private val context: Context) : UpdateInstallMa
         val primary = update.downloadUri.toString()
         val fileName = primary.substringAfterLast('/').substringBefore('?')
         val urls = linkedSetOf(primary)
+        update.availableSources.forEach { option ->
+            urls.add(option.downloadUri.toString())
+        }
         if (fileName.endsWith(".apk", ignoreCase = true)) {
             if (!primary.contains("stormgamesworld.ru", ignoreCase = true)) {
                 urls.add("$STORM_GAMES_WORLD_DOWNLOAD_URL_PREFIX$fileName")
@@ -316,5 +337,7 @@ class GitHubUpdateInstallManager(private val context: Context) : UpdateInstallMa
     private companion object {
         const val TAG = "GitHubUpdateInstall"
         const val APK_MIME = "application/vnd.android.package-archive"
+        const val UPDATER_USER_AGENT = "STORM-Saturn-Updater"
+        const val APK_ACCEPT_HEADER = "application/vnd.android.package-archive, application/octet-stream, */*"
     }
 }

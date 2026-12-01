@@ -3,12 +3,12 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <PreferenceCategory
-        android:title="@string/renderer"
+        android:title="@string/pref_cat_renderer_3d"
         app:iconSpaceReserved="false">
 
         <com.stormsaturn.emulator.ui.settings.preferences.InGameLockedListPreference
             android:key="video_renderer"
-            android:title="@string/video_renderer"
+            android:title="@string/renderer"
             android:summary="%s"
             app:iconSpaceReserved="false"
             android:entries="@array/saturn_video_renderer_options"
@@ -172,7 +172,8 @@
     </PreferenceCategory>
 
     <PreferenceCategory
-        android:title="@string/video_vulkan_driver_cat"
+        android:key="video_vulkan_driver_cat"
+        android:title="@string/video_vulkan_driver_category"
         app:iconSpaceReserved="false">
 
         <Preference

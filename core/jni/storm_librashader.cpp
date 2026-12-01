@@ -32,7 +32,8 @@ const void* android_gl_loader(const char* name) {
 
 struct GlStateGuard {
     GLint draw_fbo = 0, read_fbo = 0, program = 0, vao = 0;
-    GLint active_tex = GL_TEXTURE0, tex0 = 0, vp[4]{};
+    GLint active_tex = GL_TEXTURE0, tex_units[4]{}, vp[4]{}, scissor_box[4]{};
+    GLint unpack_pbo = 0, unpack_row_len = 0, unpack_align = 4;
     GLboolean scissor = GL_FALSE, blend = GL_FALSE, depth = GL_FALSE, cull = GL_FALSE;
     GLboolean color_mask[4] = {GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE};
 
@@ -42,10 +43,16 @@ struct GlStateGuard {
         glGetIntegerv(GL_CURRENT_PROGRAM, &program);
         glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
         glGetIntegerv(GL_ACTIVE_TEXTURE, &active_tex);
-        glActiveTexture(GL_TEXTURE0);
-        glGetIntegerv(GL_TEXTURE_BINDING_2D, &tex0);
+        for (int i = 0; i < 4; ++i) {
+            glActiveTexture(GL_TEXTURE0 + i);
+            glGetIntegerv(GL_TEXTURE_BINDING_2D, &tex_units[i]);
+        }
         glActiveTexture(active_tex);
         glGetIntegerv(GL_VIEWPORT, vp);
+        glGetIntegerv(GL_SCISSOR_BOX, scissor_box);
+        glGetIntegerv(GL_PIXEL_UNPACK_BUFFER_BINDING, &unpack_pbo);
+        glGetIntegerv(GL_UNPACK_ROW_LENGTH, &unpack_row_len);
+        glGetIntegerv(GL_UNPACK_ALIGNMENT, &unpack_align);
         scissor = glIsEnabled(GL_SCISSOR_TEST);
         blend = glIsEnabled(GL_BLEND);
         depth = glIsEnabled(GL_DEPTH_TEST);
@@ -56,12 +63,18 @@ struct GlStateGuard {
     ~GlStateGuard() {
         glUseProgram(program);
         glBindVertexArray(vao);
-        glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, tex0);
+        for (int i = 0; i < 4; ++i) {
+            glActiveTexture(GL_TEXTURE0 + i);
+            glBindTexture(GL_TEXTURE_2D, tex_units[i]);
+        }
         glActiveTexture(active_tex);
         glBindFramebuffer(GL_READ_FRAMEBUFFER, read_fbo);
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, draw_fbo);
         glViewport(vp[0], vp[1], vp[2], vp[3]);
+        glScissor(scissor_box[0], scissor_box[1], scissor_box[2], scissor_box[3]);
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, unpack_pbo);
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, unpack_row_len);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, unpack_align);
         if (scissor) glEnable(GL_SCISSOR_TEST); else glDisable(GL_SCISSOR_TEST);
         if (blend) glEnable(GL_BLEND); else glDisable(GL_BLEND);
         if (depth) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
@@ -254,6 +267,10 @@ public:
             gl_out_h_ = vp_h;
         }
 
+        const bool src_changed = (gl_last_src_w_ != src_w || gl_last_src_h_ != src_h);
+        gl_last_src_w_ = src_w;
+        gl_last_src_h_ = src_h;
+
         gl_frame_count_++;
         libra_image_gl_t src{ src_tex, GL_RGBA8, src_w, src_h };
         libra_image_gl_t dst{ gl_out_tex_, GL_RGBA8, vp_w, vp_h };
@@ -261,7 +278,7 @@ public:
 
         frame_gl_opt_t f_opt{};
         f_opt.version = LIBRASHADER_CURRENT_ABI;
-        f_opt.clear_history = (gl_frame_count_ <= 1);
+        f_opt.clear_history = (gl_frame_count_ <= 1) || src_changed;
         f_opt.frame_direction = 1;
         f_opt.rotation = static_cast<uint32_t>((rotation_deg / 90) & 3);
         f_opt.total_subframes = 1;
@@ -356,6 +373,10 @@ public:
             last_status_ = "Vulkan: " + desired_preset_;
         }
 
+        const bool src_changed = (vk_last_src_w_ != src_w || vk_last_src_h_ != src_h);
+        vk_last_src_w_ = src_w;
+        vk_last_src_h_ = src_h;
+
         vk_frame_count_++;
         libra_image_vk_t src{ src_img, src_fmt, src_w, src_h };
         libra_image_vk_t dst{ dst_img, dst_fmt, dst_w, dst_h };
@@ -363,7 +384,7 @@ public:
 
         frame_vk_opt_t f_opt{};
         f_opt.version = LIBRASHADER_CURRENT_ABI;
-        f_opt.clear_history = (vk_frame_count_ <= 1);
+        f_opt.clear_history = (vk_frame_count_ <= 1) || src_changed;
         f_opt.frame_direction = 1;
         f_opt.rotation = static_cast<uint32_t>((rotation_deg / 90) & 3);
         f_opt.total_subframes = 1;
@@ -391,6 +412,7 @@ private:
         if (gl_out_fbo_) { glDeleteFramebuffers(1, &gl_out_fbo_); gl_out_fbo_ = 0; }
         if (gl_out_tex_) { glDeleteTextures(1, &gl_out_tex_); gl_out_tex_ = 0; }
         gl_out_w_ = gl_out_h_ = 0;
+        gl_last_src_w_ = gl_last_src_h_ = 0;
         gl_active_preset_.clear();
         gl_frame_count_ = 0;
     }
@@ -402,6 +424,7 @@ private:
         }
         vk_chain_ = nullptr;
         vk_device_ = VK_NULL_HANDLE;
+        vk_last_src_w_ = vk_last_src_h_ = 0;
         vk_active_preset_.clear();
         vk_frame_count_ = 0;
     }
@@ -417,11 +440,15 @@ private:
     GLuint gl_out_fbo_ = 0;
     uint32_t gl_out_w_ = 0;
     uint32_t gl_out_h_ = 0;
+    uint32_t gl_last_src_w_ = 0;
+    uint32_t gl_last_src_h_ = 0;
     uint64_t gl_frame_count_ = 0;
 
     libra_vk_filter_chain_t vk_chain_ = nullptr;
     VkDevice vk_device_ = VK_NULL_HANDLE;
     std::string vk_active_preset_;
+    uint32_t vk_last_src_w_ = 0;
+    uint32_t vk_last_src_h_ = 0;
     uint64_t vk_frame_count_ = 0;
 };
 

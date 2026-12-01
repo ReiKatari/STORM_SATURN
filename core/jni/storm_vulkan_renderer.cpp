@@ -1039,6 +1039,7 @@ public:
         int dx1 = std::clamp(vp_x + vp_w, dx0 + 1, sw);
         int dy0 = std::clamp(vp_y, 0, sh - 1);
         int dy1 = std::clamp(vp_y + vp_h, dy0 + 1, sh);
+        if (dx1 <= dx0 || dy1 <= dy0 || swap_extent_.width == 0 || swap_extent_.height == 0) return;
         uint32_t dst_w = static_cast<uint32_t>(dx1 - dx0);
         uint32_t dst_h = static_cast<uint32_t>(dy1 - dy0);
 
@@ -1193,6 +1194,14 @@ public:
         destroy_locked();
     }
 
+    bool get_extent(int& out_w, int& out_h) {
+        std::lock_guard<std::mutex> lock(mu_);
+        if (!ready_ || swap_extent_.width == 0 || swap_extent_.height == 0) return false;
+        out_w = static_cast<int>(swap_extent_.width);
+        out_h = static_cast<int>(swap_extent_.height);
+        return true;
+    }
+
     std::string device_name() {
         std::lock_guard<std::mutex> lock(mu_);
         return device_name_;
@@ -1230,11 +1239,22 @@ private:
 
         VkSurfaceCapabilitiesKHR caps{};
         if (vk_.getPhysicalDeviceSurfaceCapabilitiesKHR(phys_, surface_, &caps) != VK_SUCCESS) return false;
+
+        const VkSurfaceTransformFlagBitsKHR pre_transform =
+            (caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR)
+                ? VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR
+                : caps.currentTransform;
+
         swap_extent_ = caps.currentExtent;
-        if (swap_extent_.width == 0 || swap_extent_.height == 0 || swap_extent_.width == UINT32_MAX) {
-            swap_extent_.width = static_cast<uint32_t>(std::max(1, ANativeWindow_getWidth(window_)));
-            swap_extent_.height = static_cast<uint32_t>(std::max(1, ANativeWindow_getHeight(window_)));
+        if (swap_extent_.width == 0 || swap_extent_.height == 0 ||
+            swap_extent_.width == UINT32_MAX || pre_transform != caps.currentTransform) {
+            uint32_t win_w = static_cast<uint32_t>(std::max(1, ANativeWindow_getWidth(window_)));
+            uint32_t win_h = static_cast<uint32_t>(std::max(1, ANativeWindow_getHeight(window_)));
+            swap_extent_.width = std::clamp(win_w, caps.minImageExtent.width, std::max(caps.minImageExtent.width, caps.maxImageExtent.width));
+            swap_extent_.height = std::clamp(win_h, caps.minImageExtent.height, std::max(caps.minImageExtent.height, caps.maxImageExtent.height));
         }
+        surface_w_ = static_cast<int>(swap_extent_.width);
+        surface_h_ = static_cast<int>(swap_extent_.height);
 
         uint32_t fmt_count = 0;
         vk_.getPhysicalDeviceSurfaceFormatsKHR(phys_, surface_, &fmt_count, nullptr);
@@ -1275,8 +1295,7 @@ private:
         sci.imageArrayLayers = 1;
         sci.imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
         sci.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
-        sci.preTransform = (caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR)
-                               ? VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR : caps.currentTransform;
+        sci.preTransform = pre_transform;
         sci.compositeAlpha = comp_alpha;
         sci.presentMode = VK_PRESENT_MODE_FIFO_KHR;
         sci.clipped = VK_TRUE;
@@ -1497,6 +1516,8 @@ private:
     VkSwapchainKHR swapchain_ = VK_NULL_HANDLE;
     VkFormat swap_format_ = VK_FORMAT_R8G8B8A8_UNORM;
     VkExtent2D swap_extent_{};
+    int surface_w_ = 0;
+    int surface_h_ = 0;
     std::vector<VkImage> swap_images_;
     VkCommandPool cmd_pool_ = VK_NULL_HANDLE;
     VkCommandBuffer cmd_buf_ = VK_NULL_HANDLE;
@@ -1579,6 +1600,7 @@ void vk_render(const uint32_t* rgba, int w, int h, int vp_x, int vp_y, int vp_w,
 }
 
 void vk_destroy() { g_vk.destroy(); }
+bool vk_get_extent(int& out_w, int& out_h) { return g_vk.get_extent(out_w, out_h); }
 std::string vk_device_name() { return g_vk.device_name(); }
 
 } // namespace storm

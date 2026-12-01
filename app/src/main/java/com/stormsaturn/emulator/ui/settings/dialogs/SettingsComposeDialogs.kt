@@ -131,7 +131,7 @@ fun SettingsDialogScaffold(
                 .widthIn(max = 760.dp)
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                .padding(bottom = 14.dp)
+                .padding(bottom = 16.dp)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,

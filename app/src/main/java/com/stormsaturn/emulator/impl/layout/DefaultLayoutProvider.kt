@@ -89,8 +89,8 @@ class DefaultLayoutProvider(
 
         val lrWidth = dp(if (narrow) 64f else 74f)
         val lrHeight = dp(38f)
-        val comboWidth = dp(46f)
-        val comboHeight = dp(30f)
+        val comboWidth = dp(if (narrow) 42f else 46f)
+        val baseComboHeight = dp(30f)
         val startWidth = dp(72f)
         val startHeight = dp(34f)
         val utilSize = dp(if (narrow || compact) 34f else 36f)
@@ -130,27 +130,29 @@ class DefaultLayoutProvider(
         )
         controls += centeredStrip(centerX, extraBarY, utilSize, utilGap, extraStrip)
 
-        val shoulderGapY = min(dpadY, faceButtonsY) - lrHeight - dp(12f)
-        val effShoulderY = max(shoulderGapY, extraBarY + utilSize + dp(8f))
-        controls += PositionedLayoutComponent(Rect(safeLeft, effShoulderY, lrWidth, lrHeight), LayoutComponent.BUTTON_L)
-        val rightRLeft = width - safeRight - lrWidth
-        controls += PositionedLayoutComponent(Rect(rightRLeft, effShoulderY, lrWidth, lrHeight), LayoutComponent.BUTTON_R)
-
-        val effectiveStartY = if (availableWidth < dp(440f)) {
-            effShoulderY + (lrHeight - startHeight) / 2
-        } else {
-            startY
-        }
-
-        val comboY = min(dpadY, faceButtonsY) - comboHeight - dp(8f)
-        controls += PositionedLayoutComponent(
-            Rect(centerX - comboWidth - dp(4f), comboY.coerceAtLeast(effShoulderY + lrHeight + dp(4f)), comboWidth, comboHeight),
-            LayoutComponent.BUTTON_COMBO_1,
+        val controlsTop = min(dpadY, faceButtonsY)
+        val geom = computePortraitShoulderAndComboRects(
+            width = width,
+            safeLeft = safeLeft,
+            safeRight = safeRight,
+            centerX = centerX,
+            availableWidth = availableWidth,
+            controlsTop = controlsTop,
+            extraBarY = extraBarY,
+            utilSize = utilSize,
+            lrWidth = lrWidth,
+            lrHeight = lrHeight,
+            comboWidth = comboWidth,
+            baseComboHeight = baseComboHeight,
+            startWidth = startWidth,
+            startHeight = startHeight,
+            baseStartY = startY,
+            dp = ::dp,
         )
-        controls += PositionedLayoutComponent(
-            Rect(centerX + dp(4f), comboY.coerceAtLeast(effShoulderY + lrHeight + dp(4f)), comboWidth, comboHeight),
-            LayoutComponent.BUTTON_COMBO_2,
-        )
+        controls += PositionedLayoutComponent(geom.buttonL, LayoutComponent.BUTTON_L)
+        controls += PositionedLayoutComponent(geom.buttonR, LayoutComponent.BUTTON_R)
+        controls += PositionedLayoutComponent(geom.combo1, LayoutComponent.BUTTON_COMBO_1)
+        controls += PositionedLayoutComponent(geom.combo2, LayoutComponent.BUTTON_COMBO_2)
 
         controls += PositionedLayoutComponent(Rect(safeLeft, dpadY, dpadSize, dpadSize), LayoutComponent.DPAD)
         controls += PositionedLayoutComponent(
@@ -160,12 +162,71 @@ class DefaultLayoutProvider(
 
         val faceButtonsX = width - safeRight - faceButtonsWidth
         controls += PositionedLayoutComponent(Rect(faceButtonsX, faceButtonsY, faceButtonsWidth, faceButtonsHeight), LayoutComponent.BUTTONS)
-        controls += PositionedLayoutComponent(
-            Rect(centerX - startWidth / 2, effectiveStartY, startWidth, startHeight),
-            LayoutComponent.BUTTON_START,
-        )
+        controls += PositionedLayoutComponent(geom.start, LayoutComponent.BUTTON_START)
 
         return controls
+    }
+
+    internal data class PortraitShoulderComboGeometry(
+        val buttonL: Rect,
+        val buttonR: Rect,
+        val combo1: Rect,
+        val combo2: Rect,
+        val start: Rect,
+    )
+
+    companion object {
+        internal inline fun computePortraitShoulderAndComboRects(
+            width: Int,
+            safeLeft: Int,
+            safeRight: Int,
+            centerX: Int,
+            availableWidth: Int,
+            controlsTop: Int,
+            extraBarY: Int,
+            utilSize: Int,
+            lrWidth: Int,
+            lrHeight: Int,
+            comboWidth: Int,
+            baseComboHeight: Int,
+            startWidth: Int,
+            startHeight: Int,
+            baseStartY: Int,
+            dp: (Float) -> Int,
+        ): PortraitShoulderComboGeometry {
+            val initialComboY = controlsTop - baseComboHeight - dp(10f)
+            val shoulderGapY = min(initialComboY - lrHeight - dp(8f), controlsTop - lrHeight - dp(12f))
+            val effShoulderY = max(shoulderGapY, extraBarY + utilSize + dp(8f))
+            val rightRLeft = width - safeRight - lrWidth
+
+            val effectiveStartY = if (availableWidth < dp(440f)) {
+                effShoulderY + (lrHeight - startHeight) / 2
+            } else {
+                baseStartY
+            }
+
+            val minComboY = effShoulderY + lrHeight + dp(6f)
+            val maxComboEnd = controlsTop - dp(6f)
+            val availableComboSpace = maxComboEnd - minComboY
+            val effComboHeight = if (availableComboSpace >= baseComboHeight) {
+                baseComboHeight
+            } else {
+                availableComboSpace.coerceAtLeast(dp(22f))
+            }
+            val finalComboY = if (maxComboEnd - effComboHeight >= minComboY) {
+                initialComboY.coerceIn(minComboY, maxComboEnd - effComboHeight)
+            } else {
+                minComboY
+            }
+
+            return PortraitShoulderComboGeometry(
+                buttonL = Rect(safeLeft, effShoulderY, lrWidth, lrHeight),
+                buttonR = Rect(rightRLeft, effShoulderY, lrWidth, lrHeight),
+                combo1 = Rect(centerX - comboWidth - dp(4f), finalComboY, comboWidth, effComboHeight),
+                combo2 = Rect(centerX + dp(4f), finalComboY, comboWidth, effComboHeight),
+                start = Rect(centerX - startWidth / 2, effectiveStartY, startWidth, startHeight),
+            )
+        }
     }
 
     /**

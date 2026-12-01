@@ -94,6 +94,16 @@ class RomListViewModel @Inject constructor(
         }
 
         viewModelScope.launch(Dispatchers.IO) {
+            boxArtRepository.indexReady
+                .collect { ready ->
+                    if (ready && pendingBoxArtRoms.isNotEmpty()) {
+                        val toRetry = pendingBoxArtRoms.keys.toList().mapNotNull { pendingBoxArtRoms.remove(it) }
+                        toRetry.forEach { requestBoxArt(it) }
+                    }
+                }
+        }
+
+        viewModelScope.launch(Dispatchers.IO) {
             combine(
                 settingsRepository.observeBoxArtEnabled(),
                 settingsRepository.observeRaCoverEnabled(),
@@ -103,6 +113,7 @@ class RomListViewModel @Inject constructor(
                 Triple(boxEnabled, raEnabled, romList)
             }.collect { (boxEnabled, raEnabled, romList) ->
                 if ((boxEnabled || raEnabled) && romList.isNotEmpty()) {
+                    com.stormsaturn.emulator.ui.romlist.composables.clearFailedCoverUrls()
                     if (boxEnabled) {
                         _boxArtByUri.update { current -> current.filterValues { it.isNotEmpty() } }
                     }
@@ -118,6 +129,7 @@ class RomListViewModel @Inject constructor(
     val boxArtByUri: StateFlow<Map<String, String>> = _boxArtByUri.asStateFlow()
 
     private val boxArtRequestsInFlight = mutableSetOf<String>()
+    private val pendingBoxArtRoms = java.util.concurrent.ConcurrentHashMap<String, Rom>()
     private val raCoverRequestsInFlight = mutableSetOf<String>()
     private val raCoverAttemptedHashes = mutableSetOf<String>()
     private val boxArtSemaphore = Semaphore(12)
@@ -126,7 +138,30 @@ class RomListViewModel @Inject constructor(
         val isRaEnabled = settingsRepository.isRaCoverEnabled()
         val isBoxArtEnabled = settingsRepository.isBoxArtEnabled()
 
-        if (!isRaEnabled && !isBoxArtEnabled) return
+        if (!isRaEnabled && !isBoxArtEnabled) {
+            val key = rom.uri.toString()
+            if (!_boxArtByUri.value.containsKey(key)) {
+                val shouldCheckCustom: Boolean
+                synchronized(boxArtRequestsInFlight) {
+                    shouldCheckCustom = boxArtRequestsInFlight.add(key)
+                }
+                if (shouldCheckCustom) {
+                    viewModelScope.launch(Dispatchers.IO) {
+                        try {
+                            val localFile = runCatching { boxArtRepository.getCustomCoverFile(rom) }.getOrNull()
+                            if (localFile != null && localFile.isFile && localFile.length() > 0L) {
+                                _boxArtByUri.update { it + (key to "file://${localFile.absolutePath}?t=${localFile.lastModified()}") }
+                            }
+                        } finally {
+                            synchronized(boxArtRequestsInFlight) {
+                                boxArtRequestsInFlight.remove(key)
+                            }
+                        }
+                    }
+                }
+            }
+            return
+        }
 
         if (isRaEnabled && rom.retroAchievementsHash.isNotBlank()) {
             val raHash = rom.retroAchievementsHash
@@ -158,7 +193,7 @@ class RomListViewModel @Inject constructor(
             }
         }
 
-        if (settingsRepository.isBoxArtEnabled()) {
+        if (isBoxArtEnabled) {
             val key = rom.uri.toString()
             if (!_boxArtByUri.value.containsKey(key)) {
                 val shouldFetchBoxArt: Boolean
@@ -168,13 +203,26 @@ class RomListViewModel @Inject constructor(
                 if (shouldFetchBoxArt) {
                     viewModelScope.launch(Dispatchers.IO) {
                         try {
-                            val url = boxArtSemaphore.withPermit {
-                                runCatching { boxArtRepository.getBoxArtUrl(rom) }.getOrNull()
+                            val result = boxArtSemaphore.withPermit {
+                                runCatching { boxArtRepository.lookupBoxArt(rom) }.getOrNull()
                             }
-                            if (!url.isNullOrBlank()) {
-                                _boxArtByUri.update { it + (key to url) }
-                            } else if (boxArtRepository.indexReady.value) {
-                                _boxArtByUri.update { it + (key to "") }
+                            when (result) {
+                                is com.stormsaturn.emulator.ui.romlist.boxart.BoxArtRepository.BoxArtLookupResult.Found -> {
+                                    pendingBoxArtRoms.remove(key)
+                                    _boxArtByUri.update { it + (key to result.url) }
+                                }
+                                com.stormsaturn.emulator.ui.romlist.boxart.BoxArtRepository.BoxArtLookupResult.NotFound -> {
+                                    pendingBoxArtRoms.remove(key)
+                                    _boxArtByUri.update { it + (key to "") }
+                                }
+                                com.stormsaturn.emulator.ui.romlist.boxart.BoxArtRepository.BoxArtLookupResult.IndexPending, null -> {
+                                    if (!boxArtRepository.indexReady.value) {
+                                        pendingBoxArtRoms[key] = rom
+                                        if (boxArtRepository.indexReady.value) {
+                                            pendingBoxArtRoms.remove(key)?.let { requestBoxArt(it) }
+                                        }
+                                    }
+                                }
                             }
                         } finally {
                             synchronized(boxArtRequestsInFlight) {

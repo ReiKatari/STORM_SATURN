@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <mutex>
@@ -36,6 +37,7 @@ bool vk_init(ANativeWindow* window, const std::string& custom_driver_path,
 void vk_resize(int w, int h);
 void vk_render(const uint32_t* rgba, int w, int h, int vp_x, int vp_y, int vp_w, int vp_h, bool linear_filter);
 void vk_destroy();
+bool vk_get_extent(int& out_w, int& out_h);
 } // namespace storm
 
 namespace {
@@ -59,6 +61,8 @@ static int g_custom_vp_x = 0;
 static int g_custom_vp_y = 0;
 static int g_custom_vp_w = 0;
 static int g_custom_vp_h = 0;
+static int g_custom_vp_root_w = 0;
+static int g_custom_vp_root_h = 0;
 
 static bool snapshot_frame_rgba(StormSaturnContext* ctx,
                                 std::vector<uint32_t>& staging,
@@ -172,10 +176,23 @@ static void compute_viewport(int surf_w, int surf_h, int frame_w, int frame_h, f
     {
         std::lock_guard<std::mutex> vp_lock(g_custom_vp_mu);
         if (g_custom_vp_w > 0 && g_custom_vp_h > 0) {
-            out_x = std::clamp(g_custom_vp_x, 0, surf_w - 1);
-            out_y = std::clamp(g_custom_vp_y, 0, surf_h - 1);
-            out_w = std::clamp(g_custom_vp_w, 1, surf_w - out_x);
-            out_h = std::clamp(g_custom_vp_h, 1, surf_h - out_y);
+            int scaled_x = g_custom_vp_x;
+            int scaled_y = g_custom_vp_y;
+            int scaled_w = g_custom_vp_w;
+            int scaled_h = g_custom_vp_h;
+            if (g_custom_vp_root_w > 0 && g_custom_vp_root_h > 0 &&
+                (g_custom_vp_root_w != surf_w || g_custom_vp_root_h != surf_h)) {
+                const double sx = static_cast<double>(surf_w) / static_cast<double>(g_custom_vp_root_w);
+                const double sy = static_cast<double>(surf_h) / static_cast<double>(g_custom_vp_root_h);
+                scaled_x = static_cast<int>(std::lround(static_cast<double>(g_custom_vp_x) * sx));
+                scaled_y = static_cast<int>(std::lround(static_cast<double>(g_custom_vp_y) * sy));
+                scaled_w = static_cast<int>(std::lround(static_cast<double>(g_custom_vp_w) * sx));
+                scaled_h = static_cast<int>(std::lround(static_cast<double>(g_custom_vp_h) * sy));
+            }
+            out_x = std::clamp(scaled_x, 0, surf_w - 1);
+            out_y = std::clamp(scaled_y, 0, surf_h - 1);
+            out_w = std::clamp(scaled_w, 1, surf_w - out_x);
+            out_h = std::clamp(scaled_h, 1, surf_h - out_y);
             return;
         }
     }
@@ -234,6 +251,15 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVersion(JNIEnv* env, j
 
 JNIEXPORT jlong JNICALL
 Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeCreate(JNIEnv*, jobject) {
+    {
+        std::lock_guard<std::mutex> vp_lock(g_custom_vp_mu);
+        g_custom_vp_x = 0;
+        g_custom_vp_y = 0;
+        g_custom_vp_w = 0;
+        g_custom_vp_h = 0;
+        g_custom_vp_root_w = 0;
+        g_custom_vp_root_h = 0;
+    }
     return reinterpret_cast<jlong>(storm_saturn_create());
 }
 
@@ -843,7 +869,7 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVkRender(JNIEnv*, jobj
     if (!snapshot_frame_rgba(ctx, g_vk_frame_staging, fw, fh, fps, aspect)) return;
 
     int sw = 0, sh = 0;
-    {
+    if (!storm::vk_get_extent(sw, sh) || sw <= 0 || sh <= 0) {
         std::lock_guard<std::mutex> lock(g_vk_surf_mu);
         sw = g_vk_surface_w;
         sh = g_vk_surface_h;
@@ -856,6 +882,11 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVkRender(JNIEnv*, jobj
 
 JNIEXPORT void JNICALL
 Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVkDestroy(JNIEnv*, jobject) {
+    {
+        std::lock_guard<std::mutex> lock(g_vk_surf_mu);
+        g_vk_surface_w = 0;
+        g_vk_surface_h = 0;
+    }
     storm::vk_destroy();
 }
 
@@ -875,18 +906,24 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeGlesResize(JNIEnv*, jo
 }
 
 JNIEXPORT void JNICALL
-Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeSetViewportRect(JNIEnv*, jobject, jint x, jint y, jint width, jint height) {
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeSetViewportRect(
+    JNIEnv*, jobject, jint x, jint y, jint width, jint height, jint rootWidth, jint rootHeight
+) {
     std::lock_guard<std::mutex> lock(g_custom_vp_mu);
     if (width > 0 && height > 0) {
         g_custom_vp_x = x;
         g_custom_vp_y = y;
         g_custom_vp_w = width;
         g_custom_vp_h = height;
+        g_custom_vp_root_w = rootWidth;
+        g_custom_vp_root_h = rootHeight;
     } else {
         g_custom_vp_x = 0;
         g_custom_vp_y = 0;
         g_custom_vp_w = 0;
         g_custom_vp_h = 0;
+        g_custom_vp_root_w = 0;
+        g_custom_vp_root_h = 0;
     }
 }
 
@@ -914,6 +951,11 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeGlesRender(JNIEnv*, jo
 
 JNIEXPORT void JNICALL
 Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeGlesDestroy(JNIEnv*, jobject) {
+    {
+        std::lock_guard<std::mutex> lock(g_gl_surf_mu);
+        g_gl_surface_w = 0;
+        g_gl_surface_h = 0;
+    }
     storm::gles_destroy();
 }
 

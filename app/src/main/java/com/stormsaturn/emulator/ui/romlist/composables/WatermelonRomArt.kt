@@ -239,6 +239,12 @@ private fun isFailedCoverUrl(url: String?): Boolean {
     }
 }
 
+internal fun clearFailedCoverUrls() {
+    synchronized(failedCoverUrls) {
+        failedCoverUrls.clear()
+    }
+}
+
 private fun markFailedCoverUrl(url: String) {
     synchronized(failedCoverUrls) {
         if (failedCoverUrls.contains(url)) return
@@ -327,9 +333,10 @@ fun WatermelonRomArt(
         isLibretroEnabled,
         coverUpdateVersion,
     ) {
-        if (boxArtUrl.isNullOrBlank() && isLibretroEnabled) {
+        if (boxArtUrl.isNullOrBlank()) {
             value = withContext(Dispatchers.IO) {
                 boxArtRepository?.getAllCachedMatches()?.get(rom.uri.toString())
+                    ?.takeIf { isLibretroEnabled || it.startsWith("file://", ignoreCase = true) }
             }
         } else {
             value = null
@@ -337,17 +344,26 @@ fun WatermelonRomArt(
     }
 
     val effectiveBoxArtUrl = boxArtUrl?.takeIf { it.isNotBlank() } ?: localCachedBoxArtPath?.takeIf { it.isNotBlank() }
-    var boxArtFailed by remember(rom.uri, effectiveBoxArtUrl, coverUpdateVersion) { mutableStateOf(effectiveBoxArtUrl == null || isFailedCoverUrl(effectiveBoxArtUrl)) }
+    var useAlternateBoxArt by remember(rom.uri, effectiveBoxArtUrl, coverUpdateVersion) { mutableStateOf(false) }
+    val resolvedBoxArtUrl = remember(effectiveBoxArtUrl, useAlternateBoxArt, boxArtRepository) {
+        if (useAlternateBoxArt && effectiveBoxArtUrl != null) {
+            boxArtRepository?.getAlternateCoverUrl(effectiveBoxArtUrl) ?: effectiveBoxArtUrl
+        } else {
+            effectiveBoxArtUrl
+        }
+    }
+    var boxArtFailed by remember(rom.uri, effectiveBoxArtUrl, coverUpdateVersion) { mutableStateOf(effectiveBoxArtUrl == null) }
     var raFailed by remember(rom.uri, raCoverUrl) { mutableStateOf(raCoverUrl == null || isFailedCoverUrl(raCoverUrl)) }
-    var artLoaded by remember(rom.uri, effectiveBoxArtUrl, raCoverUrl, customCover, coverUpdateVersion) { mutableStateOf(false) }
+    var artLoaded by remember(rom.uri, resolvedBoxArtUrl, raCoverUrl, customCover, coverUpdateVersion) { mutableStateOf(false) }
     val isLocalFileBoxArt = effectiveBoxArtUrl?.startsWith("file://", ignoreCase = true) == true
     val isRaPlaceholder = raCoverUrl.isNullOrBlank() ||
         raCoverUrl.endsWith("/000000.png") ||
         raCoverUrl.endsWith("/0000000.png")
     val activeModel: Any? = when {
         customCover != null -> customCover
+        isLocalFileBoxArt && effectiveBoxArtUrl != null && !boxArtFailed -> effectiveBoxArtUrl
         isRaCoversEnabled && raCoverUrl != null && !isRaPlaceholder && !raFailed && !isFailedCoverUrl(raCoverUrl) -> raCoverUrl
-        isLibretroEnabled && effectiveBoxArtUrl != null && !boxArtFailed && !isFailedCoverUrl(effectiveBoxArtUrl) -> effectiveBoxArtUrl
+        isLibretroEnabled && resolvedBoxArtUrl != null && !boxArtFailed && !isFailedCoverUrl(resolvedBoxArtUrl) -> resolvedBoxArtUrl
         else -> null
     }
 
@@ -397,10 +413,19 @@ fun WatermelonRomArt(
                         },
                         onError = { _, errorResult ->
                             val httpCode = (errorResult.throwable as? coil.network.HttpException)?.response?.code
+                            android.util.Log.w(
+                                "WatermelonRomArt",
+                                "Cover load failed for ${rom.name}: url=$activeModel code=$httpCode err=${errorResult.throwable}",
+                            )
                             if (activeModel is String && httpCode == 404) {
                                 markFailedCoverUrl(activeModel)
                             }
-                            if (activeModel == effectiveBoxArtUrl) {
+                            if (activeModel == resolvedBoxArtUrl) {
+                                val altUrl = effectiveBoxArtUrl?.let { boxArtRepository?.getAlternateCoverUrl(it) }
+                                if (!useAlternateBoxArt && !altUrl.isNullOrBlank() && altUrl != activeModel && !isFailedCoverUrl(altUrl)) {
+                                    useAlternateBoxArt = true
+                                    return@listener
+                                }
                                 boxArtFailed = true
                             } else if (activeModel == raCoverUrl) {
                                 raFailed = true

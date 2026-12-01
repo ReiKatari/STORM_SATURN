@@ -46,7 +46,9 @@ enum class GitHubUpdateChannel(val preferenceValue: String) {
 
     companion object {
         fun fromPreference(value: String?): GitHubUpdateChannel {
-            return STABLE
+            return entries.firstOrNull {
+                it.preferenceValue.equals(value?.trim(), ignoreCase = true)
+            } ?: STABLE
         }
     }
 }

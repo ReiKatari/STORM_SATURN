@@ -679,6 +679,11 @@ public:
         if (need_upload) {
             if (has_cur_) cur_tex_ ^= 1;
             int prev_idx = cur_tex_ ^ 1;
+            glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+            glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+            glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+            glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+            glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, tex_[cur_tex_]);
             if (tex_w_[cur_tex_] != w || tex_h_[cur_tex_] != h) {
@@ -937,14 +942,22 @@ private:
     bool ensure_stage_fbos(int w, int h, bool need_history) {
         if (stage_w_ != w || stage_h_ != h || !fbo_stage1_ || !tex_stage1_) {
             if (!create_fbo_tex(fbo_stage1_, tex_stage1_, w, h, GL_LINEAR)) return false;
-            if (need_history && !create_fbo_tex(fbo_history_, tex_history_, w, h, GL_LINEAR)) return false;
             stage_w_ = w;
             stage_h_ = h;
+            if (need_history && (!create_fbo_tex(fbo_history_, tex_history_, w, h, GL_LINEAR))) {
+                return false;
+            }
+            if (need_history) {
+                history_w_ = w;
+                history_h_ = h;
+            }
             history_valid_ = false;
             return true;
         }
-        if (need_history && (!fbo_history_ || !tex_history_)) {
+        if (need_history && (!fbo_history_ || !tex_history_ || history_w_ != w || history_h_ != h)) {
             if (!create_fbo_tex(fbo_history_, tex_history_, w, h, GL_LINEAR)) return false;
+            history_w_ = w;
+            history_h_ = h;
             history_valid_ = false;
         }
         return true;
@@ -1008,6 +1021,7 @@ private:
         fg_w_ = fg_h_ = 0;
         d3d_w_ = d3d_h_ = 0;
         stage_w_ = stage_h_ = 0;
+        history_w_ = history_h_ = 0;
     }
 
     GLuint prog_ = 0;
@@ -1030,6 +1044,7 @@ private:
     GLuint fbo_stage1_ = 0, tex_stage1_ = 0;
     GLuint fbo_history_ = 0, tex_history_ = 0;
     int stage_w_ = 0, stage_h_ = 0;
+    int history_w_ = 0, history_h_ = 0;
 
     int cur_tex_ = 0;
     bool has_cur_ = false;

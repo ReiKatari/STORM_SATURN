@@ -638,7 +638,7 @@ static bool hw_gl_init(HwGlContext& ctx, const retro_hw_render_callback& cb, int
     ctx.native_surface = surf;
     ctx.native_context = egl_ctx;
 
-    if (!hw_gl_resize_fbo(ctx, std::max(320, init_w), std::max(224, init_h))) {
+    if (!hw_gl_resize_fbo(ctx, std::max(1408, init_w), std::max(1152, init_h))) {
         return false;
     }
     return true;
@@ -660,6 +660,10 @@ static void hw_gl_destroy(HwGlContext& ctx) {
 static void hw_gl_readback_rgba(HwGlContext& ctx, int w, int h, bool bottom_left_origin, std::vector<uint32_t>& out_rgba) {
     if (!ctx.active || w <= 0 || h <= 0) return;
     hw_gl_make_current(ctx);
+    if (w > ctx.width || h > ctx.height) {
+        hw_gl_resize_fbo(ctx, std::max(w, ctx.width), std::max(h, ctx.height));
+        return;
+    }
     const int read_w = std::min(w, ctx.width);
     const int read_h = std::min(h, ctx.height);
     out_rgba.assign(static_cast<size_t>(w) * static_cast<size_t>(h), 0xFF000000u);
@@ -667,6 +671,10 @@ static void hw_gl_readback_rgba(HwGlContext& ctx, int w, int h, bool bottom_left
         glBindFramebuffer(GL_READ_FRAMEBUFFER, ctx.fbo);
         size_t bytes = static_cast<size_t>(read_w) * static_cast<size_t>(read_h) * 4u;
         ctx.readback_scratch.resize(bytes);
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+        glPixelStorei(GL_PACK_ROW_LENGTH, 0);
+        glPixelStorei(GL_PACK_SKIP_ROWS, 0);
+        glPixelStorei(GL_PACK_SKIP_PIXELS, 0);
         glPixelStorei(GL_PACK_ALIGNMENT, 1);
         glReadPixels(0, 0, read_w, read_h, GL_RGBA, GL_UNSIGNED_BYTE, ctx.readback_scratch.data());
         glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
@@ -678,9 +686,6 @@ static void hw_gl_readback_rgba(HwGlContext& ctx, int w, int h, bool bottom_left
                         ctx.readback_scratch.data() + static_cast<size_t>(src_y) * src_row_bytes,
                         src_row_bytes);
         }
-    }
-    if (w > ctx.width || h > ctx.height) {
-        hw_gl_resize_fbo(ctx, std::max(w, ctx.width), std::max(h, ctx.height));
     }
 }
 #endif
@@ -2077,6 +2082,7 @@ STORM_SATURN_API int storm_saturn_copy_frame(StormSaturnContext* ctx, uint32_t* 
     int h = ctx->frame_h;
     int stride = (dst_stride_px > 0) ? dst_stride_px : w;
     if (stride < w) return STORM_ERR_INVALID_ARG;
+    if (ctx->frame_rgba.size() < static_cast<size_t>(w) * static_cast<size_t>(h)) return STORM_ERR_GENERIC;
 
     for (int y = 0; y < h; ++y) {
         const uint32_t* src_row = ctx->frame_rgba.data() + static_cast<size_t>(y) * w;

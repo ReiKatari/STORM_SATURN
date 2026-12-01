@@ -1099,7 +1099,7 @@ private fun UpdateDialogCardShell(
                 .widthIn(max = 560.dp)
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .padding(horizontal = 16.dp, vertical = 20.dp)
                 .clip(RoundedCornerShape(20.dp))
                 .background(colors.surface)
                 .border(1.2.dp, colors.line, RoundedCornerShape(20.dp))
