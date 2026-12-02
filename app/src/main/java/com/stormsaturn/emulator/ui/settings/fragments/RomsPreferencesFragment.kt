@@ -1,13 +1,12 @@
 package com.stormsaturn.emulator.ui.settings.fragments
 
-import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
-import com.stormsaturn.emulator.extensions.showImmersive
-
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.SettingsBackupRestore
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import androidx.fragment.app.viewModels
@@ -29,6 +28,8 @@ import com.stormsaturn.emulator.extensions.addOnPreferenceChangeListener
 import com.stormsaturn.emulator.impl.SettingsBackupManager
 import com.stormsaturn.emulator.ui.settings.PreferenceFragmentHelper
 import com.stormsaturn.emulator.ui.settings.PreferenceFragmentTitleProvider
+import com.stormsaturn.emulator.ui.settings.dialogs.SettingsConfirmDialogContent
+import com.stormsaturn.emulator.ui.settings.dialogs.showSettingsComposeDialog
 import com.stormsaturn.emulator.ui.settings.preferences.StoragePickerPreference
 import com.stormsaturn.emulator.ui.settings.viewmodel.RomPreferencesViewModel
 import com.stormsaturn.emulator.utils.FileUtils
@@ -84,22 +85,29 @@ class RomsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
         updateRaCoversSummary()
 
         clearRomCachePreference?.setOnPreferenceClickListener {
-            AlertDialog.Builder(requireContext())
-                .setTitle(R.string.v780_clear_rom_cache_confirm_title)
-                .setMessage(R.string.v780_clear_rom_cache_confirm_message)
-                .setPositiveButton(R.string.v780_clear_rom_cache_confirm_title) { _, _ ->
-                    viewLifecycleOwner.lifecycleScope.launch {
-                        val cleared = viewModel.clearRomCache()
-                        val ctx = context ?: return@launch
-                        if (!cleared) {
-                            Toast.makeText(ctx, R.string.error_clear_rom_cache, Toast.LENGTH_LONG).show()
-                        } else {
-                            Toast.makeText(ctx, R.string.v780_clear_rom_cache_success, Toast.LENGTH_SHORT).show()
+            val ctx = context ?: return@setOnPreferenceClickListener true
+            showSettingsComposeDialog(ctx) { dismiss ->
+                SettingsConfirmDialogContent(
+                    title = getString(R.string.v780_clear_rom_cache_confirm_title),
+                    message = getString(R.string.v780_clear_rom_cache_confirm_message),
+                    confirmText = getString(R.string.v780_clear_rom_cache_confirm_title),
+                    cancelText = getString(android.R.string.cancel),
+                    icon = Icons.Filled.DeleteForever,
+                    isDestructive = true,
+                    onConfirm = {
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            val cleared = viewModel.clearRomCache()
+                            val safeCtx = context ?: return@launch
+                            if (!cleared) {
+                                Toast.makeText(safeCtx, R.string.error_clear_rom_cache, Toast.LENGTH_LONG).show()
+                            } else {
+                                Toast.makeText(safeCtx, R.string.v780_clear_rom_cache_success, Toast.LENGTH_SHORT).show()
+                            }
                         }
-                    }
-                }
-                .setNegativeButton(android.R.string.cancel, null)
-                .create().showImmersive()
+                    },
+                    onDismiss = dismiss,
+                )
+            }
             true
         }
     }
@@ -196,30 +204,37 @@ class RomsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
             }
 
             if (!isAdded) return@launch
-            AlertDialog.Builder(requireContext())
-                .setTitle(R.string.settings_mirror_detected_title)
-                .setMessage(R.string.settings_mirror_detected_message)
-                .setPositiveButton(R.string.settings_mirror_restore) { _, _ ->
-                    viewLifecycleOwner.lifecycleScope.launch {
-                        settingsBackupManager.rememberMirrorFallback(uri)
-                        withContext(Dispatchers.IO) {
-                            settingsBackupManager.restoreMirrorFrom(uri)
+            val ctx = context ?: return@launch
+            showSettingsComposeDialog(ctx) { dismiss ->
+                SettingsConfirmDialogContent(
+                    title = getString(R.string.settings_mirror_detected_title),
+                    message = getString(R.string.settings_mirror_detected_message),
+                    confirmText = getString(R.string.settings_mirror_restore),
+                    cancelText = getString(R.string.settings_mirror_ignore),
+                    icon = Icons.Filled.SettingsBackupRestore,
+                    onConfirm = {
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            settingsBackupManager.rememberMirrorFallback(uri)
+                            withContext(Dispatchers.IO) {
+                                settingsBackupManager.restoreMirrorFrom(uri)
+                            }
+                            persistDirectory()
+                            settingsBackupManager.requestMirrorWrite()
                         }
-                        persistDirectory()
-                        settingsBackupManager.requestMirrorWrite()
-                    }
-                }
-                .setNegativeButton(R.string.settings_mirror_ignore) { _, _ ->
-                    viewLifecycleOwner.lifecycleScope.launch {
-                        settingsBackupManager.rememberMirrorFallback(uri)
-                        persistDirectory()
-                        withContext(Dispatchers.IO) {
-                            settingsBackupManager.overwriteMirrorAt(uri)
+                    },
+                    onCancel = {
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            settingsBackupManager.rememberMirrorFallback(uri)
+                            persistDirectory()
+                            withContext(Dispatchers.IO) {
+                                settingsBackupManager.overwriteMirrorAt(uri)
+                            }
+                            settingsBackupManager.requestMirrorWrite()
                         }
-                        settingsBackupManager.requestMirrorWrite()
-                    }
-                }
-                .create().showImmersive()
+                    },
+                    onDismiss = dismiss,
+                )
+            }
         }
     }
 }

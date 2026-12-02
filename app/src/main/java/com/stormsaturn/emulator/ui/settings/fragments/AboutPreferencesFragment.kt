@@ -1,12 +1,17 @@
 package com.stormsaturn.emulator.ui.settings.fragments
 
+import android.app.ActivityManager
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
 import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.SwitchPreference
@@ -18,7 +23,10 @@ import com.stormsaturn.emulator.impl.StormDeviceSystemInfoReporter
 import com.stormsaturn.emulator.ui.settings.ManualUpdateChecker
 import com.stormsaturn.emulator.ui.settings.PreferenceFragmentHelper
 import com.stormsaturn.emulator.ui.settings.PreferenceFragmentTitleProvider
+import com.stormsaturn.emulator.ui.settings.dialogs.SettingsConfirmDialogContent
+import com.stormsaturn.emulator.ui.settings.dialogs.showSettingsComposeDialog
 import dagger.hilt.android.AndroidEntryPoint
+import java.util.Locale
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -47,8 +55,26 @@ class AboutPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             true
         }
 
+        val actManager = requireContext().getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val memInfo = ActivityManager.MemoryInfo()
+        actManager?.getMemoryInfo(memInfo)
+        val totalRamGb = memInfo.totalMem / (1024 * 1024 * 1024.0)
+        val availRamGb = memInfo.availMem / (1024 * 1024 * 1024.0)
+        val ramFormatted = String.format(Locale.US, "%.1f / %.1f GB", availRamGb, totalRamGb)
+        val vulkanSupported = requireContext().packageManager.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_VERSION)
+
+        findPreference<Preference>("about_copy_diagnostics")?.summary =
+            "${Build.MANUFACTURER} ${Build.MODEL} - Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) - RAM: $ramFormatted - Vulkan: ${getString(if (vulkanSupported) R.string.yes else R.string.no)}"
+
         findPreference<Preference>("about_copy_diagnostics")?.setOnPreferenceClickListener {
             val report = StormDeviceSystemInfoReporter.saveUnifiedReport(requireContext())
+                .ifBlank {
+                    "STORM SATURN ${BuildConfig.VERSION_NAME}\n" +
+                        "Device: ${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})\n" +
+                        "Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n" +
+                        "RAM: $ramFormatted\n" +
+                        "Vulkan: ${getString(if (vulkanSupported) R.string.yes else R.string.no)}"
+                }
             val cm = requireContext().getSystemService(ClipboardManager::class.java)
             cm?.setPrimaryClip(ClipData.newPlainText("STORM SATURN Diagnostics", report))
             Toast.makeText(requireContext(), R.string.v780_about_copy_diagnostics_success, Toast.LENGTH_SHORT).show()
@@ -86,10 +112,11 @@ class AboutPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         }
 
         findPreference<Preference>("credits_libraries")?.setOnPreferenceClickListener {
-            AlertDialog.Builder(requireContext())
-                .setTitle(R.string.about_credits_libraries_title)
-                .setMessage(
-                    "- STORM Unified Core, Beetle Saturn (Mednafen / Libretro), YabaSanshiro (devmiyax), Yabause\n" +
+            val ctx = context ?: return@setOnPreferenceClickListener true
+            showSettingsComposeDialog(ctx) { dismiss ->
+                SettingsConfirmDialogContent(
+                    title = getString(R.string.about_credits_libraries_title),
+                    message = "- STORM Unified Core\n" +
                         "- Khronos Vulkan, OpenGL ES, SPIR-V & PanVK\n" +
                         "- Mesa Freedreno / Turnip, malisx2 PanVK & libadrenotools (bylaws)\n" +
                         "- librashader (SnowflakePowered) & Libretro Slang Shaders\n" +
@@ -97,10 +124,14 @@ class AboutPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
                         "- rcheevos (RetroAchievements) & Libretro Thumbnails\n" +
                         "- libchdr, Zstandard (zstd), Apache Commons Compress, junrar & XZ\n" +
                         "- Google ML Kit Text Recognition & Offline Translation\n" +
-                        "- Jetpack Compose, Material, AndroidX, Dagger Hilt & OkHttp"
+                        "- Jetpack Compose, Material, AndroidX, Dagger Hilt & OkHttp",
+                    confirmText = getString(android.R.string.ok),
+                    cancelText = null,
+                    icon = Icons.Filled.Info,
+                    onConfirm = {},
+                    onDismiss = dismiss,
                 )
-                .setPositiveButton(android.R.string.ok, null)
-                .show()
+            }
             true
         }
     }

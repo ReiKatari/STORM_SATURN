@@ -1,16 +1,18 @@
 package com.stormsaturn.emulator.ui.emulator.ui
 
-import com.stormsaturn.emulator.extensions.ApplyImmersiveDialogWindow
-
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Icon
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,8 +21,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.stormsaturn.emulator.R
+import com.stormsaturn.emulator.ui.settings.dialogs.SettingsDialogScaffold
 import com.stormsaturn.emulator.ui.theme.SpaceGrotesk
 import com.stormsaturn.emulator.ui.theme.WatermelonMono
 import com.stormsaturn.emulator.ui.theme.watermelon
@@ -33,33 +35,34 @@ fun DiscSwapperDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = watermelon
-    Dialog(onDismissRequest = onDismiss) {
-        ApplyImmersiveDialogWindow()
+    BackHandler(onBack = onDismiss)
+
+    SettingsDialogScaffold(
+        title = stringResource(R.string.saturn_disc_swap_title),
+        icon = Icons.Filled.Album,
+        onDismiss = onDismiss,
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(colors.surface)
-                .border(1.dp, colors.line, RoundedCornerShape(18.dp))
-                .padding(20.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = stringResource(R.string.saturn_disc_swap_title),
-                color = colors.text,
-                fontFamily = SpaceGrotesk,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(Modifier.height(12.dp))
             for (idx in 0 until discCount.coerceAtLeast(1)) {
                 val active = idx == currentDiscIndex
+                val shape = RoundedCornerShape(12.dp)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (active) colors.green.copy(alpha = 0.18f) else colors.surface2)
-                        .border(1.dp, if (active) colors.green else colors.line, RoundedCornerShape(10.dp))
+                        .heightIn(min = 48.dp)
+                        .clip(shape)
+                        .background(if (active) colors.greenDim else colors.surface2)
+                        .border(
+                            width = if (active) 1.5.dp else 1.dp,
+                            color = if (active) colors.green.copy(alpha = 0.75f) else colors.line,
+                            shape = shape,
+                        )
                         .clickable {
                             onSelectDisc(idx)
                             onDismiss()
@@ -77,11 +80,14 @@ fun DiscSwapperDialog(
                     Text(
                         text = stringResource(R.string.saturn_disc_label, idx + 1, discCount.coerceAtLeast(1)),
                         color = if (active) colors.green else colors.text,
-                        fontSize = 13.5.sp,
+                        fontFamily = SpaceGrotesk,
+                        fontSize = 14.sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        softWrap = true,
                         modifier = Modifier.weight(1f),
                     )
                     if (active) {
+                        Spacer(Modifier.width(8.dp))
                         Text(
                             text = stringResource(R.string.saturn_disc_inserted),
                             color = colors.green,
@@ -89,19 +95,15 @@ fun DiscSwapperDialog(
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                         )
+                        Spacer(Modifier.width(6.dp))
+                        Icon(
+                            imageVector = Icons.Filled.CheckCircle,
+                            contentDescription = null,
+                            tint = colors.green,
+                            modifier = Modifier.size(18.dp),
+                        )
                     }
                 }
-            }
-            Spacer(Modifier.height(14.dp))
-            Box(
-                modifier = Modifier
-                    .align(Alignment.End)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(colors.surface2)
-                    .clickable(onClick = onDismiss)
-                    .padding(horizontal = 18.dp, vertical = 9.dp),
-            ) {
-                Text(stringResource(R.string.cancel), color = colors.text2, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             }
         }
     }

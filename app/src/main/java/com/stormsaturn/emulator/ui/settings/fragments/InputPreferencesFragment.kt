@@ -29,6 +29,7 @@ class InputPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.pref_input, rootKey)
         softInputBehaviourPreference = findPreference("soft_input_behaviour")
+        softInputBehaviourPreference?.summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
         val touchVibratePreference = findPreference<SwitchPreference>("input_touch_haptic_feedback_enabled")
         val vibrationStrengthPreference = findPreference<SeekBarPreference>("input_touch_haptic_feedback_strength")
         val keyMappingPreference = findPreference<Preference>("input_key_mapping")

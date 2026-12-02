@@ -799,14 +799,8 @@
     <string name="rom_ra_cover_enabled_summary">Использовать значки игр RetroAchievements в качестве обложек</string>
     <string name="rom_filter_all">Все игры</string>
     <string name="rom_filter_favorites">Избранные</string>
-    <string name="rom_filter_ds">Saturn</string>
-    <string name="rom_filter_dsi_enhanced">Игры Sega Saturn Enhanced</string>
-    <string name="rom_filter_dsiware">Игры Sega Saturn (Digital)</string>
-    <string name="rom_filter_retro_achievements">С достижениями</string>
-    <string name="rom_filter_ds_empty">Игры Sega Saturn не найдены</string>
-    <string name="rom_filter_dsi_enhanced_empty">Игры Sega Saturn Enhanced не найдены</string>
-    <string name="rom_filter_dsiware_empty">Игры Sega Saturn (Digital) не найдены</string>
-    <string name="rom_filter_retro_achievements_empty">Игры с достижениями не найдены</string>
+<string name="rom_filter_retro_achievements">С достижениями</string>
+<string name="rom_filter_retro_achievements_empty">Игры с достижениями не найдены</string>
     <string name="rom_continue_playing">Продолжить игру</string>
     <string name="rom_no_results_filter">Нет игр по выбранному фильтру</string>
     <string name="rom_no_favorites">У вас пока нет избранных игр</string>
@@ -1713,4 +1707,8 @@
     <string name="ra_hardcore_enable_confirm_message">Режим Hardcore включает строгие правила: загрузка сохранений, перемотка, читы и замедление времени заблокированы. Включение во время игры выполнит жёсткий сброс консоли.</string>
     <string name="ra_hardcore_enable_confirm">Включить Hardcore</string>
     <string name="ra_hardcore_enable_and_reset_confirm">Включить и сбросить игру</string>
+    <string name="freedreno_name_fd_dev_features" translatable="false">FD_DEV_FEATURES</string>
+    <string name="freedreno_name_tu_debug" translatable="false">TU_DEBUG</string>
+    <string name="freedreno_name_fd_mesa_debug" translatable="false">FD_MESA_DEBUG</string>
+    <string name="freedreno_name_ir3_shader_debug" translatable="false">IR3_SHADER_DEBUG</string>
 </resources>

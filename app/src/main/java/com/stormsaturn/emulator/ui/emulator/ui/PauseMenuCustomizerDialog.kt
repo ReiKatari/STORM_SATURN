@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.ui.common.RequestInitialFocus
+import com.stormsaturn.emulator.ui.common.WatermelonSwitch
 import com.stormsaturn.emulator.ui.common.bouncingClickable
 import com.stormsaturn.emulator.ui.emulator.rom.PauseMenuCustomizationStore
 import com.stormsaturn.emulator.ui.emulator.rom.SaturnPauseOption
@@ -316,7 +317,7 @@ fun PauseMenuCustomizerDialog(
 
                         Spacer(Modifier.width(4.dp))
 
-                        Switch(
+                        WatermelonSwitch(
                             checked = isVisible,
                             enabled = !isProtected,
                             onCheckedChange = { checked ->
@@ -335,14 +336,6 @@ fun PauseMenuCustomizerDialog(
                                     }
                                 }
                             },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = colors.green,
-                                checkedTrackColor = colors.greenDim,
-                                uncheckedThumbColor = colors.surface3,
-                                uncheckedTrackColor = colors.line,
-                                disabledCheckedThumbColor = colors.green.copy(alpha = 0.6f),
-                                disabledCheckedTrackColor = colors.greenDim.copy(alpha = 0.6f),
-                            ),
                         )
                     }
                 }

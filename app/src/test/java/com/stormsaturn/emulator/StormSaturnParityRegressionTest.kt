@@ -7,6 +7,8 @@ import androidx.documentfile.provider.DocumentFile
 import com.stormsaturn.emulator.common.uridelegates.UriHandler
 import com.stormsaturn.emulator.domain.model.ControllerConfiguration
 import com.stormsaturn.emulator.domain.model.Rect
+import com.stormsaturn.emulator.domain.model.RomFilter
+import com.stormsaturn.emulator.domain.model.SaturnConsoleSystem
 import com.stormsaturn.emulator.domain.model.SaturnCoreEngine
 import com.stormsaturn.emulator.github.GitHubUpdateChannel
 import com.stormsaturn.emulator.github.StormUpdateMirrorClient
@@ -162,25 +164,25 @@ class StormSaturnParityRegressionTest {
     @Test
     fun normalizeStormGamesWorldDownloadUrl_handlesRelativeAndLoopbackUrls() {
         val rel = StormUpdateMirrorClient.normalizeStormGamesWorldDownloadUrl(
-            rawDownloadUrl = "/uploads/programs/storm_saturn/STORM_SATURN_1.10.0.apk",
-            fileName = "STORM_SATURN_1.10.0.apk",
+            rawDownloadUrl = "/uploads/programs/storm_saturn/STORM_SATURN_1.11.0.apk",
+            fileName = "STORM_SATURN_1.11.0.apk",
             isAltHost = false,
         )
-        assertEquals("https://stormgamesworld.ru/uploads/programs/storm_saturn/STORM_SATURN_1.10.0.apk", rel)
+        assertEquals("https://stormgamesworld.ru/uploads/programs/storm_saturn/STORM_SATURN_1.11.0.apk", rel)
 
         val local = StormUpdateMirrorClient.normalizeStormGamesWorldDownloadUrl(
-            rawDownloadUrl = "http://0.0.0.0:3000/uploads/programs/storm_saturn/STORM_SATURN_1.10.0.apk",
-            fileName = "STORM_SATURN_1.10.0.apk",
+            rawDownloadUrl = "http://0.0.0.0:3000/uploads/programs/storm_saturn/STORM_SATURN_1.11.0.apk",
+            fileName = "STORM_SATURN_1.11.0.apk",
             isAltHost = false,
         )
-        assertEquals("https://stormgamesworld.ru/uploads/programs/storm_saturn/STORM_SATURN_1.10.0.apk", local)
+        assertEquals("https://stormgamesworld.ru/uploads/programs/storm_saturn/STORM_SATURN_1.11.0.apk", local)
 
         val alt = StormUpdateMirrorClient.normalizeStormGamesWorldDownloadUrl(
-            rawDownloadUrl = "STORM_SATURN_1.10.0.apk",
-            fileName = "STORM_SATURN_1.10.0.apk",
+            rawDownloadUrl = "STORM_SATURN_1.11.0.apk",
+            fileName = "STORM_SATURN_1.11.0.apk",
             isAltHost = true,
         )
-        assertEquals("https://storm-games.world/uploads/programs/storm_saturn/STORM_SATURN_1.10.0.apk", alt)
+        assertEquals("https://storm-games.world/uploads/programs/storm_saturn/STORM_SATURN_1.11.0.apk", alt)
     }
 
     @Test
@@ -407,5 +409,54 @@ class StormSaturnParityRegressionTest {
 
         assertFalse(File("src/main/res/xml/pref_rewind.xml").exists())
         assertFalse(File("app/src/main/res/xml/pref_rewind.xml").exists())
+    }
+
+    @Test
+    fun romFilterAndSaturnSystemParityMatchesStormDsStructure() {
+        assertEquals(
+            listOf(
+                RomFilter.ALL,
+                RomFilter.FAVORITES,
+                RomFilter.RECENTLY_PLAYED,
+                RomFilter.UNPLAYED,
+                RomFilter.HAS_SAVES,
+                RomFilter.SATURN_ONLY,
+                RomFilter.VSATURN_ONLY,
+                RomFilter.STV_ONLY,
+                RomFilter.MULTI_DISC,
+                RomFilter.TRANSLATED_RUS,
+                RomFilter.WITH_RETRO_ACHIEVEMENTS,
+            ),
+            RomFilter.entries.toList(),
+        )
+
+        assertEquals(
+            SaturnConsoleSystem.SEGA_SATURN,
+            SaturnConsoleSystem.detectForMetadata("Panzer Dragoon (USA).chd", "PANZER DRAGOON"),
+        )
+        assertEquals(
+            SaturnConsoleSystem.VICTOR_VSATURN,
+            SaturnConsoleSystem.detectForMetadata("Game (V-Saturn).chd", "Victor RG-JX"),
+        )
+        assertEquals(
+            SaturnConsoleSystem.SEGA_STV,
+            SaturnConsoleSystem.detectForMetadata("Radiant Silvergun (ST-V).zip", "RADIANT", format = "STV"),
+        )
+        assertEquals(
+            SaturnConsoleSystem.SEGA_STV,
+            SaturnConsoleSystem.detectForMetadata(
+                fileName = "Normal Game.chd",
+                romName = "NORMAL",
+                overrideModel = SaturnConsoleSystem.SEGA_STV,
+            ),
+        )
+
+        val menuXml = resolveAppFile("src/main/res/menu/rom_list_menu.xml").readText()
+        assertFalse(menuXml.contains("action_view_toggle"))
+
+        val pauseOverlayKt = resolveAppFile("src/main/java/com/stormsaturn/emulator/ui/emulator/ui/SaturnPauseMenuOverlay.kt").readText()
+        assertTrue(pauseOverlayKt.contains("WatermelonRomArt("))
+        assertTrue(pauseOverlayKt.contains("navigationBarsPadding()"))
+        assertTrue(pauseOverlayKt.contains("BoxArtEntryPoint"))
     }
 }

@@ -56,10 +56,8 @@ import com.stormsaturn.emulator.ui.theme.StormTheme
 import com.stormsaturn.emulator.ui.theme.SpaceGrotesk
 import com.stormsaturn.emulator.ui.theme.watermelon
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 
@@ -145,7 +143,7 @@ private fun NoDirectoriesScreen(
     val colors = watermelon
 
     Surface(color = colors.bg, modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+        Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
             // Unified Top Header identical to RomBrowserScreen
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
@@ -167,7 +165,7 @@ private fun NoDirectoriesScreen(
                             letterSpacing = (-0.3).sp,
                         )
                         Text(
-                            text = "Saturn",
+                            text = "SATURN",
                             color = Color(0xFF00E5FF),
                             fontFamily = SpaceGrotesk,
                             fontSize = 21.sp,

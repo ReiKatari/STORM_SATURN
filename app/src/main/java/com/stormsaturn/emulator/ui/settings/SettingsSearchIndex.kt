@@ -314,15 +314,75 @@ class SettingsSearchIndex(private val context: Context) {
         return items
     }
 
+    private fun buildDynamicHiddenKeys(): Set<String> {
+        val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
+        val hidden = HashSet<String>()
+        val renderer = prefs.getString("video_renderer", "opengl")?.lowercase(Locale.ROOT) ?: "opengl"
+        if (renderer != "vulkan") {
+            hidden.addAll(
+                listOf(
+                    "video_vulkan_driver_manager",
+                    "video_vulkan_driver_mode",
+                    "video_vulkan_driver_import",
+                    "video_vulkan_driver_remove",
+                    "video_vulkan_adreno_turbo",
+                    "video_freedreno_settings",
+                    "video_freedreno_fd_dev_features",
+                    "video_freedreno_tu_debug",
+                    "video_freedreno_fd_mesa_debug",
+                    "video_freedreno_ir3_shader_debug",
+                )
+            )
+        } else if (!AdrenoVulkanDriverSupport.supportsFreedreno(context)) {
+            hidden.addAll(
+                listOf(
+                    "video_freedreno_settings",
+                    "video_freedreno_fd_dev_features",
+                    "video_freedreno_tu_debug",
+                    "video_freedreno_fd_mesa_debug",
+                    "video_freedreno_ir3_shader_debug",
+                )
+            )
+        }
+        if (renderer == "software") {
+            hidden.addAll(
+                listOf(
+                    "video_internal_resolution",
+                    "video_fsr_mode",
+                    "video_fsr_quality_mode",
+                    "video_fsr_sharpness",
+                    "video_frame_gen",
+                )
+            )
+        }
+        if ((prefs.getString("video_fsr_mode", "0") ?: "0") == "0") {
+            hidden.add("video_fsr_quality_mode")
+            hidden.add("video_fsr_sharpness")
+        }
+        val depthMode = prefs.getString("video_depth_3d_mode", "0") ?: "0"
+        if (depthMode == "0") {
+            hidden.add("video_depth_3d_strength")
+            hidden.add("video_depth_3d_convergence")
+        }
+        if (depthMode != "2") {
+            hidden.add("video_depth_3d_gyro_sensitivity")
+            hidden.add("video_depth_3d_invert_gyro")
+        }
+        return hidden
+    }
+
     fun search(query: String): List<SearchPreferenceItem> {
         val q = normalize(query.trim())
         if (q.isEmpty()) return emptyList()
+        val dynamicHidden = buildDynamicHiddenKeys()
 
         return getIndex().filter { item ->
-            normalize(item.title).contains(q) ||
-                (item.summary != null && normalize(item.summary).contains(q)) ||
-                normalize(item.sectionTitle).contains(q) ||
-                normalize(item.key).contains(q)
+            item.key !in dynamicHidden && (
+                normalize(item.title).contains(q) ||
+                    (item.summary != null && normalize(item.summary).contains(q)) ||
+                    normalize(item.sectionTitle).contains(q) ||
+                    normalize(item.key).contains(q)
+                )
         }
     }
 
@@ -563,7 +623,6 @@ class SettingsSearchDialog(
             val summaryView = TextView(parent.context).apply {
                 setTextColor(textColorSecondary)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                maxLines = 2
             }
             textContainer.addView(summaryView)
 

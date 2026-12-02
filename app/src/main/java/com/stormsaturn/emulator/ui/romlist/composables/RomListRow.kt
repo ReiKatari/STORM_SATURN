@@ -142,8 +142,13 @@ fun RomListRow(
                     boxArtLoading = boxArtLoading,
                     modifier = Modifier.fillMaxSize(),
                 )
+                val consoleSystem = remember(rom.uri, rom.fileName, rom.name, rom.developerName, rom.productId, rom.format, rom.config.consoleModel) {
+                    resolveRomConsoleSystem(context, rom)
+                }
+                val platformColor = saturnPlatformColor(consoleSystem)
                 StormCoverPlatformPill(
-                    text = "Saturn",
+                    text = consoleSystem.badgeLabel,
+                    accentColor = platformColor,
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(3.dp),

@@ -1,6 +1,7 @@
 package com.stormsaturn.emulator.ui.emulator.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,17 +13,27 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Icon
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AspectRatio
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.VideogameAsset
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,6 +63,7 @@ fun SaturnScreenLayoutOverlay(
     onOpenSkinPicker: () -> Unit,
     onOpenButtonThemePicker: () -> Unit,
     onDismiss: () -> Unit,
+    onResumeGame: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val colors = watermelon
@@ -81,144 +93,275 @@ fun SaturnScreenLayoutOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.80f))
+            .background(Color.Black.copy(alpha = if (colors.isDark) 0.82f else 0.65f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onDismiss,
-            ),
-        contentAlignment = Alignment.Center,
+            )
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown &&
+                    (event.key == Key.ButtonB || event.key == Key.Back || event.key == Key.Escape)
+                ) {
+                    onDismiss()
+                    true
+                } else {
+                    false
+                }
+            },
+        contentAlignment = Alignment.BottomCenter,
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 720.dp)
-                .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .widthIn(max = 760.dp)
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(bottom = 16.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
+                    .weight(1f, fill = false)
+                    .fillMaxHeight(0.85f)
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .background(colors.surface)
-                    .border(1.dp, colors.line, RoundedCornerShape(20.dp))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {},
-                    )
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
+                    .border(1.dp, colors.line, RoundedCornerShape(20.dp)),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 14.dp, horizontal = 16.dp)
+                        .verticalScroll(rememberScrollState()),
                 ) {
-                    Icon(Icons.Filled.AspectRatio, contentDescription = null, tint = colors.green, modifier = Modifier.size(22.dp))
-                    Text(
-                        text = stringResource(R.string.screen_layout),
-                        fontFamily = SpaceGrotesk,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                        color = colors.text,
-                    )
-                }
-
-                // 1. Aspect Ratio Section
-                OverlaySectionLabel(stringResource(R.string.saturn_aspect_ratio_title))
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SaturnAspectRatio.entries.forEach { ratio ->
-                        val active = ratio == selectedAspect
-                        OverlayChoiceRow(
-                            label = aspectLabel(ratio),
-                            selected = active,
-                        ) {
-                            selectedAspect = ratio
-                            onAspectRatioSelected(ratio)
-                        }
-                    }
-                }
-
-                // 2. Orientation Lock Section
-                OverlaySectionLabel(stringResource(R.string.saturn_screen_orientation_lock))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    orientationChoices.forEach { (key, title) ->
-                        val active = key == selectedOrientation
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (active) colors.green.copy(alpha = 0.16f) else colors.surface2)
-                                .border(1.dp, if (active) colors.green else colors.line, RoundedCornerShape(10.dp))
-                                .bouncingClickable {
-                                    selectedOrientation = key
-                                    onOrientationLockSelected(key)
-                                }
-                                .padding(horizontal = 8.dp, vertical = 10.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_video),
+                            contentDescription = null,
+                            tint = colors.green,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = title,
+                                text = stringResource(R.string.screen_layout),
                                 fontFamily = SpaceGrotesk,
-                                fontSize = 12.sp,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                color = if (active) colors.green else colors.text,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 16.sp,
+                                color = colors.text,
+                            )
+                            Text(
+                                text = stringResource(R.string.saturn_choose_layout),
+                                fontFamily = SpaceGrotesk,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 10.5.sp,
+                                color = colors.text2,
+                                softWrap = true,
                             )
                         }
-                    }
-                }
-
-                // 3. Available Layouts Section
-                if (availableLayouts.isNotEmpty()) {
-                    OverlaySectionLabel(stringResource(R.string.saturn_choose_layout))
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        availableLayouts.forEach { layout ->
-                            val lid = layout.id ?: LayoutConfiguration.DEFAULT_ID
-                            val active = lid == selectedLayoutId
-                            OverlayChoiceRow(
-                                label = layout.name?.ifBlank { stringResource(R.string.default_layout_name) }
-                                    ?: stringResource(R.string.default_layout_name),
-                                selected = active,
+                        if (onResumeGame != null) {
+                            Spacer(Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(colors.surface2)
+                                    .border(1.dp, colors.green.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                                    .clickable(onClick = onResumeGame)
+                                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                                contentAlignment = Alignment.Center,
                             ) {
-                                selectedLayoutId = lid
-                                onLayoutSelected(lid)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Filled.PlayArrow,
+                                        contentDescription = stringResource(R.string.pause_resume),
+                                        tint = colors.green,
+                                        modifier = Modifier.size(15.dp),
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = stringResource(R.string.pause_resume_button),
+                                        color = colors.green,
+                                        fontFamily = SpaceGrotesk,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
                             }
                         }
                     }
-                }
 
-                // 4. Visual Customizers (Editor / 3D Skin / Button Theme)
-                Spacer(modifier = Modifier.height(14.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OverlayActionButton(
-                        icon = Icons.Filled.Edit,
-                        label = stringResource(R.string.saturn_edit_layout),
-                        accent = colors.green,
-                        onClick = onOpenLayoutEditor,
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(colors.line),
                     )
-                    OverlayActionButton(
-                        icon = Icons.Filled.Palette,
-                        label = stringResource(R.string.saturn_skin_picker_title),
-                        accent = colors.text,
-                        onClick = onOpenSkinPicker,
-                    )
-                    OverlayActionButton(
-                        icon = Icons.Filled.VideogameAsset,
-                        label = stringResource(R.string.button_color_theme_title),
-                        accent = colors.text,
-                        onClick = onOpenButtonThemePicker,
-                    )
+
+                    // 1. Aspect Ratio Section
+                    OverlaySectionLabel(stringResource(R.string.saturn_aspect_ratio_title))
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SaturnAspectRatio.entries.forEach { ratio ->
+                            val active = ratio == selectedAspect
+                            OverlayChoiceRow(
+                                label = aspectLabel(ratio),
+                                selected = active,
+                                icon = {
+                                    SaturnAspectIcon(
+                                        ratio = ratio,
+                                        strokeColor = if (active) colors.green else colors.text2,
+                                    )
+                                },
+                            ) {
+                                selectedAspect = ratio
+                                onAspectRatioSelected(ratio)
+                            }
+                        }
+                    }
+
+                    // 2. Orientation Lock Section
+                    OverlaySectionLabel(stringResource(R.string.saturn_screen_orientation_lock))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        orientationChoices.forEach { (key, title) ->
+                            val active = key == selectedOrientation
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (active) colors.greenDim else colors.surface2)
+                                    .border(1.dp, if (active) colors.green else colors.line, RoundedCornerShape(10.dp))
+                                    .bouncingClickable {
+                                        selectedOrientation = key
+                                        onOrientationLockSelected(key)
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = title,
+                                    fontFamily = SpaceGrotesk,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (active) colors.green else colors.text,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+
+                    // 3. Available Layouts Section
+                    if (availableLayouts.isNotEmpty()) {
+                        OverlaySectionLabel(stringResource(R.string.saturn_choose_layout))
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            availableLayouts.forEach { layout ->
+                                val lid = layout.id ?: LayoutConfiguration.DEFAULT_ID
+                                val active = lid == selectedLayoutId
+                                OverlayChoiceRow(
+                                    label = layout.name?.ifBlank { stringResource(R.string.default_layout_name) }
+                                        ?: stringResource(R.string.default_layout_name),
+                                    selected = active,
+                                ) {
+                                    selectedLayoutId = lid
+                                    onLayoutSelected(lid)
+                                }
+                            }
+                        }
+                    }
+
+                    // 4. Visual Customizers (Editor / 3D Skin / Button Theme)
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OverlayActionButton(
+                            icon = Icons.Filled.Edit,
+                            label = stringResource(R.string.saturn_edit_layout),
+                            accent = colors.green,
+                            onClick = onOpenLayoutEditor,
+                        )
+                        OverlayActionButton(
+                            icon = Icons.Filled.Palette,
+                            label = stringResource(R.string.saturn_skin_picker_title),
+                            accent = colors.text,
+                            onClick = onOpenSkinPicker,
+                        )
+                        OverlayActionButton(
+                            icon = Icons.Filled.VideogameAsset,
+                            label = stringResource(R.string.button_color_theme_title),
+                            accent = colors.text,
+                            onClick = onOpenButtonThemePicker,
+                        )
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             UnifiedBackButton(onClick = onDismiss)
+        }
+    }
+}
+
+@Composable
+private fun SaturnAspectIcon(ratio: SaturnAspectRatio, strokeColor: Color) {
+    Canvas(modifier = Modifier.size(34.dp, 22.dp)) {
+        val w = size.width
+        val h = size.height
+        val sw = 2.0f
+        when (ratio) {
+            SaturnAspectRatio.RATIO_4_3, SaturnAspectRatio.INTEGER -> {
+                val rectW = w * 0.68f
+                val left = (w - rectW) / 2f
+                drawRoundRect(
+                    color = strokeColor,
+                    topLeft = Offset(left, 2f),
+                    size = Size(rectW, h - 4f),
+                    cornerRadius = CornerRadius(3f, 3f),
+                    style = Stroke(sw),
+                )
+            }
+            SaturnAspectRatio.RATIO_16_10 -> {
+                val rectW = w * 0.82f
+                val left = (w - rectW) / 2f
+                drawRoundRect(
+                    color = strokeColor,
+                    topLeft = Offset(left, 3f),
+                    size = Size(rectW, h - 6f),
+                    cornerRadius = CornerRadius(3f, 3f),
+                    style = Stroke(sw),
+                )
+            }
+            SaturnAspectRatio.RATIO_16_9, SaturnAspectRatio.STRETCH -> {
+                drawRoundRect(
+                    color = strokeColor,
+                    topLeft = Offset(2f, 3.5f),
+                    size = Size(w - 4f, h - 7f),
+                    cornerRadius = CornerRadius(3f, 3f),
+                    style = Stroke(sw),
+                )
+            }
+            SaturnAspectRatio.CUSTOM -> {
+                drawRoundRect(
+                    color = strokeColor,
+                    topLeft = Offset(3f, 3f),
+                    size = Size(w - 6f, h - 6f),
+                    cornerRadius = CornerRadius(3f, 3f),
+                    style = Stroke(sw),
+                )
+                drawLine(strokeColor, Offset(7f, h / 2f), Offset(w - 7f, h / 2f), strokeWidth = 1.6f)
+                drawLine(strokeColor, Offset(w / 2f, 6f), Offset(w / 2f, h - 6f), strokeWidth = 1.6f)
+            }
         }
     }
 }
@@ -241,29 +384,42 @@ private fun OverlaySectionLabel(text: String) {
 private fun OverlayChoiceRow(
     label: String,
     selected: Boolean,
+    icon: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val colors = watermelon
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) colors.green.copy(alpha = 0.14f) else colors.surface2)
-            .border(1.dp, if (selected) colors.green else colors.line, RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected) colors.greenDim else colors.surface2)
+            .border(
+                width = if (selected) 1.5.dp else 1.dp,
+                color = if (selected) colors.green.copy(alpha = 0.7f) else colors.line,
+                shape = RoundedCornerShape(14.dp),
+            )
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
+        if (icon != null) {
+            Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                icon()
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+        }
         Text(
             text = label,
             fontFamily = SpaceGrotesk,
-            fontSize = 13.5.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) colors.green else colors.text,
+            fontSize = 14.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) colors.text else colors.text.copy(alpha = 0.9f),
+            softWrap = true,
+            modifier = Modifier.weight(1f),
         )
         if (selected) {
-            Icon(Icons.Filled.Check, contentDescription = null, tint = colors.green, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = colors.green, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -279,9 +435,9 @@ private fun OverlayActionButton(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(colors.surface2)
-            .border(1.dp, colors.line, RoundedCornerShape(12.dp))
+            .border(1.dp, colors.line, RoundedCornerShape(14.dp))
             .bouncingClickable { onClick() }
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -294,6 +450,7 @@ private fun OverlayActionButton(
             fontSize = 13.5.sp,
             fontWeight = FontWeight.SemiBold,
             color = colors.text,
+            softWrap = true,
         )
     }
 }

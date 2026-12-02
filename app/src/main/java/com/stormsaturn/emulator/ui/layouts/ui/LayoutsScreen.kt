@@ -209,7 +209,7 @@ private fun LayoutsScreenContent(
     Scaffold(
         scaffoldState = scaffoldState,
         backgroundColor = colors.bg,
-        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+        contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             Column(
                 modifier = Modifier
@@ -312,12 +312,13 @@ private fun LayoutsScreenContent(
             Column(
                 modifier = Modifier
                     .background(colors.bg)
+                    .navigationBarsPadding()
             ) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 10.dp, bottom = 12.dp),
+                        .padding(top = 12.dp, bottom = 16.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     UnifiedBackButton(

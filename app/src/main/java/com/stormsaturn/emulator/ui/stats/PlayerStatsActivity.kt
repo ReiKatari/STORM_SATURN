@@ -388,7 +388,7 @@ private fun PlayerStatsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+                .systemBarsPadding(),
         ) {
             // Header Bar
             Row(
@@ -499,14 +499,6 @@ private fun PlayerStatsScreen(
                         )
                     }
                 }
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 12.dp, bottom = 16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                com.stormsaturn.emulator.ui.common.UnifiedBackButton(onClick = onBackClick)
             }
         }
     }

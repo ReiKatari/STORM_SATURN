@@ -63,7 +63,7 @@ class RetroAchievementsProfilePreference(context: Context, attrs: AttributeSet?)
     override fun onBindViewHolder(holder: PreferenceViewHolder) {
         super.onBindViewHolder(holder)
         val composeView = holder.itemView as? ComposeView ?: return
-        composeView.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindowOrReleasedFromPool)
+        composeView.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
         composeView.setContent {
             StormTheme {
                 displayedProfile?.let {

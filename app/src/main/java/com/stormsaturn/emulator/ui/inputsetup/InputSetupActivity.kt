@@ -13,8 +13,9 @@ import android.view.MotionEvent
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DeleteForever
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -24,6 +25,8 @@ import com.stormsaturn.emulator.domain.model.rom.Rom
 import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
 import com.stormsaturn.emulator.parcelables.RomParcelable
 import com.stormsaturn.emulator.ui.inputsetup.ui.InputSetupScreen
+import com.stormsaturn.emulator.ui.settings.dialogs.SettingsConfirmDialogContent
+import com.stormsaturn.emulator.ui.settings.dialogs.showSettingsComposeDialog
 import com.stormsaturn.emulator.ui.theme.StormTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
@@ -188,14 +191,20 @@ class InputSetupActivity : AppCompatActivity() {
     }
 
     fun showClearAllConfirmDialog() {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.v780_input_clear_all_title)
-            .setMessage(R.string.v780_input_clear_all_confirm_message)
-            .setPositiveButton(R.string.v780_input_clear_all_action) { _, _ ->
-                viewModel.clearAllAssignments()
-                Toast.makeText(this, R.string.v780_input_clear_all_success, Toast.LENGTH_SHORT).show()
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .create().showImmersive()
+        showSettingsComposeDialog(this) { dismiss ->
+            SettingsConfirmDialogContent(
+                title = getString(R.string.v780_input_clear_all_title),
+                message = getString(R.string.v780_input_clear_all_confirm_message),
+                confirmText = getString(R.string.v780_input_clear_all_action),
+                cancelText = getString(R.string.cancel),
+                icon = Icons.Filled.DeleteForever,
+                isDestructive = true,
+                onConfirm = {
+                    viewModel.clearAllAssignments()
+                    Toast.makeText(this, R.string.v780_input_clear_all_success, Toast.LENGTH_SHORT).show()
+                },
+                onDismiss = dismiss,
+            )
+        }
     }
 }

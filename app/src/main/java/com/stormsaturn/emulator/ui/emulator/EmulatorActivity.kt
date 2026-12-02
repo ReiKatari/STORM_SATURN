@@ -12,6 +12,7 @@ import android.hardware.SensorManager
 import android.opengl.GLSurfaceView
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.view.Surface
 import android.view.WindowManager
 import android.widget.Toast
@@ -76,6 +77,7 @@ import com.stormsaturn.emulator.ui.emulator.composables.Saturn3DBootScreen
 import com.stormsaturn.emulator.ui.emulator.skin.SaturnSkinOverlayView
 import com.stormsaturn.emulator.ui.emulator.skin.SaturnSkinPickerDialog
 import com.stormsaturn.emulator.ui.emulator.ui.DiscSwapperDialog
+import com.stormsaturn.emulator.ui.emulator.ui.SaturnAchievementListDialog
 import com.stormsaturn.emulator.ui.emulator.ui.SaturnCheatsRamOverlay
 import com.stormsaturn.emulator.ui.emulator.ui.SaturnPauseMenuOverlay
 import com.stormsaturn.emulator.ui.emulator.ui.SaturnQuickSlotsOverlay
@@ -145,6 +147,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     private val vkDestroySignal = AtomicReference<CountDownLatch?>(null)
     @Volatile private var activityPaused = false
     @Volatile private var vulkanInitialized = false
+    @Volatile private var vkConsecutiveRenderFails = 0
     @Volatile private var glesInitialized = false
     @Volatile private var glesRendererAttached = false
     @Volatile private var useVulkan = true
@@ -204,6 +207,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     private var showSlotsDialog by mutableStateOf(false)
     private var showRamCheatDialog by mutableStateOf(false)
     private var showScreenLayoutOverlay by mutableStateOf(false)
+    private var showAchievementsDialog by mutableStateOf(false)
     private var availableLayoutsState by mutableStateOf<List<LayoutConfiguration>>(emptyList())
     private var activeLayoutIdState by mutableStateOf(LayoutConfiguration.DEFAULT_ID)
     private var soundEnabledState by mutableStateOf(true)
@@ -261,6 +265,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                         translatorActiveState = false
                     }
                     showScreenLayoutOverlay -> showScreenLayoutOverlay = false
+                    showAchievementsDialog -> showAchievementsDialog = false
                     showSlotsDialog -> showSlotsDialog = false
                     showRamCheatDialog -> showRamCheatDialog = false
                     showDiscSwapDialog -> showDiscSwapDialog = false
@@ -294,6 +299,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 )
                 uiLayoutProvider.updateUiInsets(currentUiInsets)
             }
+            activeConfig?.let { computeViewportRect(it) }
             applyHudPosition()
         }
     }
@@ -437,6 +443,24 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                     if (w > h) Orientation.LANDSCAPE else Orientation.PORTRAIT,
                 )
                 uiLayoutProvider.updateUiInsets(currentUiInsets)
+                val cfg = activeConfig
+                if (cfg != null) {
+                    computeViewportRect(cfg)
+                } else {
+                    lifecycleScope.launch {
+                        computeViewportRect(activeConfig ?: settingsRepository.getEmulatorConfiguration())
+                    }
+                }
+            }
+        }
+
+        binding.viewLayoutControls.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            val w = right - left
+            val h = bottom - top
+            val oldW = oldRight - oldLeft
+            val oldH = oldBottom - oldTop
+            if (w > 0 && h > 0 && (w != oldW || h != oldH)) {
+                activeConfig?.let { computeViewportRect(it) }
             }
         }
 
@@ -564,12 +588,14 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                     showSlotsDialog,
                     showRamCheatDialog,
                     showScreenLayoutOverlay,
+                    showAchievementsDialog,
                 ) {
                     val suppressed = pauseMenuVisible ||
                         showDiscSwapDialog ||
                         showSlotsDialog ||
                         showRamCheatDialog ||
-                        showScreenLayoutOverlay
+                        showScreenLayoutOverlay ||
+                        showAchievementsDialog
                     translatorManager?.setTemporarilySuppressedByModal(suppressed)
                 }
 
@@ -604,6 +630,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                         },
                         onOpenDiscSwap = { openDiscSwapper() },
                         onOpenScreenLayout = { showScreenLayoutOverlay = true },
+                        onOpenAchievements = { showAchievementsDialog = true },
                         onOpenLayoutEditor = {
                             layoutEditorLauncher.launch(Intent(this@EmulatorActivity, LayoutListActivity::class.java))
                         },
@@ -705,6 +732,10 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                             showSlotsDialog = false
                         },
                         onDismiss = { showSlotsDialog = false },
+                        onResumeGame = {
+                            showSlotsDialog = false
+                            setEmulationPaused(false)
+                        },
                     )
                 }
 
@@ -753,15 +784,42 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                             }
                         },
                         onDismiss = { showScreenLayoutOverlay = false },
+                        onResumeGame = {
+                            showScreenLayoutOverlay = false
+                            setEmulationPaused(false)
+                        },
                     )
                 }
 
                 if (showRamCheatDialog) {
                     SaturnCheatsRamOverlay(
+                        rom = rom,
                         nativeHandle = nativeHandle,
                         hardcoreActive = hardcore,
+                        cheatsRepository = viewModel.cheatsRepo,
+                        onCheatsUpdated = {
+                            lifecycleScope.launch(Dispatchers.IO) {
+                                viewModel.syncCheatsToNative(nativeHandle, rom)
+                            }
+                        },
                         onSwitchToSoftcore = { viewModel.disableHardcoreMode(nativeHandle) },
                         onDismiss = { showRamCheatDialog = false },
+                        onResumeGame = {
+                            showRamCheatDialog = false
+                            setEmulationPaused(false)
+                        },
+                    )
+                }
+
+                if (showAchievementsDialog) {
+                    SaturnAchievementListDialog(
+                        rom = rom,
+                        viewModel = viewModel,
+                        onDismiss = { showAchievementsDialog = false },
+                        onResumeGame = {
+                            showAchievementsDialog = false
+                            setEmulationPaused(false)
+                        },
                     )
                 }
             }
@@ -821,7 +879,8 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 SaturnBiosDirectoryResolver.resolveReadableBiosDir(this@EmulatorActivity, settingsRepository)
             }
             var effectiveEngine = config.coreEngine
-            val needsRealBios = effectiveEngine == SaturnCoreEngine.EMIR ||
+            val needsRealBios = effectiveEngine == SaturnCoreEngine.UNIFIED ||
+                effectiveEngine == SaturnCoreEngine.EMIR ||
                 effectiveEngine == SaturnCoreEngine.BEETLE ||
                 !config.hleBiosFallback
             if (needsRealBios && !StormSaturnToolsDownloader.hasMainSaturnBios(biosDir)) {
@@ -841,16 +900,12 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                     }
                 }
                 if (!dlRes.success && !StormSaturnToolsDownloader.hasMainSaturnBios(biosDir)) {
-                    if (config.hleBiosFallback &&
-                        (effectiveEngine == SaturnCoreEngine.EMIR || effectiveEngine == SaturnCoreEngine.BEETLE)
-                    ) {
-                        effectiveEngine = SaturnCoreEngine.YABASANSHIRO
-                        activeConfig = config.copy(coreEngine = effectiveEngine)
-                        Toast.makeText(
-                            this@EmulatorActivity,
-                            getString(R.string.saturn_launch_err_bios_missing) + " (HLE: ${effectiveEngine.displayName})",
-                            Toast.LENGTH_LONG,
-                        ).show()
+                    if (config.hleBiosFallback) {
+                        effectiveEngine = SaturnCoreEngine.UNIFIED
+                        if (config.coreEngine != effectiveEngine) {
+                            activeConfig = config.copy(coreEngine = effectiveEngine)
+                        }
+                        Log.w("EmulatorActivity", "Main Saturn BIOS missing; continuing with UNIFIED HLE fallback")
                     } else {
                         Toast.makeText(
                             this@EmulatorActivity,
@@ -965,6 +1020,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 return@launch
             }
 
+            computeViewportRect(effectiveConfig)
             registerOrUnregisterGyro(effectiveConfig.depth3dMode)
             viewModel.startRetroAchievements(nativeHandle, discPath, rom, effectiveConfig.coreEngine)
             if (com.stormsaturn.emulator.ui.quickresume.QuickResumeRequest.consumeFor(rom.uri)) {
@@ -1030,13 +1086,15 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             if (!activityPaused) {
                 binding.glSurfaceMain.onResume()
             }
+            computeViewportRect(config)
         }
     }
 
     private fun computeViewportRect(config: EmulatorConfiguration) {
         binding.root.post {
-            val totalW = binding.root.width.coerceAtLeast(1)
-            val totalH = binding.root.height.coerceAtLeast(1)
+            if (binding.root.width <= 0 || binding.root.height <= 0) return@post
+            val totalW = binding.root.width
+            val totalH = binding.root.height
             val rawBounds = binding.viewLayoutControls.getSaturnScreenRect()
                 ?: currentScreenBounds
                 ?: Rect(0, 0, totalW, totalH)
@@ -1083,7 +1141,9 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             currentScreenBounds = rect
             binding.viewLayoutControls.updateComponentRect(LayoutComponent.SATURN_SCREEN, rect)
             runCatching {
-                NativeSaturnCore.nativeSetViewportRect(rect.x, rect.y, rect.width, rect.height, totalW, totalH)
+                if (NativeCoreLoader.load()) {
+                    NativeSaturnCore.nativeSetViewportRect(rect.x, rect.y, rect.width, rect.height, totalW, totalH)
+                }
             }
             translatorManager?.updateScreenRect(rect, totalW, totalH)
             if (!useVulkan && glesInitialized) {
@@ -1118,7 +1178,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
 
         val pendingInit = pendingVkInitSurface.getAndSet(null)
         if (pendingInit != null && useVulkan && !activityPaused && running.get()) {
-            val (surface, w, h) = pendingInit
+            val (surface, _, _) = pendingInit
             if (surface.isValid) {
                 val customDriverPath = resolveEffectiveCustomVulkanDriverPath()
                 val tmpDir = File(cacheDir, "adrenotools/tmp").apply { mkdirs() }.absolutePath
@@ -1134,10 +1194,18 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                         applicationInfo.nativeLibraryDir,
                         tmpDir,
                     )
-                    if (ok) {
-                        NativeSaturnCore.nativeVkResize(w, h)
-                    }
                     vulkanInitialized = ok
+                    if (ok) {
+                        vkConsecutiveRenderFails = 0
+                        val vp = saturnViewportRect
+                        val rootW = binding.root.width
+                        val rootH = binding.root.height
+                        if (vp != null && rootW > 0 && rootH > 0) {
+                            runCatching {
+                                NativeSaturnCore.nativeSetViewportRect(vp.x, vp.y, vp.width, vp.height, rootW, rootH)
+                            }
+                        }
+                    }
                 }
                 if (!ok && running.get()) {
                     useVulkan = false
@@ -1177,13 +1245,34 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                     NativeSaturnCore.nativeRunFrame(h)
                     val cfg = activeConfig
                     if (useVulkan) {
+                        var triggerGlesFallback = false
                         synchronized(renderSurfaceLock) {
                             if (vulkanInitialized && !activityPaused && !pendingVkDestroy.get()) {
-                                NativeSaturnCore.nativeVkRender(
+                                val vkOk = NativeSaturnCore.nativeVkRender(
                                     h,
                                     toNativeFilterMode(cfg?.rendererConfiguration?.videoFiltering),
                                     cfg?.aspectRatio?.nativeAspectMode ?: 0,
                                 )
+                                if (vkOk) {
+                                    vkConsecutiveRenderFails = 0
+                                } else {
+                                    vkConsecutiveRenderFails++
+                                    if (vkConsecutiveRenderFails >= 3) {
+                                        Log.w("EmulatorActivity", "Vulkan render failed $vkConsecutiveRenderFails times; falling back to OpenGL ES 3.2")
+                                        vulkanInitialized = false
+                                        NativeSaturnCore.nativeVkDestroy()
+                                        triggerGlesFallback = true
+                                    }
+                                }
+                            }
+                        }
+                        if (triggerGlesFallback && running.get()) {
+                            vkConsecutiveRenderFails = 0
+                            useVulkan = false
+                            runOnUiThread {
+                                if (!isFinishing && !isDestroyed) {
+                                    activeConfig?.let { configureSurface(it) }
+                                }
                             }
                         }
                     } else if (glesInitialized) {
@@ -1719,6 +1808,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         registerOrUnregisterGyro(viewModel.depth3dMode.value)
         translatorManager?.onHostResume()
         applyHudPosition()
+        activeConfig?.let { computeViewportRect(it) }
         if (!settingsRepository.isRetroAchievementsHardcoreEnabled() && viewModel.hardcoreActive.value) {
             viewModel.disableHardcoreMode(nativeHandle)
         }

@@ -16,8 +16,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -39,6 +41,7 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.DashboardCustomize
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.HourglassTop
@@ -72,7 +75,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
@@ -90,8 +92,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.preference.PreferenceManager
-import coil.compose.AsyncImage
 import com.stormsaturn.emulator.R
+import com.stormsaturn.emulator.di.entrypoint.BoxArtEntryPoint
 import com.stormsaturn.emulator.domain.model.SaturnDepth3dMode
 import com.stormsaturn.emulator.domain.model.rom.Rom
 import com.stormsaturn.emulator.ui.common.RequestInitialFocus
@@ -99,14 +101,17 @@ import com.stormsaturn.emulator.ui.common.UnifiedBackButton
 import com.stormsaturn.emulator.ui.common.bouncingClickable
 import com.stormsaturn.emulator.ui.emulator.rom.PauseMenuCustomizationStore
 import com.stormsaturn.emulator.ui.emulator.rom.SaturnPauseOption
+import com.stormsaturn.emulator.ui.romdetails.ui.RetroAchievementsEntryPoint
+import com.stormsaturn.emulator.ui.romlist.composables.WatermelonRomArt
 import com.stormsaturn.emulator.ui.romlist.composables.formatHoursLabel
 import com.stormsaturn.emulator.ui.romlist.composables.romDisplayName
-import com.stormsaturn.emulator.ui.romlist.composables.romIconRequest
 import com.stormsaturn.emulator.ui.theme.Manrope
 import com.stormsaturn.emulator.ui.theme.WatermelonMono
 import com.stormsaturn.emulator.ui.theme.watermelon
+import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -126,6 +131,7 @@ internal fun saturnPauseOptionIcon(
     SaturnPauseOption.AUTO_TRANSLATOR -> Icons.Filled.Translate
     SaturnPauseOption.CHEATS_RAM -> Icons.Filled.Code
     SaturnPauseOption.SCREEN_LAYOUT -> Icons.Filled.AspectRatio
+    SaturnPauseOption.RETRO_ACHIEVEMENTS -> Icons.Filled.EmojiEvents
     SaturnPauseOption.SETTINGS -> Icons.Filled.Settings
     SaturnPauseOption.RESET -> Icons.Filled.RestartAlt
     SaturnPauseOption.EXIT -> Icons.AutoMirrored.Filled.Logout
@@ -161,6 +167,7 @@ fun SaturnPauseMenuOverlay(
     onToggleFastForward: () -> Unit,
     onOpenDiscSwap: () -> Unit,
     onOpenScreenLayout: () -> Unit,
+    onOpenAchievements: () -> Unit = {},
     onOpenLayoutEditor: () -> Unit,
     onCycleDepth3dMode: () -> Unit,
     onDepth3dStrengthChanged: (Int) -> Unit,
@@ -219,6 +226,64 @@ fun SaturnPauseMenuOverlay(
     }
     val batteryLevel = batteryLevelState
 
+    var pauseBoxArtUrl by remember(rom?.uri) { mutableStateOf<String?>(null) }
+    var pauseRaCoverUrl by remember(rom?.uri, rom?.retroAchievementsHash) { mutableStateOf<String?>(null) }
+    LaunchedEffect(rom?.uri, rom?.retroAchievementsHash) {
+        val currentRom = rom ?: return@LaunchedEffect
+        val appContext = context.applicationContext ?: return@LaunchedEffect
+        val boxArtRepo = runCatching {
+            EntryPointAccessors.fromApplication(appContext, BoxArtEntryPoint::class.java).boxArtRepository()
+        }.getOrNull()
+        val raRepo = runCatching {
+            EntryPointAccessors.fromApplication(appContext, RetroAchievementsEntryPoint::class.java).retroAchievementsRepository()
+        }.getOrNull()
+
+        val cachedBoxArt = withContext(Dispatchers.IO) {
+            boxArtRepo?.getCachedMatchForUri(currentRom.uri.toString())
+        }
+        if (!cachedBoxArt.isNullOrBlank()) {
+            pauseBoxArtUrl = cachedBoxArt
+        }
+
+        val raHash = currentRom.retroAchievementsHash
+        if (raHash.isNotBlank() && raRepo != null) {
+            val cachedRa = withContext(Dispatchers.IO) {
+                raRepo.observeRomCoverIcons().firstOrNull()?.get(raHash)
+                    ?: raRepo.getCachedUserGameData(raHash, false).getOrNull()?.icon?.toString()
+            }
+            if (!cachedRa.isNullOrBlank() &&
+                !cachedRa.endsWith("/000000.png") &&
+                !cachedRa.endsWith("/000001.png")
+            ) {
+                pauseRaCoverUrl = cachedRa
+            }
+        }
+
+        if (pauseBoxArtUrl.isNullOrBlank() && boxArtRepo != null) {
+            val fetchedBoxArt = withContext(Dispatchers.IO) {
+                runCatching { boxArtRepo.getBoxArtUrl(currentRom) }.getOrNull()
+            }
+            if (!fetchedBoxArt.isNullOrBlank()) {
+                pauseBoxArtUrl = fetchedBoxArt
+            }
+        }
+
+        if (pauseRaCoverUrl.isNullOrBlank() && raHash.isNotBlank() && raRepo != null) {
+            val fetchedRa = withContext(Dispatchers.IO) {
+                runCatching {
+                    raRepo.getUserGameData(raHash, false).getOrNull()?.icon?.toString()
+                        ?: raRepo.observeRomCoverIcons().firstOrNull()?.get(raHash)
+                }.getOrNull()
+            }
+            if (!fetchedRa.isNullOrBlank() &&
+                !fetchedRa.endsWith("/000000.png") &&
+                !fetchedRa.endsWith("/000001.png")
+            ) {
+                pauseRaCoverUrl = fetchedRa
+            }
+        }
+    }
+
     val formattedSession = remember(sessionDurationMs) {
         val durationSec = sessionDurationMs.coerceAtLeast(0L) / 1000L
         val mins = durationSec / 60L
@@ -270,6 +335,7 @@ fun SaturnPauseMenuOverlay(
             SaturnPauseOption.AUTO_TRANSLATOR -> onToggleTranslator()
             SaturnPauseOption.CHEATS_RAM -> onOpenCheatsAndRam()
             SaturnPauseOption.SCREEN_LAYOUT -> onOpenScreenLayout()
+            SaturnPauseOption.RETRO_ACHIEVEMENTS -> onOpenAchievements()
             SaturnPauseOption.SETTINGS -> onOpenSettings()
             SaturnPauseOption.RESET -> onReset()
             SaturnPauseOption.EXIT -> onExit()
@@ -296,6 +362,7 @@ fun SaturnPauseMenuOverlay(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = if (colors.isDark) 0.82f else 0.65f))
+            .systemBarsPadding()
             .focusProperties { canFocus = false }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -321,6 +388,7 @@ fun SaturnPauseMenuOverlay(
             modifier = Modifier
                 .widthIn(max = panelMaxWidth)
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .padding(bottom = if (isLandscape) 4.dp else 12.dp)
                 .focusProperties { canFocus = false }
                 .clickable(
@@ -355,11 +423,12 @@ fun SaturnPauseMenuOverlay(
                             contentAlignment = Alignment.Center,
                         ) {
                             if (rom != null) {
-                                AsyncImage(
-                                    model = romIconRequest(context, rom),
-                                    contentDescription = null,
+                                WatermelonRomArt(
+                                    rom = rom,
+                                    boxArtUrl = pauseBoxArtUrl,
+                                    raCoverUrl = pauseRaCoverUrl,
+                                    initialsFontSize = 12.sp,
                                     contentScale = ContentScale.Crop,
-                                    filterQuality = FilterQuality.None,
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             } else {
@@ -376,7 +445,7 @@ fun SaturnPauseMenuOverlay(
 
                         Column(Modifier.weight(1f)) {
                             Text(
-                                text = rom?.let { romDisplayName(it) } ?: gameTitle.ifBlank { stringResource(R.string.pause) },
+                                text = rom?.let { it.config.customName ?: romDisplayName(it) } ?: gameTitle.ifBlank { stringResource(R.string.pause) },
                                 color = colors.text,
                                 fontFamily = Manrope,
                                 fontSize = if (isLandscape) 13.5.sp else 14.sp,
@@ -416,13 +485,13 @@ fun SaturnPauseMenuOverlay(
                                 if (isLandscape) {
                                     Text(
                                         text = buildString {
-                                            append(" - ")
+                                            append(" • ")
                                             append(currentTimeStr)
                                             if (batteryLevel != null) {
-                                                append(" - ")
+                                                append(" • ")
                                                 append(stringResource(R.string.battery_format, batteryLevel))
                                             }
-                                            append(" - ")
+                                            append(" • ")
                                             append(formattedSession)
                                         },
                                         color = colors.text2,

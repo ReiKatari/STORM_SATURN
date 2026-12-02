@@ -163,7 +163,7 @@ class MainPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
         // 7. Input (active layout, vibration, controller mapping)
         findPreference<Preference>("settings_home_input")?.let { pref ->
             val haptic = prefs.getBoolean("input_touch_haptic_feedback_enabled", true)
-            val opacity = prefs.getInt("input_opacity", 50)
+            val opacity = prefs.getInt("input_opacity", 75)
             val gyro = prefs.getBoolean("input_gyro_aiming_enabled", false)
             val hapticStr = "${getString(R.string.v793_summary_vibration)}: ${getString(if (haptic) R.string.on else R.string.off)}"
             val gyroStr = if (gyro) "${getString(R.string.v793_summary_gyro)}: ${getString(R.string.on)}" else null
@@ -218,9 +218,9 @@ class MainPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
             }
         }
 
-        // 11. About (STORM SATURN 1.10.0 - Android version - CPU ABI - Device model - RAM)
+        // 11. About (STORM SATURN 1.11.0 - Android version - CPU ABI - Device model - RAM)
         findPreference<Preference>("settings_home_about")?.let { pref ->
-            val vName = (runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1.10.0")
+            val vName = (runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1.11.0")
                 .removePrefix("v").removePrefix("V")
             val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
             val model = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}".trim()

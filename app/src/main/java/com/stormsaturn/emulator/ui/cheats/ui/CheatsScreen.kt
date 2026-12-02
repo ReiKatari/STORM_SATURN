@@ -186,6 +186,7 @@ fun CheatsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(colors.bg)
+                    .navigationBarsPadding()
                     .padding(bottom = 12.dp, top = 6.dp),
                 contentAlignment = androidx.compose.ui.Alignment.Center,
             ) {
@@ -195,7 +196,7 @@ fun CheatsScreen(
             }
         },
         backgroundColor = com.stormsaturn.emulator.ui.theme.watermelon.bg,
-        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+        contentWindowInsets = WindowInsets.safeDrawing,
     ) { padding ->
         NavHost(
             navController = navController,

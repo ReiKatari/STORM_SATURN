@@ -751,14 +751,8 @@
     <string name="rom_view_mode_list">Daftar</string>
     <string name="rom_filter_all">All</string>
     <string name="rom_filter_favorites">Favorit</string>
-    <string name="rom_filter_ds">Sega Saturn</string>
-    <string name="rom_filter_dsi_enhanced">Saturn Enhanced</string>
-    <string name="rom_filter_dsiware">Sega Saturn (Digital)</string>
-    <string name="rom_filter_retro_achievements">RA</string>
-    <string name="rom_filter_ds_empty">Tidak ada game Sega Saturn yang ditemukan</string>
-    <string name="rom_filter_dsi_enhanced_empty">Tidak ada game Saturn Enhanced yang ditemukan</string>
-    <string name="rom_filter_dsiware_empty">Tidak ada game Sega Saturn (Digital) yang ditemukan</string>
-    <string name="rom_filter_retro_achievements_empty">Tidak ada game dengan RetroAchievements yang ditemukan</string>
+<string name="rom_filter_retro_achievements">RA</string>
+<string name="rom_filter_retro_achievements_empty">Tidak ada game dengan RetroAchievements yang ditemukan</string>
     <string name="rom_continue_playing">Lanjutkan bermain</string>
     <string name="rom_no_results_filter">Tidak ada ROM yang cocok dengan filter ini</string>
     <string name="rom_no_favorites">Belum ada favorit, tekan lama ROM untuk menandainya</string>

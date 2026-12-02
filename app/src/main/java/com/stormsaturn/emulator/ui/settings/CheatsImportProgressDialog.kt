@@ -62,7 +62,9 @@ class CheatsImportProgressDialog : DialogFragment() {
                             dismiss()
                         }
                         CheatImportProgress.CheatImportStatus.FAILED -> {
-                            Toast.makeText(requireContext(), R.string.cheats_import_failed, Toast.LENGTH_LONG).show()
+                            if (sawActiveImport) {
+                                Toast.makeText(requireContext(), R.string.cheats_import_failed, Toast.LENGTH_LONG).show()
+                            }
                             dismiss()
                         }
                         CheatImportProgress.CheatImportStatus.NOT_IMPORTING -> {

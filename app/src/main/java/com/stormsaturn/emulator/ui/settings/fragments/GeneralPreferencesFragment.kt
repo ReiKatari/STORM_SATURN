@@ -1,15 +1,12 @@
 package com.stormsaturn.emulator.ui.settings.fragments
 
-import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
-import com.stormsaturn.emulator.extensions.showImmersive
-
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.SettingsBackupRestore
 import androidx.lifecycle.lifecycleScope
@@ -53,10 +50,17 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
                         withContext(Dispatchers.Main) {
                             if (!isAdded) return@withContext
                             val ctx = context ?: return@withContext
-                            AlertDialog.Builder(ctx)
-                                .setMessage(R.string.settings_backup_success)
-                                .setPositiveButton(android.R.string.ok, null)
-                                .create().showImmersive()
+                            showSettingsComposeDialog(ctx) { dismiss ->
+                                SettingsConfirmDialogContent(
+                                    title = getString(R.string.v780_settings_maintenance_title),
+                                    message = getString(R.string.settings_backup_success),
+                                    confirmText = getString(android.R.string.ok),
+                                    cancelText = null,
+                                    icon = Icons.Filled.CheckCircle,
+                                    onConfirm = {},
+                                    onDismiss = dismiss,
+                                )
+                            }
                         }
                     }
                     .onFailure {
@@ -78,12 +82,17 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
                         withContext(Dispatchers.Main) {
                             if (!isAdded) return@withContext
                             val ctx = context ?: return@withContext
-                            AlertDialog.Builder(ctx)
-                                .setMessage(R.string.settings_restore_success)
-                                .setPositiveButton(android.R.string.ok) { _, _ ->
-                                    activity?.recreate()
-                                }
-                                .create().showImmersive()
+                            showSettingsComposeDialog(ctx) { dismiss ->
+                                SettingsConfirmDialogContent(
+                                    title = getString(R.string.v780_settings_maintenance_title),
+                                    message = getString(R.string.settings_restore_success),
+                                    confirmText = getString(android.R.string.ok),
+                                    cancelText = null,
+                                    icon = Icons.Filled.CheckCircle,
+                                    onConfirm = { activity?.recreate() },
+                                    onDismiss = dismiss,
+                                )
+                            }
                         }
                     }
                     .onFailure {
@@ -118,11 +127,19 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
         }
 
         findPreference<Preference>("settings_import_json")?.setOnPreferenceClickListener {
+            if (isLaunchedInGame()) {
+                Toast.makeText(requireContext(), R.string.video_setting_cannot_change_ingame, Toast.LENGTH_SHORT).show()
+                return@setOnPreferenceClickListener true
+            }
             showImportRestoreSheet()
             true
         }
 
         findPreference<Preference>("settings_reset_defaults")?.setOnPreferenceClickListener {
+            if (isLaunchedInGame()) {
+                Toast.makeText(requireContext(), R.string.video_setting_cannot_change_ingame, Toast.LENGTH_SHORT).show()
+                return@setOnPreferenceClickListener true
+            }
             showResetDefaultsConfirmationDialog()
             true
         }
@@ -191,18 +208,25 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
         // Manage pause submenu
         updateManagePauseMenuSummary()
         findPreference<Preference>("manage_pause_menu")?.setOnPreferenceClickListener {
-            val store = com.stormsaturn.emulator.ui.emulator.rom.PauseMenuCustomizationStore(requireContext())
+            val ctx = context ?: return@setOnPreferenceClickListener true
+            val store = com.stormsaturn.emulator.ui.emulator.rom.PauseMenuCustomizationStore(ctx)
             val message = "${getString(R.string.v792_general_pause_menu_reset_confirm)}\n\n${getString(R.string.v820_general_pause_menu_customize_hint)}"
-            AlertDialog.Builder(requireContext())
-                .setTitle(R.string.v792_general_pause_menu_title)
-                .setMessage(message)
-                .setPositiveButton(R.string.v792_pause_reset_defaults) { _, _ ->
-                    store.resetToDefaults()
-                    updateManagePauseMenuSummary()
-                    Toast.makeText(requireContext(), R.string.v792_general_pause_menu_reset_done, Toast.LENGTH_SHORT).show()
-                }
-                .setNegativeButton(android.R.string.cancel, null)
-                .create().showImmersive()
+            showSettingsComposeDialog(ctx) { dismiss ->
+                SettingsConfirmDialogContent(
+                    title = getString(R.string.v792_general_pause_menu_title),
+                    message = message,
+                    confirmText = getString(R.string.v792_pause_reset_defaults),
+                    cancelText = getString(android.R.string.cancel),
+                    icon = Icons.Filled.RestartAlt,
+                    isDestructive = true,
+                    onConfirm = {
+                        store.resetToDefaults()
+                        updateManagePauseMenuSummary()
+                        Toast.makeText(ctx, R.string.v792_general_pause_menu_reset_done, Toast.LENGTH_SHORT).show()
+                    },
+                    onDismiss = dismiss,
+                )
+            }
             true
         }
 
@@ -403,12 +427,17 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
                 if (!isAdded) return@withContext
                 val ctx = context ?: return@withContext
                 if (imported) {
-                    AlertDialog.Builder(ctx)
-                        .setMessage(R.string.settings_restore_success)
-                        .setPositiveButton(android.R.string.ok) { _, _ ->
-                            activity?.recreate()
-                        }
-                        .create().showImmersive()
+                    showSettingsComposeDialog(ctx) { dismiss ->
+                        SettingsConfirmDialogContent(
+                            title = getString(R.string.v780_settings_maintenance_title),
+                            message = getString(R.string.settings_restore_success),
+                            confirmText = getString(android.R.string.ok),
+                            cancelText = null,
+                            icon = Icons.Filled.CheckCircle,
+                            onConfirm = { activity?.recreate() },
+                            onDismiss = dismiss,
+                        )
+                    }
                 } else {
                     Toast.makeText(ctx, R.string.settings_restore_error, Toast.LENGTH_SHORT).show()
                 }
@@ -449,7 +478,7 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
 
                 val rootJson = org.json.JSONObject()
                 rootJson.put("app", "STORM SATURN")
-                val vName = (runCatching { appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName }.getOrNull() ?: "1.10.0").removePrefix("v").removePrefix("V")
+                val vName = (runCatching { appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName }.getOrNull() ?: "1.11.0").removePrefix("v").removePrefix("V")
                 rootJson.put("version", vName)
                 rootJson.put("timestamp", System.currentTimeMillis())
 
@@ -592,13 +621,17 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
                 if (!isAdded) return@withContext
                 val ctx = context ?: return@withContext
                 result.onSuccess { count ->
-                    AlertDialog.Builder(ctx)
-                        .setTitle(R.string.v780_settings_maintenance_title)
-                        .setMessage(getString(R.string.v780_settings_import_success, count))
-                        .setPositiveButton(android.R.string.ok) { _, _ ->
-                            activity?.recreate()
-                        }
-                        .create().showImmersive()
+                    showSettingsComposeDialog(ctx) { dismiss ->
+                        SettingsConfirmDialogContent(
+                            title = getString(R.string.v780_settings_maintenance_title),
+                            message = getString(R.string.v780_settings_import_success, count),
+                            confirmText = getString(android.R.string.ok),
+                            cancelText = null,
+                            icon = Icons.Filled.CheckCircle,
+                            onConfirm = { activity?.recreate() },
+                            onDismiss = dismiss,
+                        )
+                    }
                 }.onFailure {
                     Toast.makeText(ctx, getString(R.string.v780_settings_import_error), Toast.LENGTH_SHORT).show()
                 }
@@ -607,14 +640,19 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
     }
 
     private fun showResetDefaultsConfirmationDialog() {
-        AlertDialog.Builder(requireContext())
-            .setTitle(R.string.v780_settings_reset_confirm_title)
-            .setMessage(R.string.v780_settings_reset_confirm_message)
-            .setPositiveButton(R.string.v780_settings_reset_defaults_title) { _, _ ->
-                resetMainSettingsToDefaults()
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .create().showImmersive()
+        val ctx = context ?: return
+        showSettingsComposeDialog(ctx) { dismiss ->
+            SettingsConfirmDialogContent(
+                title = getString(R.string.v780_settings_reset_confirm_title),
+                message = getString(R.string.v780_settings_reset_confirm_message),
+                confirmText = getString(R.string.v780_settings_reset_defaults_title),
+                cancelText = getString(android.R.string.cancel),
+                icon = Icons.Filled.RestartAlt,
+                isDestructive = true,
+                onConfirm = { resetMainSettingsToDefaults() },
+                onDismiss = dismiss,
+            )
+        }
     }
 
     private fun resetMainSettingsToDefaults() {

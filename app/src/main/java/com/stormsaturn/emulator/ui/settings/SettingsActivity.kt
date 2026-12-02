@@ -62,7 +62,7 @@ class SettingsActivity :
 
     private val externalTitleListener = androidx.fragment.app.FragmentManager.OnBackStackChangedListener {
         binding.root.post {
-            externalSettingsTitle.value = supportActionBar?.title?.toString() ?: ""
+            updateTitle()
             focusedPreference.value = null
         }
     }
@@ -167,10 +167,10 @@ class SettingsActivity :
             binding.settingsFooter.root.updatePadding(
                 left = insets.left,
                 right = insets.right,
-                bottom = 0,
+                bottom = insets.bottom,
             )
 
-            windowInsets.inset(insets.left, insets.top, insets.right, 0)
+            windowInsets.inset(insets.left, insets.top, insets.right, insets.bottom)
         }
 
         supportFragmentManager.addOnBackStackChangedListener {

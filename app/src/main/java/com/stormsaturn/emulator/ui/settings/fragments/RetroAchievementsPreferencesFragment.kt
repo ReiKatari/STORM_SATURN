@@ -92,27 +92,23 @@ class RetroAchievementsPreferencesFragment : BasePreferenceFragment(), Preferenc
         hardcoreModePreference.summary = getString(R.string.v780_ra_hardcore_mode_detailed_summary)
         val richPresencePreference = findPreference<SwitchPreference>("ra_rich_presence")!!
         val unofficialPreference = findPreference<SwitchPreference>("ra_unofficial_enabled")!!
-        val spectatorModePreference = findPreference<SwitchPreference>("ra_spectator_mode")!!
-        retroAchievementsEnabledPreference.isVisible = true
-        richPresencePreference.isVisible = true
-        richPresencePreference.isEnabled = !hardcoreModePreference.isChecked
+        retroAchievementsEnabledPreference.isVisible = false
+        richPresencePreference.isVisible = false
         unofficialPreference.isEnabled = !hardcoreModePreference.isChecked
         if (hardcoreModePreference.isChecked) {
             richPresencePreference.isChecked = true
             unofficialPreference.isChecked = false
         }
         val offlineBackendPreference = findPreference<ListPreference>("ra_offline_backend")!!
-        offlineBackendPreference.isVisible = com.stormsaturn.emulator.BuildConfig.DEBUG
         val builtInOfflinePreference = findPreference<SwitchPreference>("ra_offline_softcore_enabled")!!
         val notificationSoundPreference = findPreference<ListPreference>("ra_notification_sound")!!
         val syncPendingPreference = findPreference<Preference>("ra_sync_pending_submissions")!!
         val testConnectionPreference = findPreference<Preference>("ra_test_connection")!!
         val integrationPreferences = listOf(
             hardcoreModePreference,
-            richPresencePreference,
             unofficialPreference,
             findPreference<SwitchPreference>("ra_encore_enabled")!!,
-            spectatorModePreference,
+            offlineBackendPreference,
             builtInOfflinePreference,
             findPreference<SwitchPreference>("ra_active_challenge_indicators")!!,
             findPreference<SwitchPreference>("ra_progress_indicators")!!,
@@ -258,7 +254,7 @@ class RetroAchievementsPreferencesFragment : BasePreferenceFragment(), Preferenc
                         state.endpoint.backendEffective ==
                             com.stormsaturn.emulator.domain.model.retroachievements.RetroAchievementsOfflineBackend.BUILT_IN
                     hardcoreModePreference.isVisible = integrationOptionsEnabled && builtInEffective
-                    offlineBackendPreference.isVisible = integrationOptionsEnabled && com.stormsaturn.emulator.BuildConfig.DEBUG
+                    offlineBackendPreference.isVisible = integrationOptionsEnabled
                     builtInOfflinePreference.isVisible = integrationOptionsEnabled && builtInEffective
                     richPresencePreference.isVisible =
                         integrationOptionsEnabled && !isHardcoreEnabled && builtInEffective

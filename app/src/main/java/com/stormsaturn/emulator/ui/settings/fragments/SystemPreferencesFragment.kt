@@ -82,10 +82,11 @@ class SystemPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
 
         findPreference<ListPreference>("saturn_sh2_overclock")?.let { ocPref ->
             ocPref.isEnabled = !hardcore
-            ocPref.summary = if (hardcore) {
-                getString(R.string.saturn_sh2_overclock_hardcore_locked)
+            if (hardcore) {
+                ocPref.summaryProvider = null
+                ocPref.summary = getString(R.string.saturn_sh2_overclock_hardcore_locked)
             } else {
-                "%s"
+                ocPref.summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
             }
         }
 

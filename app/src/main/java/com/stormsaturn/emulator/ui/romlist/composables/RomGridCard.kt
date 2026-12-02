@@ -35,10 +35,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.preference.PreferenceManager
 import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.domain.model.SaturnCartridge
-import com.stormsaturn.emulator.domain.model.SaturnConsoleSystem
 import com.stormsaturn.emulator.domain.model.rom.Rom
 import com.stormsaturn.emulator.domain.model.rom.RomModTagExtractor
 import com.stormsaturn.emulator.sgw.SgwUpdateKind
@@ -79,7 +77,7 @@ private val RomCardFooterScrimBrush = Brush.verticalGradient(
     listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f)),
 )
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun RomGridCard(
     rom: Rom,
@@ -166,7 +164,7 @@ fun RomGridCard(
             Box(
                 Modifier
                     .fillMaxHeight()
-                    .width(11.dp)
+                    .width(10.dp)
                     .background(RomCardSpineBrush),
             )
             Box(
@@ -184,32 +182,14 @@ fun RomGridCard(
             )
         }
 
-        val leftSpineInset = if (cardStyle == "3d_boxart") 15.dp else 7.dp
         val modLabel = remember(rom.fileName, rom.name, rom.config.customName) {
             RomModTagExtractor.primaryModTag(rom)
         }
         val gridVersionLabel = remember(rom.fileName, rom.name) { resolveRomVersionLabel(rom) }
-        val prefs = remember(context) { PreferenceManager.getDefaultSharedPreferences(context) }
-        val consoleOverride = rom.config.consoleModel
-            ?: remember(rom.uri, rom.fileName, rom.retroAchievementsHash) {
-                val key = "rom_console_model_${rom.retroAchievementsHash.ifBlank { rom.fileName }}"
-                prefs.getString(key, null)?.let { SaturnConsoleSystem.fromPreference(it) }
-            }
-        val consoleSystem = remember(rom.fileName, rom.name, rom.developerName, rom.productId, rom.format, consoleOverride) {
-            SaturnConsoleSystem.detectForMetadata(
-                fileName = rom.fileName,
-                romName = rom.name,
-                developerName = rom.developerName,
-                productId = rom.productId,
-                format = rom.format,
-                overrideModel = consoleOverride,
-            )
+        val consoleSystem = remember(rom.uri, rom.fileName, rom.name, rom.developerName, rom.productId, rom.format, rom.config.consoleModel) {
+            resolveRomConsoleSystem(context, rom)
         }
-        val platformColor = when (consoleSystem) {
-            SaturnConsoleSystem.VICTOR_VSATURN -> Color(0xD97C3AED)
-            SaturnConsoleSystem.SEGA_STV -> Color(0xD9D97706)
-            else -> Color(0xD90284C7)
-        }
+        val platformColor = saturnPlatformColor(consoleSystem)
         val hwTags = remember(rom.recommendedCartridge, rom.supports3dPad, rom.discCount) {
             buildList {
                 when (rom.recommendedCartridge) {
@@ -257,12 +237,12 @@ fun RomGridCard(
             }
         }
 
-        // Top badges row: Left (Platform on row 1, Region on row 2, MOD underneath); Right (Star, Version, RA)
+        // Top badges row: Left (Saturn/V-Saturn/ST-V + Region, then MOD underneath); Right (Star, Version, RA)
         Row(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .fillMaxWidth()
-                .padding(start = leftSpineInset, end = 7.dp, top = topBadgeGap, bottom = 7.dp),
+                .padding(start = 7.dp, end = 7.dp, top = topBadgeGap, bottom = 7.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Top,
         ) {
@@ -272,13 +252,21 @@ fun RomGridCard(
                     .padding(end = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                StormCoverPlatformPill(
-                    text = consoleSystem.badgeLabel,
-                    accentColor = platformColor,
-                )
-                val regionBadge = resolveRomRegionBadge(rom)
-                if (regionBadge != null) {
-                    RegionBadge(flag = regionBadge.first, code = regionBadge.second)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    StormCoverPlatformPill(
+                        text = consoleSystem.badgeLabel,
+                        accentColor = platformColor,
+                    )
+                    val regionBadge = resolveRomRegionBadge(rom)
+                    if (regionBadge != null) {
+                        RegionBadge(
+                            flag = regionBadge.first,
+                            code = regionBadge.second,
+                        )
+                    }
                 }
                 if (modLabel != null) {
                     StormCoverModPill(
@@ -356,7 +344,7 @@ fun RomGridCard(
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
                     .background(RomCardFooterScrimBrush)
-                    .padding(start = if (cardStyle == "3d_boxart") 15.dp else 8.dp, end = 8.dp, top = 20.dp, bottom = 8.dp),
+                    .padding(start = 8.dp, end = 8.dp, top = 20.dp, bottom = 8.dp),
             ) {
                 if (hwTags.isNotEmpty()) {
                     Row(
@@ -388,19 +376,12 @@ fun RomGridCard(
                 }
             }
         } else {
-            RomMiniIcon(
-                rom = rom,
-                raCoverUrl = coverUrl,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = if (cardStyle == "3d_boxart") 15.dp else 7.dp, top = 7.dp, end = 7.dp, bottom = 7.dp),
-            )
             if (hwTags.isNotEmpty()) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(start = 34.dp, end = 7.dp, bottom = 7.dp),
+                        .padding(start = 7.dp, end = 7.dp, bottom = 7.dp),
                 ) {
                     hwTags.take(2).forEach { tag -> CoverHardwareChip(tag) }
                 }

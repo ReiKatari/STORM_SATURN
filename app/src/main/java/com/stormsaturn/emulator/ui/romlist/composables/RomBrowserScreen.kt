@@ -111,9 +111,6 @@ import com.stormsaturn.emulator.domain.model.rom.Rom
 import com.stormsaturn.emulator.ui.romlist.RomBrowserEntry
 import com.stormsaturn.emulator.ui.romlist.RomBrowserUiState
 import com.stormsaturn.emulator.ui.theme.watermelon
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.statusBars
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
@@ -435,14 +432,12 @@ fun RomBrowserScreen(
     }
 
     Surface(color = colors.bg, modifier = Modifier.fillMaxSize()) {
-        Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+        Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
             Column(modifier = Modifier.fillMaxSize()) {
                 WatermelonLibraryHeader(
                     isSearchActive = state.isSearchActive,
                     searchQuery = searchQuery,
-                    viewMode = state.viewMode,
                     onSearchQueryChanged = onSearchQueryChanged,
-                    onToggleViewMode = onToggleViewMode,
                     onOpenSingleRom = onOpenSingleRom,
                     onRandomRom = onRandomRom,
                     onRefresh = handleRefreshWithScrollReset,
@@ -1286,14 +1281,17 @@ private fun EmptyState(
                 stringResource(R.string.rom_filter_mod_empty)
             } else {
                 when (filter) {
+                    RomFilter.ALL -> stringResource(R.string.no_roms_found)
                     RomFilter.FAVORITES -> stringResource(R.string.rom_no_favorites)
-                    RomFilter.ALL,
+                    RomFilter.SATURN_ONLY -> stringResource(R.string.saturn_filter_saturn_empty)
+                    RomFilter.VSATURN_ONLY -> stringResource(R.string.saturn_filter_vsaturn_empty)
+                    RomFilter.STV_ONLY -> stringResource(R.string.saturn_filter_stv_empty)
+                    RomFilter.MULTI_DISC -> stringResource(R.string.saturn_filter_multi_disc_empty)
+                    RomFilter.TRANSLATED_RUS -> stringResource(R.string.saturn_filter_translated_rus_empty)
+                    RomFilter.WITH_RETRO_ACHIEVEMENTS -> stringResource(R.string.rom_filter_retro_achievements_empty)
                     RomFilter.RECENTLY_PLAYED,
                     RomFilter.UNPLAYED,
-                    RomFilter.HAS_SAVES,
-                    RomFilter.MULTI_DISC,
-                    RomFilter.WITH_RETRO_ACHIEVEMENTS,
-                    RomFilter.TRANSLATED_RUS -> stringResource(R.string.no_roms_found)
+                    RomFilter.HAS_SAVES -> stringResource(R.string.no_roms_found)
                 }
             }
             Text(

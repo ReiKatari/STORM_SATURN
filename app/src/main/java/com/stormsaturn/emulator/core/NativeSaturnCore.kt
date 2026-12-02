@@ -226,7 +226,7 @@ object NativeSaturnCore {
     external fun nativeVkSetAdrenoTurbo(enabled: Boolean)
     external fun nativeVkInit(surface: Surface, customDriverPath: String, nativeLibDir: String, tmpDir: String): Boolean
     external fun nativeVkResize(width: Int, height: Int)
-    external fun nativeVkRender(handle: Long, filterMode: Int, aspectMode: Int)
+    external fun nativeVkRender(handle: Long, filterMode: Int, aspectMode: Int): Boolean
     external fun nativeVkDestroy()
 
     // OpenGL ES 3.2 Renderer

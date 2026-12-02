@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.CircularProgressIndicator
@@ -42,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.stormsaturn.emulator.R
+import com.stormsaturn.emulator.domain.model.SaturnConsoleSystem
 import com.stormsaturn.emulator.domain.model.rom.Rom
 import com.stormsaturn.emulator.ui.theme.SpaceGrotesk
 import com.stormsaturn.emulator.ui.theme.WatermelonMono
@@ -84,7 +84,46 @@ fun romGradient(title: String): Brush {
     return Brush.linearGradient(colors = listOf(start, end))
 }
 
-fun romPlatformLabel(rom: Rom): String = "SATURN"
+fun resolveRomConsoleSystem(prefs: android.content.SharedPreferences, rom: Rom): SaturnConsoleSystem {
+    val consoleOverride = rom.config.consoleModel
+        ?: prefs.getString("rom_console_model_${rom.retroAchievementsHash.ifBlank { rom.fileName }}", null)
+            ?.let { SaturnConsoleSystem.fromPreference(it) }
+    return SaturnConsoleSystem.detectForMetadata(
+        fileName = rom.fileName,
+        romName = rom.name,
+        developerName = rom.developerName,
+        productId = rom.productId,
+        format = rom.format,
+        overrideModel = consoleOverride,
+    )
+}
+
+fun resolveRomConsoleSystem(context: Context, rom: Rom): SaturnConsoleSystem {
+    val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
+    return resolveRomConsoleSystem(prefs, rom)
+}
+
+fun saturnPlatformColor(consoleSystem: SaturnConsoleSystem): Color = when (consoleSystem) {
+    SaturnConsoleSystem.VICTOR_VSATURN -> Color(0xD97C3AED)
+    SaturnConsoleSystem.SEGA_STV -> Color(0xD9D97706)
+    else -> Color(0xD90284C7)
+}
+
+fun romPlatformLabel(rom: Rom, context: Context? = null): String {
+    val system = if (context != null) {
+        resolveRomConsoleSystem(context, rom)
+    } else {
+        SaturnConsoleSystem.detectForMetadata(
+            fileName = rom.fileName,
+            romName = rom.name,
+            developerName = rom.developerName,
+            productId = rom.productId,
+            format = rom.format,
+            overrideModel = rom.config.consoleModel,
+        )
+    }
+    return system.badgeLabel
+}
 
 fun resolveRomRegionBadge(rom: Rom): Pair<String, String>? {
     when (rom.regionCode.uppercase()) {
@@ -153,10 +192,9 @@ fun RegionBadge(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
-            .wrapContentWidth()
             .clip(RoundedCornerShape(4.dp))
             .background(Color.Black.copy(alpha = 0.40f))
-            .padding(horizontal = 4.dp, vertical = 1.5.dp),
+            .padding(horizontal = 4.5.dp, vertical = 2.dp),
     ) {
         Text(
             text = flag,
@@ -165,7 +203,7 @@ fun RegionBadge(
             maxLines = 1,
             softWrap = false,
         )
-        Spacer(Modifier.width(2.5.dp))
+        Spacer(Modifier.width(3.dp))
         Text(
             text = code,
             color = Color(0xFFE2E8F0),

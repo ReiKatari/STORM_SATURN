@@ -221,7 +221,7 @@ fun RomDetailsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(colors.bg)
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                    .navigationBarsPadding()
             ) {
                 WatermelonRowSeparator()
                 Box(

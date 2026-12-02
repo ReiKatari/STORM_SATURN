@@ -86,6 +86,14 @@
     <string name="saturn_disc_label">Disco %1$d de %2$d</string>
     <string name="saturn_filter_multi_disc">Multidisco</string>
     <string name="saturn_filter_translated_rus">Ruso (RUS)</string>
+    <string name="saturn_filter_saturn">Sega Saturn</string>
+    <string name="saturn_filter_vsaturn">V-Saturn</string>
+    <string name="saturn_filter_stv">ST-V</string>
+    <string name="saturn_filter_saturn_empty">No se encontraron juegos de Sega Saturn</string>
+    <string name="saturn_filter_vsaturn_empty">No se encontraron juegos de V-Saturn</string>
+    <string name="saturn_filter_stv_empty">No se encontraron juegos de ST-V</string>
+    <string name="saturn_filter_multi_disc_empty">No se encontraron juegos multidisco</string>
+    <string name="saturn_filter_translated_rus_empty">No se encontraron juegos en ruso</string>
     <string name="stormsaturn_fgs_channel_name">STORM SATURN Emulation</string>
     <string name="stormsaturn_fgs_running">Running Sega Saturn Session</string>
     <string name="stormsaturn_fgs_paused">Sega Saturn Session Paused</string>

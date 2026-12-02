@@ -1,8 +1,7 @@
 package com.stormsaturn.emulator.ui.settings.vulkandriver
 
-import com.stormsaturn.emulator.extensions.ApplyImmersiveDialogWindow
-
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -36,7 +35,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.AlertDialog
 import androidx.compose.material.Button
 import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.Card
@@ -67,6 +65,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -107,6 +106,7 @@ import com.stormsaturn.emulator.impl.vulkandriver.VulkanDriverRelease
 import com.stormsaturn.emulator.impl.vulkandriver.VulkanDriverRepoGroup
 import com.stormsaturn.emulator.impl.vulkandriver.VulkanDriverRepoSpec
 import com.stormsaturn.emulator.ui.common.UnifiedBackButton
+import com.stormsaturn.emulator.ui.settings.dialogs.SettingsConfirmDialogContent
 import com.stormsaturn.emulator.ui.theme.WatermelonColors
 import com.stormsaturn.emulator.ui.theme.watermelon
 import java.util.Locale
@@ -134,12 +134,13 @@ fun VulkanDriverManagerScreen(
         }
     }
 
-    Scaffold(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.bg)
-            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Top))
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(colors.bg)
+                .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout))
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
         topBar = {
             TopAppBar(
                 title = {
@@ -191,6 +192,7 @@ fun VulkanDriverManagerScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(colors.surface)
+                    .navigationBarsPadding()
                     .padding(bottom = 12.dp, top = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -344,83 +346,35 @@ fun VulkanDriverManagerScreen(
                 }
             }
         }
-    }
+        }
 
-    state.pendingDeleteDriver?.let { target ->
-        AlertDialog(
-            onDismissRequest = { viewModel.dismissDeleteDriver() },
-            backgroundColor = colors.surface,
-            contentColor = colors.text,
-            title = {
-                Text(
-                    text = stringResource(R.string.vulkan_driver_delete_confirm_title),
-                    color = colors.text,
-                    fontWeight = FontWeight.Bold,
-                )
-            },
-            text = {
-                Text(
-                    text = stringResource(R.string.vulkan_driver_delete_confirm_message, target.displayName),
-                    color = colors.text2,
-                )
-            },
-            confirmButton = {
-                ApplyImmersiveDialogWindow()
-                Button(
-                    onClick = { viewModel.confirmDeleteDriver() },
-                    colors = ButtonDefaults.buttonColors(backgroundColor = colors.red, contentColor = Color.White),
-                ) {
-                    Text(stringResource(R.string.vulkan_driver_delete))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.dismissDeleteDriver() }) {
-                    Text(stringResource(android.R.string.cancel), color = colors.text2)
-                }
-            },
-        )
-    }
+        state.pendingDeleteDriver?.let { target ->
+            BackHandler { viewModel.dismissDeleteDriver() }
+            SettingsConfirmDialogContent(
+                title = stringResource(R.string.vulkan_driver_delete_confirm_title),
+                message = stringResource(R.string.vulkan_driver_delete_confirm_message, target.displayName),
+                confirmText = stringResource(R.string.vulkan_driver_delete),
+                cancelText = stringResource(android.R.string.cancel),
+                icon = Icons.Filled.DeleteForever,
+                isDestructive = true,
+                onConfirm = { viewModel.confirmDeleteDriver() },
+                onDismiss = { viewModel.dismissDeleteDriver() },
+            )
+        }
 
-    state.pendingAdreno8xxInstall?.let { pending ->
-        AlertDialog(
-            onDismissRequest = { viewModel.dismissAdreno8xxInstall() },
-            backgroundColor = colors.surface,
-            contentColor = colors.text,
-            title = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Warning, contentDescription = null, tint = WatermelonColors.gold)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.vulkan_driver_adreno8xx_warn_title),
-                        color = colors.text,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            },
-            text = {
-                Text(
-                    text = stringResource(R.string.vulkan_driver_adreno8xx_warn_message, pending.displayName),
-                    color = colors.text2,
-                )
-            },
-            confirmButton = {
-                ApplyImmersiveDialogWindow()
-                Button(
-                    onClick = { viewModel.confirmAdreno8xxInstall() },
-                    colors = ButtonDefaults.buttonColors(
-                        backgroundColor = WatermelonColors.gold,
-                        contentColor = Color.Black,
-                    ),
-                ) {
-                    Text(stringResource(R.string.vulkan_driver_install_anyway), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.dismissAdreno8xxInstall() }) {
-                    Text(stringResource(android.R.string.cancel), color = colors.text2)
-                }
-            },
-        )
+        state.pendingAdreno8xxInstall?.let { pending ->
+            BackHandler { viewModel.dismissAdreno8xxInstall() }
+            SettingsConfirmDialogContent(
+                title = stringResource(R.string.vulkan_driver_adreno8xx_warn_title),
+                message = stringResource(R.string.vulkan_driver_adreno8xx_warn_message, pending.displayName),
+                confirmText = stringResource(R.string.vulkan_driver_install_anyway),
+                cancelText = stringResource(android.R.string.cancel),
+                icon = Icons.Filled.Warning,
+                isDestructive = false,
+                onConfirm = { viewModel.confirmAdreno8xxInstall() },
+                onDismiss = { viewModel.dismissAdreno8xxInstall() },
+            )
+        }
     }
 }
 

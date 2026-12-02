@@ -104,9 +104,7 @@ import kotlin.time.Duration
 fun WatermelonLibraryHeader(
     isSearchActive: Boolean,
     searchQuery: String,
-    viewMode: RomViewMode,
     onSearchQueryChanged: (String?) -> Unit,
-    onToggleViewMode: () -> Unit,
     onOpenSingleRom: () -> Unit = {},
     onRandomRom: () -> Unit = {},
     onRefresh: () -> Unit,
@@ -194,14 +192,6 @@ fun WatermelonLibraryHeader(
                         modifier = Modifier.size(18.dp),
                     )
                 }
-                IconButton(onClick = onToggleViewMode, modifier = Modifier.size(36.dp)) {
-                    Icon(
-                        imageVector = if (viewMode == RomViewMode.GRID) Icons.Filled.ViewList else Icons.Filled.GridView,
-                        contentDescription = stringResource(R.string.rom_view_toggle),
-                        tint = colors.text2,
-                        modifier = Modifier.size(19.dp),
-                    )
-                }
             } else {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -257,14 +247,6 @@ fun WatermelonLibraryHeader(
                 }
                 IconButton(onClick = { searchOpen = true; onSearchQueryChanged("") }, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.action_search_roms), tint = colors.text2, modifier = Modifier.size(19.dp))
-                }
-                IconButton(onClick = onToggleViewMode, modifier = Modifier.size(40.dp)) {
-                    Icon(
-                        imageVector = if (viewMode == RomViewMode.GRID) Icons.Filled.ViewList else Icons.Filled.GridView,
-                        contentDescription = stringResource(R.string.rom_view_toggle),
-                        tint = colors.text2,
-                        modifier = Modifier.size(19.dp),
-                    )
                 }
                 Box {
                     IconButton(onClick = { overflowOpen = true }, modifier = Modifier.size(36.dp)) {
@@ -379,9 +361,12 @@ fun FilterChipsRow(
         RomFilter.RECENTLY_PLAYED to R.string.rom_filter_recently_played,
         RomFilter.UNPLAYED to R.string.rom_filter_unplayed,
         RomFilter.HAS_SAVES to R.string.rom_filter_has_saves,
+        RomFilter.SATURN_ONLY to R.string.saturn_filter_saturn,
+        RomFilter.VSATURN_ONLY to R.string.saturn_filter_vsaturn,
+        RomFilter.STV_ONLY to R.string.saturn_filter_stv,
         RomFilter.MULTI_DISC to R.string.saturn_filter_multi_disc,
-        RomFilter.WITH_RETRO_ACHIEVEMENTS to R.string.retroachievements,
         RomFilter.TRANSLATED_RUS to R.string.saturn_filter_translated_rus,
+        RomFilter.WITH_RETRO_ACHIEVEMENTS to R.string.rom_filter_retro_achievements,
     )
     val accentColor = Color(com.stormsaturn.emulator.ui.theme.AppThemeManager.getAccentColor())
     LazyRow(
@@ -397,9 +382,12 @@ fun FilterChipsRow(
                 RomFilter.RECENTLY_PLAYED -> "🕒 $titleText"
                 RomFilter.UNPLAYED -> "✨ $titleText"
                 RomFilter.HAS_SAVES -> "💾 $titleText"
+                RomFilter.SATURN_ONLY -> "🎮 $titleText"
+                RomFilter.VSATURN_ONLY -> "⚡ $titleText"
+                RomFilter.STV_ONLY -> "🕹️ $titleText"
                 RomFilter.MULTI_DISC -> "💿 $titleText"
-                RomFilter.WITH_RETRO_ACHIEVEMENTS -> "🏆 RA"
                 RomFilter.TRANSLATED_RUS -> "🇷🇺 $titleText"
+                RomFilter.WITH_RETRO_ACHIEVEMENTS -> "🏆 RA"
             }
             val isSelected = if (filter == RomFilter.ALL) {
                 selected == RomFilter.ALL && !hasActiveModFilter
@@ -795,7 +783,7 @@ private fun ContinuePlayingCard(
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 PlatformBadge(
-                    text = romPlatformLabel(rom),
+                    text = romPlatformLabel(rom, androidx.compose.ui.platform.LocalContext.current),
                     fontSize = 8.sp,
                 )
                 if (continueModLabel != null) {
@@ -958,7 +946,7 @@ fun QuickResumeBannerCard(
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 PlatformBadge(
-                    text = romPlatformLabel(rom),
+                    text = romPlatformLabel(rom, androidx.compose.ui.platform.LocalContext.current),
                     fontSize = 8.sp,
                 )
                 Spacer(Modifier.width(6.dp))
@@ -1298,7 +1286,7 @@ private fun ContinuePlayingLandscapeCard(
             Spacer(Modifier.height(3.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 PlatformBadge(
-                    text = romPlatformLabel(rom),
+                    text = romPlatformLabel(rom, androidx.compose.ui.platform.LocalContext.current),
                     fontSize = 8.sp,
                 )
                 val lastPlayedLabel = rom.lastPlayed?.let {

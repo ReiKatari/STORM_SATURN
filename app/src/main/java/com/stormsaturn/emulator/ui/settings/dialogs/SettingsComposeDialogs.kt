@@ -116,7 +116,7 @@ fun SettingsDialogScaffold(
 ) {
     val colors = LocalWatermelonColors.current
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = if (colors.isDark) 0.82f else 0.65f))
@@ -126,11 +126,12 @@ fun SettingsDialogScaffold(
             ) { onDismiss() },
         contentAlignment = Alignment.BottomCenter,
     ) {
+        val maxPanelHeight = maxHeight * 0.85f
         Column(
             modifier = Modifier
                 .widthIn(max = 760.dp)
                 .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                .navigationBarsPadding()
                 .padding(bottom = 16.dp)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -143,7 +144,7 @@ fun SettingsDialogScaffold(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f, fill = false)
-                    .fillMaxHeight(0.85f)
+                    .heightIn(max = maxPanelHeight)
                     .padding(start = 14.dp, end = 14.dp, top = 20.dp, bottom = 12.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .background(colors.surface)
@@ -976,6 +977,7 @@ fun SettingsConfirmDialogContent(
     icon: ImageVector = Icons.Filled.EmojiEvents,
     isDestructive: Boolean = false,
     onConfirm: () -> Unit,
+    onCancel: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val colors = LocalWatermelonColors.current
@@ -1012,7 +1014,10 @@ fun SettingsConfirmDialogContent(
                             .clip(RoundedCornerShape(12.dp))
                             .background(colors.surface2)
                             .border(1.dp, colors.line, RoundedCornerShape(12.dp))
-                            .clickable { onDismiss() }
+                            .clickable {
+                                onCancel?.invoke()
+                                onDismiss()
+                            }
                             .padding(vertical = 12.dp),
                         contentAlignment = Alignment.Center,
                     ) {

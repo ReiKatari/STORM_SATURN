@@ -35,6 +35,7 @@ import com.stormsaturn.emulator.domain.model.RomFilter
 import com.stormsaturn.emulator.domain.model.RomModFilter
 import com.stormsaturn.emulator.domain.model.RomModFilterOption
 import com.stormsaturn.emulator.domain.model.RomViewMode
+import com.stormsaturn.emulator.domain.model.SaturnConsoleSystem
 import com.stormsaturn.emulator.domain.model.SortingMode
 import com.stormsaturn.emulator.domain.model.SortingOrder
 import com.stormsaturn.emulator.domain.model.rom.Rom
@@ -140,6 +141,9 @@ class RomListViewModel @Inject constructor(
     val browserState = _browserState.asStateFlow()
     private val _directoryStatusUi = MutableStateFlow<List<DirectoryCacheStatusUi>>(emptyList())
     val directoryStatusUi = _directoryStatusUi.asStateFlow()
+    private val defaultPrefs by lazy {
+        androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
+    }
 
     init {
         QuickResumeStore.ensureQuickSavesLoaded(context)
@@ -533,13 +537,7 @@ class RomListViewModel @Inject constructor(
     }
 
     fun cycleFilter(forward: Boolean) {
-        val order = arrayOf(
-            RomFilter.ALL,
-            RomFilter.FAVORITES,
-            RomFilter.RECENTLY_PLAYED,
-            RomFilter.UNPLAYED,
-            RomFilter.HAS_SAVES,
-        )
+        val order = RomFilter.values()
         val idx = order.indexOf(_filter.value).coerceAtLeast(0)
         val next = if (forward) (idx + 1) % order.size else (idx - 1 + order.size) % order.size
         val nextFilter = order[next]
@@ -732,9 +730,12 @@ class RomListViewModel @Inject constructor(
             RomFilter.RECENTLY_PLAYED -> rom.lastPlayed != null
             RomFilter.UNPLAYED -> rom.lastPlayed == null && rom.totalPlayTime.inWholeSeconds <= 0L
             RomFilter.HAS_SAVES -> rom.uri.toString() in romsWithSavesUris
+            RomFilter.SATURN_ONLY -> com.stormsaturn.emulator.ui.romlist.composables.resolveRomConsoleSystem(defaultPrefs, rom) == SaturnConsoleSystem.SEGA_SATURN
+            RomFilter.VSATURN_ONLY -> com.stormsaturn.emulator.ui.romlist.composables.resolveRomConsoleSystem(defaultPrefs, rom) == SaturnConsoleSystem.VICTOR_VSATURN
+            RomFilter.STV_ONLY -> com.stormsaturn.emulator.ui.romlist.composables.resolveRomConsoleSystem(defaultPrefs, rom) == SaturnConsoleSystem.SEGA_STV
             RomFilter.MULTI_DISC -> rom.isMultiDisc
-            RomFilter.WITH_RETRO_ACHIEVEMENTS -> rom.retroAchievementsHash.isNotEmpty()
             RomFilter.TRANSLATED_RUS -> rom.isTranslatedRus
+            RomFilter.WITH_RETRO_ACHIEVEMENTS -> rom.retroAchievementsHash.isNotEmpty()
         }
     }
 

@@ -32,6 +32,7 @@
 #endif
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "StormSaturnVulkan", __VA_ARGS__)
+#define LOGW(...) __android_log_print(ANDROID_LOG_WARN, "StormSaturnVulkan", __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "StormSaturnVulkan", __VA_ARGS__)
 
 namespace storm {
@@ -587,6 +588,7 @@ struct VkFuncs {
     PFN_vkGetPhysicalDeviceProperties getPhysicalDeviceProperties = nullptr;
     PFN_vkGetPhysicalDeviceProperties2 getPhysicalDeviceProperties2 = nullptr;
     PFN_vkGetPhysicalDeviceMemoryProperties getPhysicalDeviceMemoryProperties = nullptr;
+    PFN_vkGetPhysicalDeviceFormatProperties getPhysicalDeviceFormatProperties = nullptr;
     PFN_vkGetPhysicalDeviceQueueFamilyProperties getPhysicalDeviceQueueFamilyProperties = nullptr;
     PFN_vkCreateDevice createDevice = nullptr;
     PFN_vkDestroyDevice destroyDevice = nullptr;
@@ -821,6 +823,7 @@ struct VkFuncs {
             g(getPhysicalDeviceProperties2, "vkGetPhysicalDeviceProperties2KHR");
         }
         g(getPhysicalDeviceMemoryProperties, "vkGetPhysicalDeviceMemoryProperties");
+        g(getPhysicalDeviceFormatProperties, "vkGetPhysicalDeviceFormatProperties");
         g(getPhysicalDeviceQueueFamilyProperties, "vkGetPhysicalDeviceQueueFamilyProperties");
         g(createDevice, "vkCreateDevice");
         g(destroyDevice, "vkDestroyDevice");
@@ -939,19 +942,41 @@ public:
                 VkPhysicalDevice best_dev = devs[0];
                 VkPhysicalDeviceProperties best_props{};
                 tmp.getPhysicalDeviceProperties(best_dev, &best_props);
+                bool best_has_gfx = false;
+                auto has_gfx_queue = [&](VkPhysicalDevice dev) -> bool {
+                    if (!tmp.getPhysicalDeviceQueueFamilyProperties) return true;
+                    uint32_t qfc = 0;
+                    tmp.getPhysicalDeviceQueueFamilyProperties(dev, &qfc, nullptr);
+                    if (qfc == 0) return false;
+                    std::vector<VkQueueFamilyProperties> qfs(qfc);
+                    tmp.getPhysicalDeviceQueueFamilyProperties(dev, &qfc, qfs.data());
+                    for (uint32_t q = 0; q < qfc; ++q) {
+                        if (qfs[q].queueFlags & VK_QUEUE_GRAPHICS_BIT) return true;
+                    }
+                    return false;
+                };
+                best_has_gfx = has_gfx_queue(best_dev);
                 for (uint32_t i = 0; i < count; ++i) {
                     VkPhysicalDeviceProperties cand{};
                     tmp.getPhysicalDeviceProperties(devs[i], &cand);
-                    if (cand.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ||
+                    const bool cand_gfx = has_gfx_queue(devs[i]);
+                    if (!cand_gfx) continue;
+                    if (!best_has_gfx ||
+                        cand.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ||
                         cand.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU) {
                         best_dev = devs[i];
                         best_props = cand;
-                        break;
+                        best_has_gfx = true;
+                        if (cand.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ||
+                            cand.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU) {
+                            break;
+                        }
                     }
                     if (best_props.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU &&
                         cand.deviceType != VK_PHYSICAL_DEVICE_TYPE_CPU) {
                         best_dev = devs[i];
                         best_props = cand;
+                        best_has_gfx = true;
                     }
                 }
 
@@ -1078,6 +1103,7 @@ public:
         queue_family_ = UINT32_MAX;
         VkPhysicalDeviceProperties props{};
         bool picked_non_cpu = false;
+        bool picked_color_att = false;
         for (uint32_t d = 0; d < dev_count; ++d) {
             VkPhysicalDevice cand = devs[d];
             VkPhysicalDeviceProperties cprops{};
@@ -1100,14 +1126,30 @@ public:
             }
             if (found_qf == UINT32_MAX) continue;
 
+            VkSurfaceCapabilitiesKHR scaps{};
+            if (vk_.getPhysicalDeviceSurfaceCapabilitiesKHR(cand, surface_, &scaps) != VK_SUCCESS) {
+                continue;
+            }
+            if ((scaps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT) == 0) {
+                LOGW("Skipping GPU %s: surface lacks VK_IMAGE_USAGE_TRANSFER_DST_BIT (flags=0x%x)",
+                     cprops.deviceName, scaps.supportedUsageFlags);
+                continue;
+            }
+
             const bool is_hw_gpu = (cprops.deviceType != VK_PHYSICAL_DEVICE_TYPE_CPU);
-            if (phys_ == VK_NULL_HANDLE || (!picked_non_cpu && is_hw_gpu)) {
+            const bool has_color_att = (scaps.supportedUsageFlags & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) != 0;
+            const bool better = (phys_ == VK_NULL_HANDLE) ||
+                                (!picked_non_cpu && is_hw_gpu) ||
+                                (picked_non_cpu == is_hw_gpu && !picked_color_att && has_color_att);
+            if (better) {
                 phys_ = cand;
                 queue_family_ = found_qf;
                 props = cprops;
                 picked_non_cpu = is_hw_gpu;
-                if (cprops.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ||
-                    cprops.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU) {
+                picked_color_att = has_color_att;
+                if ((cprops.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ||
+                     cprops.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU) &&
+                    has_color_att) {
                     break;
                 }
             }
@@ -1176,6 +1218,8 @@ public:
             destroy_locked();
             return false;
         }
+        consecutive_timeouts_ = 0;
+        consecutive_recreate_fails_ = 0;
         probed_once_ = true;
         probe_ok_ = true;
         ready_ = true;
@@ -1189,14 +1233,17 @@ public:
     void resize(int w, int h) {
         std::lock_guard<std::mutex> lock(mu_);
         if (!ready_ || w <= 0 || h <= 0) return;
-        need_recreate_ = true;
+        if (w != surface_w_ || h != surface_h_) {
+            need_recreate_ = true;
+        }
     }
 
-    void render(const uint32_t* rgba, int w, int h,
+    bool render(const uint32_t* rgba, int w, int h,
                 int vp_x, int vp_y, int vp_w, int vp_h,
                 bool linear_filter) {
         std::lock_guard<std::mutex> lock(mu_);
-        if (!ready_ || !rgba || w <= 0 || h <= 0 || vp_w <= 0 || vp_h <= 0) return;
+        if (!ready_) return false;
+        if (!rgba || w <= 0 || h <= 0 || vp_w <= 0 || vp_h <= 0) return true;
 
         const bool want_mailbox = mailbox_supported_ && (pp_get_fast_forward() > 1.05f);
         if ((want_mailbox && swapchain_present_mode_ != VK_PRESENT_MODE_MAILBOX_KHR) ||
@@ -1204,13 +1251,21 @@ public:
             need_recreate_ = true;
         }
         if (need_recreate_) {
-            if (!recreate_swapchain_locked()) return;
+            if (!recreate_swapchain_locked()) {
+                ++consecutive_recreate_fails_;
+                LOGE("Vulkan swapchain recreate failed (%d/3)", consecutive_recreate_fails_);
+                if (consecutive_recreate_fails_ >= 3) {
+                    ready_ = false;
+                }
+                return false;
+            }
+            consecutive_recreate_fails_ = 0;
             need_recreate_ = false;
         }
 
         const int sw = static_cast<int>(swap_extent_.width);
         const int sh = static_cast<int>(swap_extent_.height);
-        if (sw <= 0 || sh <= 0 || vp_w <= 0 || vp_h <= 0 || swapchain_ == VK_NULL_HANDLE) return;
+        if (sw <= 0 || sh <= 0 || vp_w <= 0 || vp_h <= 0 || swapchain_ == VK_NULL_HANDLE) return true;
 
         const int fi = cur_frame_;
         VkFence& fence = in_flight_fence_[fi];
@@ -1219,13 +1274,23 @@ public:
 
         if (fence == VK_NULL_HANDLE) {
             need_recreate_ = true;
-            return;
+            return true;
         }
-        VkResult wf = vk_.waitForFences(device_, 1, &fence, VK_TRUE, 50000000ULL);
-        if (wf == VK_TIMEOUT) return;
+        VkResult wf = vk_.waitForFences(device_, 1, &fence, VK_TRUE, 250000000ULL);
+        if (wf == VK_TIMEOUT) {
+            if (++consecutive_timeouts_ >= 5) {
+                need_recreate_ = true;
+                consecutive_timeouts_ = 0;
+            }
+            return true;
+        }
         if (wf != VK_SUCCESS) {
+            if (wf == VK_ERROR_DEVICE_LOST) {
+                ready_ = false;
+                return false;
+            }
             need_recreate_ = true;
-            return;
+            return true;
         }
 
         const PostProcessParams post = get_post_process_params();
@@ -1301,27 +1366,39 @@ public:
         int dx1 = std::clamp(vp_x + vp_w, dx0 + 1, sw);
         int dy0 = std::clamp(vp_y, 0, sh - 1);
         int dy1 = std::clamp(vp_y + vp_h, dy0 + 1, sh);
-        if (dx1 <= dx0 || dy1 <= dy0 || swap_extent_.width == 0 || swap_extent_.height == 0) return;
+        if (dx1 <= dx0 || dy1 <= dy0 || swap_extent_.width == 0 || swap_extent_.height == 0) return true;
         uint32_t dst_w = static_cast<uint32_t>(dx1 - dx0);
         uint32_t dst_h = static_cast<uint32_t>(dy1 - dy0);
 
-        if (!ensure_source_image_locked(fi, static_cast<uint32_t>(upload_w), static_cast<uint32_t>(upload_h))) return;
+        if (!ensure_source_image_locked(fi, static_cast<uint32_t>(upload_w), static_cast<uint32_t>(upload_h))) return true;
         const bool want_librashader = !native_fsr_used && librashader_has_preset() &&
                                       ensure_shader_out_image_locked(dst_w, dst_h);
 
         uint32_t img_idx = 0;
-        VkResult acq = vk_.acquireNextImageKHR(device_, swapchain_, 50000000ULL, avail_sem, VK_NULL_HANDLE, &img_idx);
-        if (acq == VK_TIMEOUT) return;
+        VkResult acq = vk_.acquireNextImageKHR(device_, swapchain_, 250000000ULL, avail_sem, VK_NULL_HANDLE, &img_idx);
+        if (acq == VK_TIMEOUT) {
+            if (++consecutive_timeouts_ >= 5) {
+                need_recreate_ = true;
+                consecutive_timeouts_ = 0;
+            }
+            return true;
+        }
         if (acq == VK_ERROR_OUT_OF_DATE_KHR) {
             need_recreate_ = true;
-            return;
+            return true;
         }
-        if (acq != VK_SUCCESS && acq != VK_SUBOPTIMAL_KHR) return;
+        if (acq != VK_SUCCESS && acq != VK_SUBOPTIMAL_KHR) {
+            if (acq == VK_ERROR_DEVICE_LOST) {
+                ready_ = false;
+                return false;
+            }
+            need_recreate_ = true;
+            return true;
+        }
         if (img_idx >= swap_images_.size() || img_idx >= render_done_sems_.size()) {
             need_recreate_ = true;
-            return;
+            return true;
         }
-        bool acq_suboptimal = (acq == VK_SUBOPTIMAL_KHR);
 
         const size_t bytes = static_cast<size_t>(upload_w) * static_cast<size_t>(upload_h) * 4;
         if (mapped_ptr_[fi]) {
@@ -1423,7 +1500,7 @@ public:
 
         if (vk_.resetFences(device_, 1, &fence) != VK_SUCCESS) {
             need_recreate_ = true;
-            return;
+            return true;
         }
         VkResult sr = vk_.queueSubmit(queue_, 1, &si, fence);
         if (sr != VK_SUCCESS) {
@@ -1436,8 +1513,9 @@ public:
             if (vk_.createFence(device_, &fence_ci, nullptr, &fence) != VK_SUCCESS) {
                 fence = VK_NULL_HANDLE;
                 ready_ = false;
+                return false;
             }
-            return;
+            return true;
         }
 
         VkPresentInfoKHR pi{};
@@ -1448,10 +1526,17 @@ public:
         pi.pSwapchains = &swapchain_;
         pi.pImageIndices = &img_idx;
         VkResult pr = vk_.queuePresentKHR(queue_, &pi);
-        if (pr == VK_ERROR_OUT_OF_DATE_KHR || pr == VK_SUBOPTIMAL_KHR || acq_suboptimal) {
+        if (pr == VK_ERROR_OUT_OF_DATE_KHR) {
             need_recreate_ = true;
+        } else if (pr == VK_ERROR_DEVICE_LOST) {
+            ready_ = false;
+            return false;
+        } else if (pr == VK_SUCCESS || pr == VK_SUBOPTIMAL_KHR) {
+            consecutive_timeouts_ = 0;
+            consecutive_recreate_fails_ = 0;
         }
         cur_frame_ = (fi + 1) % kMaxFramesInFlight;
+        return true;
     }
 
     void destroy() {
@@ -1525,14 +1610,38 @@ private:
         vk_.getPhysicalDeviceSurfaceFormatsKHR(phys_, surface_, &fmt_count, nullptr);
         std::vector<VkSurfaceFormatKHR> fmts(fmt_count);
         if (fmt_count > 0) vk_.getPhysicalDeviceSurfaceFormatsKHR(phys_, surface_, &fmt_count, fmts.data());
+        auto supports_blit_dst = [&](VkFormat fmt) -> bool {
+            if (!vk_.getPhysicalDeviceFormatProperties) return true;
+            VkFormatProperties fp{};
+            vk_.getPhysicalDeviceFormatProperties(phys_, fmt, &fp);
+            return (fp.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_DST_BIT) != 0;
+        };
+
         swap_format_ = VK_FORMAT_R8G8B8A8_UNORM;
         VkColorSpaceKHR cs = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
+        bool picked_fmt = false;
         for (const auto& f : fmts) {
-            if (f.format == VK_FORMAT_R8G8B8A8_UNORM || f.format == VK_FORMAT_B8G8R8A8_UNORM) {
+            if ((f.format == VK_FORMAT_R8G8B8A8_UNORM || f.format == VK_FORMAT_B8G8R8A8_UNORM) &&
+                supports_blit_dst(f.format)) {
                 swap_format_ = f.format;
                 cs = f.colorSpace;
+                picked_fmt = true;
                 break;
             }
+        }
+        if (!picked_fmt) {
+            for (const auto& f : fmts) {
+                if (supports_blit_dst(f.format)) {
+                    swap_format_ = f.format;
+                    cs = f.colorSpace;
+                    picked_fmt = true;
+                    break;
+                }
+            }
+        }
+        if (!picked_fmt && !fmts.empty() && vk_.getPhysicalDeviceFormatProperties) {
+            LOGE("No Vulkan swapchain format supports VK_FORMAT_FEATURE_BLIT_DST_BIT");
+            return false;
         }
 
         uint32_t img_count = std::max(2u, caps.minImageCount);
@@ -1570,6 +1679,10 @@ private:
                 : VK_PRESENT_MODE_FIFO_KHR;
         swapchain_present_mode_ = chosen_present_mode;
 
+        if ((caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT) == 0) {
+            LOGE("Vulkan surface does not support VK_IMAGE_USAGE_TRANSFER_DST_BIT (flags=0x%x)", caps.supportedUsageFlags);
+            return false;
+        }
         VkImageUsageFlags swap_usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT;
         if (caps.supportedUsageFlags & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) {
             swap_usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
@@ -1624,7 +1737,7 @@ private:
     bool ensure_source_image_locked(int fi, uint32_t w, uint32_t h) {
         if (src_img_[fi] && src_w_[fi] == w && src_h_[fi] == h) return true;
         if (src_img_[fi] != VK_NULL_HANDLE && in_flight_fence_[fi] != VK_NULL_HANDLE) {
-            vk_.waitForFences(device_, 1, &in_flight_fence_[fi], VK_TRUE, 50000000ULL);
+            vk_.waitForFences(device_, 1, &in_flight_fence_[fi], VK_TRUE, 250000000ULL);
         }
         destroy_source_slot_locked(fi);
 
@@ -1766,6 +1879,8 @@ private:
     void destroy_locked() {
         ready_ = false;
         need_recreate_ = false;
+        consecutive_timeouts_ = 0;
+        consecutive_recreate_fails_ = 0;
         if (device_) {
             vk_.deviceWaitIdle(device_);
             librashader_reset_vk();
@@ -1867,6 +1982,8 @@ private:
 
     bool ready_ = false;
     bool need_recreate_ = false;
+    int consecutive_timeouts_ = 0;
+    int consecutive_recreate_fails_ = 0;
     bool probed_once_ = false;
     bool probe_ok_ = false;
     uint32_t vendor_id_ = 0;
@@ -1929,8 +2046,8 @@ bool vk_init(ANativeWindow* window, const std::string& custom_driver_path,
 
 void vk_resize(int w, int h) { g_vk.resize(w, h); }
 
-void vk_render(const uint32_t* rgba, int w, int h, int vp_x, int vp_y, int vp_w, int vp_h, bool linear_filter) {
-    g_vk.render(rgba, w, h, vp_x, vp_y, vp_w, vp_h, linear_filter);
+bool vk_render(const uint32_t* rgba, int w, int h, int vp_x, int vp_y, int vp_w, int vp_h, bool linear_filter) {
+    return g_vk.render(rgba, w, h, vp_x, vp_y, vp_w, vp_h, linear_filter);
 }
 
 void vk_destroy() { g_vk.destroy(); }

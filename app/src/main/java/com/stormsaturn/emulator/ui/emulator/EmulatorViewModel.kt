@@ -7,17 +7,29 @@ import com.stormsaturn.emulator.StormSaturnApplication
 import com.stormsaturn.emulator.common.romprocessors.RomFileProcessorFactory
 import com.stormsaturn.emulator.core.NativeSaturnCore
 import com.stormsaturn.emulator.domain.model.EmulatorConfiguration
+import com.stormsaturn.emulator.domain.model.RomInfo
 import com.stormsaturn.emulator.domain.model.SaturnCoreEngine
 import com.stormsaturn.emulator.domain.model.SaturnDepth3dMode
+import com.stormsaturn.emulator.domain.model.retroachievements.RAUserAchievement
 import com.stormsaturn.emulator.domain.model.rom.Rom
 import com.stormsaturn.emulator.domain.repositories.CheatsRepository
 import com.stormsaturn.emulator.domain.repositories.RetroAchievementsRepository
 import com.stormsaturn.emulator.domain.repositories.RomsRepository
 import com.stormsaturn.emulator.domain.repositories.SettingsRepository
+import com.stormsaturn.emulator.impl.retroachievements.offline.OfflineLedgerIntegrity
+import com.stormsaturn.emulator.impl.retroachievements.offline.OfflineLedgerRepository
+import com.stormsaturn.emulator.ui.common.achievements.ui.model.AchievementUiModel
 import com.stormsaturn.emulator.ui.emulator.component.SaturnRaRuntimeBridge
 import com.stormsaturn.emulator.ui.emulator.model.RAEventUi
 import com.stormsaturn.emulator.ui.emulator.model.RAIntegrationEvent
 import com.stormsaturn.emulator.ui.emulator.savestate.SaveStateUndoManager
+import com.stormsaturn.emulator.ui.romdetails.model.AchievementBucketUiModel
+import com.stormsaturn.emulator.ui.romdetails.model.AchievementSetUiModel
+import com.stormsaturn.emulator.ui.romdetails.model.RomAchievementsSummary
+import com.stormsaturn.emulator.ui.romdetails.model.RomRetroAchievementsUiState
+import me.magnum.rcheevosapi.model.RALeaderboard
+import me.magnum.rcheevosapi.model.RALeaderboardRanking
+import me.magnum.rcheevosapi.model.RAUserAuth
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -45,8 +57,37 @@ class EmulatorViewModel @Inject constructor(
     private val cheatsRepository: CheatsRepository,
     private val romFileProcessorFactory: RomFileProcessorFactory,
     private val retroAchievementsRepository: RetroAchievementsRepository,
+    private val offlineLedgerRepository: OfflineLedgerRepository,
     @param:Named("ra-api-client") private val raHttpClient: OkHttpClient,
 ) : ViewModel() {
+
+    private val _achievementsUiState = MutableStateFlow<RomRetroAchievementsUiState>(RomRetroAchievementsUiState.Loading)
+    val achievementsUiState: StateFlow<RomRetroAchievementsUiState> = _achievementsUiState.asStateFlow()
+
+    val cheatsRepo: CheatsRepository
+        get() = cheatsRepository
+
+    suspend fun syncCheatsToNative(handle: Long, rom: Rom) {
+        if (handle == 0L) return
+        NativeSaturnCore.nativeCheatsClear(handle)
+        if (_hardcoreActive.value) return
+        val checksum = rom.retroAchievementsHash.take(8).toUIntOrNull(16) ?: rom.name.hashCode().toUInt()
+        val code = rom.gameCode.ifBlank { rom.retroAchievementsHash.take(10) }
+        val romInfo = RomInfo(
+            gameCode = code,
+            headerChecksum = checksum,
+            gameTitle = rom.name,
+            gameName = rom.name,
+        )
+        val enabled = withContext(Dispatchers.IO) {
+            runCatching { cheatsRepository.getRomEnabledCheats(romInfo) }.getOrDefault(emptyList())
+        }
+        for (cheat in enabled) {
+            if (cheat.enabled) {
+                NativeSaturnCore.nativeCheatAdd(handle, cheat.name, cheat.code, true)
+            }
+        }
+    }
 
     val raBridge = SaturnRaRuntimeBridge(context, retroAchievementsRepository, settingsRepository, raHttpClient)
 
@@ -218,6 +259,115 @@ class EmulatorViewModel @Inject constructor(
         if (handle != 0L) {
             runCatching { NativeSaturnCore.nativeSetHardcoreMode(handle, true) }
         }
+    }
+
+    fun loadAchievementsForRom(rom: Rom) {
+        viewModelScope.launch {
+            if (_achievementsUiState.value !is RomRetroAchievementsUiState.Ready) {
+                _achievementsUiState.value = RomRetroAchievementsUiState.Loading
+            }
+            val auth = retroAchievementsRepository.getUserAuthentication()
+            if (auth !is RAUserAuth.Authenticated) {
+                val expiredUser = (auth as? RAUserAuth.AuthenticationExpired)?.username
+                _achievementsUiState.value = RomRetroAchievementsUiState.LoggedOut(expiredUser)
+                return@launch
+            }
+            val forHardcore = settingsRepository.isRetroAchievementsHardcoreEnabled()
+            val runtimeBuckets = withContext(Dispatchers.Default) {
+                runCatching { retroAchievementsRepository.getRuntimeAchievementBuckets() }.getOrDefault(emptyList())
+                    .associate { it.achievementId to mapRuntimeBucket(it.bucketType) }
+            }
+            val subsetOrder = withContext(Dispatchers.Default) {
+                runCatching { retroAchievementsRepository.getRuntimeSubsetIds() }.getOrDefault(emptyList())
+                    .withIndex().associate { it.value to it.index }
+            }
+            val pendingLedger = withContext(Dispatchers.IO) {
+                runCatching {
+                    val status = offlineLedgerRepository.getStatus(auth.username, rom.retroAchievementsHash)
+                    if (status.integrity == OfflineLedgerIntegrity.OK) status.pendingUnlocks.map { it.achievementId }.toSet() else emptySet()
+                }.getOrDefault(emptySet())
+            }
+            val gameDataResult = withContext(Dispatchers.IO) {
+                val live = retroAchievementsRepository.getUserGameData(rom.retroAchievementsHash, forHardcore)
+                if (live.isSuccess) live else retroAchievementsRepository.getCachedUserGameData(rom.retroAchievementsHash, forHardcore)
+            }
+            gameDataResult.fold(
+                onSuccess = { data ->
+                    val sets = data?.sets.orEmpty().map { set ->
+                        val clean = set.achievements.filterNot {
+                            it.achievement.title.startsWith("Warning:", ignoreCase = true) ||
+                                it.achievement.title.contains("Unknown Emulator", ignoreCase = true)
+                        }
+                        val buckets = buildAchievementBuckets(clean, runtimeBuckets)
+                        AchievementSetUiModel(
+                            setId = set.id.id,
+                            setTitle = set.title,
+                            setType = set.type,
+                            setIcon = set.iconUrl,
+                            setSummary = RomAchievementsSummary(
+                                forHardcoreMode = forHardcore,
+                                totalAchievements = clean.size,
+                                completedAchievements = clean.count { it.isUnlocked },
+                                totalPoints = clean.sumOf { it.userPointsWorth() },
+                            ),
+                            buckets = buckets,
+                            leaderboards = set.leaderboards,
+                        )
+                    }.let { list ->
+                        if (subsetOrder.isNotEmpty()) {
+                            list.sortedWith(compareBy<AchievementSetUiModel> { subsetOrder[it.setId] ?: Int.MAX_VALUE }.thenBy { it.setId })
+                        } else list
+                    }
+                    _achievementsUiState.value = RomRetroAchievementsUiState.Ready(
+                        sets = sets,
+                        pendingLedgerAchievementIds = pendingLedger,
+                        gameTitle = data?.title?.takeIf { it.isNotBlank() } ?: rom.name,
+                        gameCode = rom.gameCode,
+                        romHash = rom.retroAchievementsHash,
+                        raGameId = data?.id?.id?.takeIf { it > 0L },
+                    )
+                },
+                onFailure = {
+                    if (_achievementsUiState.value !is RomRetroAchievementsUiState.Ready) {
+                        _achievementsUiState.value = RomRetroAchievementsUiState.AchievementLoadError
+                    }
+                },
+            )
+        }
+    }
+
+    suspend fun getLeaderboardRanking(leaderboard: RALeaderboard): Result<RALeaderboardRanking> {
+        return retroAchievementsRepository.getLeaderboardRanking(leaderboard.id)
+    }
+
+    private suspend fun buildAchievementBuckets(
+        achievements: List<RAUserAchievement>,
+        runtimeBucketById: Map<Long, AchievementBucketUiModel.Bucket>,
+    ): List<AchievementBucketUiModel> {
+        return retroAchievementsRepository.getRuntimeUserAchievements(achievements).groupingBy { rt ->
+            runtimeBucketById[rt.userAchievement.achievement.id] ?: if (rt.userAchievement.isUnlocked) {
+                AchievementBucketUiModel.Bucket.Unlocked
+            } else {
+                AchievementBucketUiModel.Bucket.Locked
+            }
+        }.aggregate { _, acc: MutableList<AchievementUiModel>?, elem, _ ->
+            val ui = AchievementUiModel.RuntimeAchievementUiModel(elem)
+            acc?.apply { add(ui) } ?: mutableListOf(ui)
+        }.map {
+            AchievementBucketUiModel(it.key, it.value)
+        }.sortedBy { it.bucket.displayOrder }
+    }
+
+    private fun mapRuntimeBucket(type: Int): AchievementBucketUiModel.Bucket = when (type) {
+        1 -> AchievementBucketUiModel.Bucket.Locked
+        2 -> AchievementBucketUiModel.Bucket.Unlocked
+        3 -> AchievementBucketUiModel.Bucket.Unsupported
+        4 -> AchievementBucketUiModel.Bucket.Unofficial
+        5 -> AchievementBucketUiModel.Bucket.RecentlyUnlocked
+        6 -> AchievementBucketUiModel.Bucket.ActiveChallenges
+        7 -> AchievementBucketUiModel.Bucket.AlmostThere
+        8 -> AchievementBucketUiModel.Bucket.Unsynced
+        else -> AchievementBucketUiModel.Bucket.Locked
     }
 
     override fun onCleared() {

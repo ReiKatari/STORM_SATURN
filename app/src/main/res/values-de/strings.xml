@@ -325,14 +325,8 @@
     <string name="rom_view_mode_list">Liste</string>
     <string name="rom_filter_all">Alle</string>
     <string name="rom_filter_favorites">Favoriten</string>
-    <string name="rom_filter_ds">Sega Saturn</string>
-    <string name="rom_filter_dsi_enhanced">Saturn-optimiert</string>
-    <string name="rom_filter_dsiware">Sega Saturn (Digital)</string>
-    <string name="rom_filter_retro_achievements">RA</string>
-    <string name="rom_filter_ds_empty">Keine Sega Saturn-Spiele gefunden</string>
-    <string name="rom_filter_dsi_enhanced_empty">Keine Saturn Enhanced-Spiele gefunden</string>
-    <string name="rom_filter_dsiware_empty">Keine Sega Saturn (Digital)-Spiele gefunden</string>
-    <string name="rom_filter_retro_achievements_empty">Keine Spiele mit RetroAchievements gefunden</string>
+<string name="rom_filter_retro_achievements">RA</string>
+<string name="rom_filter_retro_achievements_empty">Keine Spiele mit RetroAchievements gefunden</string>
     <string name="rom_continue_playing">Weiterspielen</string>
     <string name="rom_no_results_filter">Keine ROMs entsprechen diesem Filter</string>
     <string name="rom_no_favorites">Noch keine Favoriten. Halte ein ROM gedrückt, um es als Favorit zu markieren.</string>

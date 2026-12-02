@@ -42,7 +42,7 @@ void vk_set_adreno_turbo(bool enabled);
 bool vk_init(ANativeWindow* window, const std::string& custom_driver_path,
              const std::string& native_lib_dir, const std::string& tmp_dir);
 void vk_resize(int w, int h);
-void vk_render(const uint32_t* rgba, int w, int h, int vp_x, int vp_y, int vp_w, int vp_h, bool linear_filter);
+bool vk_render(const uint32_t* rgba, int w, int h, int vp_x, int vp_y, int vp_w, int vp_h, bool linear_filter);
 void vk_destroy();
 bool vk_get_extent(int& out_w, int& out_h);
 } // namespace storm
@@ -271,15 +271,6 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVersion(JNIEnv* env, j
 
 JNIEXPORT jlong JNICALL
 Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeCreate(JNIEnv*, jobject) {
-    {
-        std::lock_guard<std::mutex> vp_lock(g_custom_vp_mu);
-        g_custom_vp_x = 0;
-        g_custom_vp_y = 0;
-        g_custom_vp_w = 0;
-        g_custom_vp_h = 0;
-        g_custom_vp_root_w = 0;
-        g_custom_vp_root_h = 0;
-    }
     return reinterpret_cast<jlong>(storm_saturn_create());
 }
 
@@ -963,10 +954,10 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVkResize(JNIEnv*, jobj
     storm::vk_resize(width, height);
 }
 
-JNIEXPORT void JNICALL
+JNIEXPORT jboolean JNICALL
 Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVkRender(JNIEnv*, jobject, jlong handle, jint filterMode, jint aspectMode) {
     auto* ctx = reinterpret_cast<StormSaturnContext*>(handle);
-    if (!ctx) return;
+    if (!ctx) return JNI_TRUE;
     std::lock_guard<std::mutex> frame_lock(g_vk_frame_mu);
 
     int sw = 0, sh = 0;
@@ -989,7 +980,7 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVkRender(JNIEnv*, jobj
         fh = g_vk_last_fh;
         aspect = g_vk_last_aspect;
     } else {
-        if (!snapshot_frame_rgba(ctx, g_vk_frame_staging, fw, fh, fps, aspect)) return;
+        if (!snapshot_frame_rgba(ctx, g_vk_frame_staging, fw, fh, fps, aspect)) return JNI_TRUE;
         g_vk_last_ctx = ctx;
         g_vk_last_seq = cur_seq;
         g_vk_last_fw = fw;
@@ -1002,7 +993,7 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVkRender(JNIEnv*, jobj
     int vx = 0, vy = 0, vw = sw, vh = sh;
     compute_viewport(sw, sh, fw, fh, aspect, aspectMode, vx, vy, vw, vh);
     bool linear = (filterMode != STORM_VIDEO_FILTER_NEAREST);
-    storm::vk_render(g_vk_frame_staging.data(), fw, fh, vx, vy, vw, vh, linear);
+    return storm::vk_render(g_vk_frame_staging.data(), fw, fh, vx, vy, vw, vh, linear) ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT void JNICALL

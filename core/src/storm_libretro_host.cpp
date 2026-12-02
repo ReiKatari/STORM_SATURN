@@ -859,15 +859,25 @@ static void hw_gl_destroy(HwGlContext& ctx) {
 static void copy_rgba_rows(const uint8_t* src, int read_w, int read_h, int dst_w,
                            bool bottom_left_origin, std::vector<uint32_t>& out_rgba) {
     if (!bottom_left_origin && read_w == dst_w) {
-        std::memcpy(out_rgba.data(), src, static_cast<size_t>(read_w) * static_cast<size_t>(read_h) * 4u);
+        const size_t n = static_cast<size_t>(read_w) * static_cast<size_t>(read_h);
+        uint32_t* dst = out_rgba.data();
+        for (size_t i = 0; i < n; ++i) {
+            uint32_t px = 0;
+            std::memcpy(&px, src + i * 4u, 4u);
+            dst[i] = px | 0xFF000000u;
+        }
         return;
     }
     const size_t src_row_bytes = static_cast<size_t>(read_w) * 4u;
     for (int y = 0; y < read_h; ++y) {
-        int src_y = bottom_left_origin ? (read_h - 1 - y) : y;
-        std::memcpy(reinterpret_cast<uint8_t*>(out_rgba.data() + static_cast<size_t>(y) * dst_w),
-                    src + static_cast<size_t>(src_y) * src_row_bytes,
-                    src_row_bytes);
+        const int src_y = bottom_left_origin ? (read_h - 1 - y) : y;
+        const uint8_t* src_row = src + static_cast<size_t>(src_y) * src_row_bytes;
+        uint32_t* dst_row = out_rgba.data() + static_cast<size_t>(y) * static_cast<size_t>(dst_w);
+        for (int x = 0; x < read_w; ++x) {
+            uint32_t px = 0;
+            std::memcpy(&px, src_row + static_cast<size_t>(x) * 4u, 4u);
+            dst_row[x] = px | 0xFF000000u;
+        }
     }
 }
 
@@ -1260,6 +1270,14 @@ static bool RETRO_CALLCONV storm_retro_env(unsigned cmd, void* data) {
     StormSaturnContext* ctx = tls_active_ctx;
     if (!ctx) return false;
 
+    // Handle exact cmd before masking RETRO_ENVIRONMENT_EXPERIMENTAL (44 collides with SET_SERIALIZATION_QUIRKS)
+    switch (cmd) {
+        case RETRO_ENVIRONMENT_SET_HW_SHARED_CONTEXT:
+            return false;
+        default:
+            break;
+    }
+
     const unsigned base_cmd = cmd & ~RETRO_ENVIRONMENT_EXPERIMENTAL;
 
     switch (base_cmd) {
@@ -1324,9 +1342,6 @@ static bool RETRO_CALLCONV storm_retro_env(unsigned cmd, void* data) {
             return true;
         }
         case RETRO_ENVIRONMENT_SET_SERIALIZATION_QUIRKS: {
-            if (cmd == RETRO_ENVIRONMENT_SET_HW_SHARED_CONTEXT) {
-                return false;
-            }
             return true;
         }
         case RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME: {
@@ -2587,7 +2602,41 @@ STORM_SATURN_API int storm_saturn_load_game(StormSaturnContext* ctx, const char*
             const std::string cue_body = "FILE \"" + base + "\" BINARY\n"
                                          "  TRACK 01 " + mode_str + "\n"
                                          "    INDEX 01 00:00:00\n";
-            if (storm::storm_write_file_bytes(generated_cue.c_str(), cue_body.data(), cue_body.size())) {
+            bool wrote_cue = storm::storm_write_file_bytes(generated_cue.c_str(), cue_body.data(), cue_body.size());
+            if (!wrote_cue) {
+                std::string sanitize_base;
+                sanitize_base.reserve(base.size());
+                for (unsigned char ch : base) {
+                    if ((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') ||
+                        (ch >= '0' && ch <= '9') || ch == '_' || ch == '-' || ch == '.') {
+                        sanitize_base.push_back(static_cast<char>(ch));
+                    } else {
+                        sanitize_base.push_back('_');
+                    }
+                }
+                if (sanitize_base.empty()) sanitize_base = "disc";
+                const std::string cue_name = sanitize_base + ".storm_mount.cue";
+                const std::string full_cue_body = "FILE \"" + orig + "\" BINARY\n"
+                                                  "  TRACK 01 " + mode_str + "\n"
+                                                  "    INDEX 01 00:00:00\n";
+                const char* fallback_dirs[] = {
+                    ctx->cfg.save_dir,
+                    comp.active_system_dir.c_str(),
+                    ctx->active_system_dir.c_str(),
+                    ctx->cfg.system_dir,
+                };
+                for (const char* fdir : fallback_dirs) {
+                    if (!fdir || !fdir[0]) continue;
+                    storm::storm_mkdir_utf8(fdir);
+                    std::string cand_cue = storm::storm_join_path(fdir, cue_name);
+                    if (storm::storm_write_file_bytes(cand_cue.c_str(), full_cue_body.data(), full_cue_body.size())) {
+                        generated_cue = std::move(cand_cue);
+                        wrote_cue = true;
+                        break;
+                    }
+                }
+            }
+            if (wrote_cue) {
                 if (ctx->api.retro_deinit) {
                     ctx->api.retro_deinit();
                 }

@@ -324,14 +324,8 @@
     <string name="rom_view_mode_list">リスト</string>
     <string name="rom_filter_all">すべて</string>
     <string name="rom_filter_favorites">お気に入り</string>
-    <string name="rom_filter_ds">Sega Saturn</string>
-    <string name="rom_filter_dsi_enhanced">DSi対応 (Saturn Enhanced)</string>
-    <string name="rom_filter_dsiware">Sega Saturn (Digital)</string>
-    <string name="rom_filter_retro_achievements">RA</string>
-    <string name="rom_filter_ds_empty">DSゲームが見つかりません</string>
-    <string name="rom_filter_dsi_enhanced_empty">Saturn Enhancedゲームが見つかりません</string>
-    <string name="rom_filter_dsiware_empty">Sega Saturn (Digital)ゲームが見つかりません</string>
-    <string name="rom_filter_retro_achievements_empty">RetroAchievements対応ゲームが見つかりません</string>
+<string name="rom_filter_retro_achievements">RA</string>
+<string name="rom_filter_retro_achievements_empty">RetroAchievements対応ゲームが見つかりません</string>
     <string name="rom_continue_playing">プレイを再開</string>
     <string name="rom_no_results_filter">この条件に一致するROMはありません</string>
     <string name="rom_no_favorites">お気に入りがまだありません。ROMを長押ししてお気に入りに追加できます</string>

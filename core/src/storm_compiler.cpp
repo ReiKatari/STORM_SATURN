@@ -215,7 +215,7 @@ CoreFallbackPlan plan_core_fallback(const DiscPlanInput& input) {
     const bool prefer_hle = !has_any_real_bios || input.force_hle_bios;
     plan.require_hle_fallback = !has_any_real_bios;
 
-#ifdef ANDROID
+#if defined(__ANDROID__) || defined(ANDROID)
     constexpr bool is_android = true;
 #else
     constexpr bool is_android = false;
@@ -233,7 +233,6 @@ CoreFallbackPlan plan_core_fallback(const DiscPlanInput& input) {
             // Put HLE-capable cores first when no real BIOS is present so the game boots cleanly
             if (is_android) {
                 push_unique_core(plan.core_chain, STORM_SATURN_CORE_YABASANSHIRO);
-                push_unique_core(plan.core_chain, STORM_SATURN_CORE_KRONOS);
             } else {
                 push_unique_core(plan.core_chain, STORM_SATURN_CORE_KRONOS);
                 push_unique_core(plan.core_chain, STORM_SATURN_CORE_YABASANSHIRO);
@@ -247,7 +246,9 @@ CoreFallbackPlan plan_core_fallback(const DiscPlanInput& input) {
 
     (void)need_hw_enhancements;
     if (stv_mode) {
-        push_unique_core(plan.core_chain, STORM_SATURN_CORE_KRONOS);
+        if (!is_android) {
+            push_unique_core(plan.core_chain, STORM_SATURN_CORE_KRONOS);
+        }
         push_unique_core(plan.core_chain, STORM_SATURN_CORE_YABAUSE);
         push_unique_core(plan.core_chain, STORM_SATURN_CORE_YABASANSHIRO);
         push_unique_core(plan.core_chain, STORM_SATURN_CORE_EMIR);
@@ -255,7 +256,6 @@ CoreFallbackPlan plan_core_fallback(const DiscPlanInput& input) {
     } else if (prefer_hle) {
         if (is_android) {
             push_unique_core(plan.core_chain, STORM_SATURN_CORE_YABASANSHIRO);
-            push_unique_core(plan.core_chain, STORM_SATURN_CORE_KRONOS);
         } else {
             push_unique_core(plan.core_chain, STORM_SATURN_CORE_KRONOS);
             push_unique_core(plan.core_chain, STORM_SATURN_CORE_YABASANSHIRO);
@@ -268,7 +268,6 @@ CoreFallbackPlan plan_core_fallback(const DiscPlanInput& input) {
     } else if (input.exec_profile == STORM_SATURN_EXEC_PERFORMANCE_HW || input.widescreen_16_9) {
         if (is_android) {
             push_unique_core(plan.core_chain, STORM_SATURN_CORE_YABASANSHIRO);
-            push_unique_core(plan.core_chain, STORM_SATURN_CORE_KRONOS);
         } else {
             push_unique_core(plan.core_chain, STORM_SATURN_CORE_KRONOS);
             push_unique_core(plan.core_chain, STORM_SATURN_CORE_YABASANSHIRO);
@@ -280,20 +279,26 @@ CoreFallbackPlan plan_core_fallback(const DiscPlanInput& input) {
         push_unique_core(plan.core_chain, STORM_SATURN_CORE_EMIR);
         push_unique_core(plan.core_chain, STORM_SATURN_CORE_BEETLE);
         push_unique_core(plan.core_chain, STORM_SATURN_CORE_YABASANSHIRO);
-        push_unique_core(plan.core_chain, STORM_SATURN_CORE_KRONOS);
+        if (!is_android) {
+            push_unique_core(plan.core_chain, STORM_SATURN_CORE_KRONOS);
+        }
         push_unique_core(plan.core_chain, STORM_SATURN_CORE_YABAUSE);
     } else {
         // ACCURACY_SW_JIT and default AUTO_HYBRID with real BIOS: Beetle JIT -> Ymir -> YabaSanshiro -> Kronos -> Yabause
         push_unique_core(plan.core_chain, STORM_SATURN_CORE_BEETLE);
         push_unique_core(plan.core_chain, STORM_SATURN_CORE_EMIR);
         push_unique_core(plan.core_chain, STORM_SATURN_CORE_YABASANSHIRO);
-        push_unique_core(plan.core_chain, STORM_SATURN_CORE_KRONOS);
+        if (!is_android) {
+            push_unique_core(plan.core_chain, STORM_SATURN_CORE_KRONOS);
+        }
         push_unique_core(plan.core_chain, STORM_SATURN_CORE_YABAUSE);
     }
 
-    // Ensure all 5 cores appear as ultimate fallbacks
+    // Ensure all packaged cores appear as ultimate fallbacks (skip Kronos on Android when absent from jniLibs)
     push_unique_core(plan.core_chain, STORM_SATURN_CORE_YABASANSHIRO);
-    push_unique_core(plan.core_chain, STORM_SATURN_CORE_KRONOS);
+    if (!is_android) {
+        push_unique_core(plan.core_chain, STORM_SATURN_CORE_KRONOS);
+    }
     push_unique_core(plan.core_chain, STORM_SATURN_CORE_BEETLE);
     push_unique_core(plan.core_chain, STORM_SATURN_CORE_EMIR);
     push_unique_core(plan.core_chain, STORM_SATURN_CORE_YABAUSE);
