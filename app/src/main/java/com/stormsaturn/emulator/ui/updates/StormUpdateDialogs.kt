@@ -350,7 +350,7 @@ fun showStormUpdateAvailableDialog(
     sourceReleaseUrl: String,
     downloadUrl: String,
     mirrorSources: Map<com.stormsaturn.emulator.github.UpdateDownloadSource, com.stormsaturn.emulator.domain.model.appupdate.UpdateSourceOption> = emptyMap(),
-    defaultSource: com.stormsaturn.emulator.github.UpdateDownloadSource = com.stormsaturn.emulator.github.UpdateDownloadSource.AUTO,
+    defaultSource: com.stormsaturn.emulator.github.UpdateDownloadSource = com.stormsaturn.emulator.github.UpdateDownloadSource.ASK,
     titleOverride: String? = null,
     onUpdateNow: (com.stormsaturn.emulator.github.UpdateDownloadSource) -> Unit,
     onRemindLater: () -> Unit,
@@ -368,7 +368,7 @@ fun showStormUpdateAvailableDialog(
         com.stormsaturn.emulator.github.UpdateDownloadSource.STORM_GAMES_WORLD -> {
             if (mirrorSources.isEmpty() || mirrorSources.containsKey(defaultSource)) defaultSource else detectedDefault
         }
-        com.stormsaturn.emulator.github.UpdateDownloadSource.AUTO -> detectedDefault
+        com.stormsaturn.emulator.github.UpdateDownloadSource.ASK -> detectedDefault
     }
     val dateLabel = formatEpochMillisDate(publishedEpochMillis)
     val activeLocale = context.resources.configuration.locales.let { list ->

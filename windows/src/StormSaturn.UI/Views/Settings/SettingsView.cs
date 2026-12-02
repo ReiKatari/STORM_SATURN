@@ -1,6 +1,7 @@
 // Copyright (c) 2026 STORM TEAM. All rights reserved.
 // Licensed under the Mozilla Public License, Version 2.0 (MPL-2.0).
 
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -201,54 +202,100 @@ public sealed class SettingsView : Grid
             }
         };
 
-        // Consolidated Unified Engine Card (Core + Execution Profile + STORM Compiler + JIT Cache + SH-2 Clock + Threading)
+        // Consolidated Unified Engine Card (STORM CORE + Execution Profile + STORM COMPILER + JIT Cache + SH-2 Clock + Threading)
         var engineStack = new StackPanel { Spacing = 10 };
         engineStack.Children.Add(new TextBlock
         {
-            Text = isRu ? "Единый движок STORM Unified" : "STORM Unified Engine",
+            Text = isRu ? "Единый движок STORM CORE" : "STORM CORE Engine",
             FontSize = 12.5,
             FontWeight = FontWeight.Bold,
             Foreground = StormThemeBrushes.Accent
         });
-        engineStack.Children.Add(LabelRow(isRu ? "Ядро STORM Unified" : "STORM Unified Core", coreBox));
+        engineStack.Children.Add(LabelRow(isRu ? "Ядро STORM CORE" : "STORM CORE", coreBox));
         engineStack.Children.Add(coreDescCard);
 
+        static string GetExecProfileDesc(SaturnExecutionProfile p) => p switch
+        {
+            SaturnExecutionProfile.PerformanceHW => LocalizationService.T("ExecProfDescPerf"),
+            SaturnExecutionProfile.AccuracySwJit => LocalizationService.T("ExecProfDescAcc"),
+            SaturnExecutionProfile.YmirThreaded => LocalizationService.T("ExecProfDescThreaded"),
+            _ => LocalizationService.T("ExecProfDescAuto"),
+        };
+
+        var execProfDescText = new TextBlock
+        {
+            Text = GetExecProfileDesc(s.ExecutionProfile),
+            FontSize = 11.5,
+            Foreground = StormThemeBrushes.SecondaryText,
+            TextWrapping = TextWrapping.Wrap
+        };
         engineStack.Children.Add(LabelRow(
             isRu ? "Профиль исполнения" : "Execution Profile",
             MakeEnumCombo(
                 [
-                    "Auto-Hybrid (Recommended)",
-                    "Performance HW (OpenGL Compute)",
-                    "Accuracy SW JIT (Beetle Cycle)",
-                    "Low-Latency Threaded (Dual SH-2)"
+                    isRu ? "Auto-Hybrid (Рекомендуется)" : "Auto-Hybrid (Recommended)",
+                    "Performance HW (GPU Compute)",
+                    isRu ? "Accuracy SW (Потактовый STORM CORE)" : "Accuracy SW (STORM CORE Cycle)",
+                    "STORM THREADED (Dual SH-2)"
                 ],
                 (int)s.ExecutionProfile,
                 v =>
                 {
                     s.ExecutionProfile = (SaturnExecutionProfile)Math.Clamp(v, 0, 3);
+                    execProfDescText.Text = GetExecProfileDesc(s.ExecutionProfile);
                     SyncDerivedEngineSettings(s);
                     SaveNow();
                 })));
+        engineStack.Children.Add(new Border
+        {
+            Padding = new Thickness(10, 5),
+            BorderBrush = StormThemeBrushes.Accent,
+            BorderThickness = new Thickness(2, 0, 0, 0),
+            Child = execProfDescText
+        });
+
+        static string GetCompilerModeDesc(SaturnCompilerMode m) => m switch
+        {
+            SaturnCompilerMode.Off => LocalizationService.T("CompModeDescOff"),
+            SaturnCompilerMode.Balanced => LocalizationService.T("CompModeDescBalanced"),
+            SaturnCompilerMode.Supercharged => LocalizationService.T("CompModeDescTurbo"),
+            _ => LocalizationService.T("CompModeDescMax"),
+        };
 
         int effCompilerIdx = s.StormCompilerEnabled
             ? Math.Clamp((int)s.CompilerMode, 0, 3)
             : (int)SaturnCompilerMode.Off;
+        var compModeDescText = new TextBlock
+        {
+            Text = GetCompilerModeDesc((SaturnCompilerMode)effCompilerIdx),
+            FontSize = 11.5,
+            Foreground = StormThemeBrushes.SecondaryText,
+            TextWrapping = TextWrapping.Wrap
+        };
         engineStack.Children.Add(LabelRow(
-            isRu ? "Режим компилятора STORM" : "STORM Compiler Mode",
+            isRu ? "Режим STORM COMPILER" : "STORM COMPILER Mode",
             MakeEnumCombo(
                 [
                     isRu ? "Отключен (Безопасный интерпретатор)" : "Off (Safe Interpreter)",
-                    isRu ? "Сбалансированный JIT" : "Balanced JIT",
-                    "Supercharged (SH-2 + DSP)",
-                    isRu ? "Максимум (Агрессивный)" : "Maximum (Aggressive)"
+                    isRu ? "Сбалансированный STORM COMPILER JIT" : "Balanced STORM COMPILER JIT",
+                    "STORM TURBO (SH-2 + DSP)",
+                    isRu ? "Максимум (Агрессивный STORM COMPILER)" : "Maximum (Aggressive STORM COMPILER)"
                 ],
                 effCompilerIdx,
                 v =>
                 {
                     s.CompilerMode = (SaturnCompilerMode)Math.Clamp(v, 0, 3);
+                    compModeDescText.Text = GetCompilerModeDesc(s.CompilerMode);
                     SyncDerivedEngineSettings(s);
                     SaveNow();
                 })));
+        engineStack.Children.Add(new Border
+        {
+            Padding = new Thickness(10, 5),
+            BorderBrush = StormThemeBrushes.Accent,
+            BorderThickness = new Thickness(2, 0, 0, 0),
+            Child = compModeDescText
+        });
 
         int[] cacheSizes = [32, 64, 128, 256, 512];
         int cacheIdx = Math.Max(0, Array.IndexOf(cacheSizes, s.JitCacheMb));
@@ -383,6 +430,30 @@ public sealed class SettingsView : Grid
         var s = StormSaturnUiState.Instance.Settings;
         var sp = new StackPanel { Spacing = 12 };
         sp.Children.Add(SectionTitle(LocalizationService.T("SecVideoTitle")));
+
+        // Graphics Renderer Picker (strictly Vulkan / OpenGL, Vulkan default, no version numbers in picker labels)
+        sp.Children.Add(LabelRow(LocalizationService.T("LblRendererBackend"), MakeEnumCombo(
+            [LocalizationService.T("RendererVulkan"), LocalizationService.T("RendererOpenGL")],
+            s.RendererBackend == SaturnRendererBackend.OpenGL ? 1 : 0,
+            v => { s.RendererBackend = v == 1 ? SaturnRendererBackend.OpenGL : SaturnRendererBackend.Vulkan; SaveNow(); })));
+
+        // GPU API Info Block (device current API version AND minimum required API version)
+        var gpuInfoText = new TextBlock
+        {
+            Text = FormatGpuApiInfoText(),
+            FontSize = 11.5,
+            Foreground = StormThemeBrushes.SecondaryText,
+            TextWrapping = TextWrapping.Wrap
+        };
+        sp.Children.Add(LabelRow(LocalizationService.T("LblGpuApiInfo"), new Border
+        {
+            Padding = new Thickness(10, 6),
+            CornerRadius = new CornerRadius(8),
+            Background = StormThemeBrushes.RowSurface,
+            BorderBrush = StormThemeBrushes.SubtleBorder,
+            BorderThickness = new Thickness(1),
+            Child = gpuInfoText
+        }));
 
         int[] scales = [1, 2, 3, 4, 6, 8];
         int resIdx = Math.Max(0, Array.IndexOf(scales, s.ResolutionScale));
@@ -722,10 +793,29 @@ public sealed class SettingsView : Grid
         sp.Children.Add(LabelRow(LocalizationService.T("LblLanguage"), langBox));
 
         sp.Children.Add(SectionTitle(LocalizationService.F("SecUpdatesAboutFmt", LocalizationService.AppVersion)));
+        int mirrorIdx = (s.DefaultUpdateSource ?? string.Empty).Trim().ToLowerInvariant() switch
+        {
+            "github" => 1,
+            "storm" or "storm_games_world" => 2,
+            _ => 0,
+        };
         sp.Children.Add(LabelRow(LocalizationService.T("LblUpdateMirror"), MakeEnumCombo(
-            ["STORM GAMES WORLD (stormgamesworld.ru)", "GitHub Releases (ReiKatari/STORM_SATURN)"],
-            string.Equals(s.DefaultUpdateSource, "github", StringComparison.OrdinalIgnoreCase) ? 1 : 0,
-            v => { s.DefaultUpdateSource = v == 1 ? "github" : "storm"; SaveNow(); })));
+            [
+                LocalizationService.T("UpdateMirrorAsk"),
+                LocalizationService.T("UpdateMirrorGithub"),
+                LocalizationService.T("UpdateMirrorStorm"),
+            ],
+            mirrorIdx,
+            v =>
+            {
+                s.DefaultUpdateSource = v switch
+                {
+                    1 => "github",
+                    2 => "storm",
+                    _ => "ask",
+                };
+                SaveNow();
+            })));
         sp.Children.Add(MakeCheck(LocalizationService.T("ChkAutoCheckUpdates"), s.AutoCheckUpdates, v => { s.AutoCheckUpdates = v; SaveNow(); }));
 
         var updBtn = new AuroraVolumetricButton { Height = 34, Width = 240, HorizontalAlignment = HorizontalAlignment.Left };
@@ -793,5 +883,59 @@ public sealed class SettingsView : Grid
         g.Children.Add(sl);
         Grid.SetColumn(sl, 1);
         return g;
+    }
+
+    private static string FormatGpuApiInfoText()
+    {
+        string active = SkiaSaturnViewportControl.ActiveRendererInfo;
+        string vkVer = ProbeVulkanVersion();
+        string glVer = ProbeOpenGlMinLabel();
+        return LocalizationService.F("GpuApiInfoFmt", active, vkVer, glVer);
+    }
+
+    [DllImport("vulkan-1.dll", CallingConvention = CallingConvention.StdCall)]
+    private static extern int vkEnumerateInstanceVersion(out uint pApiVersion);
+
+    private static string ProbeVulkanVersion()
+    {
+        if (!OperatingSystem.IsWindows()) return "1.1+";
+        try
+        {
+            if (vkEnumerateInstanceVersion(out uint ver) == 0 && ver != 0)
+            {
+                uint major = (ver >> 22) & 0x7FU;
+                uint minor = (ver >> 12) & 0x3FFU;
+                uint patch = ver & 0xFFFU;
+                return $"{major}.{minor}.{patch}";
+            }
+        }
+        catch
+        {
+            // Fallback when vulkan-1.dll exports only 1.0 or loader unavailable
+            try
+            {
+                if (NativeLibrary.TryLoad("vulkan-1.dll", out nint lib))
+                {
+                    NativeLibrary.Free(lib);
+                    return "1.0";
+                }
+            }
+            catch { }
+        }
+        return "N/A";
+    }
+
+    private static string ProbeOpenGlMinLabel()
+    {
+        try
+        {
+            if (OperatingSystem.IsWindows() && NativeLibrary.TryLoad("opengl32.dll", out nint lib))
+            {
+                NativeLibrary.Free(lib);
+                return "3.3+ (WGL/ANGLE)";
+            }
+        }
+        catch { }
+        return "N/A";
     }
 }

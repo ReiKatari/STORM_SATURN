@@ -28,11 +28,11 @@ object SgwApiClient {
         "https://storm-games.world",
     )
 
-    private const val USER_AGENT = "STORM-SATURN/1.11.0 (Android)"
+    private const val USER_AGENT = "STORM-SATURN/1.12.0 (Android)"
     private const val CACHE_TTL_MS = 10 * 60_000L
 
     private val REGION_TOKEN_REGEX = Regex("""[\[\(]([A-Za-z\s]{2,24}(?:[,/+][A-Za-z\s]{2,24})*)[\]\)]""")
-    private val KNOWN_REGION_CODES = setOf("EU", "EUR", "EUROPE", "US", "USA", "JP", "JPN", "JAPAN", "WW", "WORLD", "AU", "KR", "KOR", "KOREA", "TW", "RU", "RUS", "RUSSIA", "UK", "FR", "FRANCE", "DE", "GERMANY", "ES", "SPAIN", "IT", "ITALY", "BR", "BRAZIL")
+    private val KNOWN_REGION_CODES = setOf("EU", "EUR", "EUROPE", "US", "USA", "JP", "JPN", "JAPAN", "WW", "WLD", "WORLD", "AU", "AUS", "AUSTRALIA", "KR", "KOR", "KOREA", "TW", "TWN", "TAIWAN", "CN", "CHN", "CHINA", "RU", "RUS", "RUSSIA", "UK", "FR", "FRA", "FRANCE", "DE", "GER", "GERMANY", "ES", "SPA", "SPAIN", "IT", "ITA", "ITALY")
     private val SERIAL_SATURN_REGEX = Regex("""\b((?:MK|GS|T|HSS|610|810|G|P)-[A-Z0-9]{2,6}(?:-[A-Z0-9]{1,3})?)\b""", RegexOption.IGNORE_CASE)
     private val DATE_ONLY_REGEX = Regex("""^\d{1,2}\.\d{1,2}\.\d{2,4}$""")
     private val HTML_TAG_REGEX = Regex("""<[^>]+>""")
@@ -872,7 +872,10 @@ object SgwApiClient {
 
     private fun parseRegions(obj: JSONObject, finalTitle: String): List<String> {
         val list = obj.optStringList("regions")
-        if (list.isNotEmpty()) return list
+        if (list.isNotEmpty()) {
+            val normalized = list.mapNotNull { SgwVersionComparator.canonicalRegion(it) }.distinct()
+            return if (normalized.isNotEmpty()) normalized else list
+        }
         return extractRegionsFromTitle(finalTitle)
     }
 
@@ -884,7 +887,8 @@ object SgwApiClient {
             for (part in raw.split(',', '/')) {
                 val tok = part.trim().uppercase(Locale.ROOT)
                 if (tok in KNOWN_REGION_CODES) {
-                    found.add(tok)
+                    val canonical = SgwVersionComparator.canonicalRegion(tok) ?: tok
+                    found.add(canonical)
                 }
             }
         }

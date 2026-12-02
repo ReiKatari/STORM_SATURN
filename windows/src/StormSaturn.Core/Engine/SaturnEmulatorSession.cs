@@ -72,7 +72,7 @@ public sealed class SaturnEmulatorSession : IDisposable
     private long _framePeriodTicks = (long)Math.Round(Stopwatch.Frequency / NominalSaturnFps);
     private double _measuredFps = NominalSaturnFps;
     private double _lastFrameMs = 16.68;
-    private string _activeCoreName = "STORM Saturn Core (Unified)";
+    private string _activeCoreName = "STORM CORE";
     private SaturnCoreId _activeCoreId = SaturnCoreId.Unified;
     private SaturnConsoleModel _activeConsoleModel = SaturnConsoleModel.Auto;
     private SaturnPadType _activePadP1 = SaturnPadType.Standard6Btn;
@@ -367,7 +367,7 @@ public sealed class SaturnEmulatorSession : IDisposable
         string exePath = SaturnCoreCatalog.ResolveYmirStandaloneExe(settings.YmirStandalonePath);
         if (!File.Exists(exePath))
         {
-            StatusMessage?.Invoke($"STORM Standalone Engine not found at {exePath}");
+            StatusMessage?.Invoke($"STORM STANDALONE ENGINE not found at {exePath}");
             return false;
         }
 
@@ -426,12 +426,12 @@ public sealed class SaturnEmulatorSession : IDisposable
             };
 
             _isRunning = true;
-            StatusMessage?.Invoke($"Launched STORM Standalone Engine (D3D12): {game.GetDisplayTitle()}");
+            StatusMessage?.Invoke($"Launched STORM STANDALONE ENGINE (D3D12): {game.GetDisplayTitle()}");
             return true;
         }
         catch (Exception ex)
         {
-            StatusMessage?.Invoke($"Failed to launch STORM Standalone Engine: {ex.Message}");
+            StatusMessage?.Invoke($"Failed to launch STORM STANDALONE ENGINE: {ex.Message}");
             return false;
         }
     }

@@ -1,67 +1,77 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string-array name="console_skin_entries_v792">
-        <item>STORM AURORA FLUID (Adaptive theme)</item>
-        <item>STORM AURORA FLUID (Midnight Cyan-Violet)</item>
-        <item>STORM AURORA FLUID (Cyber Neon)</item>
-        <item>STORM AURORA FLUID (Imperial Gold)</item>
-        <item>Sega Saturn (Aqua Blue)</item>
-        <item>Sega Saturn (Cosmo Black)</item>
-        <item>Sega Saturn (Flare Red)</item>
-        <item>Sega Saturn (Pearl Pink)</item>
-        <item>Sega Saturn (Ice White)</item>
-        <item>Sega Saturn (Midnight Purple)</item>
-        <item>Sega Saturn XL (Red and Black)</item>
-        <item>Sega Saturn XL (Blue and Black)</item>
-        <item>Sega Saturn XL (Silver Mario Edition)</item>
-        <item>Sega Saturn XL (NES Retro Edition)</item>
-        <item>Sega Saturn (Matte Black)</item>
-        <item>Sega Saturn (Pearl White)</item>
-        <item>Sega Saturn XL (Metallic Black)</item>
-        <item>Sega Saturn XL (Metallic Blue)</item>
-        <item>Sega Saturn XL (Galaxy Style)</item>
-        <item>Sega Saturn XL (SNES Edition)</item>
-        <item>Sega Saturn XL (Hyrule Gold)</item>
-        <item>Sega Saturn XL (Majora\'s Mask)</item>
-        <item>Sega Saturn XL (Samus Metroid)</item>
-        <item>Sega Saturn XL (Pikachu Yellow)</item>
-        <item>Sega Saturn (Crimson Red)</item>
-        <item>Sega Saturn (Black and Turquoise)</item>
-        <item>Sega Saturn (White and Orange)</item>
-        <item>Sega Saturn (Pokeball Edition)</item>
-        <item>Sega Saturn (Hylian Shield)</item>
-        <item>STORM SATURN (Obsidian Pro Carbon)</item>
+        <item>No Skin (Clean Screen)</item>
+        <item>STORM AURORA (Auto Theme)</item>
+        <item>Sega Saturn Model 1 (JPN Gray)</item>
+        <item>Sega Saturn Model 1 (USA/EUR Black)</item>
+        <item>Sega Saturn Model 2 (JPN White)</item>
+        <item>Sega Saturn Model 2 (Black)</item>
+        <item>Saturn This Is Cool (Skeleton)</item>
+        <item>Saturn Derby Stallion (Clear)</item>
+        <item>Hitachi Hi-Saturn MMP-1</item>
+        <item>Hitachi Hi-Saturn Navi Gold</item>
+        <item>Victor V-Saturn Model 1</item>
+        <item>Victor V-Saturn Model 2</item>
+        <item>Victor V-Saturn RG-JX1 (Graphite &amp; Teal)</item>
+        <item>Victor V-Saturn RG-JX2 (Pearl Silver)</item>
+        <item>Victor V-Saturn Crystal Edition</item>
+        <item>Sega ST-V Titan Arcade Cabinet</item>
+        <item>Saturn 3D Control Pad Frame</item>
+        <item>Virtua Stick Pro Arcade</item>
+        <item>Sakura Taisen Special Edition</item>
+        <item>Saturn Sophia DevKit Blue</item>
+        <item>STORM OBSIDIAN PRO</item>
+        <item>STORM AURORA MIDNIGHT</item>
+        <item>STORM CYBER NEON</item>
+        <item>STORM SOLAR GOLD</item>
+        <item>STORM MATRIX EMERALD</item>
+        <item>Panzer Dragoon Azure</item>
+        <item>NiGHTS Purple Dream</item>
+        <item>Radiant Silvergun Metallic</item>
+        <item>Castlevania Nocturne Crimson</item>
+        <item>Sega Rally Championship Gold</item>
+        <item>Virtua Fighter Carbon</item>
+        <item>Trinitron PVM Studio Monitor</item>
+        <item>Sega Astro City Cabinet</item>
+        <item>Sega New Astro City Lime</item>
+        <item>Minimal Frosted Glass</item>
     </string-array>
-    <string-array name="console_skin_values_v792">
+    <string-array name="console_skin_values_v792" translatable="false">
+        <item>none</item>
         <item>aurora_auto_theme</item>
-        <item>aurora_midnight</item>
-        <item>aurora_cyberpunk</item>
-        <item>aurora_imperial_gold</item>
-        <item>classic_3ds_aqua_blue</item>
-        <item>classic_3ds_cosmo_black</item>
-        <item>classic_3ds_flare_red</item>
-        <item>classic_3ds_pearl_pink</item>
-        <item>classic_3ds_ice_white</item>
-        <item>classic_3ds_midnight_purple</item>
-        <item>threeds_xl_red_black</item>
-        <item>threeds_xl_blue_black</item>
-        <item>threeds_xl_silver_mario</item>
-        <item>threeds_xl_nes_retro</item>
-        <item>new_3ds_matte_black</item>
-        <item>new_3ds_pearl_white</item>
-        <item>new_3ds_xl_metallic_black</item>
-        <item>new_3ds_xl_metallic_blue</item>
-        <item>new_3ds_xl_galaxy</item>
-        <item>new_3ds_xl_snes</item>
-        <item>new_3ds_xl_hyrule_gold</item>
-        <item>new_3ds_xl_majoras_mask</item>
-        <item>new_3ds_xl_samus_metroid</item>
-        <item>new_3ds_xl_pikachu</item>
-        <item>twods_slab_crimson</item>
-        <item>saturn_jp_white_blue</item>
-        <item>saturn_derby_stallion</item>
-        <item>saturn_nights_purple</item>
-        <item>saturn_skeleton_cool</item>
-        <item>storm_saturn_obsidian_pro</item>
+        <item>saturn_model1_jp_gray</item>
+        <item>saturn_model1_black</item>
+        <item>saturn_model2_jp_white</item>
+        <item>saturn_model2_black</item>
+        <item>saturn_skeleton_smoke</item>
+        <item>saturn_derby_clear</item>
+        <item>hi_saturn_mmp1</item>
+        <item>hi_saturn_navi</item>
+        <item>v_saturn_model1</item>
+        <item>v_saturn_model2</item>
+        <item>vsaturn_rg_jx1</item>
+        <item>vsaturn_rg_jx2</item>
+        <item>vsaturn_crystal</item>
+        <item>stv_arcade_cab</item>
+        <item>saturn_3d_pad</item>
+        <item>saturn_virtua_stick</item>
+        <item>saturn_sakura_taisen</item>
+        <item>saturn_devkit_blue</item>
+        <item>storm_obsidian_pro</item>
+        <item>storm_aurora_midnight</item>
+        <item>storm_cyber_neon</item>
+        <item>storm_solar_gold</item>
+        <item>storm_matrix_emerald</item>
+        <item>panzer_dragoon_azure</item>
+        <item>nights_purple_dream</item>
+        <item>radiant_silvergun</item>
+        <item>castlevania_nocturne</item>
+        <item>sega_rally_gold</item>
+        <item>virtua_fighter_carbon</item>
+        <item>crt_trinitron_pvm</item>
+        <item>astro_city_arcade</item>
+        <item>new_astro_city_lime</item>
+        <item>minimal_glass</item>
     </string-array>
 </resources>

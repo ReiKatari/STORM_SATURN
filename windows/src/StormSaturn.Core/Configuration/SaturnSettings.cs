@@ -12,6 +12,12 @@ using StormSaturn.Core.Paths;
 
 namespace StormSaturn.Core.Configuration;
 
+public enum SaturnRendererBackend
+{
+    Vulkan = 0,
+    OpenGL = 1,
+}
+
 public enum SaturnLibraryViewMode
 {
     Grid3DBoxart = 0,
@@ -159,9 +165,10 @@ public sealed class SaturnSettings
 
     // Auto-Updater & SGW
     public bool AutoCheckUpdates { get; set; } = true;
-    public string DefaultUpdateSource { get; set; } = "storm";
+    public string DefaultUpdateSource { get; set; } = "ask";
     public bool AutoCheckGameUpdates { get; set; } = true;
     public string SkippedUpdateVersion { get; set; } = string.Empty;
+    public SaturnRendererBackend RendererBackend { get; set; } = SaturnRendererBackend.Vulkan;
 
     // Library Covers & Badges
     public bool AutoFetchCovers { get; set; } = true;
@@ -326,7 +333,7 @@ public sealed class SaturnGameRecord
     public string ProductId { get; set; } = string.Empty;
     public string Version { get; set; } = string.Empty;
     public string ReleaseDate { get; set; } = string.Empty;
-    public string Region { get; set; } = "World";
+    public string Region { get; set; } = "WW";
     public string Maker { get; set; } = string.Empty;
     public string Format { get; set; } = "CUE";
     public int DiscNumber { get; set; } = 1;
@@ -358,10 +365,19 @@ public sealed class SaturnGameRecord
     [JsonIgnore]
     public string RegionBadgeCode => Region switch
     {
+        var r when r.Contains("RUS", StringComparison.OrdinalIgnoreCase) || r.Contains("Russia", StringComparison.OrdinalIgnoreCase) || r.Equals("RU", StringComparison.OrdinalIgnoreCase) => "RUS",
         var r when r.Contains("Japan", StringComparison.OrdinalIgnoreCase) || r.Equals("JP", StringComparison.OrdinalIgnoreCase) || r.Equals("JPN", StringComparison.OrdinalIgnoreCase) => "JPN",
         var r when r.Contains("USA", StringComparison.OrdinalIgnoreCase) || r.Contains("America", StringComparison.OrdinalIgnoreCase) || r.Equals("NA", StringComparison.OrdinalIgnoreCase) || r.Equals("US", StringComparison.OrdinalIgnoreCase) => "USA",
-        var r when r.Contains("Europe", StringComparison.OrdinalIgnoreCase) || r.Equals("EU", StringComparison.OrdinalIgnoreCase) || r.Equals("EUR", StringComparison.OrdinalIgnoreCase) => "EUR",
-        _ => "WORLD",
+        var r when r.Contains("Europe", StringComparison.OrdinalIgnoreCase) || r.Equals("EU", StringComparison.OrdinalIgnoreCase) || r.Equals("EUR", StringComparison.OrdinalIgnoreCase) || r.Equals("PAL", StringComparison.OrdinalIgnoreCase) => "EUR",
+        var r when r.Contains("Korea", StringComparison.OrdinalIgnoreCase) || r.Equals("KR", StringComparison.OrdinalIgnoreCase) || r.Equals("KOR", StringComparison.OrdinalIgnoreCase) => "KOR",
+        var r when r.Contains("China", StringComparison.OrdinalIgnoreCase) || r.Equals("CN", StringComparison.OrdinalIgnoreCase) || r.Equals("CHN", StringComparison.OrdinalIgnoreCase) => "CHN",
+        var r when r.Contains("Germany", StringComparison.OrdinalIgnoreCase) || r.Equals("DE", StringComparison.OrdinalIgnoreCase) || r.Equals("GER", StringComparison.OrdinalIgnoreCase) => "GER",
+        var r when r.Contains("France", StringComparison.OrdinalIgnoreCase) || r.Equals("FR", StringComparison.OrdinalIgnoreCase) || r.Equals("FRA", StringComparison.OrdinalIgnoreCase) => "FRA",
+        var r when r.Contains("Italy", StringComparison.OrdinalIgnoreCase) || r.Equals("IT", StringComparison.OrdinalIgnoreCase) || r.Equals("ITA", StringComparison.OrdinalIgnoreCase) => "ITA",
+        var r when r.Contains("Spain", StringComparison.OrdinalIgnoreCase) || r.Equals("ES", StringComparison.OrdinalIgnoreCase) || r.Equals("SPA", StringComparison.OrdinalIgnoreCase) => "SPA",
+        var r when r.Contains("Australia", StringComparison.OrdinalIgnoreCase) || r.Equals("AU", StringComparison.OrdinalIgnoreCase) || r.Equals("AUS", StringComparison.OrdinalIgnoreCase) => "AUS",
+        var r when r.Contains("Taiwan", StringComparison.OrdinalIgnoreCase) || r.Equals("TW", StringComparison.OrdinalIgnoreCase) || r.Equals("TWN", StringComparison.OrdinalIgnoreCase) => "TWN",
+        _ => "WW",
     };
 
     [JsonIgnore]
@@ -546,8 +562,11 @@ public static class SaturnConfigService
         s.FastForwardMultiplier = Math.Clamp(s.FastForwardMultiplier, 1f, 8f);
         s.OverlayOpacity = Math.Clamp(s.OverlayOpacity, 0.1f, 1.0f);
         s.OverlayScale = Math.Clamp(s.OverlayScale, 0.5f, 2.0f);
-        s.DefaultUpdateSource = string.Equals(s.DefaultUpdateSource, "github", StringComparison.OrdinalIgnoreCase)
-            ? "github"
-            : "storm";
+        s.DefaultUpdateSource = s.DefaultUpdateSource?.Trim().ToLowerInvariant() switch
+        {
+            "github" => "github",
+            "storm" or "storm_games_world" => "storm",
+            _ => "ask",
+        };
     }
 }

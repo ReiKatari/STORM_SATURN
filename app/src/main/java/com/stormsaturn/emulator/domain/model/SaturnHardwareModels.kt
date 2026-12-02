@@ -76,18 +76,18 @@ enum class SaturnCoreEngine(
     UNIFIED(
         nativeId = NativeSaturnCore.CORE_UNIFIED,
         preferenceValue = "unified",
-        displayName = "STORM Unified Core",
-        version = "1.11.0",
+        displayName = "STORM CORE",
+        version = "1.12.0",
         soFileName = "libymir_libretro_android.so",
-        userAgentToken = "storm_saturn/1.11.0",
+        userAgentToken = "storm_saturn/1.12.0",
     ),
     EMIR(
         nativeId = NativeSaturnCore.CORE_EMIR,
         preferenceValue = "emir",
-        displayName = "STORM Unified Core",
-        version = "1.11.0",
+        displayName = "STORM CORE",
+        version = "1.12.0",
         soFileName = "libymir_libretro_android.so",
-        userAgentToken = "storm_saturn/1.11.0",
+        userAgentToken = "storm_saturn/1.12.0",
     ),
     BEETLE(
         nativeId = NativeSaturnCore.CORE_BEETLE,
@@ -241,11 +241,11 @@ enum class SaturnFsrQuality(
     val defaultSharpnessPct: Int,
     val labelResId: Int,
 ) {
-    ULTRA_QUALITY("0", 0, 25, R.string.pref_3ds_fsr_quality_ultra),
-    QUALITY("1", 1, 50, R.string.pref_3ds_fsr_quality_quality),
-    BALANCED("2", 2, 65, R.string.pref_3ds_fsr_quality_balanced),
-    PERFORMANCE("3", 3, 80, R.string.pref_3ds_fsr_quality_performance),
-    CUSTOM("4", 1, 50, R.string.pref_3ds_fsr_quality_custom);
+    ULTRA_QUALITY("0", 0, 25, R.string.video_fsr_quality_ultra),
+    QUALITY("1", 1, 50, R.string.video_fsr_quality_quality),
+    BALANCED("2", 2, 65, R.string.video_fsr_quality_balanced),
+    PERFORMANCE("3", 3, 80, R.string.video_fsr_quality_performance),
+    CUSTOM("4", 1, 50, R.string.video_fsr_quality_custom);
 
     fun effectiveSharpnessFactor(customSharpnessPct: Int): Float {
         val pct = if (this == CUSTOM) customSharpnessPct else defaultSharpnessPct

@@ -214,17 +214,19 @@ object SgwVersionComparator {
         val tok = raw.trim().uppercase(Locale.ROOT)
         if (tok.isEmpty()) return null
         return when (tok) {
-            "USA", "US", "U", "NTSC-U", "NORTH AMERICA", "CANADA" -> "US"
-            "EUROPE", "EUR", "EU", "E", "PAL", "UK", "UNITED KINGDOM", "AUSTRALIA", "AU" -> "EU"
-            "JAPAN", "JPN", "JP", "J", "NTSC-J" -> "JP"
-            "WORLD", "WW", "GLOBAL" -> "WW"
-            "FRANCE", "FR" -> "FR"
-            "GERMANY", "DE", "GER" -> "DE"
-            "SPAIN", "ES", "SPA" -> "ES"
-            "ITALY", "IT", "ITA" -> "IT"
-            "BRAZIL", "BR", "BRA" -> "BR"
-            "KOREA", "KR", "KOR" -> "KR"
-            "ASIA", "AS", "TAIWAN", "TW" -> "AS"
+            "USA", "US", "U", "NTSC-U", "NORTH AMERICA", "CANADA", "США", "СЕВЕРНАЯ АМЕРИКА" -> "USA"
+            "EUROPE", "EUR", "EU", "E", "PAL", "UK", "UNITED KINGDOM", "ЕВРОПА" -> "EUR"
+            "AUSTRALIA", "AUS", "AU", "АВСТРАЛИЯ" -> "AUS"
+            "JAPAN", "JPN", "JP", "J", "NTSC-J", "ЯПОНИЯ" -> "JPN"
+            "RUSSIA", "RUS", "RU", "РОССИЯ" -> "RUS"
+            "WORLD", "WW", "WLD", "GLOBAL", "МИР" -> "WW"
+            "FRANCE", "FRA", "FR", "ФРАНЦИЯ" -> "FRA"
+            "GERMANY", "GER", "DE", "ГЕРМАНИЯ" -> "GER"
+            "SPAIN", "SPA", "ES", "ИСПАНИЯ" -> "SPA"
+            "ITALY", "ITA", "IT", "ИТАЛИЯ" -> "ITA"
+            "KOREA", "KOR", "KR", "КОРЕЯ" -> "KOR"
+            "CHINA", "CHN", "CN", "КИТАЙ" -> "CHN"
+            "TAIWAN", "TWN", "TW", "ASIA", "AS", "ТАЙВАНЬ" -> "TWN"
             else -> null
         }
     }

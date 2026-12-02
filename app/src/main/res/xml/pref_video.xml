@@ -22,6 +22,12 @@
             android:entryValues="@array/saturn_video_renderer_values"
             android:defaultValue="vulkan" />
 
+        <Preference
+            android:key="video_gpu_api_info"
+            android:title="@string/video_gpu_api_info_title"
+            android:selectable="false"
+            app:iconSpaceReserved="false" />
+
         <com.stormsaturn.emulator.ui.settings.preferences.InGameLockedListPreference
             android:key="video_internal_resolution"
             android:title="@string/internal_resolution"

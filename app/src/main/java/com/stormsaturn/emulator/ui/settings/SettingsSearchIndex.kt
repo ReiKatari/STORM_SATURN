@@ -317,7 +317,7 @@ class SettingsSearchIndex(private val context: Context) {
     private fun buildDynamicHiddenKeys(): Set<String> {
         val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
         val hidden = HashSet<String>()
-        val renderer = prefs.getString("video_renderer", "opengl")?.lowercase(Locale.ROOT) ?: "opengl"
+        val renderer = prefs.getString("video_renderer", "vulkan")?.lowercase(Locale.ROOT) ?: "vulkan"
         if (renderer != "vulkan") {
             hidden.addAll(
                 listOf(

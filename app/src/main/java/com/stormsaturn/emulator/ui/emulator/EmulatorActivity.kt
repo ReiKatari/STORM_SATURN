@@ -1565,7 +1565,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         VideoFiltering.NONE -> 0
         VideoFiltering.LCD, VideoFiltering.SCANLINES -> 2
         VideoFiltering.XBR2, VideoFiltering.HQ2X, VideoFiltering.HQ4X, VideoFiltering.QUILEZ, VideoFiltering.SCALE2X -> 4
-        VideoFiltering.LINEAR, VideoFiltering.AI_UPSCALE, VideoFiltering.RETROARCH, null -> 1
+        VideoFiltering.LINEAR, VideoFiltering.AI_UPSCALE, VideoFiltering.RETROARCH, VideoFiltering.FSR1, VideoFiltering.FSR3, null -> 1
     }
 
     override fun onVulkanSurfaceReady(surface: Surface, width: Int, height: Int) {

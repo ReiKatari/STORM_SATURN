@@ -1,10 +1,14 @@
 package com.stormsaturn.emulator.ui.settings.fragments
 
+import android.app.ActivityManager
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
+import androidx.core.content.getSystemService
+import com.stormsaturn.emulator.StormSaturnAndroidInterface
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -98,6 +102,23 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             }
         }
 
+        internalResPref?.apply {
+            setOnPreferenceChangeListener { pref, newValue ->
+                val listPref = pref as ListPreference
+                val index = listPref.findIndexOfValue(newValue as? String)
+                val entry = if (index >= 0 && index < listPref.entries.size) listPref.entries[index] else (newValue?.toString() ?: "")
+                val mult = (newValue as? String)?.toIntOrNull() ?: 1
+                listPref.summary = if (mult >= 8) {
+                    getString(R.string.v780_internal_resolution_warning_summary, entry)
+                } else {
+                    entry
+                }
+                true
+            }
+            updateInternalResolutionSummary(this)
+        }
+        updateGpuApiInfo()
+
         // Quick Graphics Presets (STORM DS parity)
         findPreference<Preference>("video_quick_profile")?.apply {
             isEnabled = !launchedInGame
@@ -128,6 +149,7 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
                     }
                 }
                 updateVulkanDriverCategoryState(targetRenderer)
+                updateGpuApiInfo()
                 updateFsrVisibility(
                     modeVal = findPreference<ListPreference>("video_fsr_mode")?.value,
                     rendererValue = targetRenderer,
@@ -675,7 +697,7 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             else -> "2"
         }
         val filteringValue = when (presetIndex) {
-            0 -> "nearest"
+            0 -> "none"
             else -> "linear"
         }
         val fsrModeValue = when (presetIndex) {
@@ -776,8 +798,34 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         updateFsrVisibility("0")
         updateDepthVisibility("0")
         updateRetroArchShaderSummary()
+        findPreference<ListPreference>("video_internal_resolution")?.let { updateInternalResolutionSummary(it) }
 
         Toast.makeText(requireContext(), R.string.v780_video_reset_enhancements_success, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun updateInternalResolutionSummary(pref: ListPreference) {
+        val entry = pref.entry ?: pref.value ?: ""
+        val mult = pref.value?.toIntOrNull() ?: 1
+        pref.summaryProvider = null
+        pref.summary = if (mult >= 8) {
+            getString(R.string.v780_internal_resolution_warning_summary, entry)
+        } else {
+            entry
+        }
+    }
+
+    private fun updateGpuApiInfo() {
+        val ctx = context ?: return
+        val pref = findPreference<Preference>("video_gpu_api_info") ?: return
+        val actMgr = ctx.getSystemService<ActivityManager>()
+        val rawGles = actMgr?.deviceConfigurationInfo?.reqGlEsVersion ?: 0
+        val glesStr = if (rawGles > 0) "${rawGles ushr 16}.${rawGles and 0xFFFF}" else "?"
+        val vkFeature = ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_VERSION)
+        val vkHw = StormSaturnAndroidInterface.getVulkanGpuInfo()
+        val vkVer = vkHw?.apiVersion?.takeIf { it.isNotBlank() }
+            ?: if (vkFeature) "1.1+" else getString(R.string.v780_diagnostics_vulkan_unsupported)
+        val gpuLabel = vkHw?.deviceName?.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
+        pref.summary = getString(R.string.video_gpu_api_info_summary, "$vkVer$gpuLabel", glesStr)
     }
 
     override fun getTitle(): String {

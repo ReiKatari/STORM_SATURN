@@ -18,11 +18,11 @@
     } while (0)
 
 int main() {
-    // 1. Version check (must be "1.11.0", strictly no 'v' prefix)
+    // 1. Version check (must be "1.12.0", strictly no 'v' prefix)
     const char* ver = storm_saturn_version();
     CHECK(ver != nullptr);
     CHECK(ver[0] != 'v' && ver[0] != 'V');
-    CHECK(std::strcmp(ver, "1.11.0") == 0);
+    CHECK(std::strcmp(ver, "1.12.0") == 0);
     std::printf("[OK] Version: %s\n", ver);
 
     // 2. Context lifecycle & default config roundtrip

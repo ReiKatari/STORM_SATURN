@@ -77,7 +77,7 @@
     <string name="v800_check_updates_title">Nach Updates suchen</string>
     <string name="v800_check_updates_summary">Auf GitHub nach neuen Versionen von STORM SATURN suchen</string>
     <string name="v800_checking_updates">Nach Updates wird gesucht…</string>
-    <string name="v800_update_available_title">Update verfüCartridge Slotr: %s</string>
+    <string name="v800_update_available_title">Update verfügbar: %s</string>
     <string name="v800_update_download">Update herunterladen</string>
     <string name="v800_update_later">Später</string>
     <string name="v800_update_up_to_date_title">Neueste Version installiert</string>

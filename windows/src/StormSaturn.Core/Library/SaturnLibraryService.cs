@@ -16,9 +16,11 @@ public enum SaturnLibraryFilter
     All = 0,
     Favorites = 1,
     Recent = 2,
-    MultiDisc = 3,
-    RetroAchievements = 4,
-    RussianTranslations = 5,
+    Unplayed = 3,
+    HasSaves = 4,
+    MultiDisc = 5,
+    RetroAchievements = 6,
+    RussianTranslations = 7,
 }
 
 public enum SaturnSortMode
@@ -212,7 +214,7 @@ public sealed class SaturnLibraryService
                     rec.ProductId = info.GetProductId();
                     rec.Version = info.GetVersion();
                     rec.ReleaseDate = info.GetReleaseDate();
-                    rec.Region = string.IsNullOrWhiteSpace(info.GetRegion()) ? "World" : info.GetRegion();
+                    rec.Region = string.IsNullOrWhiteSpace(info.GetRegion()) ? "WW" : info.GetRegion();
                     rec.Maker = info.GetMaker();
                     if (!string.IsNullOrWhiteSpace(info.GetFormat())) rec.Format = info.GetFormat();
                     rec.DiscNumber = Math.Max(1, info.disc_number);
@@ -253,11 +255,9 @@ public sealed class SaturnLibraryService
         {
             rec.Title = Path.GetFileNameWithoutExtension(rec.FileName);
         }
-        if (rec.Region == "World")
+        if (rec.Region == "WW" || rec.Region == "World")
         {
-            if (rec.FileName.Contains("(USA)", StringComparison.OrdinalIgnoreCase) || rec.FileName.Contains("(U)", StringComparison.OrdinalIgnoreCase)) rec.Region = "USA";
-            else if (rec.FileName.Contains("(Europe)", StringComparison.OrdinalIgnoreCase) || rec.FileName.Contains("(E)", StringComparison.OrdinalIgnoreCase)) rec.Region = "Europe";
-            else if (rec.FileName.Contains("(Japan)", StringComparison.OrdinalIgnoreCase) || rec.FileName.Contains("(J)", StringComparison.OrdinalIgnoreCase)) rec.Region = "Japan";
+            rec.Region = ResolveCanonicalRegion(rec.Region, rec.FileName);
         }
         if (rec.FileName.Contains("RUS", StringComparison.OrdinalIgnoreCase) ||
             rec.FileName.Contains("[RUS]", StringComparison.OrdinalIgnoreCase) ||
@@ -355,6 +355,8 @@ public sealed class SaturnLibraryService
         {
             SaturnLibraryFilter.Favorites => q.Where(g => g.IsFavorite),
             SaturnLibraryFilter.Recent => q.Where(g => g.PlayCount > 0 || g.LastPlayedUtc != null),
+            SaturnLibraryFilter.Unplayed => q.Where(g => g.PlayCount == 0 && g.PlayTimeSeconds == 0 && g.LastPlayedUtc == null),
+            SaturnLibraryFilter.HasSaves => q.Where(HasSaveData),
             SaturnLibraryFilter.MultiDisc => q.Where(g => g.IsMultiDisc),
             SaturnLibraryFilter.RetroAchievements => q.Where(g => !string.IsNullOrWhiteSpace(g.RaHash) || g.RaGameId > 0),
             SaturnLibraryFilter.RussianTranslations => q.Where(g => g.IsRussianTranslation),
@@ -475,15 +477,45 @@ public sealed class SaturnLibraryService
         }
     }
 
+    public static bool HasSaveData(SaturnGameRecord game)
+    {
+        try
+        {
+            string baseName = Path.GetFileNameWithoutExtension(game.FileName);
+            string cleanTitle = game.GetCleanTitle();
+            string prodId = game.ProductId;
+            string sanProd = !string.IsNullOrWhiteSpace(prodId) ? SaturnPaths.SanitizeFileKey(prodId) : string.Empty;
+            string sanTitle = !string.IsNullOrWhiteSpace(cleanTitle) ? SaturnPaths.SanitizeFileKey(cleanTitle) : string.Empty;
+
+            foreach (string dir in new[] { SaturnPaths.SavesDirectory, SaturnPaths.StatesDirectory })
+            {
+                if (!Directory.Exists(dir)) continue;
+                foreach (string file in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
+                {
+                    string fn = Path.GetFileNameWithoutExtension(file);
+                    if (string.IsNullOrWhiteSpace(fn)) continue;
+                    if ((!string.IsNullOrWhiteSpace(baseName) && fn.Contains(baseName, StringComparison.OrdinalIgnoreCase)) ||
+                        (!string.IsNullOrWhiteSpace(sanProd) && fn.Contains(sanProd, StringComparison.OrdinalIgnoreCase)) ||
+                        (!string.IsNullOrWhiteSpace(sanTitle) && fn.Contains(sanTitle, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+        catch { }
+        return false;
+    }
+
     public static List<string> BuildRegionalBoxArtCandidates(string cleanEscaped, string rawEscaped, string canonicalRegion)
     {
         string[] regionOrder = canonicalRegion switch
         {
-            "JP" => ["(Japan)", "(Japan, USA)", "(World)", "(USA)", "(Europe)"],
-            "EU" => ["(Europe)", "(USA, Europe)", "(World)", "(Germany)", "(France)", "(Spain)", "(USA)", "(Japan)"],
-            "US" => ["(USA)", "(USA, Europe)", "(World)", "(Europe)", "(Japan)"],
-            "BR" => ["(Brazil)", "(USA)", "(World)", "(Europe)", "(Japan)"],
-            "KR" => ["(Korea)", "(Japan)", "(World)", "(USA)", "(Europe)"],
+            "JPN" => ["(Japan)", "(Japan, USA)", "(World)", "(USA)", "(Europe)"],
+            "EUR" => ["(Europe)", "(USA, Europe)", "(World)", "(Germany)", "(France)", "(Spain)", "(USA)", "(Japan)"],
+            "USA" => ["(USA)", "(USA, Europe)", "(World)", "(Europe)", "(Japan)"],
+            "KOR" => ["(Korea)", "(Japan)", "(World)", "(USA)", "(Europe)"],
+            "AUS" => ["(Australia)", "(Europe)", "(World)", "(USA)", "(Japan)"],
             _ => ["(USA)", "(Europe)", "(Japan)", "(World)"],
         };
 
@@ -505,19 +537,35 @@ public sealed class SaturnLibraryService
     public static string ResolveCanonicalRegion(string? region, string? fileNameOrTitle)
     {
         string fn = (fileNameOrTitle ?? string.Empty).ToUpperInvariant();
-        if (fn.Contains("(JAPAN)") || fn.Contains("[JAPAN]") || fn.Contains("(JPN)") || fn.Contains("[JPN]") || fn.Contains("(JP)") || fn.Contains("[JP]")) return "JP";
-        if (fn.Contains("(EUROPE)") || fn.Contains("[EUROPE]") || fn.Contains("(EUR)") || fn.Contains("[EUR]") || fn.Contains("(EU)") || fn.Contains("[EU]")) return "EU";
-        if (fn.Contains("(USA)") || fn.Contains("[USA]") || fn.Contains("(US)") || fn.Contains("[US]")) return "US";
-        if (fn.Contains("(BRAZIL)") || fn.Contains("[BRAZIL]")) return "BR";
-        if (fn.Contains("(KOREA)") || fn.Contains("[KOREA]")) return "KR";
+        if (fn.Contains("(JAPAN)") || fn.Contains("[JAPAN]") || fn.Contains("(JPN)") || fn.Contains("[JPN]") || fn.Contains("(JP)") || fn.Contains("[JP]")) return "JPN";
+        if (fn.Contains("(EUROPE)") || fn.Contains("[EUROPE]") || fn.Contains("(EUR)") || fn.Contains("[EUR]") || fn.Contains("(EU)") || fn.Contains("[EU]")) return "EUR";
+        if (fn.Contains("(USA)") || fn.Contains("[USA]") || fn.Contains("(US)") || fn.Contains("[US]")) return "USA";
+        if (fn.Contains("(RUSSIA)") || fn.Contains("[RUSSIA]") || fn.Contains("(RUS)") || fn.Contains("[RUS]")) return "RUS";
+        if (fn.Contains("(KOREA)") || fn.Contains("[KOREA]") || fn.Contains("(KOR)") || fn.Contains("[KOR]")) return "KOR";
+        if (fn.Contains("(CHINA)") || fn.Contains("[CHINA]") || fn.Contains("(CHN)") || fn.Contains("[CHN]")) return "CHN";
+        if (fn.Contains("(GERMANY)") || fn.Contains("[GERMANY]") || fn.Contains("(GER)") || fn.Contains("[GER]")) return "GER";
+        if (fn.Contains("(FRANCE)") || fn.Contains("[FRANCE]") || fn.Contains("(FRA)") || fn.Contains("[FRA]")) return "FRA";
+        if (fn.Contains("(ITALY)") || fn.Contains("[ITALY]") || fn.Contains("(ITA)") || fn.Contains("[ITA]")) return "ITA";
+        if (fn.Contains("(SPAIN)") || fn.Contains("[SPAIN]") || fn.Contains("(SPA)") || fn.Contains("[SPA]")) return "SPA";
+        if (fn.Contains("(AUSTRALIA)") || fn.Contains("[AUSTRALIA]") || fn.Contains("(AUS)") || fn.Contains("[AUS]")) return "AUS";
+        if (fn.Contains("(TAIWAN)") || fn.Contains("[TAIWAN]") || fn.Contains("(TWN)") || fn.Contains("[TWN]")) return "TWN";
+        if (fn.Contains("(WORLD)") || fn.Contains("[WORLD]") || fn.Contains("(WW)") || fn.Contains("[WW]") || fn.Contains("(WLD)") || fn.Contains("[WLD]")) return "WW";
 
-        string r = (region ?? string.Empty).ToUpperInvariant();
-        if (r.Contains("JAPAN") || r == "JP" || r == "JPN") return "JP";
-        if (r.Contains("EUROPE") || r == "EU" || r == "EUR" || r == "PAL") return "EU";
-        if (r.Contains("USA") || r.Contains("AMERICA") || r == "US" || r == "NA") return "US";
-        if (r.Contains("BRAZIL") || r == "BR") return "BR";
-        if (r.Contains("KOREA") || r == "KR") return "KR";
-        return "US";
+        string r = (region ?? string.Empty).Trim().ToUpperInvariant();
+        if (r.Contains("JAPAN") || r == "JP" || r == "JPN") return "JPN";
+        if (r.Contains("EUROPE") || r == "EU" || r == "EUR" || r == "PAL") return "EUR";
+        if (r.Contains("USA") || r.Contains("AMERICA") || r == "US" || r == "NA") return "USA";
+        if (r.Contains("RUSSIA") || r == "RU" || r == "RUS") return "RUS";
+        if (r.Contains("KOREA") || r == "KR" || r == "KOR") return "KOR";
+        if (r.Contains("CHINA") || r == "CN" || r == "CHN") return "CHN";
+        if (r.Contains("GERMAN") || r == "DE" || r == "GER") return "GER";
+        if (r.Contains("FRANC") || r == "FR" || r == "FRA") return "FRA";
+        if (r.Contains("ITAL") || r == "IT" || r == "ITA") return "ITA";
+        if (r.Contains("SPAIN") || r == "ES" || r == "SPA") return "SPA";
+        if (r.Contains("AUSTRAL") || r == "AU" || r == "AUS") return "AUS";
+        if (r.Contains("TAIWAN") || r == "TW" || r == "TWN") return "TWN";
+        if (r.Contains("WORLD") || r == "WW" || r == "WLD") return "WW";
+        return "WW";
     }
 
     private static string BuildCoverCacheKey(SaturnGameRecord game, string canonicalRegion)

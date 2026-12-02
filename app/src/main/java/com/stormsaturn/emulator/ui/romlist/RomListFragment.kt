@@ -180,7 +180,6 @@ class RomListFragment : Fragment() {
                         onRandomRom = { (activity as? RomListActivity)?.launchRandomRom() },
                         onCheckUpdates = { (activity as? RomListActivity)?.checkForUpdatesManually() },
                         onOpenSettings = { (activity as? RomListActivity)?.openSettings() },
-                        onOpenCoverSettings = { (activity as? RomListActivity)?.openRomsSettings() },
                         onOpenPlayerStats = { (activity as? RomListActivity)?.openPlayerStats() },
                         onReportProblem = { (activity as? RomListActivity)?.reportProblem(topContinueRom) },
                         onDpadDownGateChanged = { gate ->

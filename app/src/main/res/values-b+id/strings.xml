@@ -1,5 +1,5 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources xmlns:tools="http://schemas.android.com/tools">
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
     <string name="app_name">STORM SATURN</string>
     <string name="ok">OKE</string>
     <string name="yes">Ya</string>
@@ -83,9 +83,7 @@
     <string name="no_dsiware_roms_found">Tidak ada ROM Saturn yang ditemukan</string>
     <string name="info_fps">FPDetik: %1$d</string>
     <string name="info_play_time_hours_minutes">Waktu bermain: %1$dj %2$dm</string>
-    <!-- Contoh: 4j 28m -->
     <string name="info_play_time_minutes">Waktu bermain: %1$dm</string>
-    <!-- Contoh: 28m -->
     <string name="info_loading">MEMUAT…</string>
     <string name="save_state_slot">%1$s.</string>
     <string name="failed_save_state">Gagal menyimpan status</string>
@@ -94,9 +92,7 @@
     <string name="failed_reset_emulation">Gagal mengatur ulang emulasi</string>
     <string name="save_states_not_supported">Penyimpanan status tidak didukung saat menjalankan firmware</string>
     <string name="rewind_time_seconds">%1$ss</string>
-    <!-- Ex: 43.56s -->
     <string name="rewind_time_minutes_seconds">%1$dm%2$ss</string>
-    <!-- Ex: 2m37.93s -->
     <string name="rewind_not_enabled">Putar ulang tidak diaktifkan</string>
     <string name="rewind_unavailable_ra_hardcore_enabled">Putar ulang tidak tersedia saat moda Hardcore diaktifkan</string>
     <string name="no_image_selected">Tidak ada gambar terpilih</string>
@@ -249,9 +245,7 @@
     <string name="vibration_strength">Kekuatan getaran</string>
     <string name="soft_input_opacity">Opasitas masukan lunak</string>
     <string name="retroachievements">RetroAchievements</string>
-    <!-- Keep words together because this is the official name -->
     <string name="retroachievements_summary">Masuk dan kelola integrasi RetroAchievements</string>
-    <!-- Keep words together because this is the official name -->
     <string name="enable_rich_presence">Aktifkan tampilan kaya</string>
     <string name="rich_presence_summary">Memungkinkan pengguna RetroAchievements lain untuk melihat apa yang anda mainkan</string>
     <string name="hardcore_mode">Moda Hardcore</string>
@@ -299,7 +293,6 @@
     <string name="symbol_increase">+</string>
     <string name="symbol_decrease">-</string>
     <string name="rom_settings">Pengaturan Rom</string>
-    <!-- Accessibility string. Should not use acronyms -->
     <string name="label_rom_config_console">Sistem mulai</string>
     <string name="label_rom_config_custom_name">Nama tampilan ROM</string>
     <string name="label_rom_config_gba_slot">Slot Cartridge Slot</string>
@@ -307,7 +300,6 @@
     <string name="label_rom_config_gba_save_path">Jalur simpan Cartridge Slot</string>
     <string name="rom_details_configuration_tab">Konfigurasi</string>
     <string name="retro_achievements_tab">Pencapaian Retro</string>
-    <!-- Keep words separated to help with word wrapping -->
     <string name="theme_option_light">Terang</string>
     <string name="theme_option_dark">Gelap</string>
     <string name="theme_option_system_default">Bawaan sistem</string>
@@ -427,11 +419,9 @@
     <string name="achievement_missable">Dapat terlewatkan</string>
     <string name="achievement_missable_description">Pencapaian ini dapat terlewatkan selama permainan</string>
     <string name="achievement_progress">%1$d/%2$d</string>
-    <!-- Eg.: 12/38 -->
     <string name="challenge_started">Tantangan dimulai</string>
     <string name="leaderboard_attempt_started">Usaha masuk peringkat dimulai!</string>
     <string name="leaderboard_submission_info">%1$s • Peringkat %2$d dari %3$d</string>
-    <!-- Eg.: 01:42.95 • Rank 73 of 145 -->
     <string name="game_completed">Diselesaikan %1$s</string>
     <string name="game_mastered">Dikuasai %1$s</string>
     <string name="retroachievements_unsynchronized_data">Data RetroAchievements tidak tersinkronisasi</string>
@@ -503,17 +493,17 @@
         <item>Vulkan</item>
         <item>Compute</item>
     </string-array>
-        <string-array name="video_internal_resolution_options">
-        <item>@string/video_res_1x_native</item>
-        <item>2x (800x480)</item>
-        <item>3x (1200x720)</item>
-        <item>4x (1600x960)</item>
-        <item>5x (2000x1200)</item>
-        <item>6x (2400x1440)</item>
-        <item>7x (2800x1680)</item>
-        <item>8x (3200x1920)</item>
-        <item>9x (3600x2160)</item>
-        <item>10x (4000x2400)</item>
+    <string-array name="video_internal_resolution_options">
+        <item>1x Asli (320x240)</item>
+        <item>2x Asli (640x480)</item>
+        <item>3x Asli (960x720)</item>
+        <item>4x Asli (1280x960)</item>
+        <item>5x Asli (1600x1200)</item>
+        <item>6x Asli (1920x1440)</item>
+        <item>7x Asli (2240x1680)</item>
+        <item>8x Asli (2560x1920)</item>
+        <item>12x Asli (3840x2880)</item>
+        <item>16x Asli (5120x3840)</item>
     </string-array>
     <string-array name="video_filtering_options">
         <item>Tidak ada</item>
@@ -527,6 +517,8 @@
         <item>Scale2x</item>
         <item>AI-Upscale (Anime4K)</item>
         <item>RetroArch (.slangp)</item>
+        <item>AMD FSR 1 (EASU + RCAS)</item>
+        <item>AMD FSR 3 (Temporal + RCAS)</item>
     </string-array>
     <string-array name="dsi_camera_source_options">
         <item>Layar hitam</item>
@@ -595,8 +587,7 @@
     <string name="renderer_unsupported_message">Perender %1$s tidak tersedia di perangkat/build ini. Ubah perender video di Pengaturan.</string>
     <string name="renderer_init_failed_title">Gagal menginisialisasi perender</string>
     <string name="renderer_init_failed_message">Perender %1$s tidak dapat diinisialisasi. Ubah perender video di Pengaturan.</string>
-    <string name="action_boot_firmware_ds">Jalankan firmware Sega Saturn</string>
-    <string name="action_boot_firmware_dsi">Jalankan firmware Sega Saturn</string>
+    <string name="action_boot_firmware_saturn">Jalankan firmware Sega Saturn</string>
     <string name="audio">Audio</string>
     <string name="general">Umum</string>
     <string name="save_files">Berkas simpanan</string>
@@ -751,8 +742,8 @@
     <string name="rom_view_mode_list">Daftar</string>
     <string name="rom_filter_all">All</string>
     <string name="rom_filter_favorites">Favorit</string>
-<string name="rom_filter_retro_achievements">RA</string>
-<string name="rom_filter_retro_achievements_empty">Tidak ada game dengan RetroAchievements yang ditemukan</string>
+    <string name="rom_filter_retro_achievements">RA</string>
+    <string name="rom_filter_retro_achievements_empty">Tidak ada game dengan RetroAchievements yang ditemukan</string>
     <string name="rom_continue_playing">Lanjutkan bermain</string>
     <string name="rom_no_results_filter">Tidak ada ROM yang cocok dengan filter ini</string>
     <string name="rom_no_favorites">Belum ada favorit, tekan lama ROM untuk menandainya</string>
@@ -1356,12 +1347,6 @@ Impor ke STORM SATURN?</string>
     <string name="card_style_glassmorphism">Efek kaca buram</string>
     <string name="card_style_flat_minimal">Datar minimalis</string>
     <string name="card_style_3d_boxart">Kotak 3D</string>
-    <string name="arm9_overclock_title">ARM9 CPU Clock (Overclock)</string>
-    <string name="arm9_overclock_summary">Overclock CPU untuk menghilangkan penurunan frame pada game 3D berat</string>
-    <string name="arm9_overclock_1x">67 MHz (bawaan / 1x)</string>
-    <string name="arm9_overclock_2x">133 MHz (mode Saturn / 2x)</string>
-    <string name="arm9_overclock_3x">200 MHz (overclock 3x)</string>
-    <string name="arm9_overclock_4x">266 MHz (turbo 4x)</string>
     <string name="enable_gametdb_covers_title">Scraper Pro: 3D Boxart dan High-Res Covers</string>
     <string name="enable_gametdb_covers_summary">Unduh sampul kotak 3D autentik dan beresolusi tinggi dari GameTDB</string>
     <string name="enable_gametdb_2d_covers_title">Sampul 2D GameTDB</string>
@@ -1485,7 +1470,6 @@ Impor ke STORM SATURN?</string>
     <plurals name="ir_pedometer_steps">
         <item quantity="other">%1$d langkah</item>
     </plurals>
-
     <string name="wfc_custom_dns_invalid">Alamat IPv4 tidak valid (contoh: 178.62.43.212)</string>
     <string name="settings_mirror_no_storage_permission">Akses semua file diperlukan untuk menyimpan konfigurasi ke /STORM SATURN/settings/</string>
     <string name="firmware_colour_dialog_subtitle">Warna profil Sega Saturn (16 warna perangkat keras)</string>
@@ -1499,7 +1483,6 @@ Impor ke STORM SATURN?</string>
     <string name="bios_download_dsi_success_msg">File BIOS Saturn (sega_101.bin, mpr-17933.bin) berhasil diunduh dan dikonfigurasi.\n\nFolder: %1$s</string>
     <string name="bios_download_ds_error_msg">Gagal mengunduh file BIOS Sega Saturn: %1$s</string>
     <string name="bios_download_dsi_error_msg">Gagal mengunduh file BIOS Saturn: %1$s</string>
-
     <string name="video_console_skin_brightness_title">Kecerahan skin 3D</string>
     <string name="video_console_skin_brightness_summary">Dim bright console shells for comfortable night play (%1$d%%)</string>
     <string name="skin_picker_title">Pilih skin 3D</string>
@@ -1574,12 +1557,11 @@ Impor ke STORM SATURN?</string>
     <string name="cheats_import_finished">Basis data cheat berhasil diimpor</string>
     <string name="cheats_import_failed">Gagal mengimpor basis data cheat</string>
     <string name="rom_search_dir_saf_fallback_hint">Tidak dapat mengakses direktori, silakan pilih lagi</string>
-
-    <string name="about_app_description">High-performance Sega Saturn emulator for Android powered by STORM Unified Core (with Beetle Saturn, YabaSanshiro and Yabause compatibility), RetroArch .slangp shaders via librashader, RetroAchievements 12.5.0 and STORM UI.</string>
-    <string name="about_app_summary">STORM Unified Core, Beetle Saturn, YabaSanshiro, Yabause, librashader and licenses</string>
-    <string name="about_fork_info_title">Architecture: STORM Unified Core + Multi-Pipeline Engine + STORM UI</string>
-    <string name="about_fork_info_summary">STORM SATURN combines the STORM Unified Core multi-pipeline architecture with librashader RetroArch .slangp shaders, RetroAchievements 12.5.0, Adrenotools Vulkan drivers and Jetpack Compose STORM UI.</string>
-    <string name="about_credits_azahar_title">STORM Unified Core</string>
+    <string name="about_app_description">High-performance Sega Saturn emulator for Android powered by STORM UNIFIED CORE (with Beetle Saturn, YabaSanshiro and Yabause compatibility), RetroArch .slangp shaders via librashader, RetroAchievements 12.5.0 and STORM UI.</string>
+    <string name="about_app_summary">STORM UNIFIED CORE, Beetle Saturn, YabaSanshiro, Yabause, librashader and licenses</string>
+    <string name="about_fork_info_title">Architecture: STORM UNIFIED CORE + Multi-Pipeline Engine + STORM UI</string>
+    <string name="about_fork_info_summary">STORM SATURN combines the STORM UNIFIED CORE multi-pipeline architecture with librashader RetroArch .slangp shaders, RetroAchievements 12.5.0, Adrenotools Vulkan drivers and Jetpack Compose STORM UI.</string>
+    <string name="about_credits_azahar_title">STORM UNIFIED CORE</string>
     <string name="about_credits_azahar_summary">Modern C++20 multi-pipeline Sega Saturn emulation core</string>
     <string name="about_credits_citra_mmj_title">Beetle Saturn (Mednafen)</string>
     <string name="about_credits_citra_mmj_summary">Mednafen and Libretro team - reference-grade Sega Saturn emulation and RetroAchievements support</string>

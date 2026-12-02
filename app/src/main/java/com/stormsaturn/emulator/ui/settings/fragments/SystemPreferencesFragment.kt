@@ -32,14 +32,18 @@ class SystemPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
         val prefs = PreferenceManager.getDefaultSharedPreferences(ctx)
 
         val execPref = findPreference<ListPreference>("saturn_exec_profile")
-        execPref?.setOnPreferenceChangeListener { _, newValue ->
-            val profile = newValue as? String ?: "auto"
-            prefs.edit().putString("saturn_core_engine", "unified").apply()
-            if (profile == "ymir_threaded") {
-                findPreference<SwitchPreference>("saturn_threaded_vdp")?.isChecked = true
-                findPreference<SwitchPreference>("saturn_threaded_scsp")?.isChecked = true
+        execPref?.let { pref ->
+            updateExecProfileSummary(pref, pref.value ?: "auto")
+            pref.setOnPreferenceChangeListener { p, newValue ->
+                val profile = newValue as? String ?: "auto"
+                prefs.edit().putString("saturn_core_engine", "unified").apply()
+                if (profile == "ymir_threaded") {
+                    findPreference<SwitchPreference>("saturn_threaded_vdp")?.isChecked = true
+                    findPreference<SwitchPreference>("saturn_threaded_scsp")?.isChecked = true
+                }
+                updateExecProfileSummary(p as ListPreference, profile)
+                true
             }
-            true
         }
 
         val jitCachePref = findPreference<SeekBarPreference>("storm_jit_cache_mb")
@@ -53,26 +57,57 @@ class SystemPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
         }
 
         val compilerModePref = findPreference<ListPreference>("storm_compiler_mode")
-        compilerModePref?.setOnPreferenceChangeListener { _, newValue ->
-            val mode = newValue as? String ?: "2"
-            val hardcore = prefs.getBoolean("ra_hardcore_enabled", false)
-            val effectiveMode = if (hardcore && mode == "3") "2" else mode
-            val enableCompiler = effectiveMode != "0"
-            val perfMode = when (effectiveMode) {
-                "0" -> "battery"
-                "1" -> "balanced"
-                else -> "performance"
+        compilerModePref?.let { pref ->
+            updateCompilerModeSummary(pref, pref.value ?: "2")
+            pref.setOnPreferenceChangeListener { p, newValue ->
+                val mode = newValue as? String ?: "2"
+                val hardcore = prefs.getBoolean("ra_hardcore_enabled", false)
+                val effectiveMode = if (hardcore && mode == "3") "2" else mode
+                val enableCompiler = effectiveMode != "0"
+                val perfMode = when (effectiveMode) {
+                    "0" -> "battery"
+                    "1" -> "balanced"
+                    else -> "performance"
+                }
+                prefs.edit()
+                    .putBoolean("enable_storm_compiler", enableCompiler)
+                    .putString("performance_mode", perfMode)
+                    .apply()
+                if (hardcore && mode == "3") {
+                    pref.value = "2"
+                    updateCompilerModeSummary(pref, "2")
+                    return@setOnPreferenceChangeListener false
+                }
+                updateCompilerModeSummary(p as ListPreference, effectiveMode)
+                true
             }
-            prefs.edit()
-                .putBoolean("enable_storm_compiler", enableCompiler)
-                .putString("performance_mode", perfMode)
-                .apply()
-            if (hardcore && mode == "3") {
-                compilerModePref.value = "2"
-                return@setOnPreferenceChangeListener false
-            }
-            true
         }
+    }
+
+    private fun updateExecProfileSummary(pref: ListPreference, value: String) {
+        val idx = pref.findIndexOfValue(value)
+        val entry = if (idx >= 0 && idx < pref.entries.size) pref.entries[idx].toString() else value
+        val descRes = when (value) {
+            "hw_upscale" -> R.string.storm_exec_profile_desc_hw_upscale
+            "max_accuracy" -> R.string.storm_exec_profile_desc_max_accuracy
+            "ymir_threaded" -> R.string.storm_exec_profile_desc_ymir_threaded
+            else -> R.string.storm_exec_profile_desc_auto_hybrid
+        }
+        pref.summaryProvider = null
+        pref.summary = "$entry\n${getString(descRes)}"
+    }
+
+    private fun updateCompilerModeSummary(pref: ListPreference, value: String) {
+        val idx = pref.findIndexOfValue(value)
+        val entry = if (idx >= 0 && idx < pref.entries.size) pref.entries[idx].toString() else value
+        val descRes = when (value) {
+            "0" -> R.string.storm_compiler_mode_desc_safe
+            "1" -> R.string.storm_compiler_mode_desc_balanced
+            "3" -> R.string.storm_compiler_mode_desc_extreme
+            else -> R.string.storm_compiler_mode_desc_turbo
+        }
+        pref.summaryProvider = null
+        pref.summary = "$entry\n${getString(descRes)}"
     }
 
     private fun updateHardcoreOverclockState() {

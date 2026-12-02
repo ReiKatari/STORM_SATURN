@@ -3,6 +3,7 @@
 
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Layout;
@@ -13,6 +14,7 @@ using Storm.AuroraFluid.Kit.Controls;
 using Storm.AuroraFluid.Kit.Icons;
 using Storm.AuroraFluid.Kit.Services;
 using StormSaturn.Core.Configuration;
+using StormSaturn.Core.Library;
 using StormSaturn.Core.Localization;
 using StormSaturn.Core.Subsystems;
 using StormSaturn.UI.Common;
@@ -49,15 +51,17 @@ public sealed class SgwStoreView : Grid
         Usa = 1,
         Eur = 2,
         Jpn = 3,
+        Ww = 4,
     }
 
     private enum SortOption
     {
-        Popular = 0,
-        TitleAsc = 1,
-        RatingDesc = 2,
-        SizeDesc = 3,
-        Newest = 4,
+        TitleAsc = 0,
+        TitleDesc = 1,
+        TranslationsFirst = 2,
+        InstalledFirst = 3,
+        SizeDesc = 4,
+        SizeAsc = 5,
     }
 
     private readonly TextBlock _headerTitle = new() { FontSize = 18, FontWeight = FontWeight.Black, Foreground = StormThemeBrushes.PrimaryText };
@@ -78,8 +82,8 @@ public sealed class SgwStoreView : Grid
     private readonly Border _tabUpdatesBtn;
     private readonly TextBlock _tabUpdatesLabel = new() { FontSize = 11.5, FontWeight = FontWeight.Bold };
 
-    private readonly WrapPanel _statusChipsWrap = new() { Orientation = Orientation.Horizontal };
-    private readonly WrapPanel _regionChipsWrap = new() { Orientation = Orientation.Horizontal };
+    private readonly StackPanel _statusChipsWrap = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
+    private readonly StackPanel _regionChipsWrap = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
     private readonly List<(StatusFilter Filter, Border Chip, TextBlock Label)> _statusChips = [];
     private readonly List<(RegionFilter Filter, Border Chip, TextBlock Label)> _regionChips = [];
 
@@ -89,6 +93,10 @@ public sealed class SgwStoreView : Grid
     private readonly ProgressBar _dlProgressBar = new() { Minimum = 0, Maximum = 100, Height = 6 };
     private readonly TextBlock _dlCancelLabel = new() { FontSize = 11.5, FontWeight = FontWeight.Bold };
 
+    private readonly Grid _splitGrid = new() { ColumnSpacing = 12, RowSpacing = 10 };
+    private readonly ScrollViewer _listScroll;
+    private readonly ScrollViewer _detailsScroll;
+    private readonly Border _detailsHost = new();
     private readonly StackPanel _listPanel = new() { Spacing = 10 };
     private readonly Border _variantModalBackdrop;
     private readonly ContentControl _variantModalHost = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -96,7 +104,9 @@ public sealed class SgwStoreView : Grid
     private StoreTab _activeTab = StoreTab.Saturn;
     private StatusFilter _statusFilter = StatusFilter.All;
     private RegionFilter _regionFilter = RegionFilter.All;
-    private SortOption _sortOption = SortOption.Popular;
+    private SortOption _sortOption = SortOption.TranslationsFirst;
+    private int? _selectedGameId;
+    private bool _isWideSplit = true;
     private bool _loadedOnce;
     private bool _isDownloading;
     private CancellationTokenSource? _downloadCts;
@@ -144,10 +154,16 @@ public sealed class SgwStoreView : Grid
         Grid.SetColumn(_sortCombo, 1);
 
         BuildFilterChips();
-        var filtersRow = new WrapPanel { Orientation = Orientation.Horizontal };
-        filtersRow.Children.Add(_statusChipsWrap);
-        filtersRow.Children.Add(new Border { Width = 1, Height = 22, Margin = new Thickness(6, 2, 12, 4), Background = StormThemeBrushes.SubtleBorder, VerticalAlignment = VerticalAlignment.Center });
-        filtersRow.Children.Add(_regionChipsWrap);
+        var filtersStack = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 0, VerticalAlignment = VerticalAlignment.Center };
+        filtersStack.Children.Add(_statusChipsWrap);
+        filtersStack.Children.Add(new Border { Width = 1, Height = 22, Margin = new Thickness(10, 0, 10, 0), Background = StormThemeBrushes.SubtleBorder, VerticalAlignment = VerticalAlignment.Center });
+        filtersStack.Children.Add(_regionChipsWrap);
+        var filtersRow = new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = filtersStack
+        };
 
         var headerRow = new Grid
         {
@@ -224,9 +240,20 @@ public sealed class SgwStoreView : Grid
         Children.Add(_activeDownloadBanner);
         Grid.SetRow(_activeDownloadBanner, 1);
 
-        var scroll = new ScrollViewer { Content = _listPanel, Padding = new Thickness(0, 0, 10, 14) };
-        Children.Add(scroll);
-        Grid.SetRow(scroll, 2);
+        _listScroll = new ScrollViewer { Content = _listPanel, Padding = new Thickness(0, 0, 8, 14) };
+        _detailsScroll = new ScrollViewer
+        {
+            Padding = new Thickness(0, 0, 8, 14),
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Content = _detailsHost
+        };
+        _splitGrid.Children.Add(_listScroll);
+        _splitGrid.Children.Add(_detailsScroll);
+        ApplyResponsiveSplitLayout(width: 1200);
+        SizeChanged += (_, e) => ApplyResponsiveSplitLayout(e.NewSize.Width);
+        Children.Add(_splitGrid);
+        Grid.SetRow(_splitGrid, 2);
 
         _variantModalBackdrop = new Border
         {
@@ -261,6 +288,33 @@ public sealed class SgwStoreView : Grid
         ApplyLocalization();
     }
 
+    private void ApplyResponsiveSplitLayout(double width)
+    {
+        bool wide = width >= 900 || width <= 0;
+        if (_isWideSplit == wide && _splitGrid.ColumnDefinitions.Count > 0) return;
+        _isWideSplit = wide;
+        if (wide)
+        {
+            _splitGrid.ColumnDefinitions = new ColumnDefinitions("1.15*,0.85*");
+            _splitGrid.RowDefinitions = new RowDefinitions("*");
+            Grid.SetRow(_listScroll, 0);
+            Grid.SetColumn(_listScroll, 0);
+            Grid.SetRow(_detailsScroll, 0);
+            Grid.SetColumn(_detailsScroll, 1);
+            _detailsScroll.MaxHeight = double.PositiveInfinity;
+        }
+        else
+        {
+            _splitGrid.ColumnDefinitions = new ColumnDefinitions("*");
+            _splitGrid.RowDefinitions = new RowDefinitions("*,Auto");
+            Grid.SetRow(_listScroll, 0);
+            Grid.SetColumn(_listScroll, 0);
+            Grid.SetRow(_detailsScroll, 1);
+            Grid.SetColumn(_detailsScroll, 0);
+            _detailsScroll.MaxHeight = 290;
+        }
+    }
+
     private void BuildFilterChips()
     {
         _statusChipsWrap.Children.Clear();
@@ -279,7 +333,6 @@ public sealed class SgwStoreView : Grid
             {
                 Height = 26,
                 Padding = new Thickness(10, 0),
-                Margin = new Thickness(0, 0, 6, 4),
                 CornerRadius = new CornerRadius(13),
                 BorderThickness = new Thickness(1),
                 Cursor = new Cursor(StandardCursorType.Hand),
@@ -300,10 +353,11 @@ public sealed class SgwStoreView : Grid
         _regionChips.Clear();
         (RegionFilter F, string Label)[] regDefs =
         [
-            (RegionFilter.All, "All"),
+            (RegionFilter.All, "ALL"),
             (RegionFilter.Usa, "USA"),
             (RegionFilter.Eur, "EUR"),
             (RegionFilter.Jpn, "JPN"),
+            (RegionFilter.Ww, "WW"),
         ];
         foreach (var (f, lblText) in regDefs)
         {
@@ -312,7 +366,6 @@ public sealed class SgwStoreView : Grid
             {
                 Height = 26,
                 Padding = new Thickness(10, 0),
-                Margin = new Thickness(0, 0, 6, 4),
                 CornerRadius = new CornerRadius(13),
                 BorderThickness = new Thickness(1),
                 Cursor = new Cursor(StandardCursorType.Hand),
@@ -384,14 +437,14 @@ public sealed class SgwStoreView : Grid
         _refreshBtnLabel.Text = LocalizationService.T("SgwRefreshBtn");
         _dlCancelLabel.Text = LocalizationService.T("SgwCancelBtn");
 
-        bool isRu = string.Equals(LocalizationService.CurrentLanguage, "ru", StringComparison.OrdinalIgnoreCase);
         int prevSort = (int)_sortOption;
         _sortCombo.Items.Clear();
-        _sortCombo.Items.Add(isRu ? "Популярные" : "Popular");
-        _sortCombo.Items.Add(isRu ? "По названию (A-Z)" : "Title (A-Z)");
-        _sortCombo.Items.Add(isRu ? "По рейтингу" : "Top Rated");
-        _sortCombo.Items.Add(isRu ? "По размеру" : "Size");
-        _sortCombo.Items.Add(isRu ? "По дате обновления" : "Newest");
+        _sortCombo.Items.Add(LocalizationService.T("SgwSortTitleAsc"));
+        _sortCombo.Items.Add(LocalizationService.T("SgwSortTitleDesc"));
+        _sortCombo.Items.Add(LocalizationService.T("SgwSortTranslationsFirst"));
+        _sortCombo.Items.Add(LocalizationService.T("SgwSortInstalledFirst"));
+        _sortCombo.Items.Add(LocalizationService.T("SgwSortSizeDesc"));
+        _sortCombo.Items.Add(LocalizationService.T("SgwSortSizeAsc"));
         _sortCombo.SelectedIndex = Math.Clamp(prevSort, 0, _sortCombo.Items.Count - 1);
 
         if (_statusChips.Count >= 4)
@@ -401,9 +454,13 @@ public sealed class SgwStoreView : Grid
             _statusChips[2].Label.Text = LocalizationService.T("SgwTabTranslations");
             _statusChips[3].Label.Text = LocalizationService.T("SgwBadgeInstalled");
         }
-        if (_regionChips.Count >= 4)
+        if (_regionChips.Count >= 5)
         {
-            _regionChips[0].Label.Text = LocalizationService.T("FilterAll");
+            _regionChips[0].Label.Text = LocalizationService.T("SgwRegionAll");
+            _regionChips[1].Label.Text = "USA";
+            _regionChips[2].Label.Text = "EUR";
+            _regionChips[3].Label.Text = "JPN";
+            _regionChips[4].Label.Text = LocalizationService.T("SgwRegionWw");
         }
 
         UpdateTabLabelsAndStyles();
@@ -495,12 +552,16 @@ public sealed class SgwStoreView : Grid
                     Foreground = StormThemeBrushes.SecondaryText,
                     Margin = new Thickness(6)
                 });
+                RenderSelectedDetails(null, null, null, coverCt);
                 return;
             }
+            var chosenUpd = updList.FirstOrDefault(u => u.RemoteGame.GameId == _selectedGameId) ?? updList[0];
+            _selectedGameId = chosenUpd.RemoteGame.GameId;
             foreach (var upd in updList)
             {
                 _listPanel.Children.Add(BuildCatalogCard(upd.RemoteGame, upd, installedRom: null, coverCt));
             }
+            RenderSelectedDetails(chosenUpd.RemoteGame, chosenUpd, null, coverCt);
             return;
         }
 
@@ -518,10 +579,18 @@ public sealed class SgwStoreView : Grid
         filtered = _sortOption switch
         {
             SortOption.TitleAsc => filtered.OrderBy(i => i.Title, StringComparer.OrdinalIgnoreCase),
-            SortOption.RatingDesc => filtered.OrderByDescending(i => i.AverageRating).ThenByDescending(i => i.Downloads).ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase),
+            SortOption.TitleDesc => filtered.OrderByDescending(i => i.Title, StringComparer.OrdinalIgnoreCase),
+            SortOption.TranslationsFirst => filtered
+                .OrderByDescending(i => i.IsRussianTranslation || i.IsTranslationRelease)
+                .ThenByDescending(i => i.IsStormTeam)
+                .ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase),
+            SortOption.InstalledFirst => filtered
+                .OrderByDescending(i => installedByGameId.ContainsKey(i.GameId) || updatesByGameId.ContainsKey(i.GameId))
+                .ThenByDescending(i => updatesByGameId.ContainsKey(i.GameId))
+                .ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase),
             SortOption.SizeDesc => filtered.OrderByDescending(i => i.FileSizeBytes).ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase),
-            SortOption.Newest => filtered.OrderByDescending(i => i.CreatedAt, StringComparer.OrdinalIgnoreCase).ThenByDescending(i => i.Downloads),
-            _ => filtered.OrderByDescending(i => i.IsRussianTranslation).ThenByDescending(i => i.Downloads).ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase),
+            SortOption.SizeAsc => filtered.OrderBy(i => i.FileSizeBytes > 0 ? i.FileSizeBytes : long.MaxValue).ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase),
+            _ => filtered.OrderBy(i => i.Title, StringComparer.OrdinalIgnoreCase),
         };
 
         var resultList = filtered.ToList();
@@ -535,8 +604,12 @@ public sealed class SgwStoreView : Grid
                 Foreground = StormThemeBrushes.SecondaryText,
                 Margin = new Thickness(6)
             });
+            RenderSelectedDetails(null, null, null, coverCt);
             return;
         }
+
+        var selectedItem = resultList.FirstOrDefault(i => i.GameId == _selectedGameId) ?? resultList[0];
+        _selectedGameId = selectedItem.GameId;
 
         foreach (var item in resultList)
         {
@@ -545,6 +618,11 @@ public sealed class SgwStoreView : Grid
             if (upd != null) installedRom = null;
             _listPanel.Children.Add(BuildCatalogCard(item, upd, installedRom, coverCt));
         }
+
+        updatesByGameId.TryGetValue(selectedItem.GameId, out var selUpd);
+        installedByGameId.TryGetValue(selectedItem.GameId, out var selInst);
+        if (selUpd != null) selInst = null;
+        RenderSelectedDetails(selectedItem, selUpd, selInst, coverCt);
     }
 
     private bool MatchesStatusFilter(
@@ -561,14 +639,37 @@ public sealed class SgwStoreView : Grid
     private bool MatchesRegionFilter(SgwSaturnItem item)
     {
         if (_regionFilter == RegionFilter.All) return true;
-        string combined = $"{string.Join(",", item.Regions)} {item.OriginalTitle}";
+        var canonical = GetCanonicalRegions(item);
         return _regionFilter switch
         {
-            RegionFilter.Usa => combined.Contains("USA", StringComparison.OrdinalIgnoreCase) || combined.Contains("(US)", StringComparison.OrdinalIgnoreCase) || item.Regions.Any(r => r.Equals("US", StringComparison.OrdinalIgnoreCase)),
-            RegionFilter.Eur => combined.Contains("EUR", StringComparison.OrdinalIgnoreCase) || combined.Contains("Europe", StringComparison.OrdinalIgnoreCase) || item.Regions.Any(r => r.Equals("EU", StringComparison.OrdinalIgnoreCase)),
-            RegionFilter.Jpn => combined.Contains("JPN", StringComparison.OrdinalIgnoreCase) || combined.Contains("Japan", StringComparison.OrdinalIgnoreCase) || item.Regions.Any(r => r.Equals("JP", StringComparison.OrdinalIgnoreCase)),
+            RegionFilter.Usa => canonical.Contains("USA", StringComparer.OrdinalIgnoreCase),
+            RegionFilter.Eur => canonical.Contains("EUR", StringComparer.OrdinalIgnoreCase),
+            RegionFilter.Jpn => canonical.Contains("JPN", StringComparer.OrdinalIgnoreCase),
+            RegionFilter.Ww => canonical.Contains("WW", StringComparer.OrdinalIgnoreCase),
             _ => true,
         };
+    }
+
+    private static List<string> GetCanonicalRegions(SgwSaturnItem item)
+    {
+        var list = item.Regions
+            .Select(r => SaturnLibraryService.ResolveCanonicalRegion(r, item.OriginalTitle))
+            .Where(r => !string.IsNullOrWhiteSpace(r))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (list.Count == 0 && !string.IsNullOrWhiteSpace(item.OriginalTitle))
+        {
+            string fallback = SaturnLibraryService.ResolveCanonicalRegion(item.OriginalTitle, item.OriginalTitle);
+            if (!string.IsNullOrWhiteSpace(fallback)) list.Add(fallback);
+        }
+        return list;
+    }
+
+    private static string FormatCoveragePill(SgwSaturnItem item)
+    {
+        return string.Join(" ", new[] { item.TranslationType, item.TranslationProgress }
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .Select(s => s.Trim()));
     }
 
     private static bool MatchesQuery(SgwSaturnItem item, string q)
@@ -636,16 +737,33 @@ public sealed class SgwStoreView : Grid
             badgesWrap.Children.Add(BuildCopySerialPill(copyId));
         }
 
-        var headerCenter = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        var headerCenter = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
         headerCenter.Children.Add(new TextBlock
         {
             Text = item.Title,
-            FontSize = 14,
+            FontSize = 13.5,
             FontWeight = FontWeight.Bold,
             Foreground = StormThemeBrushes.PrimaryText,
             TextWrapping = TextWrapping.Wrap
         });
         headerCenter.Children.Add(badgesWrap);
+
+        // Version + Translation-version + Coverage + Region pill row
+        var pillsRow = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 0) };
+        if (!string.IsNullOrWhiteSpace(item.CleanGameVersion))
+            pillsRow.Children.Add(MakePill(item.CleanGameVersion, "#334155", "#E2E8F0"));
+        if (!string.IsNullOrWhiteSpace(item.CleanTranslationVersion))
+            pillsRow.Children.Add(MakePill($"{LocalizationService.T("SgwVersionTrPrefix")} {item.CleanTranslationVersion}", "#065F46", "#A7F3D0"));
+        string cov = FormatCoveragePill(item);
+        if (!string.IsNullOrWhiteSpace(cov))
+            pillsRow.Children.Add(MakePill(cov, "#1E3A8A", "#BFDBFE"));
+        foreach (string reg in GetCanonicalRegions(item))
+            pillsRow.Children.Add(MakePill(reg, "#1E293B", "#93C5FD"));
+        string cardSize = LocalizationService.FormatFileSize(item.FileSizeBytes, item.SizeText);
+        if (!string.IsNullOrWhiteSpace(cardSize))
+            pillsRow.Children.Add(MakePill(cardSize, "#1E293B", "#CBD5E1"));
+        if (pillsRow.Children.Count > 0)
+            headerCenter.Children.Add(pillsRow);
 
         if (upd != null)
         {
@@ -758,8 +876,9 @@ public sealed class SgwStoreView : Grid
             metaStack.Children.Add(r);
         }
 
-        if (item.Regions.Count > 0)
-            AddMetaRow(LocalizationService.T("SgwMetaRegion"), string.Join(", ", item.Regions));
+        var canonRegions = GetCanonicalRegions(item);
+        if (canonRegions.Count > 0)
+            AddMetaRow(LocalizationService.T("SgwMetaRegion"), string.Join(", ", canonRegions));
         if (!string.IsNullOrWhiteSpace(item.CleanGameVersion))
             AddMetaRow(LocalizationService.T("SgwMetaVersion"), item.CleanGameVersion);
         if (!string.IsNullOrWhiteSpace(item.CodeName))
@@ -768,9 +887,7 @@ public sealed class SgwStoreView : Grid
             AddMetaRow(LocalizationService.T("SgwMetaTitleId"), item.SerialId);
         if (!string.IsNullOrWhiteSpace(item.TranslationAuthor))
         {
-            string extras = item.IsStormTeam
-                ? string.Join(", ", new[] { item.TranslationType, item.TranslationProgress }.Where(s => !string.IsNullOrWhiteSpace(s)))
-                : string.Empty;
+            string extras = item.IsStormTeam ? FormatCoveragePill(item) : string.Empty;
             string translatorText = string.IsNullOrWhiteSpace(extras)
                 ? item.TranslationAuthor
                 : $"{item.TranslationAuthor} ({extras})";
@@ -825,16 +942,211 @@ public sealed class SgwStoreView : Grid
             metaStack.Children.Add(notesBox);
         }
 
-        return new Border
+        bool isSelected = _selectedGameId == item.GameId;
+        var card = new Border
         {
             Padding = new Thickness(14, 12),
             CornerRadius = new CornerRadius(12),
-            Background = StormThemeBrushes.RowSurface,
-            BorderBrush = upd != null ? new SolidColorBrush(Color.Parse("#10B981")) : StormThemeBrushes.SubtleBorder,
-            BorderThickness = new Thickness(upd != null ? 1.5 : 1),
+            Background = isSelected ? StormThemeBrushes.HoverSurface : StormThemeBrushes.RowSurface,
+            BorderBrush = isSelected
+                ? StormThemeBrushes.Accent
+                : (upd != null ? new SolidColorBrush(Color.Parse("#10B981")) : StormThemeBrushes.SubtleBorder),
+            BorderThickness = new Thickness(isSelected || upd != null ? 1.5 : 1),
+            Cursor = new Cursor(StandardCursorType.Hand),
             Child = new StackPanel { Children = { topRow, separator, metaStack } }
         };
+        card.PointerPressed += (_, _) =>
+        {
+            if (_selectedGameId == item.GameId) return;
+            _selectedGameId = item.GameId;
+            RenderList();
+        };
+        return card;
     }
+
+    private void RenderSelectedDetails(
+        SgwSaturnItem? item,
+        SgwSaturnUpdateInfo? upd,
+        SaturnGameRecord? installedRom,
+        CancellationToken coverCt)
+    {
+        if (item == null)
+        {
+            _detailsHost.Child = new AuroraGlassCard
+            {
+                Padding = new Thickness(20),
+                Content = new StackPanel
+                {
+                    Spacing = 8,
+                    Children =
+                    {
+                        new TextBlock { Text = LocalizationService.T("SgwDetailsEmptyTitle"), FontSize = 15, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.PrimaryText, TextWrapping = TextWrapping.Wrap },
+                        new TextBlock { Text = LocalizationService.T("SgwDetailsEmptyDesc"), FontSize = 12, Foreground = StormThemeBrushes.SecondaryText, TextWrapping = TextWrapping.Wrap }
+                    }
+                }
+            };
+            return;
+        }
+
+        bool isInstalled = installedRom != null && upd == null;
+        bool canDownload = item.FileExists || !string.IsNullOrWhiteSpace(item.DownloadUrl);
+
+        var coverPlaceholder = new AuroraVectorIcon
+        {
+            Kind = upd != null ? AuroraIconKind.UpdateRocket : (item.IsRussianTranslation ? AuroraIconKind.AiTranslatorSpark : AuroraIconKind.RomCartridge),
+            Width = 34,
+            Height = 34,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var coverImg = new Image { Stretch = Stretch.UniformToFill, IsVisible = false };
+        var coverFrame = new Border
+        {
+            Width = 88,
+            Height = 104,
+            CornerRadius = new CornerRadius(10),
+            ClipToBounds = true,
+            Background = StormThemeBrushes.CardSurface,
+            BorderBrush = StormThemeBrushes.SubtleBorder,
+            BorderThickness = new Thickness(1),
+            Child = new Grid { Children = { coverPlaceholder, coverImg } }
+        };
+        LoadCoverAsync(item, coverImg, coverPlaceholder, coverCt);
+
+        var pills = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
+        if (!string.IsNullOrWhiteSpace(item.CleanGameVersion))
+            pills.Children.Add(MakePill(item.CleanGameVersion, "#334155", "#E2E8F0"));
+        if (!string.IsNullOrWhiteSpace(item.CleanTranslationVersion))
+            pills.Children.Add(MakePill($"{LocalizationService.T("SgwVersionTrPrefix")} {item.CleanTranslationVersion}", "#065F46", "#A7F3D0"));
+        string cov = FormatCoveragePill(item);
+        if (!string.IsNullOrWhiteSpace(cov))
+            pills.Children.Add(MakePill(cov, "#1E3A8A", "#BFDBFE"));
+        foreach (string reg in GetCanonicalRegions(item))
+            pills.Children.Add(MakePill(reg, "#1E293B", "#93C5FD"));
+        string fmtSize = LocalizationService.FormatFileSize(item.FileSizeBytes, item.SizeText);
+        if (!string.IsNullOrWhiteSpace(fmtSize))
+            pills.Children.Add(MakePill(fmtSize, "#1E293B", "#CBD5E1"));
+
+        var titleCol = new StackPanel
+        {
+            Spacing = 4,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children =
+            {
+                new TextBlock { Text = item.Title, FontSize = 16, FontWeight = FontWeight.Black, Foreground = StormThemeBrushes.PrimaryText, TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = item.OriginalTitle, FontSize = 12, Foreground = StormThemeBrushes.SecondaryText, TextWrapping = TextWrapping.Wrap, IsVisible = !string.IsNullOrWhiteSpace(item.OriginalTitle) && !string.Equals(item.OriginalTitle, item.Title, StringComparison.OrdinalIgnoreCase) },
+                pills
+            }
+        };
+
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 12 };
+        header.Children.Add(coverFrame);
+        header.Children.Add(titleCol);
+        Grid.SetColumn(titleCol, 1);
+
+        var detailStack = new StackPanel { Spacing = 8 };
+        detailStack.Children.Add(header);
+
+        if (upd != null)
+        {
+            string reasonKey = upd.Kind == SgwUpdateKind.TranslationAvailable
+                ? "SgwReasonRusAvailable"
+                : (item.IsRussianTranslation ? "SgwReasonTransUpdate" : "SgwReasonNewVersion");
+            detailStack.Children.Add(new Border
+            {
+                Padding = new Thickness(10, 6),
+                CornerRadius = new CornerRadius(8),
+                Background = new SolidColorBrush(Color.FromArgb(40, 16, 185, 129)),
+                BorderBrush = new SolidColorBrush(Color.Parse("#10B981")),
+                BorderThickness = new Thickness(1),
+                Child = new TextBlock
+                {
+                    Text = $"{LocalizationService.T(reasonKey)} ({upd.LocalVersion} -> {upd.RemoteVersion})",
+                    FontSize = 12,
+                    FontWeight = FontWeight.Bold,
+                    Foreground = new SolidColorBrush(Color.Parse("#10B981")),
+                    TextWrapping = TextWrapping.Wrap
+                }
+            });
+        }
+
+        void AddDetailLine(string lbl, string val, string? hex = null)
+        {
+            if (string.IsNullOrWhiteSpace(val)) return;
+            var r = new Grid { ColumnDefinitions = new ColumnDefinitions("140,*"), ColumnSpacing = 8 };
+            r.Children.Add(new TextBlock { Text = lbl, FontSize = 12, Foreground = StormThemeBrushes.SecondaryText });
+            var v = new TextBlock
+            {
+                Text = val,
+                FontSize = 12,
+                FontWeight = FontWeight.SemiBold,
+                Foreground = string.IsNullOrWhiteSpace(hex) ? StormThemeBrushes.PrimaryText : new SolidColorBrush(Color.Parse(hex)),
+                TextWrapping = TextWrapping.Wrap
+            };
+            r.Children.Add(v);
+            Grid.SetColumn(v, 1);
+            detailStack.Children.Add(r);
+        }
+
+        var regions = GetCanonicalRegions(item);
+        if (regions.Count > 0) AddDetailLine(LocalizationService.T("SgwMetaRegion"), string.Join(", ", regions));
+        if (!string.IsNullOrWhiteSpace(item.CleanGameVersion)) AddDetailLine(LocalizationService.T("SgwMetaVersion"), item.CleanGameVersion);
+        if (!string.IsNullOrWhiteSpace(item.CleanTranslationVersion)) AddDetailLine(LocalizationService.T("SgwMetaTranslationVersion"), item.CleanTranslationVersion);
+        if (!string.IsNullOrWhiteSpace(cov)) AddDetailLine(LocalizationService.T("SgwDetailsCoverageLabel"), cov, "#93C5FD");
+        if (!string.IsNullOrWhiteSpace(item.TranslationAuthor)) AddDetailLine(LocalizationService.T("SgwMetaTranslator"), item.TranslationAuthor, "#10B981");
+        if (!string.IsNullOrWhiteSpace(item.CodeName)) AddDetailLine(LocalizationService.T("SgwMetaCodeName"), item.CodeName);
+        if (!string.IsNullOrWhiteSpace(item.SerialId)) AddDetailLine(LocalizationService.T("SgwMetaTitleId"), item.SerialId);
+        if (!string.IsNullOrWhiteSpace(fmtSize)) AddDetailLine(LocalizationService.T("SgwMetaSize"), fmtSize);
+
+        if (!string.IsNullOrWhiteSpace(item.Changelog))
+        {
+            detailStack.Children.Add(new Border
+            {
+                Margin = new Thickness(0, 4, 0, 0),
+                Padding = new Thickness(10, 8),
+                CornerRadius = new CornerRadius(8),
+                Background = StormThemeBrushes.CardSurface,
+                BorderBrush = StormThemeBrushes.SubtleBorder,
+                BorderThickness = new Thickness(1),
+                Child = new TextBlock { Text = item.Changelog.Trim(), FontSize = 11.5, Foreground = StormThemeBrushes.SecondaryText, TextWrapping = TextWrapping.Wrap }
+            });
+        }
+
+        string primaryLabel = isInstalled
+            ? LocalizationService.T("SgwBtnReinstall")
+            : (upd != null ? LocalizationService.T("SgwBtnUpdate") : LocalizationService.T("SgwBtnDownload"));
+        var primaryBtn = new AuroraVolumetricButton
+        {
+            Height = 36,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            IsEnabled = !_isDownloading && canDownload,
+            Content = new TextBlock { Text = primaryLabel, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+        };
+        primaryBtn.Click += async (_, _) => await BeginDownloadWithVariantCheckAsync(item, upd?.LocalGame ?? installedRom);
+        detailStack.Children.Add(primaryBtn);
+
+        _detailsHost.Child = new AuroraGlassCard
+        {
+            Padding = new Thickness(16),
+            SpotlightEnabled = true,
+            Content = detailStack
+        };
+    }
+
+    private static Border MakePill(string text, string bgHex, string fgHex) => new()
+    {
+        Margin = new Thickness(0, 0, 5, 3),
+        Padding = new Thickness(7, 2),
+        CornerRadius = new CornerRadius(6),
+        Background = new SolidColorBrush(Color.Parse(bgHex)),
+        Child = new TextBlock
+        {
+            Text = text,
+            FontSize = 10,
+            FontWeight = FontWeight.Bold,
+            Foreground = new SolidColorBrush(Color.Parse(fgHex))
+        }
+    };
 
     private Border BuildCopySerialPill(string serialText)
     {

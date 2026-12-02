@@ -34,19 +34,28 @@ public sealed class SaturnLibraryView : Grid
     private readonly StackPanel _listPanel;
     private readonly ScrollViewer _scroll;
     private readonly Border _continueBar;
+    private readonly Border _sgwUpdatesBanner;
+    private readonly TextBlock _sgwBannerLabel;
+    private readonly TextBlock _sgwBannerDismissLabel;
+    private bool _sgwBannerDismissed;
     private readonly TextBlock _continueTitle;
     private readonly TextBlock _continueSub;
     private readonly TextBlock _playHeroLabel;
     private readonly TextBlock _addFolderLabel;
+    private readonly Border _gridToggleBtn;
+    private readonly TextBlock _gridToggleLabel;
+    private readonly Border _listToggleBtn;
+    private readonly TextBlock _listToggleLabel;
+    private readonly Border _gridStylePill;
+    private readonly TextBlock _gridStyleLabel;
     private readonly List<(SaturnLibraryFilter Filter, string LocKey, Color Accent, Border Chip, TextBlock Label)> _chips = [];
     private readonly List<(string ModFilter, Border Chip, TextBlock Label)> _modChips = [];
     private string _lastModChipsKey = string.Empty;
-    private readonly List<(SaturnLibraryViewMode Mode, string LocKey, Border Btn, TextBlock Label)> _viewBtns = [];
 
     public SaturnLibraryView()
     {
         Margin = new Thickness(16, 0, 16, 0);
-        RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*");
+        RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,*");
 
         // Continue Playing Hero Bar
         _continueTitle = new TextBlock { Text = LocalizationService.T("ContinuePlaying"), FontSize = 16, FontWeight = FontWeight.Black, Foreground = StormThemeBrushes.PrimaryText };
@@ -70,36 +79,183 @@ public sealed class SaturnLibraryView : Grid
         };
         Children.Add(_continueBar);
 
+        // Library-top SGW Updates Banner
+        _sgwBannerLabel = new TextBlock
+        {
+            FontSize = 12,
+            FontWeight = FontWeight.Bold,
+            Foreground = new SolidColorBrush(Color.Parse("#A7F3D0")),
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        _sgwBannerDismissLabel = new TextBlock
+        {
+            Text = LocalizationService.T("SgwUpdatesDismiss"),
+            FontSize = 11,
+            FontWeight = FontWeight.SemiBold,
+            Foreground = StormThemeBrushes.SecondaryText,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var dismissBtn = new Border
+        {
+            Padding = new Thickness(8, 4),
+            CornerRadius = new CornerRadius(8),
+            Background = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255)),
+            Cursor = new Cursor(StandardCursorType.Hand),
+            Child = _sgwBannerDismissLabel
+        };
+        var bannerRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 10 };
+        bannerRow.Children.Add(new AuroraVectorIcon { Kind = AuroraIconKind.LanguageWorld, Size = 15, VerticalAlignment = VerticalAlignment.Center });
+        bannerRow.Children.Add(_sgwBannerLabel);
+        Grid.SetColumn(_sgwBannerLabel, 1);
+        bannerRow.Children.Add(dismissBtn);
+        Grid.SetColumn(dismissBtn, 2);
+
+        _sgwUpdatesBanner = new Border
+        {
+            IsVisible = false,
+            Margin = new Thickness(0, 0, 0, 6),
+            Padding = new Thickness(14, 8),
+            CornerRadius = new CornerRadius(12),
+            Background = new SolidColorBrush(Color.FromArgb(35, 16, 185, 129)),
+            BorderBrush = new SolidColorBrush(Color.Parse("#10B981")),
+            BorderThickness = new Thickness(1),
+            Cursor = new Cursor(StandardCursorType.Hand),
+            Child = bannerRow
+        };
+        dismissBtn.PointerPressed += (_, e) =>
+        {
+            e.Handled = true;
+            _sgwBannerDismissed = true;
+            _sgwUpdatesBanner.IsVisible = false;
+        };
+        _sgwUpdatesBanner.PointerPressed += (_, _) => StormSaturnUiState.Instance.RequestStoreUpdates();
+        Children.Add(_sgwUpdatesBanner);
+        Grid.SetRow(_sgwUpdatesBanner, 1);
+
         // Filter & View Mode Toolbar
         var barGrid = new Grid { Margin = new Thickness(0, 4, 0, 8), ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 10 };
         _chipsPanel = new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         AddFilterChip(SaturnLibraryFilter.All, AuroraIconKind.FilterFunnel, "FilterAll", Color.Parse("#38BDF8"));
         AddFilterChip(SaturnLibraryFilter.Favorites, AuroraIconKind.StarFavorite, "FilterFavorites", Color.Parse("#EF4444"));
         AddFilterChip(SaturnLibraryFilter.Recent, AuroraIconKind.RecentClock, "FilterRecent", Color.Parse("#8B5CF6"));
+        AddFilterChip(SaturnLibraryFilter.Unplayed, AuroraIconKind.FilterFunnel, "FilterUnplayed", Color.Parse("#6366F1"));
+        AddFilterChip(SaturnLibraryFilter.HasSaves, AuroraIconKind.SaveSlotRibbon, "FilterHasSaves", Color.Parse("#14B8A6"));
         AddFilterChip(SaturnLibraryFilter.MultiDisc, AuroraIconKind.ResetCycle, "FilterMultiDisc", Color.Parse("#06B6D4"));
         AddFilterChip(SaturnLibraryFilter.RetroAchievements, AuroraIconKind.TrophyCrown, "FilterRA", Color.Parse("#FACC15"));
         AddFilterChip(SaturnLibraryFilter.RussianTranslations, AuroraIconKind.LanguageWorld, "FilterRus", Color.Parse("#10B981"));
         barGrid.Children.Add(_chipsPanel);
 
         var rightWrap = new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        AddViewBtn(rightWrap, SaturnLibraryViewMode.Grid3DBoxart, "ViewGrid3D");
-        AddViewBtn(rightWrap, SaturnLibraryViewMode.Glassmorphism, "ViewGlass");
-        AddViewBtn(rightWrap, SaturnLibraryViewMode.FlatMinimal, "ViewFlat");
-        AddViewBtn(rightWrap, SaturnLibraryViewMode.ListTable, "ViewList");
+        _gridToggleLabel = new TextBlock { Text = LocalizationService.T("ViewModeGrid"), FontSize = 10.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        _listToggleLabel = new TextBlock { Text = LocalizationService.T("ViewModeList"), FontSize = 10.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        _gridStyleLabel = new TextBlock { FontSize = 10, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+
+        _gridToggleBtn = new Border
+        {
+            Height = 28,
+            Padding = new Thickness(10, 0),
+            CornerRadius = new CornerRadius(7),
+            Cursor = new Cursor(StandardCursorType.Hand),
+            Child = _gridToggleLabel
+        };
+        _gridToggleBtn.PointerPressed += (_, _) =>
+        {
+            AuroraTactileFeedbackService.Instance.PlayClick();
+            var st = StormSaturnUiState.Instance.Settings;
+            if (st.LibraryViewMode == SaturnLibraryViewMode.ListTable)
+            {
+                st.LibraryViewMode = SaturnLibraryViewMode.Grid3DBoxart;
+            }
+            else
+            {
+                st.LibraryViewMode = st.LibraryViewMode switch
+                {
+                    SaturnLibraryViewMode.Grid3DBoxart => SaturnLibraryViewMode.Glassmorphism,
+                    SaturnLibraryViewMode.Glassmorphism => SaturnLibraryViewMode.FlatMinimal,
+                    _ => SaturnLibraryViewMode.Grid3DBoxart
+                };
+            }
+            StormSaturnUiState.Instance.SaveSettings();
+            UpdateViewBtnStyles();
+            RefreshGames();
+        };
+
+        _listToggleBtn = new Border
+        {
+            Height = 28,
+            Padding = new Thickness(10, 0),
+            CornerRadius = new CornerRadius(7),
+            Cursor = new Cursor(StandardCursorType.Hand),
+            Child = _listToggleLabel
+        };
+        _listToggleBtn.PointerPressed += (_, _) =>
+        {
+            AuroraTactileFeedbackService.Instance.PlayClick();
+            StormSaturnUiState.Instance.Settings.LibraryViewMode = SaturnLibraryViewMode.ListTable;
+            StormSaturnUiState.Instance.SaveSettings();
+            UpdateViewBtnStyles();
+            RefreshGames();
+        };
+
+        var segmentedToggle = new Border
+        {
+            Margin = new Thickness(0, 0, 6, 4),
+            Padding = new Thickness(2),
+            CornerRadius = new CornerRadius(9),
+            Background = StormThemeBrushes.RowSurface,
+            BorderBrush = StormThemeBrushes.SubtleBorder,
+            BorderThickness = new Thickness(1),
+            Child = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 2,
+                Children = { _gridToggleBtn, _listToggleBtn }
+            }
+        };
+        rightWrap.Children.Add(segmentedToggle);
+
+        _gridStylePill = new Border
+        {
+            Height = 30,
+            Padding = new Thickness(9, 0),
+            Margin = new Thickness(0, 0, 4, 4),
+            CornerRadius = new CornerRadius(8),
+            BorderThickness = new Thickness(1),
+            Background = StormThemeBrushes.RowSurface,
+            BorderBrush = StormThemeBrushes.SubtleBorder,
+            Cursor = new Cursor(StandardCursorType.Hand),
+            Child = _gridStyleLabel
+        };
+        _gridStylePill.PointerPressed += (_, _) =>
+        {
+            AuroraTactileFeedbackService.Instance.PlayClick();
+            var st = StormSaturnUiState.Instance.Settings;
+            st.LibraryViewMode = st.LibraryViewMode switch
+            {
+                SaturnLibraryViewMode.Grid3DBoxart => SaturnLibraryViewMode.Glassmorphism,
+                SaturnLibraryViewMode.Glassmorphism => SaturnLibraryViewMode.FlatMinimal,
+                _ => SaturnLibraryViewMode.Grid3DBoxart
+            };
+            StormSaturnUiState.Instance.SaveSettings();
+            UpdateViewBtnStyles();
+            RefreshGames();
+        };
+        rightWrap.Children.Add(_gridStylePill);
 
         _addFolderLabel = new TextBlock { Text = LocalizationService.T("AddFolderBtn"), FontSize = 11, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-        var addFolderBtn = new AuroraVolumetricButton { Height = 30, Padding = new Thickness(10, 0), Margin = new Thickness(6, 0, 0, 4), Content = _addFolderLabel };
+        var addFolderBtn = new AuroraVolumetricButton { Height = 30, Padding = new Thickness(10, 0), Margin = new Thickness(2, 0, 0, 4), Content = _addFolderLabel };
         addFolderBtn.Click += async (_, _) => await PickAndAddFolderAsync();
         rightWrap.Children.Add(addFolderBtn);
 
         barGrid.Children.Add(rightWrap);
         Grid.SetColumn(rightWrap, 1);
         Children.Add(barGrid);
-        Grid.SetRow(barGrid, 1);
+        Grid.SetRow(barGrid, 2);
 
         _modChipsPanel = new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 6), IsVisible = false };
         Children.Add(_modChipsPanel);
-        Grid.SetRow(_modChipsPanel, 2);
+        Grid.SetRow(_modChipsPanel, 3);
 
         // Library Content
         _cardsWrap = new WrapPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
@@ -113,7 +269,7 @@ public sealed class SaturnLibraryView : Grid
             Content = hostStack
         };
         Children.Add(_scroll);
-        Grid.SetRow(_scroll, 3);
+        Grid.SetRow(_scroll, 4);
 
         StormSaturnUiState.Instance.Library.LibraryChanged += () => Dispatcher.UIThread.Post(RefreshGames);
         StormSaturnUiState.Instance.FilterChanged += RefreshGames;
@@ -143,8 +299,11 @@ public sealed class SaturnLibraryView : Grid
     {
         _playHeroLabel.Text = LocalizationService.T("LaunchGame");
         _addFolderLabel.Text = LocalizationService.T("AddFolderBtn");
+        _gridToggleLabel.Text = LocalizationService.T("ViewModeGrid");
+        _listToggleLabel.Text = LocalizationService.T("ViewModeList");
+        _sgwBannerDismissLabel.Text = LocalizationService.T("SgwUpdatesDismiss");
         foreach (var (_, key, _, _, lbl) in _chips) lbl.Text = LocalizationService.T(key);
-        foreach (var (_, key, _, lbl) in _viewBtns) lbl.Text = LocalizationService.T(key);
+        UpdateViewBtnStyles();
         _lastModChipsKey = string.Empty;
         RefreshContinueBar();
         RefreshGames();
@@ -177,29 +336,36 @@ public sealed class SaturnLibraryView : Grid
         _chips.Add((filter, locKey, accent, chip, tb));
     }
 
-    private void AddViewBtn(WrapPanel wrap, SaturnLibraryViewMode mode, string locKey)
+    private void UpdateViewBtnStyles()
     {
-        var tb = new TextBlock { Text = LocalizationService.T(locKey), FontSize = 10.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-        var btn = new Border
+        var mode = StormSaturnUiState.Instance.Settings.LibraryViewMode;
+        bool isGrid = mode != SaturnLibraryViewMode.ListTable;
+        _gridToggleBtn.Background = isGrid ? StormThemeBrushes.HoverSurface : Brushes.Transparent;
+        _gridToggleLabel.Foreground = isGrid ? StormThemeBrushes.PrimaryText : StormThemeBrushes.SecondaryText;
+        _listToggleBtn.Background = !isGrid ? StormThemeBrushes.HoverSurface : Brushes.Transparent;
+        _listToggleLabel.Foreground = !isGrid ? StormThemeBrushes.PrimaryText : StormThemeBrushes.SecondaryText;
+        _gridStylePill.IsVisible = isGrid;
+        _gridStyleLabel.Text = mode switch
         {
-            Height = 30,
-            Padding = new Thickness(10, 0),
-            Margin = new Thickness(0, 0, 4, 4),
-            CornerRadius = new CornerRadius(8),
-            BorderThickness = new Thickness(1),
-            Cursor = new Cursor(StandardCursorType.Hand),
-            Child = tb
+            SaturnLibraryViewMode.Glassmorphism => LocalizationService.T("ViewGlass"),
+            SaturnLibraryViewMode.FlatMinimal => LocalizationService.T("ViewFlat"),
+            _ => LocalizationService.T("ViewGrid3D")
         };
-        btn.PointerPressed += (_, _) =>
+        _gridStyleLabel.Foreground = StormThemeBrushes.SecondaryText;
+    }
+
+    private void RefreshSgwUpdatesBanner()
+    {
+        int count = StormSaturnUiState.Instance.AvailableGameUpdates.Count;
+        if (count > 0 && !_sgwBannerDismissed)
         {
-            AuroraTactileFeedbackService.Instance.PlayClick();
-            StormSaturnUiState.Instance.Settings.LibraryViewMode = mode;
-            StormSaturnUiState.Instance.SaveSettings();
-            UpdateViewBtnStyles();
-            RefreshGames();
-        };
-        wrap.Children.Add(btn);
-        _viewBtns.Add((mode, locKey, btn, tb));
+            _sgwBannerLabel.Text = LocalizationService.F("SgwUpdatesBannerFmt", count);
+            _sgwUpdatesBanner.IsVisible = true;
+        }
+        else
+        {
+            _sgwUpdatesBanner.IsVisible = false;
+        }
     }
 
     private void UpdateChipStyles()
@@ -270,18 +436,6 @@ public sealed class SaturnLibraryView : Grid
         _modChips.Add((modFilter, chip, lbl));
     }
 
-    private void UpdateViewBtnStyles()
-    {
-        var mode = StormSaturnUiState.Instance.Settings.LibraryViewMode;
-        foreach (var (m, _, btn, lbl) in _viewBtns)
-        {
-            bool sel = m == mode;
-            btn.Background = sel ? StormThemeBrushes.HoverSurface : StormThemeBrushes.RowSurface;
-            btn.BorderBrush = sel ? StormThemeBrushes.Accent : StormThemeBrushes.SubtleBorder;
-            lbl.Foreground = sel ? StormThemeBrushes.PrimaryText : StormThemeBrushes.SecondaryText;
-        }
-    }
-
     private void RefreshContinueBar()
     {
         var g = StormSaturnUiState.Instance.SelectedGame ?? StormSaturnUiState.Instance.Library.AllGames.FirstOrDefault();
@@ -299,6 +453,7 @@ public sealed class SaturnLibraryView : Grid
 
     private void RefreshGames()
     {
+        RefreshSgwUpdatesBanner();
         RebuildModChipsIfNeeded();
         UpdateChipStyles();
         var games = StormSaturnUiState.Instance.GetFilteredGames();
@@ -418,10 +573,19 @@ public sealed class SaturnLibraryView : Grid
         }
 
         // Top Badges Overlay
-        var badges = BuildBadgesWrap(game, s);
+        var badges = BuildBadgesWrap(game, s, includeSgwBadge: false);
         badges.Margin = new Thickness(is3d ? 20 : 6, 6, 6, 6);
         badges.VerticalAlignment = VerticalAlignment.Top;
         artGrid.Children.Add(badges);
+
+        if (s.ShowSgwUpdateBadge && StormSaturnUiState.Instance.GetUpdateForGame(game) != null)
+        {
+            var sgwPlaque = MakeBadge(LocalizationService.T("BadgeSgwUpdate"), "#F97316");
+            sgwPlaque.HorizontalAlignment = HorizontalAlignment.Center;
+            sgwPlaque.VerticalAlignment = VerticalAlignment.Top;
+            sgwPlaque.Margin = new Thickness(is3d ? 14 : 0, 6, 0, 0);
+            artGrid.Children.Add(sgwPlaque);
+        }
 
         artBox.Child = artGrid;
         content.Children.Add(artBox);
@@ -568,7 +732,7 @@ public sealed class SaturnLibraryView : Grid
         return item;
     }
 
-    private static WrapPanel BuildBadgesWrap(SaturnGameRecord game, SaturnSettings s)
+    private static WrapPanel BuildBadgesWrap(SaturnGameRecord game, SaturnSettings s, bool includeSgwBadge = true)
     {
         var wrap = new WrapPanel { Orientation = Orientation.Horizontal };
         if (s.ShowPlatformBadge)
@@ -602,7 +766,7 @@ public sealed class SaturnLibraryView : Grid
         }
         if (s.ShowCartBadge && !string.IsNullOrEmpty(game.CartBadgeText)) wrap.Children.Add(MakeBadge(game.CartBadgeText, "#8B5CF6"));
         if (s.ShowCartBadge && game.Supports3DPad) wrap.Children.Add(MakeBadge("3D PAD", "#6366F1"));
-        if (s.ShowSgwUpdateBadge && StormSaturnUiState.Instance.GetUpdateForGame(game) != null) wrap.Children.Add(MakeBadge(LocalizationService.T("BadgeSgwUpdate"), "#F97316"));
+        if (includeSgwBadge && s.ShowSgwUpdateBadge && StormSaturnUiState.Instance.GetUpdateForGame(game) != null) wrap.Children.Add(MakeBadge(LocalizationService.T("BadgeSgwUpdate"), "#F97316"));
         return wrap;
     }
 

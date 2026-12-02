@@ -115,7 +115,7 @@ open class BaseMirrorUpdatesRepository(
                 val preferredSource = UpdateDownloadSource.fromPreference(
                     defaultPrefs.getString(
                         PREF_KEY_UPDATE_DOWNLOAD_SOURCE,
-                        UpdateDownloadSource.AUTO.preferenceValue,
+                        UpdateDownloadSource.ASK.preferenceValue,
                     ),
                 )
                 val sourceOptions = GitHubReleaseSelector.collectSourcesForVersion(

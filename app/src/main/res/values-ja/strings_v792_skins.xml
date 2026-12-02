@@ -1,67 +1,40 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string-array name="console_skin_entries_v792">
-        <item>STORM AURORA FLUID (アプリテーマ連動)</item>
-        <item>STORM AURORA FLUID (ミッドナイトシアンバイオレット)</item>
-        <item>STORM AURORA FLUID (サイバーネオン)</item>
-        <item>STORM AURORA FLUID (インペリアルゴールド)</item>
-        <item>Sega Saturn (アクアブルー)</item>
-        <item>Sega Saturn (コスモブラック)</item>
-        <item>Sega Saturn (フレアレッド)</item>
-        <item>Sega Saturn (パールピンク)</item>
-        <item>Sega Saturn (アイスホワイト)</item>
-        <item>Sega Saturn (ミッドナイトパープル)</item>
-        <item>Sega Saturn LL (レッドxブラック)</item>
-        <item>Sega Saturn LL (ブルーxブラック)</item>
-        <item>Sega Saturn LL (シルバーマリオ)</item>
-        <item>Sega Saturn LL (NESレトロ)</item>
-        <item>Sega Saturn (ブラック)</item>
-        <item>Sega Saturn (ホワイト)</item>
-        <item>Sega Saturn LL (メタリックブラック)</item>
-        <item>Sega Saturn LL (メタリックブルー)</item>
-        <item>Sega Saturn LL (ギャラクシー)</item>
-        <item>Sega Saturn LL (スーファミエディション)</item>
-        <item>Sega Saturn LL (ハイラルエディション)</item>
-        <item>Sega Saturn LL (ムジュラの仮面)</item>
-        <item>Sega Saturn LL (サムスエディション)</item>
-        <item>Sega Saturn LL (ピカチュウイエロー)</item>
-        <item>Sega Saturn (クリムゾンレッド)</item>
-        <item>Sega Saturn (ブラックxターコイズ)</item>
-        <item>Sega Saturn (ホワイトxオレンジ)</item>
-        <item>Sega Saturn (モンスターボール)</item>
-        <item>Sega Saturn (ハイリアの盾)</item>
-        <item>STORM SATURN (オブシディアンプロカーボン)</item>
-    </string-array>
-    <string-array name="console_skin_values_v792">
-        <item>aurora_auto_theme</item>
-        <item>aurora_midnight</item>
-        <item>aurora_cyberpunk</item>
-        <item>aurora_imperial_gold</item>
-        <item>classic_3ds_aqua_blue</item>
-        <item>classic_3ds_cosmo_black</item>
-        <item>classic_3ds_flare_red</item>
-        <item>classic_3ds_pearl_pink</item>
-        <item>classic_3ds_ice_white</item>
-        <item>classic_3ds_midnight_purple</item>
-        <item>threeds_xl_red_black</item>
-        <item>threeds_xl_blue_black</item>
-        <item>threeds_xl_silver_mario</item>
-        <item>threeds_xl_nes_retro</item>
-        <item>new_3ds_matte_black</item>
-        <item>new_3ds_pearl_white</item>
-        <item>new_3ds_xl_metallic_black</item>
-        <item>new_3ds_xl_metallic_blue</item>
-        <item>new_3ds_xl_galaxy</item>
-        <item>new_3ds_xl_snes</item>
-        <item>new_3ds_xl_hyrule_gold</item>
-        <item>new_3ds_xl_majoras_mask</item>
-        <item>new_3ds_xl_samus_metroid</item>
-        <item>new_3ds_xl_pikachu</item>
-        <item>twods_slab_crimson</item>
-        <item>saturn_jp_white_blue</item>
-        <item>saturn_derby_stallion</item>
-        <item>saturn_nights_purple</item>
-        <item>saturn_skeleton_cool</item>
-        <item>storm_saturn_obsidian_pro</item>
+        <item>none</item>
+        <item>STORM AURORA (Auto Theme)</item>
+        <item>Sega Saturn Model 1 (JPN グレー)</item>
+        <item>Sega Saturn Model 1 (USA/EUR ブラック)</item>
+        <item>Sega Saturn Model 2 (JPN ホワイト)</item>
+        <item>Sega Saturn Model 2 (Black)</item>
+        <item>Saturn This Is Cool (Skeleton)</item>
+        <item>Saturn Derby Stallion (Clear)</item>
+        <item>Hitachi Hi-Saturn MMP-1</item>
+        <item>Hitachi Hi-Saturn Navi Gold</item>
+        <item>Victor V-Saturn Model 1</item>
+        <item>Victor V-Saturn Model 2</item>
+        <item>vsaturn_rg_jx1</item>
+        <item>vsaturn_rg_jx2</item>
+        <item>vsaturn_crystal</item>
+        <item>stv_arcade_cab</item>
+        <item>Saturn 3D Control Pad Frame</item>
+        <item>Virtua Stick Pro Arcade</item>
+        <item>Sakura Taisen Special Edition</item>
+        <item>Saturn Sophia DevKit Blue</item>
+        <item>STORM OBSIDIAN PRO</item>
+        <item>STORM AURORA MIDNIGHT</item>
+        <item>STORM CYBER NEON</item>
+        <item>STORM SOLAR GOLD</item>
+        <item>STORM MATRIX EMERALD</item>
+        <item>Panzer Dragoon Azure</item>
+        <item>NiGHTS Purple Dream</item>
+        <item>Radiant Silvergun Metallic</item>
+        <item>Castlevania Nocturne Crimson</item>
+        <item>Sega Rally Championship Gold</item>
+        <item>Virtua Fighter Carbon</item>
+        <item>Trinitron PVM Studio Monitor</item>
+        <item>Sega Astro City Cabinet</item>
+        <item>Sega New Astro City Lime</item>
+        <item>Minimal Frosted Glass</item>
     </string-array>
 </resources>

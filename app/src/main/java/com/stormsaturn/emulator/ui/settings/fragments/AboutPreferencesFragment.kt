@@ -62,9 +62,14 @@ class AboutPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         val availRamGb = memInfo.availMem / (1024 * 1024 * 1024.0)
         val ramFormatted = String.format(Locale.US, "%.1f / %.1f GB", availRamGb, totalRamGb)
         val vulkanSupported = requireContext().packageManager.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_VERSION)
+        val rawGles = actManager?.deviceConfigurationInfo?.reqGlEsVersion ?: 0
+        val glesStr = if (rawGles > 0) "${rawGles ushr 16}.${rawGles and 0xFFFF}" else "?"
+        val vkHw = com.stormsaturn.emulator.StormSaturnAndroidInterface.getVulkanGpuInfo()
+        val vkApiStr = vkHw?.apiVersion?.takeIf { it.isNotBlank() }
+            ?: if (vulkanSupported) "1.1+" else getString(R.string.v780_diagnostics_vulkan_unsupported)
 
         findPreference<Preference>("about_copy_diagnostics")?.summary =
-            "${Build.MANUFACTURER} ${Build.MODEL} - Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) - RAM: $ramFormatted - Vulkan: ${getString(if (vulkanSupported) R.string.yes else R.string.no)}"
+            "${Build.MANUFACTURER} ${Build.MODEL} - Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) - RAM: $ramFormatted - Vulkan: $vkApiStr (min 1.1) - OpenGL ES: $glesStr (min 3.2)"
 
         findPreference<Preference>("about_copy_diagnostics")?.setOnPreferenceClickListener {
             val report = StormDeviceSystemInfoReporter.saveUnifiedReport(requireContext())
@@ -73,7 +78,8 @@ class AboutPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
                         "Device: ${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})\n" +
                         "Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n" +
                         "RAM: $ramFormatted\n" +
-                        "Vulkan: ${getString(if (vulkanSupported) R.string.yes else R.string.no)}"
+                        "Vulkan API: $vkApiStr (min 1.1)\n" +
+                        "OpenGL ES: $glesStr (min 3.2)"
                 }
             val cm = requireContext().getSystemService(ClipboardManager::class.java)
             cm?.setPrimaryClip(ClipData.newPlainText("STORM SATURN Diagnostics", report))
@@ -116,7 +122,7 @@ class AboutPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             showSettingsComposeDialog(ctx) { dismiss ->
                 SettingsConfirmDialogContent(
                     title = getString(R.string.about_credits_libraries_title),
-                    message = "- STORM Unified Core\n" +
+                    message = "- STORM CORE\n" +
                         "- Khronos Vulkan, OpenGL ES, SPIR-V & PanVK\n" +
                         "- Mesa Freedreno / Turnip, malisx2 PanVK & libadrenotools (bylaws)\n" +
                         "- librashader (SnowflakePowered) & Libretro Slang Shaders\n" +

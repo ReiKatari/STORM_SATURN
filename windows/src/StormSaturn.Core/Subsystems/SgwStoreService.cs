@@ -190,7 +190,9 @@ public sealed class SgwStoreService
     private static readonly Regex s_htmlTagRegex = new(@"<[^>]+>", RegexOptions.Compiled);
     private static readonly HashSet<string> s_knownRegionCodes = new(StringComparer.OrdinalIgnoreCase)
     {
-        "EU", "EUR", "US", "USA", "JP", "JPN", "WW", "AU", "KR", "TW", "RU", "RUS", "UK", "FR", "DE", "ES", "IT"
+        "EU", "EUR", "EUROPE", "US", "USA", "JP", "JPN", "JAPAN", "WW", "WLD", "WORLD", "AU", "AUS", "AUSTRALIA",
+        "KR", "KOR", "KOREA", "TW", "TWN", "TAIWAN", "CN", "CHN", "CHINA", "RU", "RUS", "RUSSIA",
+        "UK", "FR", "FRA", "FRANCE", "DE", "GER", "GERMANY", "ES", "SPA", "SPAIN", "IT", "ITA", "ITALY"
     };
 
     private readonly HttpClient _http;
@@ -212,7 +214,7 @@ public sealed class SgwStoreService
             ConnectCallback = ConnectWithSgwSmartDnsAsync,
         };
         _http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(90) };
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("STORM_SATURN/1.11.0 (Windows; Desktop)");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("STORM_SATURN/1.12.0 (Windows; Desktop)");
     }
 
     private static async ValueTask<Stream> ConnectWithSgwSmartDnsAsync(
@@ -1188,7 +1190,7 @@ public sealed class SgwStoreService
                         if (sz <= 0) sz = GetLong(v, "size");
                         string szText = FirstNonEmpty(GetString(v, "sizeText"), FormatSize(sz, string.Empty));
                         string fn = FirstNonEmpty(GetString(v, "fileName"), GetString(v, "name"), $"{item.Title}.{fmt.ToLowerInvariant()}");
-                        string reg = FirstNonEmpty(GetString(v, "region"), item.Regions.FirstOrDefault() ?? "WORLD");
+                        string reg = FirstNonEmpty(GetString(v, "region"), item.Regions.FirstOrDefault() ?? "WW");
                         variants.Add(new SgwGameVariant(fmt, fn, sz, szText, dlUrl, fn, reg));
                     }
                     if (variants.Count > 0) break;
@@ -1758,7 +1760,11 @@ public sealed class SgwStoreService
             foreach (string part in m.Groups[1].Value.Split([',', '/'], StringSplitOptions.RemoveEmptyEntries))
             {
                 string tok = part.Trim().ToUpperInvariant();
-                if (s_knownRegionCodes.Contains(tok) && seen.Add(tok)) found.Add(tok);
+                if (s_knownRegionCodes.Contains(tok))
+                {
+                    string canonical = SaturnLibraryService.ResolveCanonicalRegion(tok, tok);
+                    if (seen.Add(canonical)) found.Add(canonical);
+                }
             }
         }
         return found;

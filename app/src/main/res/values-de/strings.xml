@@ -1,4 +1,5 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
     <string name="app_name">STORM SATURN</string>
     <string name="ok">OK</string>
     <string name="yes">Ja</string>
@@ -44,13 +45,12 @@
     <string name="message_stop_emulation">Emulation beenden und neues ROM laden?</string>
     <string name="error_load_gba_rom">Cartridge Slot-ROM konnte nicht geladen werden</string>
     <string name="renderer_unsupported_title">Renderer wird nicht unterstützt</string>
-    <string name="renderer_unsupported_message">Der Renderer %1$s ist auf diesem Gerät/Build nicht verfüCartridge Slotr. Ändere den Grafik-Renderer in den Einstellungen.</string>
+    <string name="renderer_unsupported_message">Der Renderer %1$s ist auf diesem Gerät/Build nicht verfügbar. Ändere den Grafik-Renderer in den Einstellungen.</string>
     <string name="renderer_init_failed_title">Renderer-Initialisierung fehlgeschlagen</string>
     <string name="renderer_init_failed_message">Der Renderer %1$s konnte nicht initialisiert werden. Ändere den Grafik-Renderer in den Einstellungen.</string>
     <string name="action_search_roms">ROMs suchen</string>
     <string name="action_sort_roms">ROMs sortieren</string>
-    <string name="action_boot_firmware_ds">Sega Saturn-Firmware starten</string>
-    <string name="action_boot_firmware_dsi">Sega Saturn-Firmware starten</string>
+    <string name="action_boot_firmware_saturn">Sega Saturn-Firmware starten</string>
     <string name="audio">Audio</string>
     <string name="general">Allgemein</string>
     <string name="save_files">Speicherstände</string>
@@ -145,8 +145,8 @@
     <string name="action_boot_firmware">Firmware starten</string>
     <string name="action_refresh_rom_list">ROM-Liste aktualisieren</string>
     <string name="hint_search_roms">ROMs suchen…</string>
-    <string name="update_available">Update verfüCartridge Slotr: %1$s</string>
-    <string name="nightly_update_available">Nightly-Update verfüCartridge Slotr</string>
+    <string name="update_available">Update verfügbar: %1$s</string>
+    <string name="nightly_update_available">Nightly-Update verfügbar</string>
     <string name="nightly_update_available_message">Möchtest du es jetzt herunterladen?</string>
     <string name="skip_update">Überspringen</string>
     <string name="remind_later_update">Später</string>
@@ -220,13 +220,13 @@
     <string name="cant_load_empty_slot">Leerer Speicherplatz kann nicht geladen werden</string>
     <string name="failed_reset_emulation">Zurücksetzen der Emulation fehlgeschlagen</string>
     <string name="save_states_not_supported">Speicherstände werden während der Firmware-Ausführung nicht unterstützt</string>
-    <string name="load_states_unavailable_ra_hardcore_enabled">Laden von Speicherständen ist im Hardcore-Modus nicht verfüCartridge Slotr</string>
+    <string name="load_states_unavailable_ra_hardcore_enabled">Laden von Speicherständen ist im Hardcore-Modus nicht verfügbar</string>
     <string name="rewind_now">JETZT</string>
     <string name="rewind_time_seconds">%1$ss</string>
     <string name="rewind_time_minutes_seconds">%1$dm%2$ss</string>
     <string name="rewind_not_enabled">Rückspulen ist nicht aktiviert</string>
-    <string name="rewind_unavailable_ra_hardcore_enabled">Rückspulen ist im Hardcore-Modus nicht verfüCartridge Slotr</string>
-    <string name="cheats_unavailable_ra_hardcore_enabled">Cheats sind im Hardcore-Modus nicht verfüCartridge Slotr</string>
+    <string name="rewind_unavailable_ra_hardcore_enabled">Rückspulen ist im Hardcore-Modus nicht verfügbar</string>
+    <string name="cheats_unavailable_ra_hardcore_enabled">Cheats sind im Hardcore-Modus nicht verfügbar</string>
     <string name="no_image_selected">Kein Bild ausgewählt</string>
     <string name="failed_to_load_image">Bild konnte nicht geladen werden</string>
     <string name="emulator_stop_gba_mode_unsupported">Cartridge Slot-Modus wird nicht unterstützt</string>
@@ -273,7 +273,7 @@
     <string name="rom_cache_status_never">Noch nicht gescannt</string>
     <string name="rom_cache_status_just_now">gerade eben</string>
     <string name="rom_launch_failed">Starten des ROMs fehlgeschlagen</string>
-    <string name="rom_launch_custom_bios_firmware_bad_setup">Dieses ROM erfordert BIOS- oder Firmware-Einstellungen, die nicht verfüCartridge Slotr sind. Öffne die Einstellungen, um sie neu zu konfigurieren, oder lösche die gespeicherten BIOS-Pfade und nutze die interne Sega Saturn-Firmware.</string>
+    <string name="rom_launch_custom_bios_firmware_bad_setup">Dieses ROM erfordert BIOS- oder Firmware-Einstellungen, die nicht verfügbar sind. Öffne die Einstellungen, um sie neu zu konfigurieren, oder lösche die gespeicherten BIOS-Pfade und nutze die interne Sega Saturn-Firmware.</string>
     <string name="delete_bios_paths">BIOS-Pfade löschen</string>
     <string name="firmware_launch_failed">Starten der Firmware fehlgeschlagen</string>
     <string name="firmware_launch_bad_setup">Um diese Firmware zu starten, ist ein benutzerdefiniertes BIOS samt Firmware erforderlich, jedoch nicht ordnungsgemäß eingerichtet.</string>
@@ -316,7 +316,7 @@
     <string name="sustained_performance_mode">Dauerleistungsmodus</string>
     <string name="sustained_performance_mode_summary">Wenn aktiviert, sinkt die Spitzenleistung leicht, aber thermisches Drosseln wird spürbar reduziert.</string>
     <string name="check_for_updates">Nach Updates suchen</string>
-    <string name="check_for_updates_summary">Wenn aktiviert, sucht die App regelmäßig nach verfüCartridge Slotren Aktualisierungen</string>
+    <string name="check_for_updates_summary">Wenn aktiviert, sucht die App regelmäßig nach verfügbaren Aktualisierungen</string>
     <string name="rom_icon_filtering">Symbolfilterung</string>
     <string name="rom_view_mode">Standardansicht der ROM-Liste</string>
     <string name="rom_ra_cover_enabled">RetroAchievements-Abzeichen als Cover verwenden</string>
@@ -325,8 +325,8 @@
     <string name="rom_view_mode_list">Liste</string>
     <string name="rom_filter_all">Alle</string>
     <string name="rom_filter_favorites">Favoriten</string>
-<string name="rom_filter_retro_achievements">RA</string>
-<string name="rom_filter_retro_achievements_empty">Keine Spiele mit RetroAchievements gefunden</string>
+    <string name="rom_filter_retro_achievements">RA</string>
+    <string name="rom_filter_retro_achievements_empty">Keine Spiele mit RetroAchievements gefunden</string>
     <string name="rom_continue_playing">Weiterspielen</string>
     <string name="rom_no_results_filter">Keine ROMs entsprechen diesem Filter</string>
     <string name="rom_no_favorites">Noch keine Favoriten. Halte ein ROM gedrückt, um es als Favorit zu markieren.</string>
@@ -471,14 +471,14 @@
     <string name="video_vulkan_driver_manager_summary">Turnip/Mesa-Treiber direkt aus der Cloud herunterladen und wechseln</string>
     <string name="video_prefs_resolution_position_changed">Auflösungsanzeige verschoben, um Überlappung mit dem FPS-Zähler zu vermeiden</string>
     <string name="video_prefs_fps_position_changed">FPS-Zähler verschoben, um Überlappung mit der Auflösungsanzeige zu vermeiden</string>
-    <string name="video_prefs_recommended_driver_available">⭐ Empfohlener Treiber verfüCartridge Slotr: %1$s</string>
-    <string name="video_prefs_internal_resolution_software_only">3D-Auflösungsskalierung ist nur mit OpenGL oder Vulkan verfüCartridge Slotr.</string>
+    <string name="video_prefs_recommended_driver_available">⭐ Empfohlener Treiber verfügbar: %1$s</string>
+    <string name="video_prefs_internal_resolution_software_only">3D-Auflösungsskalierung ist nur mit OpenGL oder Vulkan verfügbar.</string>
     <string name="video_vulkan_driver_mode">Adreno Vulkan-Treiber</string>
     <string name="video_vulkan_driver_import">Benutzerdefinierten Treiber importieren</string>
     <string name="video_vulkan_driver_import_summary">Treiber-ZIP installieren. Änderungen werden beim nächsten Spielstart angewendet.</string>
     <string name="video_vulkan_driver_remove">Benutzerdefinierten Treiber entfernen</string>
     <string name="video_vulkan_driver_remove_summary">Installierte benutzerdefinierte Treiber löschen.</string>
-    <string name="video_vulkan_driver_unsupported">Benutzerdefinierte Adreno-Treiber sind nur im GitHub arm64-Build unter Android 9 oder neuer verfüCartridge Slotr.</string>
+    <string name="video_vulkan_driver_unsupported">Benutzerdefinierte Adreno-Treiber sind nur im GitHub arm64-Build unter Android 9 oder neuer verfügbar.</string>
     <string name="video_vulkan_driver_no_custom">Importiere einen benutzerdefinierten Treiber, bevor du diese Option wählst.</string>
     <string name="video_vulkan_driver_active_system">Android-System-Vulkan-Treiber wird verwendet.</string>
     <string name="video_vulkan_driver_active_custom">%1$s wird beim Start von Vulkan verwendet.</string>
@@ -845,7 +845,8 @@
     <string name="ra_mode_softcore">Softcore</string>
     <string name="ra_base_set">Basissatz</string>
     <string name="view_achievement">Erfolg anzeigen</string>
-    <string name="completed_achievements"><b>%1$d</b> von <b>%2$d</b> (%3$d%%)</string>
+    <string name="completed_achievements">
+        <b>%1$d</b> von <b>%2$d</b> (%3$d%%)</string>
     <string name="submitting_achievements">RetroAchievements werden übermittelt…</string>
     <string name="offline_ra_pending_title">Ausstehende Offline-Freischaltungen</string>
     <string name="offline_ra_softcore_enabled">Offline-Softcore-RetroAchievements aktivieren</string>
@@ -951,7 +952,7 @@
     <string name="leaderboard_submission_failed">Bestenlisten-Übermittlung fehlgeschlagen</string>
     <string name="achievement_submission_failed">Erfolgsübermittlung fehlgeschlagen</string>
     <string name="ra_submission_retry_background">Spiele weiter, während wir es im Hintergrund erneut versuchen</string>
-    <string name="ra_submission_not_retrying">Kein weiterer Versuch für diese Aktion verfüCartridge Slotr</string>
+    <string name="ra_submission_not_retrying">Kein weiterer Versuch für diese Aktion verfügbar</string>
     <string name="leaderboard_submission_info">%1$s • Rang %2$d von %3$d</string>
     <string name="leaderboard_best_score">Persönliche Bestleistung: %1$s</string>
     <string name="game_completed">Abgeschlossen: %1$s</string>
@@ -996,7 +997,7 @@
     <string name="video_retroarch_shader_installed_summary">Aktualisiert: %1$s · %2$s</string>
     <string name="video_retroarch_shader_check_updates">Nach Updates suchen</string>
     <string name="video_retroarch_shader_checking_updates">Suche nach Updates…</string>
-    <string name="video_retroarch_shader_update_available">Ein Update ist verfüCartridge Slotr. Jetzt herunterladen?</string>
+    <string name="video_retroarch_shader_update_available">Ein Update ist verfügbar. Jetzt herunterladen?</string>
     <string name="video_retroarch_shader_up_to_date">Shader sind auf dem neuesten Stand.</string>
     <string name="video_retroarch_shader_reinstall">Neu installieren</string>
     <string name="video_retroarch_shader_uninstall">Deinstallieren</string>
@@ -1188,12 +1189,6 @@
     <string name="card_style_glassmorphism">Glassmorphism</string>
     <string name="card_style_flat_minimal">Flach minimal</string>
     <string name="card_style_3d_boxart">3D-Boxart</string>
-    <string name="arm9_overclock_title">ARM9-CPU-Takt (Übertaktung)</string>
-    <string name="arm9_overclock_summary">CPU übertakten, um Bildrateneinbrüche in anspruchsvollen 3D-Spielen zu verhindern</string>
-    <string name="arm9_overclock_1x">67 MHz (Standard / 1x)</string>
-    <string name="arm9_overclock_2x">133 MHz (Saturn-Modus / 2x)</string>
-    <string name="arm9_overclock_3x">200 MHz (3x Übertaktung)</string>
-    <string name="arm9_overclock_4x">266 MHz (4x Turbo)</string>
     <string name="enable_gametdb_covers_title">Scraper Pro: 3D-Boxart und HD-Cover</string>
     <string name="enable_gametdb_covers_summary">Authentische 3D-Boxarts und hochauflösende Cover von GameTDB herunterladen</string>
     <string name="enable_gametdb_2d_covers_title">GameTDB 2D-Cover</string>
@@ -1250,9 +1245,7 @@
     <string name="settings_sub_about">Über das Projekt STORM SATURN und die Entwickler</string>
     <string name="settings_sub_main">Emulatorparameter und Konfiguration</string>
     <string name="settings_sub_default">Parameter und Einstellungen</string>
-
-    <!-- Translator Error Strings -->
-    <string name="translator_error_mlkit_model">Offline-Übersetzungsmodell nicht verfüCartridge Slotr oder fehlgeschlagen</string>
+    <string name="translator_error_mlkit_model">Offline-Übersetzungsmodell nicht verfügbar oder fehlgeschlagen</string>
     <string name="translator_error_network">Netzwerkfehler bei der Übersetzung</string>
     <string name="translator_error_deepl_key_missing">DeepL-API-Schlüssel ist nicht konfiguriert</string>
     <string name="translator_error_http">%1$s: HTTP-Fehler %2$d</string>
@@ -1320,19 +1313,18 @@
         <item quantity="one">%1$d Schritt</item>
         <item quantity="other">%1$d Schritte</item>
     </plurals>
-        <string-array name="video_internal_resolution_options">
-        <item>@string/video_res_1x_native</item>
-        <item>2x (800x480)</item>
-        <item>3x (1200x720)</item>
-        <item>4x (1600x960)</item>
-        <item>5x (2000x1200)</item>
-        <item>6x (2400x1440)</item>
-        <item>7x (2800x1680)</item>
-        <item>8x (3200x1920)</item>
-        <item>9x (3600x2160)</item>
-        <item>10x (4000x2400)</item>
+    <string-array name="video_internal_resolution_options">
+        <item>1x Nativ (320x240)</item>
+        <item>2x Nativ (640x480)</item>
+        <item>3x Nativ (960x720)</item>
+        <item>4x Nativ (1280x960)</item>
+        <item>5x Nativ (1600x1200)</item>
+        <item>6x Nativ (1920x1440)</item>
+        <item>7x Nativ (2240x1680)</item>
+        <item>8x Nativ (2560x1920)</item>
+        <item>12x Nativ (3840x2880)</item>
+        <item>16x Nativ (5120x3840)</item>
     </string-array>
-
     <string name="wfc_custom_dns_invalid">Ungültige IPv4-Adresse (Beispiel: 178.62.43.212)</string>
     <string name="settings_mirror_no_storage_permission">Zugriff auf alle Dateien ist erforderlich, um Einstellungen in /STORM SATURN/settings/ zu speichern</string>
     <string name="firmware_colour_dialog_subtitle">Sega Saturn-Profilfarbe (16 Hardware-Farben)</string>
@@ -1346,7 +1338,6 @@
     <string name="bios_download_dsi_success_msg">Saturn-BIOS-Dateien (sega_101.bin, mpr-17933.bin) wurden heruntergeladen und eingerichtet.\n\nOrdner: %1$s</string>
     <string name="bios_download_ds_error_msg">Sega Saturn-BIOS-Dateien konnten nicht heruntergeladen werden: %1$s</string>
     <string name="bios_download_dsi_error_msg">Saturn-BIOS-Dateien konnten nicht heruntergeladen werden: %1$s</string>
-
     <string name="video_console_skin_brightness_title">Helligkeit des 3D-Skins</string>
     <string name="video_console_skin_brightness_summary">Helle Gehäuse für angenehmes Spielen im Dunkeln dimmen (%1$d%%)</string>
     <string name="skin_picker_title">3D-Konsolen-Skin auswählen</string>
@@ -1421,12 +1412,11 @@
     <string name="cheats_import_finished">Cheat-Datenbank erfolgreich importiert</string>
     <string name="cheats_import_failed">Import der Cheat-Datenbank fehlgeschlagen</string>
     <string name="rom_search_dir_saf_fallback_hint">Zugriff auf das Verzeichnis fehlgeschlagen, bitte erneut auswählen</string>
-
-    <string name="about_app_description">High-performance Sega Saturn emulator for Android powered by STORM Unified Core (with Beetle Saturn, YabaSanshiro and Yabause compatibility), RetroArch .slangp shaders via librashader, RetroAchievements 12.5.0 and STORM UI.</string>
-    <string name="about_app_summary">STORM Unified Core, Beetle Saturn, YabaSanshiro, Yabause, librashader and licenses</string>
-    <string name="about_fork_info_title">Architecture: STORM Unified Core + Multi-Pipeline Engine + STORM UI</string>
-    <string name="about_fork_info_summary">STORM SATURN combines the STORM Unified Core multi-pipeline architecture with librashader RetroArch .slangp shaders, RetroAchievements 12.5.0, Adrenotools Vulkan drivers and Jetpack Compose STORM UI.</string>
-    <string name="about_credits_azahar_title">STORM Unified Core</string>
+    <string name="about_app_description">High-performance Sega Saturn emulator for Android powered by STORM UNIFIED CORE (with Beetle Saturn, YabaSanshiro and Yabause compatibility), RetroArch .slangp shaders via librashader, RetroAchievements 12.5.0 and STORM UI.</string>
+    <string name="about_app_summary">STORM UNIFIED CORE, Beetle Saturn, YabaSanshiro, Yabause, librashader and licenses</string>
+    <string name="about_fork_info_title">Architecture: STORM UNIFIED CORE + Multi-Pipeline Engine + STORM UI</string>
+    <string name="about_fork_info_summary">STORM SATURN combines the STORM UNIFIED CORE multi-pipeline architecture with librashader RetroArch .slangp shaders, RetroAchievements 12.5.0, Adrenotools Vulkan drivers and Jetpack Compose STORM UI.</string>
+    <string name="about_credits_azahar_title">STORM UNIFIED CORE</string>
     <string name="about_credits_azahar_summary">Modern C++20 multi-pipeline Sega Saturn emulation core</string>
     <string name="about_credits_citra_mmj_title">Beetle Saturn (Mednafen)</string>
     <string name="about_credits_citra_mmj_summary">Mednafen and Libretro team - reference-grade Sega Saturn emulation and RetroAchievements support</string>
@@ -1446,7 +1436,7 @@
     <string name="freedreno_restart_button">Neu starten</string>
     <string name="freedreno_save_failed">Einstellung konnte nicht gespeichert werden. Tippe auf „Neu starten“, um es erneut zu versuchen.</string>
     <string name="vulkan_driver_mali_supported_title">Arm Mali PanVK unterstützt (%1$s)</string>
-    <string name="vulkan_driver_mali_supported_desc">%1$s mit 64-Bit-/dev/mali0-Kernel-Treiber für Android %2$d+ erkannt. malisx2 PanVK-Builds sind in den Cloud-Repositories verfüCartridge Slotr, oder du kannst eine kompatible ZIP-Datei manuell importieren.</string>
+    <string name="vulkan_driver_mali_supported_desc">%1$s mit 64-Bit-/dev/mali0-Kernel-Treiber für Android %2$d+ erkannt. malisx2 PanVK-Builds sind in den Cloud-Repositories verfügbar, oder du kannst eine kompatible ZIP-Datei manuell importieren.</string>
     <string name="vulkan_driver_mali_panvk_advice">Arm Mali (%1$s): Verwende den System-GPU-Treiber für maximale Kompatibilität oder teste malisx2 PanVK-Builds auf unterstützten Mali-GPUs von Bifrost v7 bis 5th Gen v12.</string>
     <string name="vulkan_driver_mali_midgard_v6_desc">%1$s (Midgard / Bifrost v6) erkannt. malisx2 PanVK erfordert Mali Bifrost v7 (G31/G51/G52/G76) bis 5th Gen v12 (G620/G720). Es wird der System-GPU-Treiber verwendet; der manuelle ZIP-Import bleibt freigeschaltet.</string>
     <string name="vulkan_driver_mali_v13_plus_desc">%1$s (v13+ / Immortalis-G925) erkannt. malisx2 PanVK unterstützt derzeit bis zu Mali 5th Gen v12 (G720). Es wird der System-GPU-Treiber verwendet; der manuelle ZIP-Import bleibt freigeschaltet.</string>

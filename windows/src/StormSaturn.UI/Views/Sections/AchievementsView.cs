@@ -3,11 +3,13 @@
 
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Storm.AuroraFluid.Kit.Controls;
 using Storm.AuroraFluid.Kit.Icons;
+using Storm.AuroraFluid.Kit.Services;
 using StormSaturn.Core.Localization;
 using StormSaturn.Core.Subsystems;
 using StormSaturn.UI.Common;
@@ -16,6 +18,15 @@ namespace StormSaturn.UI.Views.Sections;
 
 public sealed class AchievementsView : Grid
 {
+    private enum AchFilterTab
+    {
+        All = 0,
+        Unlocked = 1,
+        Locked = 2,
+        Hardcore = 3,
+        Unofficial = 4,
+    }
+
     private readonly TextBlock _titleText = new() { FontSize = 17, FontWeight = FontWeight.Black, Foreground = StormThemeBrushes.Accent };
     private readonly TextBlock _profileSummary = new() { FontSize = 14, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.PrimaryText };
     private readonly TextBlock _statusLine = new() { FontSize = 12, Foreground = StormThemeBrushes.SecondaryText, TextWrapping = TextWrapping.Wrap };
@@ -26,6 +37,15 @@ public sealed class AchievementsView : Grid
     private readonly CheckBox _hardcoreCheck;
     private readonly CheckBox _unofficialCheck;
     private readonly CheckBox _encoreCheck;
+    private readonly TextBlock _offlineCardTitle = new() { FontSize = 12, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.PrimaryText };
+    private readonly TextBlock _offlineCardDesc = new() { FontSize = 11, Foreground = StormThemeBrushes.SecondaryText, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _queueCardTitle = new() { FontSize = 12, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.PrimaryText };
+    private readonly TextBlock _queueCardDesc = new() { FontSize = 11.5, FontWeight = FontWeight.SemiBold, Foreground = StormThemeBrushes.Accent, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _ledgerCardTitle = new() { FontSize = 12, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.PrimaryText };
+    private readonly TextBlock _ledgerCardDesc = new() { FontSize = 11.5, FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(Color.Parse("#FACC15")), TextWrapping = TextWrapping.Wrap };
+    private readonly WrapPanel _filterTabsWrap = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
+    private readonly List<(AchFilterTab Tab, string LocKey, Border Chip, TextBlock Label)> _filterTabs = [];
+    private AchFilterTab _activeTab = AchFilterTab.All;
     private readonly StackPanel _achList = new() { Spacing = 8 };
     private bool _suppressChecks;
 
@@ -99,6 +119,36 @@ public sealed class AchievementsView : Grid
             Children = { _hardcoreCheck, _unofficialCheck, _encoreCheck }
         });
 
+        // 3-card RA telemetry strip: Offline Mode / Softcore Queue / Hardcore Ledger
+        var cardsGrid = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,*,*"),
+            ColumnSpacing = 10,
+            Margin = new Thickness(0, 4, 0, 0)
+        };
+        var offlineCard = BuildStatCard(_offlineCardTitle, _offlineCardDesc, "#38BDF8");
+        var queueCard = BuildStatCard(_queueCardTitle, _queueCardDesc, "#10B981");
+        queueCard.Cursor = new Cursor(StandardCursorType.Hand);
+        queueCard.PointerPressed += async (_, _) =>
+        {
+            int n = await StormSaturnUiState.Instance.RetroAchievements.FlushOfflineQueueAsync();
+            Dispatcher.UIThread.Post(() =>
+            {
+                _statusLine.Text = LocalizationService.F("RaFlushedFmt", n);
+                RefreshData();
+            });
+        };
+        var ledgerCard = BuildStatCard(_ledgerCardTitle, _ledgerCardDesc, "#FACC15");
+        cardsGrid.Children.Add(offlineCard);
+        cardsGrid.Children.Add(queueCard);
+        Grid.SetColumn(queueCard, 1);
+        cardsGrid.Children.Add(ledgerCard);
+        Grid.SetColumn(ledgerCard, 2);
+        hStack.Children.Add(cardsGrid);
+
+        BuildFilterTabs();
+        hStack.Children.Add(_filterTabsWrap);
+
         headerCard.Content = hStack;
         Children.Add(headerCard);
 
@@ -137,8 +187,8 @@ public sealed class AchievementsView : Grid
         _suppressChecks = false;
 
         string modeActive = ra.IsLoggedIn
-            ? (ra.IsHardcoreMode ? "HARDCORE" : "CASUAL")
-            : (s.RetroAchievementsHardcoreMode ? "HARDCORE" : "CASUAL");
+            ? (ra.IsHardcoreMode ? "HARDCORE" : "SOFTCORE")
+            : (s.RetroAchievementsHardcoreMode ? "HARDCORE" : "SOFTCORE");
         _profileSummary.Text = ra.IsLoggedIn
             ? LocalizationService.F("RaSignedInSummary", ra.Username, ra.Points, ra.SoftcorePoints, ra.Rank, modeActive)
             : LocalizationService.F("RaNotSignedInSummary", modeActive);
@@ -149,6 +199,22 @@ public sealed class AchievementsView : Grid
         _statusLine.Text = LocalizationService.F("RaStatusLineFmt", RetroAchievementsService.BuildUserAgent(), ra.PendingOfflineCount, unofficialStr, encoreStr);
         _statusLine.Foreground = StormThemeBrushes.SecondaryText;
 
+        bool isOffline = !ra.IsLoggedIn || ra.PendingOfflineCount > 0;
+        _offlineCardTitle.Text = LocalizationService.T("RaCardOfflineTitle");
+        _offlineCardTitle.Foreground = StormThemeBrushes.PrimaryText;
+        _offlineCardDesc.Text = LocalizationService.T(isOffline ? "RaCardOfflineDescOn" : "RaCardOfflineDescOff");
+        _offlineCardDesc.Foreground = StormThemeBrushes.SecondaryText;
+
+        _queueCardTitle.Text = LocalizationService.T("RaCardQueueTitle");
+        _queueCardTitle.Foreground = StormThemeBrushes.PrimaryText;
+        _queueCardDesc.Text = LocalizationService.F("RaCardQueueFmt", ra.PendingOfflineCount);
+
+        _ledgerCardTitle.Text = LocalizationService.T("RaCardLedgerTitle");
+        _ledgerCardTitle.Foreground = StormThemeBrushes.PrimaryText;
+        _ledgerCardDesc.Text = LocalizationService.F("RaCardLedgerFmt", ra.Points, ra.SoftcorePoints);
+
+        UpdateFilterTabStyles();
+
         _achList.Children.Clear();
         var session = ra.ActiveSession;
         if (session == null)
@@ -158,6 +224,54 @@ public sealed class AchievementsView : Grid
                 Padding = new Thickness(18),
                 Content = new TextBlock { Text = LocalizationService.T("RaEmptyHint"), FontSize = 12.5, Foreground = StormThemeBrushes.SecondaryText, TextWrapping = TextWrapping.Wrap }
             });
+
+            var raGames = StormSaturnUiState.Instance.Library.AllGames
+                .Where(g => !string.IsNullOrWhiteSpace(g.RaHash) || g.RaGameId > 0)
+                .Take(24)
+                .ToList();
+            if (raGames.Count > 0)
+            {
+                _achList.Children.Add(new TextBlock
+                {
+                    Text = LocalizationService.T("RaLibraryCatalogHint"),
+                    FontSize = 12.5,
+                    FontWeight = FontWeight.Bold,
+                    Foreground = StormThemeBrushes.PrimaryText,
+                    Margin = new Thickness(0, 6, 0, 2)
+                });
+                foreach (var g in raGames)
+                {
+                    var launchBtn = new AuroraVolumetricButton
+                    {
+                        Height = 28,
+                        Padding = new Thickness(12, 0),
+                        Content = new TextBlock { Text = LocalizationService.T("BtnPlay"), FontSize = 11, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center }
+                    };
+                    launchBtn.Click += (_, _) => StormSaturnUiState.Instance.StartEmulation(g);
+                    var r = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 10 };
+                    r.Children.Add(new StackPanel
+                    {
+                        Spacing = 2,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Children =
+                        {
+                            new TextBlock { Text = g.GetDisplayTitle(), FontSize = 13, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.PrimaryText },
+                            new TextBlock { Text = $"{g.RegionBadgeCode} | RA ID: {(g.RaGameId > 0 ? g.RaGameId.ToString() : g.RaHash)}", FontSize = 11, Foreground = StormThemeBrushes.SecondaryText }
+                        }
+                    });
+                    r.Children.Add(launchBtn);
+                    Grid.SetColumn(launchBtn, 1);
+                    _achList.Children.Add(new Border
+                    {
+                        Padding = new Thickness(12, 8),
+                        CornerRadius = new CornerRadius(10),
+                        Background = StormThemeBrushes.RowSurface,
+                        BorderBrush = StormThemeBrushes.SubtleBorder,
+                        BorderThickness = new Thickness(1),
+                        Child = r
+                    });
+                }
+            }
             return;
         }
 
@@ -171,9 +285,37 @@ public sealed class AchievementsView : Grid
         });
 
         string ptsLabel = LocalizationService.T("RaPointsShort");
-        foreach (var a in session.Achievements)
+        var filtered = session.Achievements.Where(a => _activeTab switch
+        {
+            AchFilterTab.Unlocked => a.Unlocked || a.UnlockedHardcore,
+            AchFilterTab.Locked => !a.Unlocked && !a.UnlockedHardcore,
+            AchFilterTab.Hardcore => a.UnlockedHardcore || (a.Flags == 3 && !a.Unlocked),
+            AchFilterTab.Unofficial => a.Flags != 3,
+            _ => true,
+        });
+        foreach (var a in filtered)
         {
             bool unlocked = a.Unlocked || a.UnlockedHardcore;
+            bool unofficial = a.Flags != 3;
+            var stack = new StackPanel
+            {
+                Spacing = 2,
+                Children =
+                {
+                    new TextBlock { Text = a.Title, FontSize = 13, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.PrimaryText },
+                    new TextBlock { Text = a.Description, FontSize = 11.5, Foreground = StormThemeBrushes.SecondaryText, TextWrapping = TextWrapping.Wrap }
+                }
+            };
+            if (unofficial)
+            {
+                stack.Children.Add(new TextBlock
+                {
+                    Text = LocalizationService.T("RaStatusUnofficialSoftcore"),
+                    FontSize = 10.5,
+                    FontWeight = FontWeight.SemiBold,
+                    Foreground = new SolidColorBrush(Color.Parse("#38BDF8"))
+                });
+            }
             _achList.Children.Add(new Border
             {
                 Padding = new Thickness(12, 8),
@@ -188,19 +330,69 @@ public sealed class AchievementsView : Grid
                     Children =
                     {
                         new AuroraVectorIcon { Kind = unlocked ? AuroraIconKind.TrophyCrown : AuroraIconKind.LockHardcore, Size = 18, VerticalAlignment = VerticalAlignment.Center },
-                        AssignCol(new StackPanel
-                        {
-                            Spacing = 2,
-                            Children =
-                            {
-                                new TextBlock { Text = a.Title, FontSize = 13, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.PrimaryText },
-                                new TextBlock { Text = a.Description, FontSize = 11.5, Foreground = StormThemeBrushes.SecondaryText, TextWrapping = TextWrapping.Wrap }
-                            }
-                        }, 1),
+                        AssignCol(stack, 1),
                         AssignCol(new TextBlock { Text = $"{a.Points} {ptsLabel}", FontSize = 12, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.Accent, VerticalAlignment = VerticalAlignment.Center }, 2)
                     }
                 }
             });
+        }
+    }
+
+    private static Border BuildStatCard(TextBlock title, TextBlock desc, string accentHex) => new()
+    {
+        Padding = new Thickness(11, 8),
+        CornerRadius = new CornerRadius(10),
+        Background = StormThemeBrushes.RowSurface,
+        BorderBrush = new SolidColorBrush(Color.FromArgb(120, Color.Parse(accentHex).R, Color.Parse(accentHex).G, Color.Parse(accentHex).B)),
+        BorderThickness = new Thickness(1),
+        Child = new StackPanel { Spacing = 3, Children = { title, desc } }
+    };
+
+    private void BuildFilterTabs()
+    {
+        _filterTabsWrap.Children.Clear();
+        _filterTabs.Clear();
+        (AchFilterTab Tab, string Key)[] defs =
+        [
+            (AchFilterTab.All, "RaFilterAll"),
+            (AchFilterTab.Unlocked, "RaFilterUnlocked"),
+            (AchFilterTab.Locked, "RaFilterLocked"),
+            (AchFilterTab.Hardcore, "RaFilterHardcore"),
+            (AchFilterTab.Unofficial, "RaFilterUnofficial"),
+        ];
+        foreach (var (tab, key) in defs)
+        {
+            var lbl = new TextBlock { Text = LocalizationService.T(key), FontSize = 11, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            var chip = new Border
+            {
+                Height = 27,
+                Padding = new Thickness(11, 0),
+                Margin = new Thickness(0, 0, 6, 4),
+                CornerRadius = new CornerRadius(13.5),
+                BorderThickness = new Thickness(1),
+                Cursor = new Cursor(StandardCursorType.Hand),
+                Child = lbl
+            };
+            chip.PointerPressed += (_, _) =>
+            {
+                AuroraTactileFeedbackService.Instance.PlayClick();
+                _activeTab = tab;
+                RefreshData();
+            };
+            _filterTabsWrap.Children.Add(chip);
+            _filterTabs.Add((tab, key, chip, lbl));
+        }
+    }
+
+    private void UpdateFilterTabStyles()
+    {
+        foreach (var (tab, key, chip, lbl) in _filterTabs)
+        {
+            lbl.Text = LocalizationService.T(key);
+            bool sel = tab == _activeTab;
+            chip.Background = sel ? new SolidColorBrush(Color.FromArgb(70, 250, 204, 21)) : StormThemeBrushes.RowSurface;
+            chip.BorderBrush = sel ? new SolidColorBrush(Color.Parse("#FACC15")) : StormThemeBrushes.SubtleBorder;
+            lbl.Foreground = sel ? StormThemeBrushes.PrimaryText : StormThemeBrushes.SecondaryText;
         }
     }
 

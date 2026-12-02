@@ -142,7 +142,6 @@ fun RomBrowserScreen(
     onRandomRom: () -> Unit = {},
     onCheckUpdates: () -> Unit = {},
     onOpenSettings: () -> Unit,
-    onOpenCoverSettings: () -> Unit = {},
     onOpenPlayerStats: () -> Unit = {},
     onReportProblem: () -> Unit = {},
     onRomVisible: (Rom) -> Unit = {},
@@ -445,7 +444,6 @@ fun RomBrowserScreen(
                     sgwUpdateCount = sgwUpdatesByUri.size,
                     onOpenSgwStore = { openUpdatesTab -> onOpenSgwStore(openUpdatesTab, null) },
                     onOpenSettings = onOpenSettings,
-                    onOpenCoverSettings = onOpenCoverSettings,
                     onOpenPlayerStats = onOpenPlayerStats,
                     onReportProblem = onReportProblem,
                 )

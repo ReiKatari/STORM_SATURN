@@ -64,7 +64,7 @@ public sealed class RetroAchievementsService
     private readonly HttpClient _httpClient;
     private readonly List<RetroAchievementsQueueItem> _offlineQueue = [];
     private readonly object _lock = new();
-    private static volatile string s_activeCoreSegment = "storm_saturn_core/1.11.0";
+    private static volatile string s_activeCoreSegment = "storm_saturn_core/1.12.0";
 
     public string Username { get; set; } = string.Empty;
     public string Token { get; set; } = string.Empty;
@@ -205,7 +205,7 @@ public sealed class RetroAchievementsService
                 Rank = ReadInt(root, "Rank");
                 Motto = root.TryGetProperty("Motto", out var mProp) ? (mProp.GetString() ?? string.Empty) : string.Empty;
                 AvatarUrl = $"https://media.retroachievements.org/UserPic/{Uri.EscapeDataString(Username)}.png";
-                LastStatusMessage = $"{Username} | Hardcore: {Points} pts | Casual: {SoftcorePoints} pts";
+                LastStatusMessage = $"{Username} | Hardcore: {Points} pts | Softcore: {SoftcorePoints} pts";
                 _ = FlushOfflineQueueAsync(ct);
                 return (true, LastStatusMessage);
             }
@@ -242,7 +242,7 @@ public sealed class RetroAchievementsService
                     Points = ReadInt(doc.RootElement, "Score");
                     SoftcorePoints = ReadInt(doc.RootElement, "SoftcoreScore");
                     Rank = ReadInt(doc.RootElement, "Rank");
-                    return (true, (int)sw.ElapsedMilliseconds, $"OK ({sw.ElapsedMilliseconds} ms) - {Username} | Hardcore: {Points} | Casual: {SoftcorePoints}");
+                    return (true, (int)sw.ElapsedMilliseconds, $"OK ({sw.ElapsedMilliseconds} ms) - {Username} | Hardcore: {Points} | Softcore: {SoftcorePoints}");
                 }
                 return (false, (int)sw.ElapsedMilliseconds, $"Token rejected ({sw.ElapsedMilliseconds} ms)");
             }

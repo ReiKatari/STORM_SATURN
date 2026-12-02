@@ -165,10 +165,13 @@ object GitHubReleaseSelector {
                 ghOption?.let { ordered.add(it) }
                 sgwOption?.let { ordered.add(it) }
             }
-            UpdateDownloadSource.STORM_GAMES_WORLD,
-            UpdateDownloadSource.AUTO -> {
+            UpdateDownloadSource.STORM_GAMES_WORLD -> {
                 sgwOption?.let { ordered.add(it) }
                 ghOption?.let { ordered.add(it) }
+            }
+            UpdateDownloadSource.ASK -> {
+                ghOption?.let { ordered.add(it) }
+                sgwOption?.let { ordered.add(it) }
             }
         }
         return ordered

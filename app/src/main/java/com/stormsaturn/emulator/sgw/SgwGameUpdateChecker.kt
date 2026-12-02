@@ -549,24 +549,23 @@ object SgwGameUpdateChecker {
             if (result.isEmpty()) {
                 for (ch in rc) {
                     when (ch) {
-                        'U' -> result.add("US")
-                        'E', 'L' -> result.add("EU")
-                        'J' -> result.add("JP")
-                        'K' -> result.add("KR")
-                        'T', 'A' -> result.add("AS")
-                        'B' -> result.add("BR")
+                        'U' -> result.add("USA")
+                        'E', 'L' -> result.add("EUR")
+                        'J' -> result.add("JPN")
+                        'K' -> result.add("KOR")
+                        'T', 'A' -> result.add("TWN")
                     }
                 }
             }
         }
         if (result.isEmpty()) {
             when (snap.region) {
-                SaturnRegion.NORTH_AMERICA -> result.add("US")
-                SaturnRegion.EUROPE -> result.add("EU")
-                SaturnRegion.JAPAN -> result.add("JP")
+                SaturnRegion.NORTH_AMERICA -> result.add("USA")
+                SaturnRegion.EUROPE -> result.add("EUR")
+                SaturnRegion.JAPAN -> result.add("JPN")
                 SaturnRegion.TAIWAN_KOREA -> {
-                    result.add("KR")
-                    result.add("AS")
+                    result.add("KOR")
+                    result.add("TWN")
                 }
                 SaturnRegion.AUTO -> Unit
             }

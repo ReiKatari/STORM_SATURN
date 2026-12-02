@@ -128,9 +128,9 @@ private enum class SgwStatusFilter(val labelRes: Int?) {
 
 private enum class SgwRegionFilter(val tag: String?, val labelRes: Int?) {
     ALL(null, R.string.sgw_filter_all_regions),
-    US("US", null),
-    EU("EU", null),
-    JP("JP", null),
+    USA("USA", null),
+    EUR("EUR", null),
+    JPN("JPN", null),
     WW("WW", null),
 }
 
@@ -675,9 +675,9 @@ fun SgwStoreScreen(
                 items(SgwRegionFilter.entries) { reg ->
                     val label = when (reg) {
                         SgwRegionFilter.ALL -> stringResource(R.string.sgw_filter_all_regions)
-                        SgwRegionFilter.US -> "USA"
-                        SgwRegionFilter.EU -> "EUR"
-                        SgwRegionFilter.JP -> "JPN"
+                        SgwRegionFilter.USA -> "USA"
+                        SgwRegionFilter.EUR -> "EUR"
+                        SgwRegionFilter.JPN -> "JPN"
                         SgwRegionFilter.WW -> "WW"
                     }
                     SgwFilterChip(
@@ -1300,9 +1300,10 @@ private fun SgwGameCard(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                    if (entry.regions.isNotEmpty()) {
+                    val canonicalRegions = SgwVersionComparator.extractCanonicalRegions(entry.regions, "${entry.title} ${entry.rawTitle}")
+                    if (canonicalRegions.isNotEmpty()) {
                         StormColorPill(
-                            text = entry.regions.joinToString(", "),
+                            text = canonicalRegions.joinToString(", "),
                             bg = pills.blueBg,
                             textColor = pills.blueText,
                             fontSize = 9.5.sp,
@@ -1320,7 +1321,7 @@ private fun SgwGameCard(
                     val progPart = entry.translationProgress.takeIf { it.isNotBlank() }?.let {
                         if (it.endsWith("%")) it else "$it%"
                     }
-                    val typeProgText = listOfNotNull(typePart, progPart).joinToString(" · ")
+                    val typeProgText = listOfNotNull(typePart, progPart).joinToString(" ")
                     if (typeProgText.isNotBlank()) {
                         StormColorPill(
                             text = typeProgText,
@@ -1336,7 +1337,7 @@ private fun SgwGameCard(
                 val reasonText = when (updateInfo.updateKind) {
                     SgwUpdateKind.TRANSLATION_UPDATE -> stringResource(R.string.sgw_reason_trans_update)
                     SgwUpdateKind.CATALOG_VERSION -> stringResource(R.string.sgw_reason_new_version)
-                    SgwUpdateKind.TRANSLATION_AVAILABLE -> stringResource(R.string.sgw_reason_trans_update)
+                    SgwUpdateKind.TRANSLATION_AVAILABLE -> stringResource(R.string.sgw_reason_rus_available)
                 }
                 Text(
                     text = reasonText,
@@ -1602,40 +1603,43 @@ private fun SgwSelectedDetailsCard(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    if (entry.regions.isNotEmpty()) {
+                    val canonicalDetailsRegions = SgwVersionComparator.extractCanonicalRegions(entry.regions, "${entry.title} ${entry.rawTitle}")
+                    if (canonicalDetailsRegions.isNotEmpty()) {
                         StormColorPill(
-                            text = entry.regions.joinToString(", "),
+                            text = canonicalDetailsRegions.joinToString(", "),
                             bg = pills.blueBg,
                             textColor = pills.blueText,
                             fontSize = 10.sp,
                         )
                     }
                     if (entry.effectiveTranslator.isNotBlank()) {
-                        val trProgress = entry.translationProgress.takeIf { it.isNotBlank() }?.let {
-                            val p = if (it.endsWith("%")) it else "$it%"
-                            " · $p"
-                        }.orEmpty()
                         StormColorPill(
-                            text = "${entry.effectiveTranslator}$trProgress",
+                            text = entry.effectiveTranslator,
                             bg = pills.emeraldBg,
                             textColor = if (entry.isStormTeam) pills.stormTeamText else pills.emeraldText,
                             fontSize = 10.sp,
                         )
                     }
-                    if (cleanTransVer.isNotBlank() || entry.translationType.isNotBlank()) {
-                        val typeStr = entry.translationType.takeIf { it.isNotBlank() }?.let { formatTranslationType(it) }
-                        val label = listOfNotNull(
-                            cleanTransVer.takeIf { it.isNotBlank() }?.let { stringResource(R.string.sgw_translation_ver_short, it) },
-                            typeStr,
-                        ).joinToString(" · ")
-                        if (label.isNotBlank()) {
-                            StormColorPill(
-                                text = label,
-                                bg = pills.purpleBg,
-                                textColor = pills.purpleText,
-                                fontSize = 10.sp,
-                            )
-                        }
+                    val typeStr = entry.translationType.takeIf { it.isNotBlank() }?.let { formatTranslationType(it) }
+                    val progStr = entry.translationProgress.takeIf { it.isNotBlank() }?.let {
+                        if (it.endsWith("%")) it else "$it%"
+                    }
+                    val coverageLabel = listOfNotNull(typeStr, progStr).joinToString(" ")
+                    if (coverageLabel.isNotBlank()) {
+                        StormColorPill(
+                            text = coverageLabel,
+                            bg = pills.purpleBg,
+                            textColor = pills.purpleText,
+                            fontSize = 10.sp,
+                        )
+                    }
+                    if (cleanTransVer.isNotBlank()) {
+                        StormColorPill(
+                            text = stringResource(R.string.sgw_translation_ver_short, cleanTransVer),
+                            bg = pills.purpleBg,
+                            textColor = pills.purpleText,
+                            fontSize = 10.sp,
+                        )
                     }
                 }
 

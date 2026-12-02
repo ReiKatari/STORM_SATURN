@@ -53,6 +53,10 @@ public sealed class SaturnSessionView : Grid
     private TextBlock? _pauseCheatsText;
     private TextBlock? _pauseResetText;
     private TextBlock? _pauseStopText;
+    private TextBlock? _pauseQuickSlotsTitle;
+    private WrapPanel? _pauseTelemetryWrap;
+    private readonly List<Button> _pauseQuickLoadBtns = [];
+    private readonly List<(TextBlock SaveLbl, TextBlock LoadLbl)> _pauseQuickSlotLabels = [];
     private Button? _raModeBtn;
     private TextBlock? _raModeBtnText;
     private readonly List<(float Mult, Button Btn, TextBlock Label)> _speedPills = [];
@@ -366,6 +370,13 @@ public sealed class SaturnSessionView : Grid
         if (_pauseCheatsText != null) _pauseCheatsText.Text = LocalizationService.T("PauseCheats");
         if (_pauseResetText != null) _pauseResetText.Text = LocalizationService.T("PauseReset");
         if (_pauseStopText != null) _pauseStopText.Text = LocalizationService.T("PauseStopReturn");
+        if (_pauseQuickSlotsTitle != null) _pauseQuickSlotsTitle.Text = LocalizationService.T("PauseQuickSlotsTitle");
+        foreach (var (sLbl, lLbl) in _pauseQuickSlotLabels)
+        {
+            sLbl.Text = LocalizationService.T("BtnSave");
+            lLbl.Text = LocalizationService.T("BtnLoad");
+        }
+        RefreshPauseTelemetryPills();
 
         var emu = StormSaturnUiState.Instance.Emulator;
         _ffText.Text = emu.SpeedMultiplier > 1.01f
@@ -421,6 +432,12 @@ public sealed class SaturnSessionView : Grid
         {
             _raModeBtnText.Text = hc ? LocalizationService.T("PauseRaHardcore") : LocalizationService.T("PauseRaCasual");
         }
+        foreach (var b in _pauseQuickLoadBtns)
+        {
+            b.IsEnabled = !hc;
+            b.Opacity = hc ? 0.42 : 1.0;
+        }
+        RefreshPauseTelemetryPills();
         UpdateSpeedControlVisuals();
     }
 
@@ -539,7 +556,7 @@ public sealed class SaturnSessionView : Grid
         _srcH = 224;
         _aspect = 4f / 3f;
         _ffText.Text = $"{LocalizationService.T("HudFfPrefix")} (1x)";
-        _statsText.Text = $"59.9 FPS | {LocalizationService.T("Hud3dOff")} | STORM Unified Core (320x224)";
+        _statsText.Text = $"59.9 FPS | {LocalizationService.T("Hud3dOff")} | STORM CORE (320x224)";
         UpdateHardcoreButtons();
         InvalidateStageLayout();
     }
@@ -721,10 +738,13 @@ public sealed class SaturnSessionView : Grid
 
     private Border BuildPauseOverlay()
     {
-        var card = new AuroraGlassCard { Width = 440, Padding = new Thickness(24), SpotlightEnabled = true, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var card = new AuroraGlassCard { Width = 520, Padding = new Thickness(24), SpotlightEnabled = true, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         var sp = new StackPanel { Spacing = 10 };
         _pauseTitleText = new TextBlock { Text = LocalizationService.T("PauseTitle"), FontSize = 18, FontWeight = FontWeight.Black, Foreground = StormThemeBrushes.Accent, HorizontalAlignment = HorizontalAlignment.Center };
         sp.Children.Add(_pauseTitleText);
+
+        _pauseTelemetryWrap = new WrapPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        sp.Children.Add(_pauseTelemetryWrap);
 
         (Button Btn, TextBlock Lbl) MakeBtn(string label, Action act)
         {
@@ -733,6 +753,83 @@ public sealed class SaturnSessionView : Grid
             b.Click += (_, _) => act();
             return (b, lbl);
         }
+
+        // Quick Save / Load Strip (Slots 1..4)
+        _pauseQuickSlotsTitle = new TextBlock
+        {
+            Text = LocalizationService.T("PauseQuickSlotsTitle"),
+            FontSize = 11.5,
+            FontWeight = FontWeight.Bold,
+            Foreground = StormThemeBrushes.SecondaryText,
+            HorizontalAlignment = HorizontalAlignment.Center
+        };
+        var slotsGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*,*"), ColumnSpacing = 6 };
+        _pauseQuickLoadBtns.Clear();
+        _pauseQuickSlotLabels.Clear();
+        for (int i = 1; i <= 4; i++)
+        {
+            int slot = i;
+            var saveLbl = new TextBlock { Text = LocalizationService.T("BtnSave"), FontSize = 10, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center };
+            var saveBtn = new AuroraVolumetricButton
+            {
+                Height = 26,
+                Padding = new Thickness(4, 0),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                Content = saveLbl
+            };
+            saveBtn.Click += (_, _) =>
+            {
+                PerformQuickSave(slot);
+                SetPauseOverlay(false);
+            };
+
+            var loadLbl = new TextBlock { Text = LocalizationService.T("BtnLoad"), FontSize = 10, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center };
+            var loadBtn = new AuroraVolumetricButton
+            {
+                Height = 26,
+                Padding = new Thickness(4, 0),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                Content = loadLbl
+            };
+            loadBtn.Click += (_, _) =>
+            {
+                PerformQuickLoad(slot);
+                SetPauseOverlay(false);
+            };
+
+            _pauseQuickLoadBtns.Add(loadBtn);
+            _pauseQuickSlotLabels.Add((saveLbl, loadLbl));
+
+            var cell = new Border
+            {
+                Padding = new Thickness(6),
+                CornerRadius = new CornerRadius(8),
+                Background = StormThemeBrushes.RowSurface,
+                BorderBrush = StormThemeBrushes.SubtleBorder,
+                BorderThickness = new Thickness(1),
+                Child = new StackPanel
+                {
+                    Spacing = 4,
+                    Children =
+                    {
+                        new TextBlock { Text = LocalizationService.F("SlotNumFmt", slot), FontSize = 10.5, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.PrimaryText, HorizontalAlignment = HorizontalAlignment.Center },
+                        saveBtn,
+                        loadBtn
+                    }
+                }
+            };
+            slotsGrid.Children.Add(cell);
+            Grid.SetColumn(cell, i - 1);
+        }
+        sp.Children.Add(new Border
+        {
+            Padding = new Thickness(10, 8),
+            CornerRadius = new CornerRadius(10),
+            Background = StormThemeBrushes.CardSurface,
+            BorderBrush = StormThemeBrushes.SubtleBorder,
+            BorderThickness = new Thickness(1),
+            Child = new StackPanel { Spacing = 6, Children = { _pauseQuickSlotsTitle, slotsGrid } }
+        });
 
         var bRes = MakeBtn(LocalizationService.T("PauseResume"), () => SetPauseOverlay(false));
         _pauseResumeText = bRes.Lbl;
@@ -760,11 +857,19 @@ public sealed class SaturnSessionView : Grid
         };
         sp.Children.Add(_raModeBtn);
 
-        var bReset = MakeBtn(LocalizationService.T("PauseReset"), () => { StormSaturnUiState.Instance.Emulator.Reset(); SetPauseOverlay(false); });
+        var bReset = MakeBtn(LocalizationService.T("PauseReset"), () => ShowPauseConfirmModal(
+            LocalizationService.T("ConfirmResetTitle"),
+            LocalizationService.T("ConfirmResetDesc"),
+            LocalizationService.T("ConfirmResetBtn"),
+            () => StormSaturnUiState.Instance.Emulator.Reset()));
         _pauseResetText = bReset.Lbl;
         sp.Children.Add(bReset.Btn);
 
-        var bStop = MakeBtn(LocalizationService.T("PauseStopReturn"), () => StormSaturnUiState.Instance.StopEmulation());
+        var bStop = MakeBtn(LocalizationService.T("PauseStopReturn"), () => ShowPauseConfirmModal(
+            LocalizationService.T("ConfirmExitTitle"),
+            LocalizationService.T("ConfirmExitDesc"),
+            LocalizationService.T("ConfirmExitBtn"),
+            () => StormSaturnUiState.Instance.StopEmulation()));
         _pauseStopText = bStop.Lbl;
         sp.Children.Add(bStop.Btn);
 
@@ -777,9 +882,90 @@ public sealed class SaturnSessionView : Grid
         };
     }
 
+    private void RefreshPauseTelemetryPills()
+    {
+        if (_pauseTelemetryWrap == null) return;
+        _pauseTelemetryWrap.Children.Clear();
+
+        var emu = StormSaturnUiState.Instance.Emulator;
+        var st = StormSaturnUiState.Instance.Settings;
+        double fps = SaturnEmulatorSession.NominalSaturnFps * emu.SpeedMultiplier;
+        string renderer = st.RendererBackend == SaturnRendererBackend.OpenGL ? "OpenGL" : "Vulkan";
+        string raLabel = emu.IsHardcoreMode ? "RA HARDCORE" : "RA SOFTCORE";
+
+        void AddTelemetryPill(string txt, string bgHex, string fgHex)
+        {
+            _pauseTelemetryWrap.Children.Add(new Border
+            {
+                Margin = new Thickness(3, 2),
+                Padding = new Thickness(8, 3),
+                CornerRadius = new CornerRadius(6),
+                Background = new SolidColorBrush(Color.Parse(bgHex)),
+                Child = new TextBlock { Text = txt, FontSize = 10.5, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(Color.Parse(fgHex)) }
+            });
+        }
+
+        AddTelemetryPill($"{fps:0.#} FPS", "#1E293B", "#38BDF8");
+        AddTelemetryPill(string.IsNullOrWhiteSpace(emu.ActiveCoreName) ? "STORM CORE" : emu.ActiveCoreName, "#1E293B", "#E2E8F0");
+        AddTelemetryPill($"{renderer} {st.ResolutionScale}x", "#1E293B", "#A7F3D0");
+        AddTelemetryPill(raLabel, emu.IsHardcoreMode ? "#451A03" : "#1E3A8A", emu.IsHardcoreMode ? "#FACC15" : "#93C5FD");
+        if (emu.DiscCount > 1)
+        {
+            AddTelemetryPill($"DISC {emu.DiscIndex + 1}/{emu.DiscCount}", "#164E63", "#67E8F9");
+        }
+    }
+
+    private void ShowPauseConfirmModal(string title, string desc, string confirmLabel, Action onConfirm)
+    {
+        _pauseOverlay.IsVisible = false;
+        var card = new AuroraGlassCard { Width = 420, Padding = new Thickness(22), SpotlightEnabled = true };
+        var sp = new StackPanel { Spacing = 12 };
+        sp.Children.Add(new TextBlock { Text = title, FontSize = 16, FontWeight = FontWeight.Black, Foreground = StormThemeBrushes.PrimaryText, TextWrapping = TextWrapping.Wrap });
+        sp.Children.Add(new TextBlock { Text = desc, FontSize = 12.5, Foreground = StormThemeBrushes.SecondaryText, TextWrapping = TextWrapping.Wrap });
+
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 10 };
+        var cancelBtn = new AuroraVolumetricButton
+        {
+            Height = 36,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Content = new TextBlock { Text = LocalizationService.T("SgwCancelBtn"), FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+        };
+        cancelBtn.Click += (_, _) =>
+        {
+            CloseSubModal();
+            SetPauseOverlay(true);
+        };
+
+        var confirmBtn = new AuroraVolumetricButton
+        {
+            Height = 36,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Background = new SolidColorBrush(Color.FromArgb(140, 220, 38, 38)),
+            BorderBrush = new SolidColorBrush(Color.Parse("#EF4444")),
+            Content = new TextBlock { Text = confirmLabel, FontWeight = FontWeight.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+        };
+        confirmBtn.Click += (_, _) =>
+        {
+            CloseSubModal();
+            onConfirm();
+        };
+
+        row.Children.Add(cancelBtn);
+        row.Children.Add(confirmBtn);
+        Grid.SetColumn(confirmBtn, 1);
+        sp.Children.Add(row);
+
+        card.Content = sp;
+        ShowSubModal(card);
+    }
+
     private void SetPauseOverlay(bool paused)
     {
         StormSaturnUiState.Instance.SetPaused(paused);
+        if (paused)
+        {
+            UpdateHardcoreButtons();
+        }
         _pauseOverlay.IsVisible = paused;
         if (!paused) Focus();
     }

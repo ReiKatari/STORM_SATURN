@@ -471,7 +471,7 @@ class RomListActivity : AppCompatActivity() {
         val defaultSource = com.stormsaturn.emulator.github.UpdateDownloadSource.fromPreference(
             defaultPrefs.getString(
                 com.stormsaturn.emulator.github.PREF_KEY_UPDATE_DOWNLOAD_SOURCE,
-                com.stormsaturn.emulator.github.UpdateDownloadSource.AUTO.preferenceValue,
+                com.stormsaturn.emulator.github.UpdateDownloadSource.ASK.preferenceValue,
             ),
         )
         activeUpdateDialog = showStormUpdateAvailableDialog(

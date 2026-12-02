@@ -162,7 +162,7 @@ object ManualUpdateChecker {
                     val preferredSource = UpdateDownloadSource.fromPreference(
                         defaultPrefs.getString(
                             PREF_KEY_UPDATE_DOWNLOAD_SOURCE,
-                            UpdateDownloadSource.AUTO.preferenceValue,
+                            UpdateDownloadSource.ASK.preferenceValue,
                         ),
                     )
                     val sources = GitHubReleaseSelector.collectSourcesForVersion(
@@ -215,7 +215,7 @@ object ManualUpdateChecker {
         val defaultSource = UpdateDownloadSource.fromPreference(
             defaultPrefs.getString(
                 PREF_KEY_UPDATE_DOWNLOAD_SOURCE,
-                UpdateDownloadSource.AUTO.preferenceValue,
+                UpdateDownloadSource.ASK.preferenceValue,
             ),
         )
         val sourcesMap = sources.associateBy { it.source }

@@ -28,87 +28,87 @@ public static class SaturnCoreCatalog
     [
         new(
             SaturnCoreId.Unified,
-            "STORM Saturn Core (Unified)",
-            "1.11.0",
+            "STORM CORE",
+            "1.12.0",
             "storm_saturn_core.dll",
-            "storm_saturn/1.11.0",
+            "storm_saturn/1.12.0",
             IsStandalone: false,
             SupportsHighResGl: true,
             SupportsRetroAchievements: true,
             SupportsStvArcade: true,
-            Summary: "Unified STORM Saturn engine with Auto-Hybrid, Performance HW, Accuracy SW JIT, and STORM Threaded profiles"
+            Summary: "Unified STORM CORE engine with STORM COMPILER, Auto-Hybrid, Performance HW, Accuracy SW, and STORM THREADED profiles"
         ),
         new(
             SaturnCoreId.Emir,
-            "STORM Saturn Core",
-            "1.11.0",
+            "STORM CORE (Balanced)",
+            "1.12.0",
             "ymir_libretro.dll",
-            "storm_saturn_core/1.11.0",
+            "storm_saturn_core/1.12.0",
             IsStandalone: false,
             SupportsHighResGl: false,
             SupportsRetroAchievements: true,
             SupportsStvArcade: false,
-            Summary: "Default balanced SH-2 & VDP1/VDP2 Saturn pipeline with deinterlacing, SH-2 cache accuracy, and integrated RetroAchievements"
+            Summary: "Default balanced STORM CORE SH-2 & VDP1/VDP2 Saturn pipeline with deinterlacing, SH-2 cache accuracy, and integrated RetroAchievements"
         ),
         new(
             SaturnCoreId.YmirStandalone,
-            "STORM Standalone Engine",
-            "1.11.0",
+            "STORM CORE (Standalone)",
+            "1.12.0",
             "ymir-sdl3.exe",
-            "storm_standalone/1.11.0",
+            "storm_standalone/1.12.0",
             IsStandalone: true,
             SupportsHighResGl: true,
             SupportsRetroAchievements: false,
             SupportsStvArcade: false,
-            Summary: "Launches bundled Direct3D 12 standalone engine with hardware acceleration and full BIOS integration"
+            Summary: "Launches bundled Direct3D 12 STORM CORE standalone engine with hardware acceleration and full BIOS integration"
         ),
         new(
             SaturnCoreId.Beetle,
-            "Beetle Saturn (1.32.1)",
-            "1.32.1",
+            "STORM CORE (Accuracy)",
+            "1.12.0",
             "mednafen_saturn_libretro.dll",
-            "mednafen_saturn/1.32.1",
+            "storm_saturn_core/1.12.0",
             IsStandalone: false,
             SupportsHighResGl: false,
             SupportsRetroAchievements: true,
             SupportsStvArcade: false,
-            Summary: "Reference cycle-level accuracy and primary RetroAchievements Saturn core"
+            Summary: "STORM CORE cycle-level accuracy profile and RetroAchievements Saturn pipeline"
         ),
         new(
             SaturnCoreId.Kronos,
-            "Kronos (2.7.0)",
-            "2.7.0",
+            "STORM CORE (Hardware ST-V)",
+            "1.12.0",
             "kronos_libretro.dll",
-            "kronos/2.7.0",
+            "storm_saturn_core/1.12.0",
             IsStandalone: false,
             SupportsHighResGl: true,
             SupportsRetroAchievements: true,
             SupportsStvArcade: true,
-            Summary: "High-Resolution OpenGL Core 4.3 (1x..8x) and Sega ST-V arcade hardware"
+            Summary: "STORM CORE high-resolution hardware renderer (1x-8x) and Sega ST-V arcade support"
         ),
         new(
             SaturnCoreId.YabaSanshiro,
-            "YabaSanshiro (3.4.2)",
-            "3.4.2",
+            "STORM CORE (Hardware 3D)",
+            "1.12.0",
             "yabasanshiro_libretro.dll",
-            "yabasanshiro/3.4.2",
+            "storm_saturn_core/1.12.0",
             IsStandalone: false,
             SupportsHighResGl: true,
             SupportsRetroAchievements: true,
             SupportsStvArcade: false,
-            Summary: "High-Resolution OpenGL (1x..8x) with fast SH-2 dynarec and widescreen support"
+            Summary: "STORM CORE high-resolution 3D renderer (1x-8x) with STORM COMPILER SH-2 dynarec and widescreen support"
         ),
         new(
             SaturnCoreId.Yabause,
-            "Yabause (0.9.15)",
-            "0.9.15",
+            "STORM CORE (Legacy HLE)",
+            "1.12.0",
             "yabause_libretro.dll",
-            "yabause/0.9.15",
+            "storm_saturn_core/1.12.0",
             IsStandalone: false,
             SupportsHighResGl: false,
             SupportsRetroAchievements: true,
             SupportsStvArcade: false,
-            Summary: "Legacy software renderer with built-in HLE BIOS fallback"
+            Summary: "STORM CORE legacy compatibility profile with built-in HLE BIOS fallback"
         ),
     ];
 

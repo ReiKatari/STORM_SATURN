@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string-array name="ra_offline_backend_options">
         <item>@string/ra_offline_backend_built_in</item>
@@ -14,8 +14,6 @@
     <string-array name="update_channel_values">
         <item>stable</item>
     </string-array>
-
-    <!-- Auto-Translator Arrays -->
     <string-array name="translator_engine_options">
         <item>@string/translator_engine_google</item>
         <item>@string/translator_engine_offline</item>
@@ -28,7 +26,6 @@
         <item>deepl</item>
         <item>custom_ai</item>
     </string-array>
-
     <string-array name="translator_source_lang_options">
         <item>@string/lang_auto</item>
         <item>@string/lang_ja</item>
@@ -51,7 +48,6 @@
         <item>es</item>
         <item>it</item>
     </string-array>
-
     <string-array name="translator_target_lang_options">
         <item>@string/lang_ru</item>
         <item>@string/lang_en</item>
@@ -76,7 +72,6 @@
         <item>it</item>
         <item>pt</item>
     </string-array>
-
     <string-array name="translator_trigger_mode_options">
         <item>@string/translator_trigger_mode_on_demand</item>
         <item>@string/translator_trigger_mode_auto</item>
@@ -85,7 +80,6 @@
         <item>on_demand</item>
         <item>auto_screen_change</item>
     </string-array>
-
     <string-array name="translator_overlay_style_options">
         <item>@string/translator_style_smart_match</item>
         <item>@string/translator_style_semi_transparent</item>
@@ -98,7 +92,6 @@
         <item>translucent_bubble</item>
         <item>outline_only</item>
     </string-array>
-
     <string-array name="rom_display_name_mode_options">
         <item>@string/rom_display_name_mode_file_name</item>
         <item>@string/rom_display_name_mode_internal</item>
@@ -111,12 +104,10 @@
         <item>none</item>
         <item>linear</item>
     </string-array>
-
     <string-array name="console_type_values">
         <item>saturn</item>
         <item>saturn_jp</item>
     </string-array>
-
     <string-array name="firmware_settings_language_values">
         <item>1</item>
         <item>2</item>
@@ -125,7 +116,6 @@
         <item>5</item>
         <item>0</item>
     </string-array>
-
     <string-array name="fps_counter_position_values">
         <item>hidden</item>
         <item>top_left</item>
@@ -135,15 +125,13 @@
         <item>bottom_center</item>
         <item>bottom_right</item>
     </string-array>
-
     <string-array name="video_renderer_values">
         <item>software</item>
         <item>opengl</item>
         <item>vulkan</item>
         <item>compute</item>
     </string-array>
-
-    <string-array name="video_internal_resolution_values">
+    <string-array name="video_internal_resolution_values" translatable="false">
         <item>1</item>
         <item>2</item>
         <item>3</item>
@@ -152,11 +140,10 @@
         <item>6</item>
         <item>7</item>
         <item>8</item>
-        <item>9</item>
-        <item>10</item>
+        <item>12</item>
+        <item>16</item>
     </string-array>
-
-    <string-array name="video_filtering_values">
+    <string-array name="video_filtering_values" translatable="false">
         <item>none</item>
         <item>linear</item>
         <item>xbr2</item>
@@ -168,61 +155,53 @@
         <item>scale2x</item>
         <item>ai_upscale</item>
         <item>retroarch</item>
+        <item>fsr1</item>
+        <item>fsr3</item>
     </string-array>
-
     <string-array name="video_vulkan_driver_mode_values">
         <item>system</item>
         <item>custom</item>
     </string-array>
-
     <string-array name="dsi_camera_source_values">
         <item>black_screen</item>
         <item>physical_cameras</item>
         <item>static_image</item>
     </string-array>
-
     <string-array name="external_display_screen_values">
         <item>top</item>
         <item>bottom</item>
     </string-array>
-
     <string-array name="external_display_mode_values">
         <item>mirror</item>
         <item>saturn_extended</item>
     </string-array>
-
     <string-array name="audio_interpolation_values">
         <item>none</item>
         <item>linear</item>
         <item>cosine</item>
         <item>cubic</item>
     </string-array>
-
     <string-array name="audio_bitrate_values">
         <item>auto</item>
         <item>bit10</item>
         <item>bit16</item>
     </string-array>
-
     <string-array name="audio_latency_values">
         <item>low</item>
         <item>medium</item>
         <item>high</item>
     </string-array>
-
     <string-array name="mic_source_values">
         <item>none</item>
         <item>blow</item>
         <item>device</item>
     </string-array>
-
     <string-array name="soft_input_behaviour">
         <item>always_visible</item>
         <item>hide_system_buttons_when_controller_connected</item>
         <item>hide_mapped_buttons_when_controller_connected</item>
         <item>always_invisible</item>
     </string-array>
-
     <string-array name="theme_values">
         <item>dark</item>
         <item>light</item>
@@ -233,7 +212,6 @@
         <item>solar</item>
         <item>sakura</item>
     </string-array>
-
     <string-array name="fast_forward_speed_multiplier_values">
         <item>-1</item>
         <item>1.5</item>
@@ -242,14 +220,12 @@
         <item>4</item>
         <item>8</item>
     </string-array>
-
     <string-array name="frame_limit_speed_multiplier_values">
         <item>1</item>
         <item>0.75</item>
         <item>0.5</item>
         <item>0.25</item>
     </string-array>
-
     <string-array name="dldi_sd_card_image_size_values">
         <item>0</item>
         <item>1</item>
@@ -258,14 +234,12 @@
         <item>4</item>
         <item>5</item>
     </string-array>
-
     <string-array name="save_state_location_values">
         <item>save_dir</item>
         <item>rom_dir</item>
         <item>internal_dir</item>
         <item>custom_dir</item>
     </string-array>
-
     <string-array name="wfc_server_options">
         <item>@string/wfc_server_disabled</item>
         <item>Sega NetLink Japan</item>
@@ -273,7 +247,6 @@
         <item>Sega NetLink EU</item>
         <item>@string/wfc_server_custom</item>
     </string-array>
-
     <string-array name="wfc_server_values">
         <item>none</item>
         <item>netlink_jp</item>
@@ -281,7 +254,6 @@
         <item>netlink_eu</item>
         <item>custom</item>
     </string-array>
-
     <string-array name="translator_tts_lang_options">
         <item>@string/lang_auto</item>
         <item>@string/lang_ru</item>
@@ -292,7 +264,6 @@
         <item>@string/lang_fr</item>
         <item>@string/lang_es</item>
     </string-array>
-
     <string-array name="translator_tts_lang_values">
         <item>auto</item>
         <item>ru</item>
@@ -303,19 +274,16 @@
         <item>fr</item>
         <item>es</item>
     </string-array>
-
     <string-array name="video_ai_upscale_scale_options">
         <item>@string/video_ai_scale_2x</item>
         <item>@string/video_ai_scale_4x</item>
         <item>@string/video_ai_scale_8x</item>
     </string-array>
-
     <string-array name="video_ai_upscale_scale_values">
         <item>2x</item>
         <item>4x</item>
         <item>8x</item>
     </string-array>
-
     <string-array name="video_console_skin_type_options">
         <item>@string/video_skin_type_aurora</item>
         <item>@string/video_skin_type_cosmo_black</item>
@@ -326,7 +294,6 @@
         <item>@string/video_skin_type_snes</item>
         <item>@string/video_skin_type_obsidian_pro</item>
     </string-array>
-
     <string-array name="video_console_skin_type_values">
         <item>aurora_auto_theme</item>
         <item>saturn_model1_gray</item>
@@ -337,19 +304,16 @@
         <item>hi_saturn_gold</item>
         <item>storm_saturn_obsidian_pro</item>
     </string-array>
-
     <string-array name="translator_tts_voice_engine_options">
         <item>@string/translator_voice_engine_neural</item>
         <item>@string/translator_voice_engine_local_multi</item>
         <item>@string/translator_voice_engine_system</item>
     </string-array>
-
     <string-array name="translator_tts_voice_engine_values">
         <item>neural_edge</item>
         <item>local_multi</item>
         <item>single</item>
     </string-array>
-
     <string-array name="resolution_hud_position_options">
         <item>@string/res_hud_pos_hidden</item>
         <item>@string/res_hud_pos_top_left</item>
@@ -357,7 +321,6 @@
         <item>@string/res_hud_pos_bottom_left</item>
         <item>@string/res_hud_pos_bottom_right</item>
     </string-array>
-
     <string-array name="resolution_hud_position_values">
         <item>hidden</item>
         <item>top_left</item>
@@ -365,7 +328,6 @@
         <item>bottom_left</item>
         <item>bottom_right</item>
     </string-array>
-
     <string-array name="translator_local_voice_model_options">
         <item>🎭 24 voices (Auto neural distribution by context and character)</item>
         <item>🎙️ Dmitry (Neural Baritone)</item>
@@ -378,7 +340,7 @@
         <item>📜 Wise Elder / Professor (Raspy)</item>
         <item>👦 Young Boy / Companion / Luke Triton (Clear)</item>
         <item>👧 Young Girl / Pearl Fey (Soft Youthful)</item>
-        <item>👑 Princess / Queen Zelda (Regal)</item>
+        <item>👑 Princess / Queen (Regal)</item>
         <item>💰 Merchant / Tom Nook (Eager Cheerful)</item>
         <item>🛡️ Guard / Captain (Stern Commanding)</item>
         <item>🤖 Robot / Cyborg / Pokedex (Synthetic)</item>
@@ -393,7 +355,6 @@
         <item>⚔️ Noble Knight / Meta Knight (Firm Baritone)</item>
         <item>🕊️ Goddess / Angel Palutena (Sacred Crystal)</item>
     </string-array>
-
     <string-array name="translator_local_voice_model_values">
         <item>auto_multi</item>
         <item>piper_ru_dmitri_medium</item>
@@ -421,7 +382,6 @@
         <item>piper_ru_knight</item>
         <item>piper_ru_angelic</item>
     </string-array>
-
     <string-array name="app_language_options">
         <item>@string/app_language_system_default</item>
         <item>🇷🇺 Русский</item>
@@ -435,7 +395,6 @@
         <item>🇵🇹 Português (Brasil)</item>
         <item>🇮🇩 Bahasa Indonesia</item>
     </string-array>
-
     <string-array name="app_language_values">
         <item>default</item>
         <item>ru</item>
@@ -449,7 +408,6 @@
         <item>pt-BR</item>
         <item>id</item>
     </string-array>
-
     <string-array name="dsiware_boot_mode_entries">
         <item>@string/dsiware_boot_mode_autoload</item>
         <item>@string/dsiware_boot_mode_direct</item>
@@ -460,7 +418,6 @@
         <item>direct</item>
         <item>system_menu</item>
     </string-array>
-
     <string-array name="theme_accent_color_options">
         <item>@string/accent_theme_default</item>
         <item>@string/accent_electric_cyan</item>
@@ -491,7 +448,6 @@
         <item>hot_pink</item>
         <item>oled_white</item>
     </string-array>
-
     <string-array name="rom_card_style_options">
         <item>@string/card_style_glassmorphism</item>
         <item>@string/card_style_flat_minimal</item>
@@ -502,18 +458,6 @@
         <item>flat_minimal</item>
         <item>3d_boxart</item>
     </string-array>
-
-    <string-array name="arm9_overclock_options">
-        <item>@string/arm9_overclock_1x</item>
-        <item>@string/arm9_overclock_2x</item>
-        <item>@string/arm9_overclock_4x</item>
-    </string-array>
-    <string-array name="arm9_overclock_values">
-        <item>1</item>
-        <item>2</item>
-        <item>4</item>
-    </string-array>
-
     <string-array name="video_vulkan_compositor_mode_options">
         <item>@string/video_vulkan_compositor_mode_precise</item>
         <item>@string/video_vulkan_compositor_mode_legacy</item>
@@ -522,7 +466,6 @@
         <item>precise</item>
         <item>legacy</item>
     </string-array>
-
     <string-array name="video_vulkan_3d_depth_mode_options">
         <item>@string/video_vulkan_3d_depth_mode_off</item>
         <item>@string/video_vulkan_3d_depth_mode_gyro</item>
@@ -543,7 +486,6 @@
         <item>reverse_interlaced</item>
         <item>cardboard_vr</item>
     </string-array>
-
     <string-array name="video_vulkan_3d_depth_strength_options">
         <item>0%</item>
         <item>25%</item>
@@ -558,7 +500,6 @@
         <item>75</item>
         <item>100</item>
     </string-array>
-
     <string-array name="cpu_clock_percentage_options">
         <item>@string/cpu_clock_25</item>
         <item>@string/cpu_clock_50</item>
@@ -577,76 +518,6 @@
         <item>150</item>
         <item>200</item>
     </string-array>
-
-    <string-array name="region_value_options">
-        <item>@string/pref_3ds_region_auto</item>
-        <item>@string/pref_3ds_region_jpn</item>
-        <item>@string/pref_3ds_region_usa</item>
-        <item>@string/pref_3ds_region_eur</item>
-        <item>@string/pref_3ds_region_aus</item>
-        <item>@string/pref_3ds_region_chn</item>
-        <item>@string/pref_3ds_region_kor</item>
-        <item>@string/pref_3ds_region_twn</item>
-    </string-array>
-    <string-array name="region_value_values">
-        <item>-1</item>
-        <item>0</item>
-        <item>1</item>
-        <item>2</item>
-        <item>3</item>
-        <item>4</item>
-        <item>5</item>
-        <item>6</item>
-    </string-array>
-
-    <string-array name="system_language_options">
-        <item>@string/pref_3ds_lang_system_default</item>
-        <item>@string/pref_3ds_lang_jp</item>
-        <item>@string/pref_3ds_lang_en</item>
-        <item>@string/pref_3ds_lang_fr</item>
-        <item>@string/pref_3ds_lang_de</item>
-        <item>@string/pref_3ds_lang_it</item>
-        <item>@string/pref_3ds_lang_es</item>
-        <item>@string/pref_3ds_lang_zh_cn</item>
-        <item>@string/pref_3ds_lang_ko</item>
-        <item>@string/pref_3ds_lang_nl</item>
-        <item>@string/pref_3ds_lang_pt</item>
-        <item>@string/pref_3ds_lang_ru</item>
-        <item>@string/pref_3ds_lang_zh_tw</item>
-    </string-array>
-    <string-array name="system_language_values">
-        <item>-1</item>
-        <item>0</item>
-        <item>1</item>
-        <item>2</item>
-        <item>3</item>
-        <item>4</item>
-        <item>5</item>
-        <item>6</item>
-        <item>7</item>
-        <item>8</item>
-        <item>9</item>
-        <item>10</item>
-        <item>11</item>
-    </string-array>
-
-    <string-array name="texture_filter_options">
-        <item>@string/pref_3ds_tex_filter_none</item>
-        <item>@string/pref_3ds_tex_filter_anime4k</item>
-        <item>@string/pref_3ds_tex_filter_bicubic</item>
-        <item>@string/pref_3ds_tex_filter_scaleforce</item>
-        <item>@string/pref_3ds_tex_filter_xbrz</item>
-        <item>@string/pref_3ds_tex_filter_mmpx</item>
-    </string-array>
-    <string-array name="texture_filter_values">
-        <item>0</item>
-        <item>1</item>
-        <item>2</item>
-        <item>3</item>
-        <item>4</item>
-        <item>5</item>
-    </string-array>
-
     <string-array name="video_ds_color_profile_options">
         <item>@string/video_ds_color_profile_standard</item>
         <item>@string/video_ds_color_profile_ds_phat</item>
@@ -659,7 +530,6 @@
         <item>ds_lite</item>
         <item>dsi_xl</item>
     </string-array>
-
     <string-array name="video_ds_hinge_gap_options">
         <item>@string/video_ds_hinge_gap_0</item>
         <item>@string/video_ds_hinge_gap_32</item>
@@ -678,8 +548,6 @@
         <item>10</item>
         <item>15</item>
     </string-array>
-
-
     <string-array name="video_ds_lcd_grid_options">
         <item>@string/video_ds_lcd_grid_off</item>
         <item>@string/video_ds_lcd_grid_ds_lite</item>
@@ -690,7 +558,6 @@
         <item>ds_lite_grid</item>
         <item>dsi_xl_subpixel</item>
     </string-array>
-
     <string-array name="input_gyro_activation_mode_options">
         <item>@string/input_gyro_activation_always</item>
         <item>@string/input_gyro_activation_hold_l</item>
@@ -716,14 +583,13 @@
         <item>Accurate (Safe)</item>
         <item>Fast (Balanced)</item>
         <item>Turbo (Weak &amp; Old Devices)</item>
-        <item>STORM Compiler (Maximum - Recommended)</item>
+        <item>STORM COMPILER (Maximum - Recommended)</item>
     </string-array>
     <string-array name="audio_emulation_3ds_options">
         <item>HLE (Fast / Recommended)</item>
         <item>LLE (Single-core Accurate)</item>
         <item>LLE Multithreaded</item>
     </string-array>
-
     <string-array name="delay_render_thread_us_values" translatable="false">
         <item>0</item>
         <item>250</item>
@@ -744,57 +610,6 @@
         <item>8000 us</item>
         <item>16000 us</item>
     </string-array>
-
-    <string-array name="texture_sampling_values" translatable="false">
-        <item>0</item>
-        <item>1</item>
-        <item>2</item>
-    </string-array>
-    <string-array name="texture_sampling_options">
-        <item>@string/pref_3ds_tex_sampling_game</item>
-        <item>@string/pref_3ds_tex_sampling_nearest</item>
-        <item>@string/pref_3ds_tex_sampling_linear</item>
-    </string-array>
-
-    <string-array name="antialiasing_3ds_values" translatable="false">
-        <item>0</item>
-        <item>1</item>
-        <item>2</item>
-        <item>3</item>
-        <item>4</item>
-    </string-array>
-    <string-array name="antialiasing_3ds_options">
-        <item>@string/off</item>
-        <item>MSAA 2x</item>
-        <item>MSAA 4x</item>
-        <item>MSAA 8x</item>
-        <item>MSAA 16x</item>
-    </string-array>
-
-    <string-array name="battery_state_source_values" translatable="false">
-        <item>0</item>
-        <item>1</item>
-    </string-array>
-    <string-array name="battery_state_source_options">
-        <item>@string/pref_3ds_battery_source_system</item>
-        <item>@string/pref_3ds_battery_source_fixed</item>
-    </string-array>
-
-    <string-array name="battery_level_3ds_values" translatable="false">
-        <item>0</item>
-        <item>1</item>
-        <item>2</item>
-        <item>3</item>
-        <item>4</item>
-    </string-array>
-    <string-array name="battery_level_3ds_options">
-        <item>@string/pref_3ds_battery_level_critical</item>
-        <item>25%</item>
-        <item>50%</item>
-        <item>75%</item>
-        <item>100%</item>
-    </string-array>
-
     <string-array name="layouts_to_cycle_values" translatable="false">
         <item>UNEVEN_LANDSCAPE</item>
         <item>EVEN_LANDSCAPE</item>
@@ -817,18 +632,16 @@
         <item>@string/layout_even_portrait_locked</item>
         <item>@string/layout_auto_rotate</item>
     </string-array>
-
     <string-array name="video_fsr_mode_values" translatable="false">
         <item>0</item>
         <item>1</item>
         <item>2</item>
     </string-array>
     <string-array name="video_fsr_mode_options">
-        <item>@string/pref_3ds_fsr_mode_off</item>
-        <item>@string/pref_3ds_fsr_mode_fsr1</item>
-        <item>@string/pref_3ds_fsr_mode_fsr3</item>
+        <item>@string/video_fsr_mode_off</item>
+        <item>@string/video_fsr_mode_fsr1</item>
+        <item>@string/video_fsr_mode_fsr3</item>
     </string-array>
-
     <string-array name="video_fsr_quality_values" translatable="false">
         <item>0</item>
         <item>1</item>
@@ -837,25 +650,22 @@
         <item>4</item>
     </string-array>
     <string-array name="video_fsr_quality_options">
-        <item>@string/pref_3ds_fsr_quality_ultra</item>
-        <item>@string/pref_3ds_fsr_quality_quality</item>
-        <item>@string/pref_3ds_fsr_quality_balanced</item>
-        <item>@string/pref_3ds_fsr_quality_performance</item>
-        <item>@string/pref_3ds_fsr_quality_custom</item>
+        <item>@string/video_fsr_quality_ultra</item>
+        <item>@string/video_fsr_quality_quality</item>
+        <item>@string/video_fsr_quality_balanced</item>
+        <item>@string/video_fsr_quality_performance</item>
+        <item>@string/video_fsr_quality_custom</item>
     </string-array>
-
     <string-array name="update_download_source_values" translatable="false">
-        <item>auto</item>
-        <item>storm_games_world</item>
+        <item>ask</item>
         <item>github</item>
+        <item>storm_games_world</item>
     </string-array>
     <string-array name="update_download_source_options">
-        <item>@string/update_download_source_auto</item>
-        <item>STORM GAMES WORLD</item>
-        <item>GitHub</item>
+        <item>@string/update_download_source_ask</item>
+        <item>@string/update_download_source_github</item>
+        <item>@string/update_download_source_sgw</item>
     </string-array>
-
-    <!-- Sega Saturn Core & Hardware Arrays -->
     <string-array name="saturn_console_model_options">
         <item>@string/saturn_console_auto</item>
         <item>@string/saturn_console_sega_saturn</item>
@@ -868,7 +678,6 @@
         <item>vsaturn</item>
         <item>stv</item>
     </string-array>
-
     <string-array name="storm_execution_profile_options">
         <item>@string/storm_exec_profile_auto_hybrid</item>
         <item>@string/storm_exec_profile_hw_upscale</item>
@@ -881,7 +690,6 @@
         <item>max_accuracy</item>
         <item>ymir_threaded</item>
     </string-array>
-
     <string-array name="storm_compiler_mode_options">
         <item>@string/storm_compiler_mode_safe</item>
         <item>@string/storm_compiler_mode_balanced</item>
@@ -894,20 +702,12 @@
         <item>2</item>
         <item>3</item>
     </string-array>
-
     <string-array name="saturn_core_engine_options">
-        <item>@string/saturn_core_emir</item>
-        <item>@string/saturn_core_beetle</item>
-        <item>@string/saturn_core_yabasanshiro</item>
-        <item>@string/saturn_core_yabause</item>
+        <item>@string/storm_unified_core_title</item>
     </string-array>
-    <string-array name="saturn_core_engine_values">
+    <string-array name="saturn_core_engine_values" translatable="false">
         <item>unified</item>
-        <item>beetle</item>
-        <item>yabasanshiro</item>
-        <item>yabause</item>
     </string-array>
-
     <string-array name="saturn_region_options">
         <item>@string/saturn_region_auto</item>
         <item>@string/saturn_region_jp</item>
@@ -922,7 +722,6 @@
         <item>3</item>
         <item>4</item>
     </string-array>
-
     <string-array name="saturn_cartridge_options">
         <item>@string/saturn_cart_auto</item>
         <item>@string/saturn_cart_none</item>
@@ -941,7 +740,6 @@
         <item>5</item>
         <item>6</item>
     </string-array>
-
     <string-array name="saturn_pad_type_options">
         <item>@string/saturn_pad_standard</item>
         <item>@string/saturn_pad_3d</item>
@@ -952,50 +750,68 @@
         <item>1</item>
         <item>2</item>
     </string-array>
-
     <string-array name="saturn_video_renderer_options">
         <item>Vulkan</item>
-        <item>OpenGL ES 3.2</item>
-        <item>@string/saturn_renderer_software</item>
+        <item>OpenGL</item>
     </string-array>
-    <string-array name="saturn_video_renderer_values">
+    <string-array name="saturn_video_renderer_values" translatable="false">
         <item>vulkan</item>
         <item>opengl</item>
-        <item>software</item>
     </string-array>
-
     <string-array name="saturn_resolution_options">
-        <item>1x (320x240 Native)</item>
-        <item>2x (640x480)</item>
-        <item>3x (960x720)</item>
-        <item>4x (1280x960 HD)</item>
-        <item>6x (1920x1440)</item>
-        <item>8x (2560x1920 4K)</item>
+        <item>1x native (320x240)</item>
+        <item>2x native (640x480)</item>
+        <item>3x native (960x720)</item>
+        <item>4x native (1280x960)</item>
+        <item>5x native (1600x1200)</item>
+        <item>6x native (1920x1440)</item>
+        <item>7x native (2240x1680)</item>
+        <item>8x native (2560x1920)</item>
+        <item>12x native (3840x2880)</item>
+        <item>16x native (5120x3840)</item>
     </string-array>
-    <string-array name="saturn_resolution_values">
+    <string-array name="saturn_resolution_values" translatable="false">
         <item>1</item>
         <item>2</item>
         <item>3</item>
         <item>4</item>
+        <item>5</item>
         <item>6</item>
+        <item>7</item>
         <item>8</item>
+        <item>12</item>
+        <item>16</item>
     </string-array>
-
     <string-array name="saturn_video_filtering_options">
-        <item>@string/saturn_filter_nearest</item>
-        <item>@string/saturn_filter_linear</item>
-        <item>CRT Scanlines</item>
-        <item>xBRZ 2x</item>
+        <item>None</item>
+        <item>Linear</item>
+        <item>2xBR</item>
+        <item>HQ2X</item>
+        <item>HQ4X</item>
+        <item>Quilez</item>
+        <item>LCD</item>
+        <item>Scanlines</item>
+        <item>Scale2x</item>
+        <item>AI-Upscale (Anime4K)</item>
         <item>RetroArch (.slangp)</item>
+        <item>AMD FSR 1 (EASU + RCAS)</item>
+        <item>AMD FSR 3 (Temporal + RCAS)</item>
     </string-array>
-    <string-array name="saturn_video_filtering_values">
+    <string-array name="saturn_video_filtering_values" translatable="false">
         <item>none</item>
         <item>linear</item>
-        <item>scanlines</item>
         <item>xbr2</item>
+        <item>hq2x</item>
+        <item>hq4x</item>
+        <item>quilez</item>
+        <item>lcd</item>
+        <item>scanlines</item>
+        <item>scale2x</item>
+        <item>ai_upscale</item>
         <item>retroarch</item>
+        <item>fsr1</item>
+        <item>fsr3</item>
     </string-array>
-
     <string-array name="saturn_aspect_ratio_options">
         <item>4:3 (Original Saturn)</item>
         <item>16:9 (Widescreen)</item>
@@ -1012,7 +828,6 @@
         <item>stretch</item>
         <item>custom</item>
     </string-array>
-
     <string-array name="saturn_shader_preset_options">
         <item>@string/saturn_shader_none</item>
         <item>CRT Scanlines</item>
@@ -1023,7 +838,7 @@
         <item>Grayscale Pocket</item>
     </string-array>
     <string-array name="saturn_shader_preset_values">
-        <item></item>
+        <item />
         <item>crt-scanlines.slangp</item>
         <item>saturn-dither-blend.slangp</item>
         <item>saturn-ntsc-composite.slangp</item>
@@ -1031,18 +846,16 @@
         <item>vibrant-hd.slangp</item>
         <item>grayscale-pocket.slangp</item>
     </string-array>
-
     <string-array name="saturn_fsr_mode_options">
-        <item>@string/pref_3ds_fsr_mode_off</item>
-        <item>@string/pref_3ds_fsr_mode_fsr1</item>
-        <item>@string/pref_3ds_fsr_mode_fsr3</item>
+        <item>@string/video_fsr_mode_off</item>
+        <item>@string/video_fsr_mode_fsr1</item>
+        <item>@string/video_fsr_mode_fsr3</item>
     </string-array>
     <string-array name="saturn_fsr_mode_values">
         <item>0</item>
         <item>1</item>
         <item>2</item>
     </string-array>
-
     <string-array name="saturn_depth_3d_options">
         <item>@string/saturn_depth_3d_mode_off</item>
         <item>@string/saturn_depth_3d_mode_gyro_parallax</item>
@@ -1063,7 +876,6 @@
         <item>6</item>
         <item>7</item>
     </string-array>
-
     <string-array name="saturn_perf_mode_options">
         <item>@string/storm_perf_auto</item>
         <item>@string/storm_perf_battery</item>
@@ -1076,7 +888,6 @@
         <item>balanced</item>
         <item>performance</item>
     </string-array>
-
     <string-array name="saturn_sh2_overclock_options">
         <item>50% (Underclock)</item>
         <item>75% (Battery Saver)</item>
@@ -1095,7 +906,6 @@
         <item>175</item>
         <item>200</item>
     </string-array>
-
     <string-array name="saturn_frame_skip_options">
         <item>@string/saturn_off</item>
         <item>1</item>
@@ -1108,7 +918,6 @@
         <item>2</item>
         <item>3</item>
     </string-array>
-
     <string-array name="screen_orientation_lock_options">
         <item>Automatic</item>
         <item>Vertical (Portrait)</item>

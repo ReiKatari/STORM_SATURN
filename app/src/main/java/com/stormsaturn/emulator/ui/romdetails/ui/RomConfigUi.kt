@@ -209,8 +209,8 @@ private fun RomConfigContent(
     }
 
     fun rendererName(renderer: VideoRenderer): String = when (renderer) {
-        VideoRenderer.VULKAN -> context.getString(R.string.saturn_cfg_renderer_vulkan)
-        VideoRenderer.OPENGL -> context.getString(R.string.saturn_cfg_renderer_gles)
+        VideoRenderer.VULKAN -> "Vulkan"
+        VideoRenderer.OPENGL -> "OpenGL"
         VideoRenderer.SOFTWARE -> context.getString(R.string.saturn_renderer_software)
         VideoRenderer.COMPUTE -> "Compute"
     }
@@ -229,7 +229,7 @@ private fun RomConfigContent(
         listOf(null) + VideoFiltering.entries.filter { it.isSupportedByRenderer(effectiveRenderer) }
     }
     val rendererItems = remember {
-        listOf(null, VideoRenderer.VULKAN, VideoRenderer.OPENGL, VideoRenderer.SOFTWARE)
+        listOf(null, VideoRenderer.VULKAN, VideoRenderer.OPENGL)
     }
 
     val activeOverridesCount = remember(romConfig, selectedExecProfile) {

@@ -22,7 +22,7 @@
     <string name="ui_bookmark_zelda_temple">🗝️ Tempel / Rätsel</string>
     <string name="ui_btn_resume_game">Fortsetzen</string>
     <string name="ui_cheats_active_fmt">%1$d AKTIV</string>
-    <string name="ui_cheats_available_fmt">%1$d Codes zum Aktivieren verfüCartridge Slotr</string>
+    <string name="ui_cheats_available_fmt">%1$d Codes zum Aktivieren verfügbar</string>
     <string name="ui_cheats_hardcore_locked">Hardcore-Modus aktiv - Cheats sind gesperrt</string>
     <string name="ui_cheats_not_found_hint">Keine Cheat-Codes für dieses Spiel gefunden.\nÖffne den Tab RAM-Suche, um einen eigenen Gateway Saturn-Code zu erstellen, oder importiere eine .txt-Datei in den Spieleigenschaften!</string>
     <string name="ui_cheats_softcore_enabled_toast">Softcore-Modus aktiviert. Cheats freigeschaltet!</string>
@@ -51,7 +51,7 @@
     <string name="ui_hdr_screens">Ausrichtung, Presets und Bildausgabe</string>
     <string name="ui_hdr_video">Shader, Filter und Grafik-Engine</string>
     <string name="ui_jusrcheat_add_code">Code hinzufügen</string>
-    <string name="ui_jusrcheat_codes_avail_fmt">%1$d Codes verfüCartridge Slotr</string>
+    <string name="ui_jusrcheat_codes_avail_fmt">%1$d Codes verfügbar</string>
     <string name="ui_jusrcheat_enable_all">Alle aktivieren</string>
     <string name="ui_jusrcheat_games_count_fmt">%1$d / %2$d Spiele</string>
     <string name="ui_jusrcheat_loading">4079 Spiele aus der Cheat-Datenbank werden geladen...</string>

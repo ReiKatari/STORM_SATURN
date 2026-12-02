@@ -83,7 +83,7 @@ object StormDeviceSystemInfoReporter {
                 appendLine("  File Name: ${rom.fileName}")
                 appendLine("  Product ID / Hash: ${gameCodeOrTitleId ?: rom.gameCode.ifBlank { "N/A" }}")
                 appendLine("  ROM URI: ${rom.uri}")
-                appendLine("  Saturn Core Engine: ${rom.config.coreEngine?.displayName ?: "STORM Unified Core"}")
+                appendLine("  Saturn Core Engine: ${rom.config.coreEngine?.displayName ?: "STORM CORE"}")
                 appendLine("  Region: ${rom.region.displayName}")
                 appendLine("  Disc Format: ${rom.format} (Disc ${rom.discNumber}/${rom.discCount})")
                 appendLine("  Recommended Cartridge: ${rom.recommendedCartridge.displayName}")
@@ -209,7 +209,7 @@ object StormDeviceSystemInfoReporter {
 
             // 9. EMULATOR SUBSYSTEM ARCHITECTURE & STATUS
             appendLine("9. EMULATOR SUBSYSTEM ARCHITECTURE AND STATUS:")
-            appendLine("   ARM64 SH-2 Engine: STORM Unified SH-2 Multi-Pipeline Engine")
+            appendLine("   ARM64 SH-2 Engine: STORM CORE SH-2 Multi-Pipeline Engine")
             appendLine("   Vulkan 3D Engine: Active (SPIR-V, Adrenotools, Pipeline Cache)")
             appendLine("   OpenGL ES 3.2 Renderer: Available Fallback")
             appendLine("   Librashader Shader Engine: Active (Rust C-API, Slang Shaders runtime)")

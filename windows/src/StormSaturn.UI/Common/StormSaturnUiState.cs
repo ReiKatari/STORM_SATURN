@@ -83,6 +83,7 @@ public sealed class StormSaturnUiState
     public event Action<string>? StatusNotification;
     public event Action? GameUpdatesChanged;
     public event Action<int>? SettingsTabRequested;
+    public event Action? StoreUpdatesRequested;
     public event Action<Action, Action?>? HardcoreConfirmationRequested;
 
     private StormSaturnUiState()
@@ -269,6 +270,8 @@ public sealed class StormSaturnUiState
     }
 
     public void RequestSettingsTab(int tabIndex) => Dispatcher.UIThread.Post(() => SettingsTabRequested?.Invoke(tabIndex));
+
+    public void RequestStoreUpdates() => Dispatcher.UIThread.Post(() => StoreUpdatesRequested?.Invoke());
 
     public void ToggleFavorite(SaturnGameRecord game)
     {

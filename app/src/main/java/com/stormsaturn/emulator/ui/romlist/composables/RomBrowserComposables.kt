@@ -112,7 +112,6 @@ fun WatermelonLibraryHeader(
     sgwUpdateCount: Int = 0,
     onOpenSgwStore: (openUpdatesTab: Boolean) -> Unit = {},
     onOpenSettings: () -> Unit,
-    onOpenCoverSettings: () -> Unit = {},
     onOpenPlayerStats: () -> Unit = {},
     onReportProblem: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -267,9 +266,6 @@ fun WatermelonLibraryHeader(
                         }
                         DropdownMenuItem(onClick = { overflowOpen = false; onOpenSgwStore(false) }) {
                             Text(stringResource(R.string.sgw_store_title))
-                        }
-                        DropdownMenuItem(onClick = { overflowOpen = false; onOpenCoverSettings() }) {
-                            Text(stringResource(R.string.menu_covers_and_badges))
                         }
                         DropdownMenuItem(onClick = { overflowOpen = false; onOpenPlayerStats() }) {
                             Text(stringResource(R.string.feature_stats_menu_title))

@@ -422,7 +422,7 @@
         <item quantity="few">%1$d дня</item>
         <item quantity="many">%1$d дней</item>
         <item quantity="other">%1$d дней</item>
-        </plurals>
+    </plurals>
     <string name="offline_ra_sync_now_button">Синхронизировать</string>
     <string name="offline_ra_continue_playing_button">Продолжить игру</string>
     <string name="offline_ra_exit_anyway_button">Все равно выйти</string>
@@ -501,13 +501,13 @@
         <item quantity="few">%d достижения</item>
         <item quantity="many">%d достижений</item>
         <item quantity="other">%d достижений</item>
-        </plurals>
+    </plurals>
     <plurals name="retroachievements_pending_leaderboard_entries">
         <item quantity="one">%d запись таблицы лидеров</item>
         <item quantity="few">%d записи таблицы лидеров</item>
         <item quantity="many">%d записей таблицы лидеров</item>
         <item quantity="other">%d записей таблицы лидеров</item>
-        </plurals>
+    </plurals>
     <string name="retroachievements_unsynchronized_data_connect_internet">Подключитесь к интернету для синхронизации.</string>
     <string name="retroachievements_unsynchronized_data_loss_info">При выходе сейчас эти данные будут утеряны!</string>
     <string name="retroachievements_unsynchronized_data_synchronized">Все данные синхронизированы!</string>
@@ -519,13 +519,13 @@
         <item>3x</item>
         <item>4x</item>
         <item>8x</item>
-        </string-array>
+    </string-array>
     <string-array name="frame_limit_speed_multiplier_options">
         <item>1.0x (Нормальная)</item>
         <item>0.75x</item>
         <item>0.5x</item>
         <item>0.25x</item>
-        </string-array>
+    </string-array>
     <string-array name="dldi_sd_card_image_size_options">
         <item>Автоматически</item>
         <item>256 МБ</item>
@@ -533,24 +533,24 @@
         <item>1 ГБ</item>
         <item>2 ГБ</item>
         <item>4 ГБ</item>
-        </string-array>
+    </string-array>
     <string-array name="rom_icon_filtering_options">
         <item>Нет (Пиксельная)</item>
         <item>Линейная (Сглаженная)</item>
-        </string-array>
+    </string-array>
     <string-array name="rom_view_mode_options">
         <item>@string/rom_view_mode_grid</item>
         <item>@string/rom_view_mode_list</item>
-        </string-array>
+    </string-array>
     <string-array name="rom_view_mode_values">
         <item>grid</item>
         <item>list</item>
-        </string-array>
+    </string-array>
     <string-array name="game_runtime_console_type_options">
         <item>По умолчанию</item>
         <item>@string/console_ds</item>
         <item>@string/console_dsi</item>
-        </string-array>
+    </string-array>
     <string-array name="firmware_settings_language_options">
         <item>Английский</item>
         <item>Французский</item>
@@ -558,28 +558,28 @@
         <item>Итальянский</item>
         <item>Испанский</item>
         <item>Японский</item>
-        </string-array>
+    </string-array>
     <string-array name="game_runtime_mic_source_options">
         <item>По умолчанию</item>
         <item>Отключен</item>
         <item>Шум / Дуновение</item>
         <item>Микрофон устройства</item>
-        </string-array>
+    </string-array>
     <string-array name="rom_input_mode_options">
         <item>@string/use_global_preference</item>
         <item>Собственная раскладка</item>
-        </string-array>
+    </string-array>
     <string-array name="gba_slot_options">
         <item>Нет</item>
         <item>Cartridge Slot ROM</item>
         <item>Вибромодуль (Rumble Pak)</item>
         <item>Расширение памяти</item>
         <item>Аналоговый ввод</item>
-        </string-array>
+    </string-array>
     <string-array name="console_type_options">
         <item>@string/console_ds</item>
         <item>@string/console_dsi</item>
-        </string-array>
+    </string-array>
     <string-array name="fps_counter_position_options">
         <item>Скрыт</item>
         <item>Сверху слева</item>
@@ -588,25 +588,25 @@
         <item>Снизу слева</item>
         <item>Снизу по центру</item>
         <item>Снизу справа</item>
-        </string-array>
+    </string-array>
     <string-array name="video_renderer_options">
         <item>Программный (Software)</item>
         <item>OpenGL</item>
         <item>Vulkan</item>
         <item>Compute</item>
-        </string-array>
+    </string-array>
     <string-array name="video_internal_resolution_options">
-        <item>@string/video_res_1x_native</item>
-        <item>2x (800x480)</item>
-        <item>3x (1200x720)</item>
-        <item>4x (1600x960)</item>
-        <item>5x (2000x1200)</item>
-        <item>6x (2400x1440)</item>
-        <item>7x (2800x1680)</item>
-        <item>8x (3200x1920)</item>
-        <item>9x (3600x2160)</item>
-        <item>10x (4000x2400)</item>
-        </string-array>
+        <item>1x Нативное (320x240)</item>
+        <item>2x Нативное (640x480)</item>
+        <item>3x Нативное (960x720)</item>
+        <item>4x Нативное (1280x960)</item>
+        <item>5x Нативное (1600x1200)</item>
+        <item>6x Нативное (1920x1440)</item>
+        <item>7x Нативное (2240x1680)</item>
+        <item>8x Нативное (2560x1920)</item>
+        <item>12x Нативное (3840x2880)</item>
+        <item>16x Нативное (5120x3840)</item>
+    </string-array>
     <string-array name="video_filtering_options">
         <item>Нет</item>
         <item>Линейная</item>
@@ -619,11 +619,13 @@
         <item>Scale2x</item>
         <item>AI-Upscale (Anime4K)</item>
         <item>RetroArch (.slangp)</item>
-        </string-array>
+        <item>AMD FSR 1 (EASU + RCAS)</item>
+        <item>AMD FSR 3 (Temporal + RCAS)</item>
+    </string-array>
     <string-array name="video_vulkan_driver_mode_options">
         <item>Системный</item>
         <item>Пользовательский (AdrenoTools)</item>
-        </string-array>
+    </string-array>
     <string name="video_retroarch_shader_root_title">Корневая папка шейдеров RetroArch</string>
     <string name="video_retroarch_shader_root_summary">Выберите папку slang-shaders с пресетами и текстурами LUT.</string>
     <string name="video_retroarch_shader_preset_title">Шейдер</string>
@@ -677,59 +679,59 @@
         <item>Черный экран</item>
         <item>Камера устройства</item>
         <item>Статичное изображение</item>
-        </string-array>
+    </string-array>
     <string-array name="external_display_screen_options">
         <item>@string/top_screen</item>
         <item>@string/bottom_screen</item>
-        </string-array>
+    </string-array>
     <string-array name="external_display_mode_options">
         <item>Зеркалирование (Mirror)</item>
         <item>STORM SATURN</item>
-        </string-array>
+    </string-array>
     <string-array name="audio_interpolation_options">
         <item>Нет</item>
         <item>Линейная</item>
         <item>Косинусная</item>
         <item>Кубическая</item>
-        </string-array>
+    </string-array>
     <string-array name="audio_bitrate_options">
         <item>Автоматически</item>
         <item>10-бит</item>
         <item>16-бит</item>
-        </string-array>
+    </string-array>
     <string-array name="audio_latency_options">
         <item>Низкая (Высокая нагрузка)</item>
         <item>Средняя</item>
         <item>Высокая (Плавная)</item>
-        </string-array>
+    </string-array>
     <string-array name="mic_source_options">
         <item>Нет</item>
         <item>Шум / Дуновение</item>
         <item>Микрофон устройства</item>
-        </string-array>
+    </string-array>
     <string-array name="soft_input_behaviour_options">
         <item>Всегда видны</item>
         <item>Скрывать кнопки при подключении геймпада</item>
         <item>Скрывать назначенные клавиши геймпада</item>
         <item>Всегда скрыты</item>
-        </string-array>
+    </string-array>
     <string-array name="soft_input_behaviour_descriptions">
         <item>Экранные кнопки отображаются всегда согласно выбранному макету.</item>
         <item>При подключении физического геймпада основные кнопки скрываются.</item>
         <item>При подключении геймпада скрываются только назначенные на него кнопки.</item>
         <item>Экранное управление всегда отключено.</item>
-        </string-array>
+    </string-array>
     <string-array name="save_state_locations">
         <item>Папка сохранений</item>
         <item>Папка игры (ROM)</item>
         <item>Внутреннее хранилище</item>
         <item>Собственное</item>
-        </string-array>
+    </string-array>
     <string-array name="layout_orientation_options">
         <item>Авто (Системная)</item>
         <item>Портретная</item>
         <item>Альбомная</item>
-        </string-array>
+    </string-array>
     <string-array name="background_portrait_mode_options">
         <item>Растянуть</item>
         <item>По центру</item>
@@ -737,7 +739,7 @@
         <item>По левому краю</item>
         <item>По нижнему краю</item>
         <item>По правому краю</item>
-        </string-array>
+    </string-array>
     <string name="no_rom_search_directory_specified">Каталог поиска игр не выбран</string>
     <string name="set_rom_directory">УКАЗАТЬ КАТАЛОГ ИГР</string>
     <string name="error_invalid_directory">Недействительный каталог</string>
@@ -799,8 +801,8 @@
     <string name="rom_ra_cover_enabled_summary">Использовать значки игр RetroAchievements в качестве обложек</string>
     <string name="rom_filter_all">Все игры</string>
     <string name="rom_filter_favorites">Избранные</string>
-<string name="rom_filter_retro_achievements">С достижениями</string>
-<string name="rom_filter_retro_achievements_empty">Игры с достижениями не найдены</string>
+    <string name="rom_filter_retro_achievements">С достижениями</string>
+    <string name="rom_filter_retro_achievements_empty">Игры с достижениями не найдены</string>
     <string name="rom_continue_playing">Продолжить игру</string>
     <string name="rom_no_results_filter">Нет игр по выбранному фильтру</string>
     <string name="rom_no_favorites">У вас пока нет избранных игр</string>
@@ -1076,8 +1078,7 @@
     <string name="layout_import_success">Профиль раскладки успешно импортирован</string>
     <string name="layout_already_imported">Этот профиль раскладки уже импортирован</string>
     <string name="layout_operation_failed">Не удалось выполнить операцию с макетом</string>
-    <string name="action_boot_firmware_ds">Главное меню Saturn (HOME)</string>
-    <string name="action_boot_firmware_dsi">Запустить прошивку Sega Saturn</string>
+    <string name="action_boot_firmware_saturn">Запустить прошивку Sega Saturn</string>
     <string name="audio">Звук</string>
     <string name="video">Видео</string>
     <string name="general">Основные</string>
@@ -1172,7 +1173,7 @@
         <item quantity="few">%1$d прохода</item>
         <item quantity="many">%1$d проходов</item>
         <item quantity="other">%1$d проходов</item>
-        </plurals>
+    </plurals>
     <string name="dsiware_manager_import_title_error_insatll_failed">Сбой установки игры Saturn</string>
     <string name="dsiware_manager_import_title_error_open_file_failed">Не удалось открыть файл Saturn</string>
     <string name="invalid_auto_load_state">Файл автоматического сохранения поврежден</string>
@@ -1217,7 +1218,7 @@
     <string name="about_github_summary">https://github.com/ReiKatari/STORM_SATURN</string>
     <string name="button_color_theme">Цвет экранных кнопок</string>
     <string-array name="button_color_theme_options">
-        <item>STORM Cyber Neon (Циан и тёмный)</item>
+        <item>STORM CYBER NEON (Циан и тёмный)</item>
         <item>Sega Saturn Model 2 JP (Белый и цветные кнопки)</item>
         <item>Sega Saturn Model 1 (Классический серый)</item>
         <item>Sega Saturn US/EU (Чёрный обсидиан)</item>
@@ -1235,16 +1236,16 @@
         <item>Astro City Arcade (Аркадный лайм)</item>
         <item>Классический белый (Чистый белый)</item>
         <item>Классический серый (Матовый серый)</item>
-        <item>STORM Готический рубин (Алый и карбон)</item>
-        <item>STORM Полуночный аметист (Тёмно-фиолетовый)</item>
-        <item>STORM Королевское золото (Золото и обсидиан)</item>
-        <item>STORM Матрица (Неоновый зелёный)</item>
-        <item>STORM Аркада Ретро (4 цвета)</item>
-        <item>STORM Спектр Авроры (Пастельный)</item>
-        <item>STORM Киберпанк 2077 (Неоновый)</item>
-        <item>STORM Ледяной глетчер (Голубой градиент)</item>
-        <item>STORM Цветущая сакура (Нежно-розовый)</item>
-        <item>STORM Солнечный синтез (Оранжевый спектр)</item>
+        <item>STORM ГОТИЧЕСКИЙ РУБИН (Алый и карбон)</item>
+        <item>STORM ПОЛУНОЧНЫЙ АМЕТИСТ (Тёмно-фиолетовый)</item>
+        <item>STORM КОРОЛЕВСКОЕ ЗОЛОТО (Золото и обсидиан)</item>
+        <item>STORM МАТРИЦА (Неоновый зелёный)</item>
+        <item>STORM АРКАДА РЕТРО (4 цвета)</item>
+        <item>STORM СПЕКТР АВРОРЫ (Пастельный)</item>
+        <item>STORM КИБЕРПАНК 2077 (Неоновый)</item>
+        <item>STORM ЛЕДЯНОЙ ГЛЕТЧЕР (Голубой градиент)</item>
+        <item>STORM ЦВЕТУЩАЯ САКУРА (Нежно-розовый)</item>
+        <item>STORM СОЛНЕЧНЫЙ СИНТЕЗ (Оранжевый спектр)</item>
         <item>Галактическая туманность (Фиолет и пурпур)</item>
         <item>Virtua Fighter (Карбон и красный)</item>
         <item>Daytona USA Racing (Гоночный синий)</item>
@@ -1454,12 +1455,6 @@
     <string name="card_style_glassmorphism">Glassmorphism (Матовое стекло)</string>
     <string name="card_style_flat_minimal">Flat Minimal (Минимализм)</string>
     <string name="card_style_3d_boxart">3D Boxart (Объемные боксы)</string>
-    <string name="arm9_overclock_title">Частота ЦП ARM9 (разгон)</string>
-    <string name="arm9_overclock_summary">Разгон виртуального процессора для устранения просадок FPS в тяжелых 3D-играх</string>
-    <string name="arm9_overclock_1x">67 МГц (по умолчанию / 1x)</string>
-    <string name="arm9_overclock_2x">133 МГц (режим Saturn / 2x)</string>
-    <string name="arm9_overclock_3x">200 МГц (разгон 3x)</string>
-    <string name="arm9_overclock_4x">266 МГц (турбо-режим 4x)</string>
     <string name="enable_gametdb_covers_title">Scraper Pro: 3D-боксы и HD-обложки</string>
     <string name="enable_gametdb_covers_summary">Автоматическая загрузка объемных 3D-боксов и обложек высокого разрешения с GameTDB</string>
     <string name="enable_gametdb_2d_covers_title">Обложки 2D GameTDB</string>
@@ -1582,7 +1577,7 @@
         <item quantity="few">%1$d шага</item>
         <item quantity="many">%1$d шагов</item>
         <item quantity="other">%1$d шагов</item>
-        </plurals>
+    </plurals>
     <string name="wfc_custom_dns_invalid">Некорректный IPv4-адрес (пример: 178.62.43.212)</string>
     <string name="settings_mirror_no_storage_permission">Для сохранения конфигурации в /STORM SATURN/settings/ требуется доступ ко всем файлам</string>
     <string name="firmware_colour_dialog_subtitle">Цвет системной темы Sega Saturn</string>
@@ -1702,7 +1697,7 @@
     <string name="vulkan_driver_mali_midgard_v6_desc">Обнаружен %1$s (Midgard / Bifrost v6). malisx2 PanVK требует Mali от Bifrost v7 (G31/G51/G52/G76) до 5th Gen v12 (G620/G720). Используется системный видеодрайвер; ручной импорт ZIP остаётся разблокированным.</string>
     <string name="vulkan_driver_mali_v13_plus_desc">Обнаружен %1$s (v13+ / Immortalis-G925). malisx2 PanVK сейчас поддерживает видеочипы до Mali 5th Gen v12 (G720). Используется системный видеодрайвер; ручной импорт ZIP остаётся разблокированным.</string>
     <string name="vulkan_driver_mali_api_or_kernel_desc">Обнаружен %1$s, но malisx2 PanVK требует Android 10 (API 29)+, 64-битный процесс и узел ядра /dev/mali0. Используется системный видеодрайвер; ручной импорт ZIP остаётся разблокированным.</string>
-        <string name="translator_quick_settings_title">Настройки ИИ-переводчика</string>
+    <string name="translator_quick_settings_title">Настройки ИИ-переводчика</string>
     <string name="ra_hardcore_enable_confirm_title">Включить режим Hardcore?</string>
     <string name="ra_hardcore_enable_confirm_message">Режим Hardcore включает строгие правила: загрузка сохранений, перемотка, читы и замедление времени заблокированы. Включение во время игры выполнит жёсткий сброс консоли.</string>
     <string name="ra_hardcore_enable_confirm">Включить Hardcore</string>

@@ -35,10 +35,10 @@
     <string name="saturn_cart_ext_ram_4mb">4 MB 扩展内存</string>
     <string name="saturn_cart_rom_kof95">拳皇 95 ROM 卡</string>
     <string name="saturn_cart_rom_ultraman">奥特曼 ROM 卡</string>
-    <string name="saturn_region_japan">日本 (NTSC-J)</string>
-    <string name="saturn_region_north_america">北美 (NTSC-U)</string>
-    <string name="saturn_region_europe">欧洲 (PAL)</string>
-    <string name="saturn_region_taiwan_korea">亚洲 / 韩国</string>
+    <string name="saturn_region_japan">JPN (NTSC-J)</string>
+    <string name="saturn_region_north_america">USA (NTSC-U)</string>
+    <string name="saturn_region_europe">EUR (PAL)</string>
+    <string name="saturn_region_taiwan_korea">TWN / KOR</string>
     <string name="saturn_hardcore_badge">硬核</string>
     <string name="saturn_softcore_badge">软核</string>
     <string name="saturn_hud_fps_fmt">FPS: %1$.1f</string>

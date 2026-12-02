@@ -11,6 +11,6 @@ data class RendererConfiguration(
     val resolutionScaling: Int
         get() = when (renderer) {
             VideoRenderer.SOFTWARE -> 1
-            else -> internalResolutionScaling.coerceIn(1, 8)
+            else -> internalResolutionScaling.coerceIn(1, 16)
         }
 }

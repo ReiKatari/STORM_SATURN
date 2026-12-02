@@ -998,9 +998,19 @@ static void apply_config_to_core_vars(StormSaturnContext* ctx) {
         case 2: res_str_x = "2x"; res_mode_yab = "2x"; res_mode_kronos = "2X"; break;
         case 3: res_str_x = "3x"; res_mode_yab = "720p"; res_mode_kronos = "4X"; break;
         case 4: res_str_x = "4x"; res_mode_yab = "4x"; res_mode_kronos = "4X"; break;
-        case 6: res_str_x = "6x"; res_mode_yab = "1080p"; res_mode_kronos = "8X"; break;
-        case 8: res_str_x = "8x"; res_mode_yab = "4k"; res_mode_kronos = "8X"; break;
-        default: res_str_x = "1x"; res_mode_yab = "original"; res_mode_kronos = "original"; break;
+        case 5:
+        case 6:
+        case 7: res_str_x = "6x"; res_mode_yab = "1080p"; res_mode_kronos = "8X"; break;
+        case 8:
+        case 12:
+        case 16: res_str_x = "8x"; res_mode_yab = "4k"; res_mode_kronos = "8X"; break;
+        default:
+            if (cfg.resolution_scale >= 8) {
+                res_str_x = "8x"; res_mode_yab = "4k"; res_mode_kronos = "8X";
+            } else {
+                res_str_x = "1x"; res_mode_yab = "original"; res_mode_kronos = "original";
+            }
+            break;
     }
 
     const char* ymir_region_str = "auto";
@@ -2234,7 +2244,7 @@ STORM_SATURN_API int storm_saturn_set_config(StormSaturnContext* ctx, const Stor
 
     bool pad_changed = (ctx->cfg.pad_type_p1 != cfg->pad_type_p1) || (ctx->cfg.pad_type_p2 != cfg->pad_type_p2);
     ctx->cfg = *cfg;
-    ctx->cfg.resolution_scale = std::clamp(ctx->cfg.resolution_scale, 1, 8);
+    ctx->cfg.resolution_scale = std::clamp(ctx->cfg.resolution_scale, 1, 16);
     ctx->cfg.master_volume = std::clamp(ctx->cfg.master_volume, 0.0f, 2.0f);
     ctx->cfg.depth_3d_mode = std::clamp(ctx->cfg.depth_3d_mode, 0, 7);
     ctx->cfg.depth_3d_strength = std::clamp(ctx->cfg.depth_3d_strength, 0, 100);
