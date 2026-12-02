@@ -87,11 +87,11 @@
     <string name="saturn_filter_multi_disc">Multidisco</string>
     <string name="saturn_filter_translated_rus">Ruso (RUS)</string>
     <string name="saturn_filter_saturn">Sega Saturn</string>
-    <string name="saturn_filter_vsaturn">V-Saturn</string>
-    <string name="saturn_filter_stv">ST-V</string>
+    <string name="saturn_filter_vsaturn">JVC Victor V-Saturn</string>
+    <string name="saturn_filter_stv">Sega ST-V</string>
     <string name="saturn_filter_saturn_empty">No se encontraron juegos de Sega Saturn</string>
-    <string name="saturn_filter_vsaturn_empty">No se encontraron juegos de V-Saturn</string>
-    <string name="saturn_filter_stv_empty">No se encontraron juegos de ST-V</string>
+    <string name="saturn_filter_vsaturn_empty">No se encontraron juegos de JVC Victor V-Saturn</string>
+    <string name="saturn_filter_stv_empty">No se encontraron juegos de Sega ST-V</string>
     <string name="saturn_filter_multi_disc_empty">No se encontraron juegos multidisco</string>
     <string name="saturn_filter_translated_rus_empty">No se encontraron juegos en ruso</string>
     <string name="stormsaturn_fgs_channel_name">STORM SATURN Emulation</string>
@@ -191,6 +191,7 @@
     <string name="saturn_swapped_to_disc">Cambiado al disco %1$d</string>
     <string name="saturn_disc_inserted">INSERTADO</string>
     <string name="saturn_skin_enable_3d">Activar diseño 3D de consola</string>
+    <string name="saturn_skin_enable_3d_summary">Mostrar un chasis de consola 3D decorativo alrededor de la pantalla del juego (desactivado por defecto)</string>
     <string name="saturn_skin_brightness_fmt">Brillo: %1$d%%</string>
     <string name="saturn_skin_active">ACTIVO</string>
     <string name="saturn_bios_imported_fmt">Importado %1$s</string>
@@ -473,4 +474,6 @@
     <string name="update_download_source_github">GitHub</string>
     <string name="update_download_source_sgw">STORM GAMES WORLD</string>
     <string name="storm_unified_core_title">STORM CORE</string>
+    <string name="sgw_tab_all_platforms">Todas las plataformas</string>
+    <string name="saturn_pause_controller_mode">Mando 6B / 3D</string>
 </resources>

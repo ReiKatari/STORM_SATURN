@@ -355,6 +355,7 @@ public static unsafe partial class NativeSaturnInterop
     public static bool HasUnifiedCompilerApi => HasExport("storm_saturn_set_compiler_config");
     public static bool HasConsoleModelApi => HasExport("storm_saturn_set_console_model");
     public static bool HasCompilerTelemetryApi => HasExport("storm_saturn_get_compiler_telemetry");
+    public static bool HasRunFramesApi => HasExport("storm_saturn_run_frames");
 
     public static bool IsAvailable
     {
@@ -550,6 +551,10 @@ public static unsafe partial class NativeSaturnInterop
     [LibraryImport(DllName)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial int storm_saturn_run_frame(nint ctx);
+
+    [LibraryImport(DllName)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int storm_saturn_run_frames(nint ctx, int count, int skipIntermediateVideo);
 
     [LibraryImport(DllName)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]

@@ -89,7 +89,7 @@ private:
     void recycle_zstd_locked(std::vector<uint8_t>& buf);
 
     std::atomic<bool> enabled_{false};
-    std::atomic<int> interval_{15};
+    std::atomic<int> interval_{30};
     int frame_divider_ = 0;
     size_t max_bytes_ = 64u * 1024u * 1024u;
     size_t total_bytes_ = 0;
@@ -191,6 +191,11 @@ struct HwGlContext {
     uint32_t fbo = 0;
     uint32_t color_tex = 0;
     uint32_t depth_rbo = 0;
+    uint32_t pbo[2] = {0, 0};
+    int pbo_index = 0;
+    bool pbo_primed = false;
+    size_t pbo_bytes = 0;
+    bool pbo_supported = false;
     void* native_display = nullptr;
     void* native_surface = nullptr;
     void* native_context = nullptr;
@@ -236,6 +241,8 @@ struct StormSaturnContext {
     int rotation_deg = 0;
     unsigned pixel_format = RETRO_PIXEL_FORMAT_XRGB8888;
     bool frame_duped = false;
+    bool suppress_video_frame = false;
+    bool suppress_audio_frame = false;
     std::string temp_generated_cue_path;
 
     storm::AudioDsp audio{};

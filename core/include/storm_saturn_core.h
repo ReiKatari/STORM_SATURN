@@ -20,7 +20,8 @@ extern "C" {
   #define STORM_SATURN_API __attribute__((visibility("default")))
 #endif
 
-#define STORM_SATURN_VERSION_STRING "1.12.0"
+#define STORM_SATURN_VERSION_STRING "1.13.0"
+#define STORM_SATURN_CORE_VERSION STORM_SATURN_VERSION_STRING
 
 /* Sega Saturn Controller Buttons Bitmask */
 enum {
@@ -237,7 +238,7 @@ typedef struct StormSaturnConfig {
     int   audio_interp_mode;        /* 0=Nearest, 1=Linear, 2=Hermite */
     int   rewind_enabled;           /* 0 or 1 */
     int   rewind_buffer_mb;         /* 16..256 */
-    int   rewind_interval;          /* frames between snapshots (default 15) */
+    int   rewind_interval;          /* frames between snapshots (default 30) */
     char  cores_dir[512];           /* directory with libretro .dll / .so cores */
     char  system_dir[512];          /* BIOS + cartridge ROMs directory */
     char  save_dir[512];            /* Backup RAM (.bkr/.srm) directory */
@@ -312,12 +313,15 @@ STORM_SATURN_API void storm_saturn_set_analog(StormSaturnContext* ctx, int port,
                                               int16_t lx, int16_t ly,
                                               uint16_t l_trig, uint16_t r_trig);
 STORM_SATURN_API int  storm_saturn_run_frame(StormSaturnContext* ctx);
+STORM_SATURN_API int  storm_saturn_run_frames(StormSaturnContext* ctx, int count, int skip_intermediate_video);
 STORM_SATURN_API void storm_saturn_set_fast_forward(StormSaturnContext* ctx, float mult);
 
 /* Video */
 STORM_SATURN_API int  storm_saturn_get_video_info(const StormSaturnContext* ctx, int* out_w, int* out_h, float* out_fps, float* out_aspect);
 STORM_SATURN_API int  storm_saturn_copy_frame(StormSaturnContext* ctx, uint32_t* dst, int dst_stride_px, int pixel_format);
 STORM_SATURN_API int  storm_saturn_get_raw_frame_rgba(const StormSaturnContext* ctx, const uint32_t** out_ptr, int* out_w, int* out_h);
+STORM_SATURN_API int  storm_saturn_acquire_front_frame(StormSaturnContext* ctx, const uint32_t** out_rgba, int* out_w, int* out_h, float* out_fps, float* out_aspect);
+STORM_SATURN_API void storm_saturn_release_front_frame(StormSaturnContext* ctx);
 
 /* Audio */
 STORM_SATURN_API int  storm_saturn_read_audio(StormSaturnContext* ctx, int16_t* dst_interleaved, int max_frames);

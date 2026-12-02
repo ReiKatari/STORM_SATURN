@@ -144,6 +144,9 @@ public sealed class SaturnLibraryView : Grid
         AddFilterChip(SaturnLibraryFilter.MultiDisc, AuroraIconKind.ResetCycle, "FilterMultiDisc", Color.Parse("#06B6D4"));
         AddFilterChip(SaturnLibraryFilter.RetroAchievements, AuroraIconKind.TrophyCrown, "FilterRA", Color.Parse("#FACC15"));
         AddFilterChip(SaturnLibraryFilter.RussianTranslations, AuroraIconKind.LanguageWorld, "FilterRus", Color.Parse("#10B981"));
+        AddFilterChip(SaturnLibraryFilter.SegaSaturn, AuroraIconKind.RomCartridge, "FilterPlatformSaturn", Color.Parse("#3B82F6"));
+        AddFilterChip(SaturnLibraryFilter.VictorVSaturn, AuroraIconKind.RomCartridge, "FilterPlatformVSaturn", Color.Parse("#0D9488"));
+        AddFilterChip(SaturnLibraryFilter.SegaStv, AuroraIconKind.RomCartridge, "FilterPlatformStv", Color.Parse("#0891B2"));
         barGrid.Children.Add(_chipsPanel);
 
         var rightWrap = new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };

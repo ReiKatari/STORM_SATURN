@@ -87,11 +87,11 @@
     <string name="saturn_filter_multi_disc">Multi-Disc</string>
     <string name="saturn_filter_translated_rus">Russian (RUS)</string>
     <string name="saturn_filter_saturn">Sega Saturn</string>
-    <string name="saturn_filter_vsaturn">V-Saturn</string>
-    <string name="saturn_filter_stv">ST-V</string>
+    <string name="saturn_filter_vsaturn">JVC Victor V-Saturn</string>
+    <string name="saturn_filter_stv">Sega ST-V</string>
     <string name="saturn_filter_saturn_empty">No Sega Saturn games found</string>
-    <string name="saturn_filter_vsaturn_empty">No V-Saturn games found</string>
-    <string name="saturn_filter_stv_empty">No ST-V arcade games found</string>
+    <string name="saturn_filter_vsaturn_empty">No JVC Victor V-Saturn games found</string>
+    <string name="saturn_filter_stv_empty">No Sega ST-V arcade games found</string>
     <string name="saturn_filter_multi_disc_empty">No multi-disc games found</string>
     <string name="saturn_filter_translated_rus_empty">No Russian-translated games found</string>
     <string name="stormsaturn_fgs_channel_name">STORM SATURN Emulation</string>
@@ -191,6 +191,7 @@
     <string name="saturn_swapped_to_disc">Swapped to Disc %1$d</string>
     <string name="saturn_disc_inserted">INSERTED</string>
     <string name="saturn_skin_enable_3d">Enable 3D Console Skin</string>
+    <string name="saturn_skin_enable_3d_summary">Display a decorative 3D console chassis around the game screen (off by default)</string>
     <string name="saturn_skin_brightness_fmt">Brightness: %1$d%%</string>
     <string name="saturn_skin_active">ACTIVE</string>
     <string name="saturn_bios_imported_fmt">Imported %1$s</string>
@@ -515,4 +516,6 @@
     <string name="update_download_source_ask">Ask each time</string>
     <string name="update_download_source_github">GitHub</string>
     <string name="update_download_source_sgw">STORM GAMES WORLD</string>
+    <string name="sgw_tab_all_platforms">All Platforms</string>
+    <string name="saturn_pause_controller_mode">Controller 6B / 3D</string>
 </resources>

@@ -30,11 +30,12 @@ public sealed class SgwStoreView : Grid
 {
     private enum StoreTab
     {
-        Saturn = 0,
-        VSaturn = 1,
-        Stv = 2,
-        Translations = 3,
-        Updates = 4,
+        All = 0,
+        Saturn = 1,
+        VSaturn = 2,
+        Stv = 3,
+        Translations = 4,
+        Updates = 5,
     }
 
     private enum StatusFilter
@@ -71,6 +72,8 @@ public sealed class SgwStoreView : Grid
     private readonly TextBlock _refreshBtnLabel = new() { FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _statusText = new() { FontSize = 11.5, Foreground = StormThemeBrushes.SecondaryText };
 
+    private readonly Border _tabAllBtn;
+    private readonly TextBlock _tabAllLabel = new() { FontSize = 11.5, FontWeight = FontWeight.Bold };
     private readonly Border _tabSaturnBtn;
     private readonly TextBlock _tabSaturnLabel = new() { FontSize = 11.5, FontWeight = FontWeight.Bold };
     private readonly Border _tabVSaturnBtn;
@@ -101,7 +104,7 @@ public sealed class SgwStoreView : Grid
     private readonly Border _variantModalBackdrop;
     private readonly ContentControl _variantModalHost = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
 
-    private StoreTab _activeTab = StoreTab.Saturn;
+    private StoreTab _activeTab = StoreTab.All;
     private StatusFilter _statusFilter = StatusFilter.All;
     private RegionFilter _regionFilter = RegionFilter.All;
     private SortOption _sortOption = SortOption.TranslationsFirst;
@@ -131,22 +134,19 @@ public sealed class SgwStoreView : Grid
         var refreshBtn = new AuroraVolumetricButton { Height = 34, Padding = new Thickness(14, 0), Content = _refreshBtnLabel };
         refreshBtn.Click += async (_, _) => await LoadAsync(force: true);
 
+        _tabAllBtn = CreateTabButton(_tabAllLabel, () => SelectTab(StoreTab.All));
         _tabSaturnBtn = CreateTabButton(_tabSaturnLabel, () => SelectTab(StoreTab.Saturn));
         _tabVSaturnBtn = CreateTabButton(_tabVSaturnLabel, () => SelectTab(StoreTab.VSaturn));
         _tabStvBtn = CreateTabButton(_tabStvLabel, () => SelectTab(StoreTab.Stv));
         _tabTranslationsBtn = CreateTabButton(_tabTranslationsLabel, () => SelectTab(StoreTab.Translations));
         _tabUpdatesBtn = CreateTabButton(_tabUpdatesLabel, () => SelectTab(StoreTab.Updates));
 
-        var tabsGrid = new Grid
+        var tabsGrid = new WrapPanel
         {
-            ColumnDefinitions = new ColumnDefinitions("*,*,*,*,*"),
-            ColumnSpacing = 6,
-            Children = { _tabSaturnBtn, _tabVSaturnBtn, _tabStvBtn, _tabTranslationsBtn, _tabUpdatesBtn }
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { _tabAllBtn, _tabSaturnBtn, _tabVSaturnBtn, _tabStvBtn, _tabTranslationsBtn, _tabUpdatesBtn }
         };
-        Grid.SetColumn(_tabVSaturnBtn, 1);
-        Grid.SetColumn(_tabStvBtn, 2);
-        Grid.SetColumn(_tabTranslationsBtn, 3);
-        Grid.SetColumn(_tabUpdatesBtn, 4);
 
         var searchSortRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 10 };
         searchSortRow.Children.Add(_searchBox);
@@ -407,9 +407,10 @@ public sealed class SgwStoreView : Grid
         label.VerticalAlignment = VerticalAlignment.Center;
         var b = new Border
         {
-            Height = 34,
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(8, 0),
+            Height = 32,
+            CornerRadius = new CornerRadius(16),
+            Margin = new Thickness(0, 0, 6, 4),
+            Padding = new Thickness(14, 0),
             Cursor = new Cursor(StandardCursorType.Hand),
             Child = label,
         };
@@ -470,13 +471,22 @@ public sealed class SgwStoreView : Grid
 
     private void UpdateTabLabelsAndStyles()
     {
+        var items = StormSaturnUiState.Instance.StoreGames;
+        int allCount = items.Count;
+        int saturnCount = items.Count(i => i.PlatformId == SgwStoreService.SaturnPlatformId);
+        int vsaturnCount = items.Count(i => i.PlatformId == SgwStoreService.VSaturnPlatformId);
+        int stvCount = items.Count(i => i.PlatformId == SgwStoreService.StvPlatformId);
+        int transCount = items.Count(i => i.IsRussianTranslation || i.IsTranslationRelease);
         int updatesCount = StormSaturnUiState.Instance.AvailableGameUpdates.Count;
-        _tabSaturnLabel.Text = "Saturn";
-        _tabVSaturnLabel.Text = "V-Saturn";
-        _tabStvLabel.Text = "ST-V";
-        _tabTranslationsLabel.Text = LocalizationService.T("SgwTabTranslations");
+
+        _tabAllLabel.Text = $"{LocalizationService.T("SgwTabAllPlatforms")} ({allCount})";
+        _tabSaturnLabel.Text = $"Sega Saturn ({saturnCount})";
+        _tabVSaturnLabel.Text = $"JVC Victor V-Saturn ({vsaturnCount})";
+        _tabStvLabel.Text = $"Sega ST-V ({stvCount})";
+        _tabTranslationsLabel.Text = $"{LocalizationService.T("SgwTabTranslations")} ({transCount})";
         _tabUpdatesLabel.Text = LocalizationService.F("SgwTabUpdatesFmt", updatesCount);
 
+        StyleTab(_tabAllBtn, _tabAllLabel, _activeTab == StoreTab.All);
         StyleTab(_tabSaturnBtn, _tabSaturnLabel, _activeTab == StoreTab.Saturn);
         StyleTab(_tabVSaturnBtn, _tabVSaturnLabel, _activeTab == StoreTab.VSaturn);
         StyleTab(_tabStvBtn, _tabStvLabel, _activeTab == StoreTab.Stv);
@@ -567,10 +577,10 @@ public sealed class SgwStoreView : Grid
 
         var filtered = items.Where(item =>
         {
-            if (_activeTab == StoreTab.Saturn && item.PlatformId != SgwStoreService.SaturnPlatformId) return false;
-            if (_activeTab == StoreTab.VSaturn && item.PlatformId != SgwStoreService.VSaturnPlatformId) return false;
-            if (_activeTab == StoreTab.Stv && item.PlatformId != SgwStoreService.StvPlatformId) return false;
-            if (_activeTab == StoreTab.Translations && !item.IsRussianTranslation) return false;
+            if (_activeTab == StoreTab.Saturn && !SgwStoreService.MatchesPlatform(item, SgwPlatformFilter.Saturn)) return false;
+            if (_activeTab == StoreTab.VSaturn && !SgwStoreService.MatchesPlatform(item, SgwPlatformFilter.VSaturn)) return false;
+            if (_activeTab == StoreTab.Stv && !SgwStoreService.MatchesPlatform(item, SgwPlatformFilter.Stv)) return false;
+            if (_activeTab == StoreTab.Translations && !item.IsRussianTranslation && !item.IsTranslationRelease) return false;
             if (!MatchesStatusFilter(item, installedByGameId, updatesByGameId)) return false;
             if (!MatchesRegionFilter(item)) return false;
             return string.IsNullOrEmpty(q) || MatchesQuery(item, q);
@@ -714,11 +724,12 @@ public sealed class SgwStoreView : Grid
         LoadCoverAsync(item, coverImage, placeholderIcon, coverCt);
 
         var badgesWrap = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 0) };
-        (string platLabel, string platHex) = item.PlatformId switch
+        string platLabel = SgwStoreService.GetFullPlatformName(item.PlatformId);
+        string platHex = item.PlatformId switch
         {
-            SgwStoreService.VSaturnPlatformId => ("V-Saturn", "#0D9488"),
-            SgwStoreService.StvPlatformId => ("Sega ST-V", "#0891B2"),
-            _ => ("Sega Saturn", "#3B82F6"),
+            SgwStoreService.VSaturnPlatformId => "#0D9488",
+            SgwStoreService.StvPlatformId => "#0891B2",
+            _ => "#3B82F6",
         };
         badgesWrap.Children.Add(MakeBadge(platLabel, platHex));
         if (item.IsRussianTranslation)

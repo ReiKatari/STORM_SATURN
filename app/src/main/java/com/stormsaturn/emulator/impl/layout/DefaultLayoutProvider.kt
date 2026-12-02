@@ -33,9 +33,9 @@ class DefaultLayoutProvider(
 
     private fun dp(value: Float): Int = screenUnitsConverter.dpToPixels(value).toInt()
 
-    private fun isConsoleSkinEnabled(): Boolean = runCatching {
-        PreferenceManager.getDefaultSharedPreferences(context).getBoolean("console_skin_enabled", true)
-    }.getOrDefault(true)
+    internal fun isConsoleSkinEnabled(): Boolean = runCatching {
+        PreferenceManager.getDefaultSharedPreferences(context).getBoolean("console_skin_enabled", false)
+    }.getOrDefault(false)
 
     private fun resolveConfiguredAspectRatio(areaWidth: Int, areaHeight: Int): Float {
         val raw = runCatching {

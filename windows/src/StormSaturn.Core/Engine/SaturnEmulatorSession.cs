@@ -99,6 +99,9 @@ public sealed class SaturnEmulatorSession : IDisposable
     public bool IsHardcoreMode => _hardcoreMode;
     public float FastForwardMultiplier => _fastForwardMult;
     public float SpeedMultiplier => _speedMultiplier;
+    public double MeasuredFps => _measuredFps;
+    public float TargetFps => _targetFps;
+    public SaturnPadType ActivePadP1 => _activePadP1;
     public nint NativeContext => _ctx;
     public string ActiveGameKey => _activeGameKey;
     public string ActiveCoreName => _activeCoreName;
@@ -558,9 +561,13 @@ public sealed class SaturnEmulatorSession : IDisposable
 
         _speedMultiplier = clamped;
         _fastForwardActive = clamped > 1.01f;
-        if (clamped > 2.0f || clamped < 0.99f)
+        if (clamped > 1.5f || clamped < 0.99f)
         {
             _audioOut.ResetQueue();
+        }
+        if (_isPaused)
+        {
+            _measuredFps = Math.Max(30.0, _targetFps) * clamped;
         }
         lock (_coreLock)
         {
@@ -893,9 +900,10 @@ public sealed class SaturnEmulatorSession : IDisposable
             if (_hardcoreMode && effSpeed < 1.0f) effSpeed = 1.0f;
             bool effFf = effSpeed > 1.01f;
             int steps = effFf ? Math.Clamp((int)Math.Round(effSpeed), 2, 8) : 1;
+            int executedSteps = 0;
             int rwAvail = 0;
 
-            bool submitAudio = effSpeed >= 0.99f && (!effFf || steps <= 2);
+            bool submitAudio = effSpeed >= 0.99f && effSpeed <= 1.5f;
             int pendingAudioFrames = 0;
             string? bkrPath = null;
             byte[]? bkrSnapshot = null;
@@ -912,9 +920,20 @@ public sealed class SaturnEmulatorSession : IDisposable
                 NativeSaturnInterop.storm_saturn_set_analog(_ctx, 0, effAx, effAy, lt1, rt1);
                 NativeSaturnInterop.storm_saturn_set_analog(_ctx, 1, ax2, ay2, lt2, rt2);
 
-                for (int s = 0; s < steps; s++)
+                if (NativeSaturnInterop.HasRunFramesApi)
                 {
-                    NativeSaturnInterop.storm_saturn_run_frame(_ctx);
+                    int rc = NativeSaturnInterop.storm_saturn_run_frames(_ctx, steps, steps > 1 ? 1 : 0);
+                    executedSteps = rc > 0 ? rc : (rc == NativeSaturnInterop.StormOk ? steps : 0);
+                }
+                else
+                {
+                    for (int s = 0; s < steps; s++)
+                    {
+                        if (NativeSaturnInterop.storm_saturn_run_frame(_ctx) == NativeSaturnInterop.StormOk)
+                        {
+                            executedSteps++;
+                        }
+                    }
                 }
 
                 // Drain audio samples under _coreLock into local buffer; submit to WinMM outside lock.
@@ -971,7 +990,7 @@ public sealed class SaturnEmulatorSession : IDisposable
                 QueueBackupRamWrite(bkrPath, bkrSnapshot);
             }
 
-            fpsSampleFrames++;
+            fpsSampleFrames += executedSteps > 0 ? executedSteps : 1;
             _lastFrameMs = sw.Elapsed.TotalMilliseconds - frameStartMs;
             double win = (double)(sw.ElapsedTicks - fpsSampleStart) / Stopwatch.Frequency;
             if (win >= 0.5)

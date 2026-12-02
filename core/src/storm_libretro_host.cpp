@@ -404,6 +404,71 @@ static bool load_core_api_with_fallback(LibretroCoreApi& api, const char* cores_
 // -----------------------------------------------------------------------------
 // Offscreen Hardware OpenGL / GLES3 Context (WGL on Win64, EGL on Android)
 // -----------------------------------------------------------------------------
+static void copy_rgba_alpha_row(const uint8_t* src, uint32_t* dst, size_t n) {
+    size_t i = 0;
+#if defined(__aarch64__)
+    const uint32x4_t v_alpha = vdupq_n_u32(0xFF000000u);
+    for (; i + 4 <= n; i += 4) {
+        uint32x4_t v = vld1q_u32(reinterpret_cast<const uint32_t*>(src + i * 4u));
+        v = vorrq_u32(v, v_alpha);
+        vst1q_u32(dst + i, v);
+    }
+#elif defined(_M_X64) || defined(__x86_64__)
+    const __m128i v_alpha = _mm_set1_epi32(static_cast<int>(0xFF000000u));
+    for (; i + 4 <= n; i += 4) {
+        __m128i v = _mm_loadu_si128(reinterpret_cast<const __m128i*>(src + i * 4u));
+        v = _mm_or_si128(v, v_alpha);
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + i), v);
+    }
+#endif
+    for (; i < n; ++i) {
+        uint32_t px = 0;
+        std::memcpy(&px, src + i * 4u, 4u);
+        dst[i] = px | 0xFF000000u;
+    }
+}
+
+static void copy_rgba_rows(const uint8_t* src, int read_w, int read_h, int dst_w,
+                           bool bottom_left_origin, std::vector<uint32_t>& out_rgba) {
+    if (!bottom_left_origin && read_w == dst_w) {
+        const size_t n = static_cast<size_t>(read_w) * static_cast<size_t>(read_h);
+        copy_rgba_alpha_row(src, out_rgba.data(), n);
+        return;
+    }
+    const size_t src_row_bytes = static_cast<size_t>(read_w) * 4u;
+    for (int y = 0; y < read_h; ++y) {
+        const int src_y = bottom_left_origin ? (read_h - 1 - y) : y;
+        const uint8_t* src_row = src + static_cast<size_t>(src_y) * src_row_bytes;
+        uint32_t* dst_row = out_rgba.data() + static_cast<size_t>(y) * static_cast<size_t>(dst_w);
+        copy_rgba_alpha_row(src_row, dst_row, static_cast<size_t>(read_w));
+    }
+}
+
+#ifndef GL_READ_FRAMEBUFFER_BINDING
+#define GL_READ_FRAMEBUFFER_BINDING 0x8CAA
+#endif
+#ifndef GL_PIXEL_PACK_BUFFER_BINDING
+#define GL_PIXEL_PACK_BUFFER_BINDING 0x88ED
+#endif
+#ifndef GL_PIXEL_PACK_BUFFER
+#define GL_PIXEL_PACK_BUFFER 0x88EB
+#endif
+#ifndef GL_STREAM_READ
+#define GL_STREAM_READ 0x88E1
+#endif
+#ifndef GL_MAP_READ_BIT
+#define GL_MAP_READ_BIT 0x0001
+#endif
+#ifndef GL_PACK_ROW_LENGTH
+#define GL_PACK_ROW_LENGTH 0x0D02
+#endif
+#ifndef GL_PACK_SKIP_ROWS
+#define GL_PACK_SKIP_ROWS 0x0D03
+#endif
+#ifndef GL_PACK_SKIP_PIXELS
+#define GL_PACK_SKIP_PIXELS 0x0D04
+#endif
+
 #ifdef _WIN32
 #ifndef GL_FRAMEBUFFER
 #define GL_FRAMEBUFFER 0x8D40
@@ -435,6 +500,12 @@ typedef void(APIENTRY* PFNGLBINDRENDERBUFFER)(GLenum, GLuint);
 typedef void(APIENTRY* PFNGLRENDERBUFFERSTORAGE)(GLenum, GLenum, GLsizei, GLsizei);
 typedef void(APIENTRY* PFNGLFRAMEBUFFERRENDERBUFFER)(GLenum, GLenum, GLenum, GLuint);
 typedef GLenum(APIENTRY* PFNGLCHECKFRAMEBUFFERSTATUS)(GLenum);
+typedef void(APIENTRY* PFNGLGENBUFFERS)(GLsizei, GLuint*);
+typedef void(APIENTRY* PFNGLDELETEBUFFERS)(GLsizei, const GLuint*);
+typedef void(APIENTRY* PFNGLBINDBUFFER)(GLenum, GLuint);
+typedef void(APIENTRY* PFNGLBUFFERDATA)(GLenum, ptrdiff_t, const void*, GLenum);
+typedef void*(APIENTRY* PFNGLMAPBUFFERRANGE)(GLenum, ptrdiff_t, ptrdiff_t, GLbitfield);
+typedef GLboolean(APIENTRY* PFNGLUNMAPBUFFER)(GLenum);
 
 struct WinGlFuncs {
     PFNGLGENFRAMEBUFFERS genFramebuffers = nullptr;
@@ -447,6 +518,12 @@ struct WinGlFuncs {
     PFNGLRENDERBUFFERSTORAGE renderbufferStorage = nullptr;
     PFNGLFRAMEBUFFERRENDERBUFFER framebufferRenderbuffer = nullptr;
     PFNGLCHECKFRAMEBUFFERSTATUS checkFramebufferStatus = nullptr;
+    PFNGLGENBUFFERS genBuffers = nullptr;
+    PFNGLDELETEBUFFERS deleteBuffers = nullptr;
+    PFNGLBINDBUFFER bindBuffer = nullptr;
+    PFNGLBUFFERDATA bufferData = nullptr;
+    PFNGLMAPBUFFERRANGE mapBufferRange = nullptr;
+    PFNGLUNMAPBUFFER unmapBuffer = nullptr;
 };
 
 static WinGlFuncs g_wgl_ext{};
@@ -482,6 +559,12 @@ static bool load_win_gl_fbo_funcs() {
     ok &= load(g_wgl_ext.renderbufferStorage, "glRenderbufferStorage");
     ok &= load(g_wgl_ext.framebufferRenderbuffer, "glFramebufferRenderbuffer");
     ok &= load(g_wgl_ext.checkFramebufferStatus, "glCheckFramebufferStatus");
+    load(g_wgl_ext.genBuffers, "glGenBuffers");
+    load(g_wgl_ext.deleteBuffers, "glDeleteBuffers");
+    load(g_wgl_ext.bindBuffer, "glBindBuffer");
+    load(g_wgl_ext.bufferData, "glBufferData");
+    load(g_wgl_ext.mapBufferRange, "glMapBufferRange");
+    load(g_wgl_ext.unmapBuffer, "glUnmapBuffer");
     return ok;
 }
 
@@ -623,8 +706,11 @@ static bool hw_gl_init(HwGlContext& ctx, const retro_hw_render_callback& cb, int
     ctx.native_window = hwnd;
     ctx.native_display = hdc;
     ctx.native_context = final_rc;
+    ctx.pbo_supported = (g_wgl_ext.genBuffers && g_wgl_ext.deleteBuffers &&
+                         g_wgl_ext.bindBuffer && g_wgl_ext.bufferData &&
+                         g_wgl_ext.mapBufferRange && g_wgl_ext.unmapBuffer);
 
-    if (!hw_gl_resize_fbo(ctx, std::max(320, init_w), std::max(224, init_h))) {
+    if (!hw_gl_resize_fbo(ctx, std::max(704, init_w), std::max(576, init_h))) {
         hw_gl_destroy(ctx);
         return false;
     }
@@ -635,6 +721,10 @@ static bool hw_gl_init(HwGlContext& ctx, const retro_hw_render_callback& cb, int
 static void hw_gl_destroy(HwGlContext& ctx) {
     if (!ctx.active) return;
     hw_gl_make_current(ctx);
+    if ((ctx.pbo[0] || ctx.pbo[1]) && g_wgl_ext.deleteBuffers) {
+        g_wgl_ext.deleteBuffers(2, ctx.pbo);
+        ctx.pbo[0] = ctx.pbo[1] = 0;
+    }
     if (ctx.fbo && g_wgl_ext.deleteFramebuffers) {
         g_wgl_ext.deleteFramebuffers(1, &ctx.fbo);
     }
@@ -653,32 +743,12 @@ static void hw_gl_destroy(HwGlContext& ctx) {
     ctx = HwGlContext{};
 }
 
-static void hw_gl_readback_rgba(HwGlContext& ctx, int w, int h, bool bottom_left_origin, std::vector<uint32_t>& out_rgba) {
-    if (!ctx.active || w <= 0 || h <= 0) return;
-    hw_gl_make_current(ctx);
-    if (!ctx.fbo || w > ctx.width || h > ctx.height) {
-        hw_gl_resize_fbo(ctx, std::max(w, ctx.width), std::max(h, ctx.height));
-    }
-    const int read_w = std::min(w, ctx.width);
-    const int read_h = std::min(h, ctx.height);
-    out_rgba.assign(static_cast<size_t>(w) * static_cast<size_t>(h), 0xFF000000u);
-    if (read_w > 0 && read_h > 0) {
-        g_wgl_ext.bindFramebuffer(GL_READ_FRAMEBUFFER, ctx.fbo);
-        size_t bytes = static_cast<size_t>(read_w) * static_cast<size_t>(read_h) * 4u;
-        ctx.readback_scratch.resize(bytes);
-        glPixelStorei(GL_PACK_ALIGNMENT, 1);
-        glReadPixels(0, 0, read_w, read_h, GL_RGBA, GL_UNSIGNED_BYTE, ctx.readback_scratch.data());
-        g_wgl_ext.bindFramebuffer(GL_READ_FRAMEBUFFER, 0);
-
-        const size_t src_row_bytes = static_cast<size_t>(read_w) * 4u;
-        for (int y = 0; y < read_h; ++y) {
-            int src_y = bottom_left_origin ? (read_h - 1 - y) : y;
-            std::memcpy(reinterpret_cast<uint8_t*>(out_rgba.data() + static_cast<size_t>(y) * w),
-                        ctx.readback_scratch.data() + static_cast<size_t>(src_y) * src_row_bytes,
-                        src_row_bytes);
-        }
-    }
-}
+static inline void gl_bind_read_framebuffer(GLuint fbo) { g_wgl_ext.bindFramebuffer(GL_READ_FRAMEBUFFER, fbo); }
+static inline void gl_gen_buffers(GLsizei n, GLuint* ids) { g_wgl_ext.genBuffers(n, ids); }
+static inline void gl_bind_pack_buffer(GLuint id) { if (g_wgl_ext.bindBuffer) g_wgl_ext.bindBuffer(GL_PIXEL_PACK_BUFFER, id); }
+static inline void gl_pack_buffer_data(size_t bytes) { g_wgl_ext.bufferData(GL_PIXEL_PACK_BUFFER, static_cast<ptrdiff_t>(bytes), nullptr, GL_STREAM_READ); }
+static inline void* gl_map_pack_buffer_read(size_t bytes) { return g_wgl_ext.mapBufferRange(GL_PIXEL_PACK_BUFFER, 0, static_cast<ptrdiff_t>(bytes), GL_MAP_READ_BIT); }
+static inline void gl_unmap_pack_buffer() { g_wgl_ext.unmapBuffer(GL_PIXEL_PACK_BUFFER); }
 
 #else // ANDROID / POSIX EGL GLES3
 
@@ -834,8 +904,12 @@ static bool hw_gl_init(HwGlContext& ctx, const retro_hw_render_callback& cb, int
     ctx.native_display = dpy;
     ctx.native_surface = surf;
     ctx.native_context = egl_ctx;
+    {
+        const char* gl_ver = reinterpret_cast<const char*>(glGetString(GL_VERSION));
+        ctx.pbo_supported = (req_major >= 3) && (!gl_ver || std::strstr(gl_ver, "OpenGL ES 2.") == nullptr);
+    }
 
-    if (!hw_gl_resize_fbo(ctx, std::max(1408, init_w), std::max(1152, init_h))) {
+    if (!hw_gl_resize_fbo(ctx, std::max(704, init_w), std::max(576, init_h))) {
         hw_gl_destroy(ctx);
         return false;
     }
@@ -847,6 +921,10 @@ static void hw_gl_destroy(HwGlContext& ctx) {
     if (!ctx.active) return;
     EGLDisplay dpy = static_cast<EGLDisplay>(ctx.native_display);
     hw_gl_make_current(ctx);
+    if (ctx.pbo[0] || ctx.pbo[1]) {
+        glDeleteBuffers(2, ctx.pbo);
+        ctx.pbo[0] = ctx.pbo[1] = 0;
+    }
     if (ctx.fbo) glDeleteFramebuffers(1, &ctx.fbo);
     if (ctx.depth_rbo) glDeleteRenderbuffers(1, &ctx.depth_rbo);
     if (ctx.color_tex) glDeleteTextures(1, &ctx.color_tex);
@@ -856,36 +934,12 @@ static void hw_gl_destroy(HwGlContext& ctx) {
     ctx = HwGlContext{};
 }
 
-static void copy_rgba_rows(const uint8_t* src, int read_w, int read_h, int dst_w,
-                           bool bottom_left_origin, std::vector<uint32_t>& out_rgba) {
-    if (!bottom_left_origin && read_w == dst_w) {
-        const size_t n = static_cast<size_t>(read_w) * static_cast<size_t>(read_h);
-        uint32_t* dst = out_rgba.data();
-        for (size_t i = 0; i < n; ++i) {
-            uint32_t px = 0;
-            std::memcpy(&px, src + i * 4u, 4u);
-            dst[i] = px | 0xFF000000u;
-        }
-        return;
-    }
-    const size_t src_row_bytes = static_cast<size_t>(read_w) * 4u;
-    for (int y = 0; y < read_h; ++y) {
-        const int src_y = bottom_left_origin ? (read_h - 1 - y) : y;
-        const uint8_t* src_row = src + static_cast<size_t>(src_y) * src_row_bytes;
-        uint32_t* dst_row = out_rgba.data() + static_cast<size_t>(y) * static_cast<size_t>(dst_w);
-        for (int x = 0; x < read_w; ++x) {
-            uint32_t px = 0;
-            std::memcpy(&px, src_row + static_cast<size_t>(x) * 4u, 4u);
-            dst_row[x] = px | 0xFF000000u;
-        }
-    }
-}
-
-#ifndef GL_READ_FRAMEBUFFER_BINDING
-#define GL_READ_FRAMEBUFFER_BINDING 0x8CAA
-#endif
-#ifndef GL_PIXEL_PACK_BUFFER_BINDING
-#define GL_PIXEL_PACK_BUFFER_BINDING 0x88ED
+static inline void gl_bind_read_framebuffer(GLuint fbo) { glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo); }
+static inline void gl_gen_buffers(GLsizei n, GLuint* ids) { glGenBuffers(n, ids); }
+static inline void gl_bind_pack_buffer(GLuint id) { glBindBuffer(GL_PIXEL_PACK_BUFFER, id); }
+static inline void gl_pack_buffer_data(size_t bytes) { glBufferData(GL_PIXEL_PACK_BUFFER, static_cast<GLsizeiptr>(bytes), nullptr, GL_STREAM_READ); }
+static inline void* gl_map_pack_buffer_read(size_t bytes) { return glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, static_cast<GLsizeiptr>(bytes), GL_MAP_READ_BIT); }
+static inline void gl_unmap_pack_buffer() { glUnmapBuffer(GL_PIXEL_PACK_BUFFER); }
 #endif
 
 static void hw_gl_readback_rgba(HwGlContext& ctx, int w, int h, bool bottom_left_origin, std::vector<uint32_t>& out_rgba) {
@@ -909,28 +963,77 @@ static void hw_gl_readback_rgba(HwGlContext& ctx, int w, int h, bool bottom_left
         GLint prev_read_fbo = 0;
         GLint prev_pack_pbo = 0;
         glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &prev_read_fbo);
-        glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &prev_pack_pbo);
+        if (ctx.pbo_supported) {
+            glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &prev_pack_pbo);
+        }
 
-        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, ctx.fbo);
+        gl_bind_read_framebuffer(ctx.fbo);
         const size_t bytes = static_cast<size_t>(read_w) * static_cast<size_t>(read_h) * 4u;
-        ctx.readback_scratch.resize(bytes);
         glPixelStorei(GL_PACK_ROW_LENGTH, 0);
         glPixelStorei(GL_PACK_SKIP_ROWS, 0);
         glPixelStorei(GL_PACK_SKIP_PIXELS, 0);
         glPixelStorei(GL_PACK_ALIGNMENT, 1);
-        glReadPixels(0, 0, read_w, read_h, GL_RGBA, GL_UNSIGNED_BYTE, ctx.readback_scratch.data());
-        copy_rgba_rows(ctx.readback_scratch.data(), read_w, read_h, w, bottom_left_origin, out_rgba);
 
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, static_cast<GLuint>(prev_read_fbo));
-        glBindBuffer(GL_PIXEL_PACK_BUFFER, static_cast<GLuint>(prev_pack_pbo));
+        auto sync_readback = [&]() {
+            if (ctx.pbo_supported) gl_bind_pack_buffer(0);
+            ctx.readback_scratch.resize(bytes);
+            glReadPixels(0, 0, read_w, read_h, GL_RGBA, GL_UNSIGNED_BYTE, ctx.readback_scratch.data());
+            copy_rgba_rows(ctx.readback_scratch.data(), read_w, read_h, w, bottom_left_origin, out_rgba);
+        };
+
+        bool use_pbo = ctx.pbo_supported;
+        if (use_pbo && (ctx.pbo[0] == 0 || ctx.pbo[1] == 0)) {
+            gl_gen_buffers(2, ctx.pbo);
+            if (ctx.pbo[0] == 0 || ctx.pbo[1] == 0) {
+                use_pbo = false;
+                ctx.pbo_supported = false;
+            }
+        }
+
+        if (use_pbo) {
+            if (ctx.pbo_bytes != bytes) {
+                ctx.pbo_primed = false;
+                ctx.pbo_bytes = bytes;
+                for (int i = 0; i < 2; ++i) {
+                    gl_bind_pack_buffer(ctx.pbo[i]);
+                    gl_pack_buffer_data(bytes);
+                }
+            }
+            const int cur = ctx.pbo_index & 1;
+            const int prev = cur ^ 1;
+
+            gl_bind_pack_buffer(ctx.pbo[cur]);
+            gl_pack_buffer_data(bytes);
+            glReadPixels(0, 0, read_w, read_h, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+
+            if (ctx.pbo_primed) {
+                gl_bind_pack_buffer(ctx.pbo[prev]);
+                const void* mapped = gl_map_pack_buffer_read(bytes);
+                if (mapped) {
+                    copy_rgba_rows(static_cast<const uint8_t*>(mapped), read_w, read_h, w, bottom_left_origin, out_rgba);
+                    gl_unmap_pack_buffer();
+                } else {
+                    sync_readback();
+                }
+            } else {
+                sync_readback();
+                ctx.pbo_primed = true;
+            }
+            ctx.pbo_index = prev;
+        } else {
+            sync_readback();
+        }
+
+        gl_bind_read_framebuffer(static_cast<GLuint>(prev_read_fbo));
+        if (ctx.pbo_supported) {
+            gl_bind_pack_buffer(static_cast<GLuint>(prev_pack_pbo));
+        }
     }
 
     if (need_resize) {
         hw_gl_resize_fbo(ctx, std::max(w, ctx.width), std::max(h, ctx.height));
     }
 }
-#endif
 
 static uintptr_t RETRO_CALLCONV hw_get_current_framebuffer() {
     StormSaturnContext* ctx = tls_active_ctx;
@@ -1055,8 +1158,8 @@ static void apply_config_to_core_vars(StormSaturnContext* ctx) {
                              : (sc_safe ? "2x" : "4x");
     const char* beetle_cache_str = sc_safe ? "full"
                                  : (sc_turbo ? "disabled" : "data");
-    const char* beetle_interleave_str = sc_safe ? "off"
-                                      : (sc_turbo ? "32" : "16");
+    const char* beetle_interleave_str = sc_safe ? "off" : "16";
+    const bool yab_frameskip = !sc_safe && (cfg.frame_skip > 0 || ctx->perf_mode == STORM_PERF_PERFORMANCE || sc_turbo);
 
     std::unordered_map<std::string, std::string> next_vars = ctx->core_vars;
 
@@ -1088,6 +1191,8 @@ static void apply_config_to_core_vars(StormSaturnContext* ctx) {
     next_vars["beetle_saturn_jit_scsp"] = enable_jit ? "enabled" : "disabled";
     next_vars["beetle_saturn_jit_scu"] = enable_jit ? "enabled" : "disabled";
     next_vars["beetle_saturn_sh2_interleave"] = beetle_interleave_str;
+    next_vars["beetle_saturn_midsync"] = "disabled";
+    next_vars["beetle_saturn_horizontal_blend"] = "disabled";
 
     next_vars["yabasanshiro_force_hle_bios"] = force_hle ? "enabled" : "disabled";
     next_vars["yabasanshiro_system_language"] = "english";
@@ -1100,7 +1205,7 @@ static void apply_config_to_core_vars(StormSaturnContext* ctx) {
     next_vars["yabasanshiro_rbg_use_compute_shader"] = allow_compute_rbg ? "enabled" : "disabled";
     next_vars["yabasanshiro_resolution_mode"] = res_mode_yab;
     next_vars["yabasanshiro_rbg_resolution_mode"] = res_mode_yab;
-    next_vars["yabasanshiro_frameskip"] = cfg.frame_skip > 0 ? "enabled" : "disabled";
+    next_vars["yabasanshiro_frameskip"] = yab_frameskip ? "enabled" : "disabled";
     next_vars["yabasanshiro_sh2coretype"] = enable_jit ? "dynarec" : "interpreter";
     next_vars["yabasanshiro_multithread"] = eff_threaded_vdp ? "enabled" : "disabled";
 
@@ -1207,6 +1312,10 @@ static void apply_config_to_core_vars(StormSaturnContext* ctx) {
             next_vars[k] = pick_best_advertised_value(vals, {enable_jit ? "enabled" : "disabled"}, nullptr);
         } else if (kl == "beetle_saturn_sh2_interleave") {
             next_vars[k] = pick_best_advertised_value(vals, {beetle_interleave_str, "16", "8", "off"}, nullptr);
+        } else if (kl == "beetle_saturn_midsync") {
+            next_vars[k] = pick_best_advertised_value(vals, {"disabled", "off"}, nullptr);
+        } else if (kl == "beetle_saturn_horizontal_blend") {
+            next_vars[k] = pick_best_advertised_value(vals, {"disabled", "off"}, nullptr);
         } else if (kl == "beetle_saturn_cdimagecache") {
             next_vars[k] = pick_best_advertised_value(vals, {"enabled", "on"}, nullptr);
         } else if (kl == "ymir_threaded_deinterlacer") {
@@ -1241,6 +1350,8 @@ static void apply_config_to_core_vars(StormSaturnContext* ctx) {
             next_vars[k] = pick_best_advertised_value(vals, {sl.c_str()}, nullptr);
         } else if (kl == "beetle_saturn_horizontal_overscan") {
             next_vars[k] = pick_best_advertised_value(vals, {(cfg.overscan_crop > 0) ? "60" : "0"}, nullptr);
+        } else if (kl == "yabasanshiro_frameskip") {
+            next_vars[k] = pick_best_advertised_value(vals, {yab_frameskip ? "enabled" : "disabled"}, nullptr);
         } else if (kl.find("frameskip") != std::string::npos || kl == "kronos_skipframe") {
             std::string fs = std::to_string(std::clamp(cfg.frame_skip, 0, 5));
             next_vars[k] = pick_best_advertised_value(vals, {fs.c_str(), cfg.frame_skip > 0 ? "enabled" : "disabled"}, nullptr);
@@ -1537,7 +1648,12 @@ static bool RETRO_CALLCONV storm_retro_env(unsigned cmd, void* data) {
             return true;
         }
         case (RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE & ~RETRO_ENVIRONMENT_EXPERIMENTAL): {
-            if (data) *static_cast<int*>(data) = 3; // Video + Audio enabled
+            if (data) {
+                const int mask = (ctx->suppress_video_frame ? 0 : 1) |
+                                 (ctx->suppress_audio_frame ? 0 : 2) |
+                                 (ctx->fast_forward_mult > 1.05f ? 4 : 0);
+                *static_cast<int*>(data) = mask;
+            }
             return true;
         }
         case (RETRO_ENVIRONMENT_GET_FASTFORWARDING & ~RETRO_ENVIRONMENT_EXPERIMENTAL): {
@@ -1674,6 +1790,10 @@ static void convert_xrgb8888_row_x64(const uint32_t* row, uint32_t* dst, int cou
 static void RETRO_CALLCONV storm_video_refresh(const void* data, unsigned width, unsigned height, size_t pitch) {
     StormSaturnContext* ctx = tls_active_ctx;
     if (!ctx) return;
+    if (ctx->suppress_video_frame) {
+        ctx->frame_duped = true;
+        return;
+    }
     if (!data) {
         ctx->frame_duped = true;
         return;
@@ -1773,14 +1893,14 @@ static void flush_audio_batch_scratch(StormSaturnContext* ctx) {
 
 static void RETRO_CALLCONV storm_audio_sample(int16_t left, int16_t right) {
     StormSaturnContext* ctx = tls_active_ctx;
-    if (!ctx) return;
+    if (!ctx || ctx->suppress_audio_frame) return;
     ctx->audio_batch_scratch.push_back(left);
     ctx->audio_batch_scratch.push_back(right);
 }
 
 static size_t RETRO_CALLCONV storm_audio_sample_batch(const int16_t* data, size_t frames) {
     StormSaturnContext* ctx = tls_active_ctx;
-    if (!ctx || !data || frames == 0) return frames;
+    if (!ctx || ctx->suppress_audio_frame || !data || frames == 0) return frames;
     flush_audio_batch_scratch(ctx);
     ctx->audio.push_source_frames(data, static_cast<int>(frames), ctx->source_sample_rate,
                                   ctx->cfg.master_volume, ctx->cfg.audio_interp_mode,
@@ -2235,7 +2355,7 @@ STORM_SATURN_API void storm_saturn_get_default_config(StormSaturnConfig* out_cfg
     out_cfg->audio_interp_mode = 2; // Hermite
     out_cfg->rewind_enabled = 1;
     out_cfg->rewind_buffer_mb = 64;
-    out_cfg->rewind_interval = 15;
+    out_cfg->rewind_interval = 30;
 }
 
 STORM_SATURN_API int storm_saturn_set_config(StormSaturnContext* ctx, const StormSaturnConfig* cfg) {
@@ -2249,7 +2369,7 @@ STORM_SATURN_API int storm_saturn_set_config(StormSaturnContext* ctx, const Stor
     ctx->cfg.depth_3d_mode = std::clamp(ctx->cfg.depth_3d_mode, 0, 7);
     ctx->cfg.depth_3d_strength = std::clamp(ctx->cfg.depth_3d_strength, 0, 100);
     ctx->cfg.rewind_buffer_mb = std::clamp(ctx->cfg.rewind_buffer_mb, 16, 256);
-    if (ctx->cfg.rewind_interval <= 0) ctx->cfg.rewind_interval = 15;
+    if (ctx->cfg.rewind_interval <= 0) ctx->cfg.rewind_interval = 30;
 
     ctx->rewind.configure(ctx->cfg.rewind_enabled != 0 && !ctx->hardcore_mode,
                           ctx->cfg.rewind_buffer_mb,
@@ -2813,38 +2933,64 @@ STORM_SATURN_API void storm_saturn_set_analog(StormSaturnContext* ctx, int port,
     }
 }
 
-STORM_SATURN_API int storm_saturn_run_frame(StormSaturnContext* ctx) {
+STORM_SATURN_API int storm_saturn_run_frames(StormSaturnContext* ctx, int count, int skip_intermediate_video) {
     if (!ctx) return STORM_ERR_INVALID_ARG;
     std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
     if (!ctx->game_loaded || !ctx->api.retro_run) return STORM_ERR_ROM_LOAD;
 
+    const int clamped_count = std::clamp(count, 1, 16);
     storm::TlsCtxGuard guard(ctx);
     if (ctx->hw_gl.active) {
         storm::hw_gl_make_current(ctx->hw_gl);
     }
 
-    ctx->audio_batch_scratch.clear();
-    ctx->api.retro_run();
-    storm::flush_audio_batch_scratch(ctx);
+    struct SuppressGuard {
+        StormSaturnContext* c;
+        ~SuppressGuard() {
+            c->suppress_video_frame = false;
+            c->suppress_audio_frame = false;
+        }
+    } suppress_guard{ctx};
 
-    // RetroAchievements per-frame evaluation
-    if (ctx->ra) {
-        storm::ra_do_frame(ctx->ra, ctx);
-    }
+    for (int i = 0; i < clamped_count; ++i) {
+        const bool is_last = (i + 1 == clamped_count);
+        const bool suppress_step = (skip_intermediate_video != 0) && !is_last;
+        ctx->suppress_video_frame = suppress_step;
+        ctx->suppress_audio_frame = (ctx->fast_forward_mult > 2.0f);
 
-    // Rewind capture (blocked in Hardcore mode)
-    if (!ctx->hardcore_mode && ctx->rewind.should_capture_frame() &&
-        ctx->api.retro_serialize_size && ctx->api.retro_serialize) {
-        size_t sz = ctx->api.retro_serialize_size();
-        if (sz > 0 && sz <= 32u * 1024u * 1024u) {
-            ctx->rewind_scratch.resize(sz);
-            if (ctx->api.retro_serialize(ctx->rewind_scratch.data(), sz)) {
-                ctx->rewind.push_state(ctx->rewind_scratch);
+        ctx->audio_batch_scratch.clear();
+        ctx->api.retro_run();
+        if (!ctx->suppress_audio_frame) {
+            storm::flush_audio_batch_scratch(ctx);
+        } else {
+            ctx->audio_batch_scratch.clear();
+        }
+
+        // RetroAchievements per-frame evaluation (skip intermediate suppressed steps, run on final step)
+        if (ctx->ra && !suppress_step) {
+            storm::ra_do_frame(ctx->ra, ctx);
+        }
+
+        // Rewind capture (blocked in Hardcore mode and skipped during Fast-Forward)
+        if (ctx->fast_forward_mult <= 1.05f &&
+            !ctx->hardcore_mode &&
+            ctx->rewind.should_capture_frame() &&
+            ctx->api.retro_serialize_size && ctx->api.retro_serialize) {
+            size_t sz = ctx->api.retro_serialize_size();
+            if (sz > 0 && sz <= 32u * 1024u * 1024u) {
+                ctx->rewind_scratch.resize(sz);
+                if (ctx->api.retro_serialize(ctx->rewind_scratch.data(), sz)) {
+                    ctx->rewind.push_state(ctx->rewind_scratch);
+                }
             }
         }
     }
 
     return STORM_OK;
+}
+
+STORM_SATURN_API int storm_saturn_run_frame(StormSaturnContext* ctx) {
+    return storm_saturn_run_frames(ctx, 1, 0);
 }
 
 STORM_SATURN_API void storm_saturn_set_fast_forward(StormSaturnContext* ctx, float mult) {
@@ -2943,6 +3089,38 @@ STORM_SATURN_API int storm_saturn_get_raw_frame_rgba(const StormSaturnContext* c
     *out_w = ctx->frame_w;
     *out_h = ctx->frame_h;
     return STORM_OK;
+}
+
+STORM_SATURN_API int storm_saturn_acquire_front_frame(StormSaturnContext* ctx,
+                                                      const uint32_t** out_rgba,
+                                                      int* out_w,
+                                                      int* out_h,
+                                                      float* out_fps,
+                                                      float* out_aspect) {
+    if (!ctx || !out_rgba) return STORM_ERR_INVALID_ARG;
+    *out_rgba = nullptr;
+    if (out_w) *out_w = 0;
+    if (out_h) *out_h = 0;
+    if (out_fps) *out_fps = 59.826f;
+    if (out_aspect) *out_aspect = 4.0f / 3.0f;
+
+    std::unique_lock<std::mutex> lock(ctx->frame_mu);
+    if (ctx->frame_front_rgba.empty() || ctx->front_w <= 0 || ctx->front_h <= 0 ||
+        ctx->frame_front_rgba.size() < static_cast<size_t>(ctx->front_w) * static_cast<size_t>(ctx->front_h)) {
+        return STORM_ERR_GENERIC;
+    }
+    *out_rgba = ctx->frame_front_rgba.data();
+    if (out_w) *out_w = ctx->front_w;
+    if (out_h) *out_h = ctx->front_h;
+    if (out_fps) *out_fps = ctx->front_fps;
+    if (out_aspect) *out_aspect = ctx->front_aspect;
+    lock.release();
+    return STORM_OK;
+}
+
+STORM_SATURN_API void storm_saturn_release_front_frame(StormSaturnContext* ctx) {
+    if (!ctx) return;
+    ctx->frame_mu.unlock();
 }
 
 STORM_SATURN_API int storm_saturn_read_audio(StormSaturnContext* ctx, int16_t* dst_interleaved, int max_frames) {

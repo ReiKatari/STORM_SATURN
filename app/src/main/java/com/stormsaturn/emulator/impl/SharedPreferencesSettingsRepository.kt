@@ -404,7 +404,7 @@ class SharedPreferencesSettingsRepository(
     }
 
     override fun isSh2CacheEnabled(): Boolean =
-        preferences.getBoolean("saturn_sh2_cache", true)
+        preferences.getBoolean("saturn_sh2_cache", false)
 
     override fun isThreadedVdpEnabled(): Boolean =
         preferences.getBoolean("saturn_threaded_vdp", true)
@@ -433,7 +433,7 @@ class SharedPreferencesSettingsRepository(
         readBooleanWithFallback("audio_mute_on_fast_forward", "mute_on_fast_forward", false)
 
     override fun isRewindEnabled(): Boolean =
-        preferences.getBoolean("enable_rewind", true)
+        preferences.getBoolean("enable_rewind", false)
 
     override fun getRewindPeriodSeconds(): Int =
         preferences.getInt("rewind_period", 5).coerceIn(1, 60)
@@ -560,7 +560,7 @@ class SharedPreferencesSettingsRepository(
         observePreference("video_internal_resolution") { getCurrentInternalResolutionScaling() }
 
     override fun getCurrentInternalResolutionScaling(): Int =
-        (preferences.getString("video_internal_resolution", "2")?.toIntOrNull() ?: 2).coerceIn(1, 16)
+        (preferences.getString("video_internal_resolution", "1")?.toIntOrNull() ?: 1).coerceIn(1, 16)
 
     override fun getCurrentVideoFiltering(): VideoFiltering =
         getEnumPreference("video_filtering", VideoFiltering.LINEAR)

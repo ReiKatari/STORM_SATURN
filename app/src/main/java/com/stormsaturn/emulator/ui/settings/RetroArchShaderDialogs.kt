@@ -541,7 +541,8 @@ private fun RetroArchShaderManagerContent(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 140.dp, max = 320.dp),
+                    .weight(1f, fill = false)
+                    .heightIn(max = 320.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp),
                 contentPadding = PaddingValues(bottom = 6.dp),
             ) {
@@ -657,7 +658,8 @@ private fun RetroArchPresetPickerContent(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 120.dp, max = 360.dp),
+                    .weight(1f, fill = false)
+                    .heightIn(max = 360.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 if (allowUseGlobal) {
@@ -765,6 +767,7 @@ private fun ShaderParametersDialogContent(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .weight(1f, fill = false)
                 .heightIn(max = 420.dp)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 14.dp, vertical = 10.dp),

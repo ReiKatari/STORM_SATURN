@@ -19,6 +19,7 @@ enum class SaturnPauseOption(
     AUTO_TRANSLATOR(R.string.saturn_translator_ai_title),
     CHEATS_RAM(R.string.saturn_ram_finder_title),
     SCREEN_LAYOUT(R.string.screen_layout),
+    CONTROLLER_MODE(R.string.saturn_pause_controller_mode),
     RETRO_ACHIEVEMENTS(R.string.retroachievements),
     SETTINGS(R.string.settings, isProtected = true),
     RESET(R.string.reset),

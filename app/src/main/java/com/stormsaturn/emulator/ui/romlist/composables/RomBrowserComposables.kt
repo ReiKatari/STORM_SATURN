@@ -339,6 +339,8 @@ fun WatermelonChip(
             lineHeight = fontSize,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.5.sp,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier.padding(horizontal = horizontalPadding, vertical = verticalPadding),
         )
     }

@@ -138,11 +138,11 @@ class MainPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
         // 5. Video (renderer, resolution scale, filtering, console skin)
         findPreference<Preference>("settings_home_video")?.let { pref ->
             val renderer = prefs.getString("video_renderer", "vulkan") ?: "vulkan"
-            val resolution = prefs.getString("video_internal_resolution", "2") ?: "2"
+            val resolution = prefs.getString("video_internal_resolution", "1") ?: "1"
             val rendererName = getLocalizedEntry(renderer, R.array.saturn_video_renderer_values, R.array.saturn_video_renderer_options)
             val filter = prefs.getString("video_filtering", "linear") ?: "linear"
             val filterLocalized = getLocalizedEntry(filter, R.array.saturn_video_filtering_values, R.array.saturn_video_filtering_options)
-            val skinEnabled = prefs.getBoolean("console_skin_enabled", true)
+            val skinEnabled = prefs.getBoolean("console_skin_enabled", false)
             val skinStr = "${getString(R.string.v793_summary_skin)}: ${getString(if (skinEnabled) R.string.on else R.string.off)}"
             pref.summary = "$rendererName • ${resolution}x • $filterLocalized • $skinStr"
         }
@@ -218,9 +218,9 @@ class MainPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
             }
         }
 
-        // 11. About (STORM SATURN 1.12.0 - Android version - CPU ABI - Device model - RAM)
+        // 11. About (STORM SATURN 1.13.0 - Android version - CPU ABI - Device model - RAM)
         findPreference<Preference>("settings_home_about")?.let { pref ->
-            val vName = (runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1.12.0")
+            val vName = (runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1.13.0")
                 .removePrefix("v").removePrefix("V")
             val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
             val model = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}".trim()

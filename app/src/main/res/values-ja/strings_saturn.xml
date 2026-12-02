@@ -87,11 +87,11 @@
     <string name="saturn_filter_multi_disc">複数ディスク</string>
     <string name="saturn_filter_translated_rus">ロシア語 (RUS)</string>
     <string name="saturn_filter_saturn">Sega Saturn</string>
-    <string name="saturn_filter_vsaturn">V-Saturn</string>
-    <string name="saturn_filter_stv">ST-V</string>
+    <string name="saturn_filter_vsaturn">JVC Victor V-Saturn</string>
+    <string name="saturn_filter_stv">Sega ST-V</string>
     <string name="saturn_filter_saturn_empty">Sega Saturnゲームが見つかりません</string>
-    <string name="saturn_filter_vsaturn_empty">V-Saturnゲームが見つかりません</string>
-    <string name="saturn_filter_stv_empty">ST-Vゲームが見つかりません</string>
+    <string name="saturn_filter_vsaturn_empty">JVC Victor V-Saturnゲームが見つかりません</string>
+    <string name="saturn_filter_stv_empty">Sega ST-Vゲームが見つかりません</string>
     <string name="saturn_filter_multi_disc_empty">複数ディスクゲームが見つかりません</string>
     <string name="saturn_filter_translated_rus_empty">ロシア語翻訳ゲームが見つかりません</string>
     <string name="stormsaturn_fgs_channel_name">STORM SATURN Emulation</string>
@@ -191,6 +191,7 @@
     <string name="saturn_swapped_to_disc">ディスク %1$d に交換しました</string>
     <string name="saturn_disc_inserted">挿入済み</string>
     <string name="saturn_skin_enable_3d">3Dコンソールスキンを有効にする</string>
+    <string name="saturn_skin_enable_3d_summary">ゲーム画面の周囲に装飾用の3Dコンソール筐体を表示します（既定ではオフ）</string>
     <string name="saturn_skin_brightness_fmt">明るさ: %1$d%%</string>
     <string name="saturn_skin_active">有効</string>
     <string name="saturn_bios_imported_fmt">%1$s をインポートしました</string>
@@ -473,4 +474,6 @@
     <string name="update_download_source_github">GitHub</string>
     <string name="update_download_source_sgw">STORM GAMES WORLD</string>
     <string name="storm_unified_core_title">STORM CORE</string>
+    <string name="sgw_tab_all_platforms">すべてのプラットフォーム</string>
+    <string name="saturn_pause_controller_mode">コントローラー 6B / 3D</string>
 </resources>

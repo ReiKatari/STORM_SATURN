@@ -13,6 +13,7 @@ import com.stormsaturn.emulator.domain.model.SaturnCoreEngine
 import com.stormsaturn.emulator.github.GitHubUpdateChannel
 import com.stormsaturn.emulator.github.StormUpdateMirrorClient
 import com.stormsaturn.emulator.impl.RetroArchShaderLibraryManager
+import com.stormsaturn.emulator.impl.ScreenUnitsConverter
 import com.stormsaturn.emulator.impl.SettingsBackupManager
 import com.stormsaturn.emulator.impl.SharedPreferencesSettingsRepository
 import com.stormsaturn.emulator.impl.input.ControllerConfigurationFactory
@@ -354,8 +355,8 @@ class StormSaturnParityRegressionTest {
         assertTrue(legacyRepo.areCheatsEnabled())
         assertFalse(legacyPrefs.contains("enable_cheats"))
 
-        // Rewind defaults and seconds normalization
-        assertTrue(createTestSettingsRepository(InMemorySharedPreferences()).isRewindEnabled())
+        // Rewind defaults (disabled by default on mobile for smooth speed) and seconds normalization
+        assertFalse(createTestSettingsRepository(InMemorySharedPreferences()).isRewindEnabled())
         assertEquals(60, createTestSettingsRepository(InMemorySharedPreferences()).getRewindWindowSeconds())
     }
 
@@ -374,6 +375,7 @@ class StormSaturnParityRegressionTest {
         val prefVideo = resolveAppFile("src/main/res/xml/pref_video.xml").readText()
         assertTrue(prefVideo.contains("android:key=\"saturn_frame_skip\""))
         assertTrue(prefVideo.contains("android:key=\"saturn_widescreen_16_9\""))
+        assertTrue(prefVideo.contains("android:key=\"console_skin_enabled\""))
 
         val prefSystem = resolveAppFile("src/main/res/xml/pref_system.xml").readText()
         assertFalse(prefSystem.contains("saturn_frame_skip"))
@@ -458,5 +460,19 @@ class StormSaturnParityRegressionTest {
         assertTrue(pauseOverlayKt.contains("WatermelonRomArt("))
         assertTrue(pauseOverlayKt.contains("navigationBarsPadding()"))
         assertTrue(pauseOverlayKt.contains("BoxArtEntryPoint"))
+    }
+
+    @Test
+    fun defaultLayoutProvider_consoleSkinEnabledDefaultsToFalse() {
+        val prefs = InMemorySharedPreferences()
+        val context = object : ContextWrapper(null) {
+            override fun getPackageName(): String = "com.stormsaturn.emulator.test"
+            override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = prefs
+        }
+        val provider = DefaultLayoutProvider(context, ScreenUnitsConverter(context))
+        assertFalse(provider.isConsoleSkinEnabled())
+
+        prefs.edit().putBoolean("console_skin_enabled", true).commit()
+        assertTrue(provider.isConsoleSkinEnabled())
     }
 }

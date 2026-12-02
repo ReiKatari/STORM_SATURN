@@ -216,10 +216,12 @@ internal static class Program
 
             var s = StormSaturnUiState.Instance.Settings;
             var prevSkin = s.ConsoleSkin;
+            var prevLastSkin = s.LastSelectedConsoleSkin;
             var prevTouch = s.ShowTouchOverlay;
             win.MainView.EnterVerifyUiEmulationPreview();
             await SnapAsync("09_emulation_view.png");
-            s.ConsoleSkin = prevSkin;
+            s.SetConsoleSkinAcrossProfiles(prevSkin, StormSaturnUiState.Instance.SelectedGame?.PlatformKind);
+            s.LastSelectedConsoleSkin = prevLastSkin;
             s.ShowTouchOverlay = prevTouch;
         };
     }

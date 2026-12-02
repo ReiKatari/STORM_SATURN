@@ -3,6 +3,7 @@ package com.stormsaturn.emulator.ui.emulator
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.hardware.Sensor
@@ -105,6 +106,7 @@ import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.LockSupport
 import javax.inject.Inject
@@ -160,6 +162,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     private var lastDiscPath: String? = null
     private var sessionStartMs: Long = 0L
     private var translatorManager: GameTranslatorManager? = null
+    private var consoleSkinPrefListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
 
     private val settingsLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK &&
@@ -180,17 +183,30 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         ButtonThemeManager.init(this)
         binding.viewLayoutControls.refreshThemeVisuals()
         AppThemeManager.applyOrientationLock(this)
+        uiLayoutProvider.notifyConsoleSkinChanged()
         refreshRuntimeConfigurationAfterChildReturn()
+        if (reopenPauseAfterSubOverlay) {
+            reopenPauseAfterSubOverlay = false
+            pauseMenuVisible = true
+        }
     }
 
     private val layoutEditorLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         activeLayoutIdState = settingsRepository.getSelectedLayoutId()
         uiLayoutProvider.notifyConsoleSkinChanged()
         refreshRuntimeConfigurationAfterChildReturn()
+        if (reopenPauseAfterSubOverlay) {
+            reopenPauseAfterSubOverlay = false
+            pauseMenuVisible = true
+        }
     }
 
     private val romSettingsLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         refreshRuntimeConfigurationAfterChildReturn()
+        if (reopenPauseAfterSubOverlay) {
+            reopenPauseAfterSubOverlay = false
+            pauseMenuVisible = true
+        }
     }
 
     private val mediaProjectionLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -203,11 +219,14 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     private var showBootScreenState by mutableStateOf(true)
     private var bootStatusText by mutableStateOf("")
     private var pauseMenuVisible by mutableStateOf(false)
+    private var reopenPauseAfterSubOverlay by mutableStateOf(false)
     private var showDiscSwapDialog by mutableStateOf(false)
     private var showSlotsDialog by mutableStateOf(false)
     private var showRamCheatDialog by mutableStateOf(false)
     private var showScreenLayoutOverlay by mutableStateOf(false)
     private var showAchievementsDialog by mutableStateOf(false)
+    private var padTypeP1State by mutableStateOf(SaturnPadType.STANDARD_6BTN)
+    private var fastForwardMultiplierState by mutableStateOf(-1f)
     private var availableLayoutsState by mutableStateOf<List<LayoutConfiguration>>(emptyList())
     private var activeLayoutIdState by mutableStateOf(LayoutConfiguration.DEFAULT_ID)
     private var soundEnabledState by mutableStateOf(true)
@@ -218,6 +237,9 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     private var currentScreenBounds by mutableStateOf<Rect?>(null)
     @Volatile private var currentUiInsets: Insets = Insets.Zero
     @Volatile private var lastHudUpdateMs: Long = 0L
+    private val emulatedFramesInWindow = AtomicLong(0L)
+    @Volatile private var lastHudSampleNs: Long = 0L
+    @Volatile private var measuredEmulatedFps: Float = 0f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         AppThemeManager.applyOrientationLock(this)
@@ -257,6 +279,19 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         activeLayoutIdState = settingsRepository.getSelectedLayoutId()
         soundEnabledState = settingsRepository.isSoundEnabled()
 
+        val sharedPrefs = PreferenceManager.getDefaultSharedPreferences(this)
+        consoleSkinPrefListener?.let { sharedPrefs.unregisterOnSharedPreferenceChangeListener(it) }
+        val skinListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "console_skin_enabled") {
+                runOnUiThread {
+                    uiLayoutProvider.notifyConsoleSkinChanged()
+                    activeConfig?.let { computeViewportRect(it) }
+                }
+            }
+        }
+        consoleSkinPrefListener = skinListener
+        sharedPrefs.registerOnSharedPreferenceChangeListener(skinListener)
+
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 when {
@@ -264,11 +299,11 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                         translatorManager?.dismissTranslation()
                         translatorActiveState = false
                     }
-                    showScreenLayoutOverlay -> showScreenLayoutOverlay = false
-                    showAchievementsDialog -> showAchievementsDialog = false
-                    showSlotsDialog -> showSlotsDialog = false
-                    showRamCheatDialog -> showRamCheatDialog = false
-                    showDiscSwapDialog -> showDiscSwapDialog = false
+                    showScreenLayoutOverlay -> closeSubOverlayAndMaybeReopenPause { showScreenLayoutOverlay = false }
+                    showAchievementsDialog -> closeSubOverlayAndMaybeReopenPause { showAchievementsDialog = false }
+                    showSlotsDialog -> closeSubOverlayAndMaybeReopenPause { showSlotsDialog = false }
+                    showRamCheatDialog -> closeSubOverlayAndMaybeReopenPause { showRamCheatDialog = false }
+                    showDiscSwapDialog -> closeSubOverlayAndMaybeReopenPause { showDiscSwapDialog = false }
                     else -> togglePauseMenu()
                 }
             }
@@ -520,6 +555,10 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         lifecycleScope.launch {
             viewModel.fastForwardActive.collectLatest { active ->
                 binding.viewLayoutControls.setFastForwardActive(active)
+                val h = nativeHandle
+                if (h != 0L) {
+                    applyFastForwardAndAudioState(h, active)
+                }
             }
         }
     }
@@ -614,25 +653,52 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                         depth3dStrength = depthStrength,
                         discCount = discCountState,
                         isExtendedPauseMenuEnabled = extendedPauseMenu,
+                        isAnalog3dPad = (padTypeP1State == SaturnPadType.CONTROL_PAD_3D),
+                        fastForwardMultiplier = fastForwardMultiplierState,
                         onToggleExtendedPauseMenu = { enabled ->
                             extendedPauseMenu = enabled
                             settingsRepository.setExtendedPauseMenuEnabled(enabled)
                         },
+                        onToggleControllerMode = {
+                            val nextPad = if (padTypeP1State == SaturnPadType.CONTROL_PAD_3D) {
+                                SaturnPadType.STANDARD_6BTN
+                            } else {
+                                SaturnPadType.CONTROL_PAD_3D
+                            }
+                            padTypeP1State = nextPad
+                            settingsRepository.setSaturnPadTypeP1(nextPad)
+                            val updatedCfg = activeConfig?.copy(padTypeP1 = nextPad)
+                            if (updatedCfg != null) {
+                                activeConfig = updatedCfg
+                            }
+                            val h = nativeHandle
+                            if (h != 0L) {
+                                lifecycleScope.launch(Dispatchers.IO) {
+                                    val cfgToApply = updatedCfg ?: viewModel.loadConfigForRom(rom).copy(padTypeP1 = nextPad)
+                                    val rootDir = StormSaturnApplication.resolveSaturnRootDir(this@EmulatorActivity)
+                                    val biosDir = SaturnBiosDirectoryResolver.resolveReadableBiosDir(this@EmulatorActivity, settingsRepository)
+                                    val saveDir = File(rootDir, "saves").apply { mkdirs() }
+                                    applyNativeConfiguration(h, cfgToApply, biosDir, saveDir)
+                                }
+                            }
+                        },
                         onResume = { setEmulationPaused(false) },
                         onQuickSave = { performQuickSave(activeSlot) },
                         onQuickLoad = { performQuickLoad(activeSlot) },
-                        onOpenSaveSlots = { showSlotsDialog = true },
+                        onOpenSaveSlots = { openSubOverlayFromPause { showSlotsDialog = true } },
                         onRewindStep = { performRewindStep() },
                         onToggleFastForward = {
                             val next = viewModel.toggleFastForward(nativeHandle)
                             binding.viewLayoutControls.setFastForwardActive(next)
                             showBanner(getString(if (next) R.string.saturn_fast_forward_on else R.string.saturn_fast_forward_off))
                         },
-                        onOpenDiscSwap = { openDiscSwapper() },
-                        onOpenScreenLayout = { showScreenLayoutOverlay = true },
-                        onOpenAchievements = { showAchievementsDialog = true },
+                        onOpenDiscSwap = { openSubOverlayFromPause { openDiscSwapper() } },
+                        onOpenScreenLayout = { openSubOverlayFromPause { showScreenLayoutOverlay = true } },
+                        onOpenAchievements = { openSubOverlayFromPause { showAchievementsDialog = true } },
                         onOpenLayoutEditor = {
-                            layoutEditorLauncher.launch(Intent(this@EmulatorActivity, LayoutListActivity::class.java))
+                            openSubOverlayFromPause {
+                                layoutEditorLauncher.launch(Intent(this@EmulatorActivity, LayoutListActivity::class.java))
+                            }
                         },
                         onCycleDepth3dMode = {
                             val entries = SaturnDepth3dMode.entries
@@ -661,7 +727,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                                 binding.viewLayoutControls.refreshThemeVisuals()
                             }
                         },
-                        onOpenCheatsAndRam = { showRamCheatDialog = true },
+                        onOpenCheatsAndRam = { openSubOverlayFromPause { showRamCheatDialog = true } },
                         onToggleTranslator = {
                             setEmulationPaused(false)
                             binding.root.post { triggerScreenTranslation() }
@@ -673,7 +739,12 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                         onTakeScreenshot = { performTakeScreenshot() },
                         onToggleAudio = {
                             soundEnabledState = !soundEnabledState
-                            NativeSaturnCore.nativeAudioPause(!soundEnabledState || pauseMenuVisible)
+                            val h = nativeHandle
+                            if (h != 0L) {
+                                applyFastForwardAndAudioState(h, viewModel.fastForwardActive.value)
+                            } else {
+                                NativeSaturnCore.nativeAudioPause(!soundEnabledState || pauseMenuVisible)
+                            }
                             showBanner(
                                 getString(
                                     if (soundEnabledState) R.string.saturn_audio_unmuted else R.string.saturn_audio_muted,
@@ -681,14 +752,18 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                             )
                         },
                         onOpenSettings = {
-                            settingsLauncher.launch(Intent(this@EmulatorActivity, SettingsActivity::class.java).apply {
-                                putExtra(SettingsActivity.KEY_IN_GAME, true)
-                            })
+                            openSubOverlayFromPause {
+                                settingsLauncher.launch(Intent(this@EmulatorActivity, SettingsActivity::class.java).apply {
+                                    putExtra(SettingsActivity.KEY_IN_GAME, true)
+                                })
+                            }
                         },
                         onOpenRomSettings = {
-                            romSettingsLauncher.launch(Intent(this@EmulatorActivity, RomDetailsActivity::class.java).apply {
-                                putExtra(RomDetailsActivity.KEY_ROM, RomParcelable(rom))
-                            })
+                            openSubOverlayFromPause {
+                                romSettingsLauncher.launch(Intent(this@EmulatorActivity, RomDetailsActivity::class.java).apply {
+                                    putExtra(RomDetailsActivity.KEY_ROM, RomParcelable(rom))
+                                })
+                            }
                         },
                         onReset = {
                             val h = nativeHandle
@@ -711,7 +786,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                                 showBanner(getString(R.string.saturn_swapped_to_disc, idx + 1))
                             }
                         },
-                        onDismiss = { showDiscSwapDialog = false },
+                        onDismiss = { closeSubOverlayAndMaybeReopenPause { showDiscSwapDialog = false } },
                     )
                 }
 
@@ -725,14 +800,15 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                         onSelectSlot = { viewModel.setActiveQuickSlot(it) },
                         onSaveToSlot = { slot ->
                             performQuickSave(slot)
-                            showSlotsDialog = false
+                            closeSubOverlayAndMaybeReopenPause { showSlotsDialog = false }
                         },
                         onLoadFromSlot = { slot ->
                             performQuickLoad(slot)
-                            showSlotsDialog = false
+                            closeSubOverlayAndMaybeReopenPause { showSlotsDialog = false }
                         },
-                        onDismiss = { showSlotsDialog = false },
+                        onDismiss = { closeSubOverlayAndMaybeReopenPause { showSlotsDialog = false } },
                         onResumeGame = {
+                            reopenPauseAfterSubOverlay = false
                             showSlotsDialog = false
                             setEmulationPaused(false)
                         },
@@ -783,8 +859,9 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                                 binding.viewLayoutControls.refreshThemeVisuals()
                             }
                         },
-                        onDismiss = { showScreenLayoutOverlay = false },
+                        onDismiss = { closeSubOverlayAndMaybeReopenPause { showScreenLayoutOverlay = false } },
                         onResumeGame = {
+                            reopenPauseAfterSubOverlay = false
                             showScreenLayoutOverlay = false
                             setEmulationPaused(false)
                         },
@@ -803,8 +880,9 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                             }
                         },
                         onSwitchToSoftcore = { viewModel.disableHardcoreMode(nativeHandle) },
-                        onDismiss = { showRamCheatDialog = false },
+                        onDismiss = { closeSubOverlayAndMaybeReopenPause { showRamCheatDialog = false } },
                         onResumeGame = {
+                            reopenPauseAfterSubOverlay = false
                             showRamCheatDialog = false
                             setEmulationPaused(false)
                         },
@@ -815,8 +893,9 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                     SaturnAchievementListDialog(
                         rom = rom,
                         viewModel = viewModel,
-                        onDismiss = { showAchievementsDialog = false },
+                        onDismiss = { closeSubOverlayAndMaybeReopenPause { showAchievementsDialog = false } },
                         onResumeGame = {
+                            reopenPauseAfterSubOverlay = false
                             showAchievementsDialog = false
                             setEmulationPaused(false)
                         },
@@ -861,6 +940,8 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
 
             val config = viewModel.loadConfigForRom(rom)
             activeConfig = config
+            padTypeP1State = config.padTypeP1
+            fastForwardMultiplierState = config.fastForwardSpeedMultiplier
             soundEnabledState = config.soundEnabled
 
             val vkSupported = withContext(Dispatchers.IO) {
@@ -927,35 +1008,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 val saveDir = File(rootDir, "saves").apply { mkdirs() }
                 NativeSaturnCore.nativeSyncBiosAliases(biosDir.absolutePath)
 
-                val coresDir = applicationInfo.nativeLibraryDir
-                NativeSaturnCore.nativeConfigure(
-                    handle = handle,
-                    coreId = effectiveConfig.coreEngine.nativeId,
-                    resolutionScale = effectiveConfig.rendererConfiguration.resolutionScaling,
-                    region = effectiveConfig.region.nativeId,
-                    cartridge = effectiveConfig.cartridge.nativeId,
-                    padTypeP1 = effectiveConfig.padTypeP1.nativeId,
-                    hleBiosFallback = effectiveConfig.hleBiosFallback,
-                    deinterlace = effectiveConfig.deinterlace,
-                    transparentMesh = effectiveConfig.transparentMesh,
-                    sh2Cache = effectiveConfig.sh2Cache,
-                    threadedVdp = effectiveConfig.threadedVdp,
-                    overscanCrop = effectiveConfig.overscanCrop,
-                    firstScanline = effectiveConfig.overscanCrop.coerceIn(0, 40),
-                    lastScanline = (239 - effectiveConfig.overscanCrop).coerceIn(200, 239),
-                    widescreen169 = effectiveConfig.widescreen169,
-                    frameSkip = effectiveConfig.frameSkip,
-                    videoFilter = effectiveConfig.rendererConfiguration.videoFiltering.ordinal,
-                    depth3dMode = effectiveConfig.depth3dMode.nativeId,
-                    depth3dStrength = effectiveConfig.depth3dStrength,
-                    masterVolume = if (effectiveConfig.soundEnabled) effectiveConfig.volume / 100f else 0f,
-                    audioInterpMode = effectiveConfig.audioInterpolation.ordinal,
-                    rewindEnabled = effectiveConfig.rewindEnabled,
-                    rewindBufferMb = 64,
-                    coresDir = coresDir,
-                    systemDir = biosDir.absolutePath,
-                    saveDir = saveDir.absolutePath,
-                )
+                applyNativeConfiguration(handle, effectiveConfig, biosDir, saveDir)
 
                 NativeSaturnCore.nativeSetCompilerOptions(
                     handle = handle,
@@ -1226,13 +1279,136 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         }
     }
 
+    private fun openSubOverlayFromPause(showAction: () -> Unit) {
+        if (pauseMenuVisible) {
+            reopenPauseAfterSubOverlay = true
+            pauseMenuVisible = false
+        }
+        showAction()
+    }
+
+    private fun closeSubOverlayAndMaybeReopenPause(hideAction: () -> Unit) {
+        hideAction()
+        if (reopenPauseAfterSubOverlay) {
+            reopenPauseAfterSubOverlay = false
+            pauseMenuVisible = true
+        }
+    }
+
+    private fun applyFastForwardAndAudioState(handle: Long, ffActive: Boolean) {
+        val ffMult = activeConfig?.fastForwardSpeedMultiplier ?: settingsRepository.getFastForwardSpeedMultiplier()
+        val effectiveMult = if (ffActive) {
+            if (ffMult <= 0f) 8.0f else ffMult.coerceIn(1.5f, 16f)
+        } else {
+            1.0f
+        }
+        NativeSaturnCore.nativeSetFastForward(handle, effectiveMult)
+        val muteOnFf = ffActive && settingsRepository.isMuteOnFastForwardEnabled()
+        NativeSaturnCore.nativeAudioPause(pauseMenuVisible || viewModel.isPaused.value || !soundEnabledState || muteOnFf)
+    }
+
+    private fun applyNativeConfiguration(
+        handle: Long,
+        config: EmulatorConfiguration,
+        biosDir: File,
+        saveDir: File,
+    ) {
+        NativeSaturnCore.nativeConfigure(
+            handle = handle,
+            coreId = config.coreEngine.nativeId,
+            resolutionScale = config.rendererConfiguration.resolutionScaling,
+            region = config.region.nativeId,
+            cartridge = config.cartridge.nativeId,
+            padTypeP1 = config.padTypeP1.nativeId,
+            hleBiosFallback = config.hleBiosFallback,
+            deinterlace = config.deinterlace,
+            transparentMesh = config.transparentMesh,
+            sh2Cache = config.sh2Cache,
+            threadedVdp = config.threadedVdp,
+            overscanCrop = config.overscanCrop,
+            firstScanline = config.overscanCrop.coerceIn(0, 40),
+            lastScanline = (239 - config.overscanCrop).coerceIn(200, 239),
+            widescreen169 = config.widescreen169,
+            frameSkip = config.frameSkip,
+            videoFilter = config.rendererConfiguration.videoFiltering.ordinal,
+            depth3dMode = config.depth3dMode.nativeId,
+            depth3dStrength = config.depth3dStrength,
+            masterVolume = if (config.soundEnabled) config.volume / 100f else 0f,
+            audioInterpMode = config.audioInterpolation.ordinal,
+            rewindEnabled = config.rewindEnabled,
+            rewindBufferMb = 64,
+            coresDir = applicationInfo.nativeLibraryDir,
+            systemDir = biosDir.absolutePath,
+            saveDir = saveDir.absolutePath,
+        )
+    }
+
+    private fun presentActiveFrame(handle: Long, cfg: EmulatorConfiguration?) {
+        if (useVulkan) {
+            var triggerGlesFallback = false
+            synchronized(renderSurfaceLock) {
+                if (vulkanInitialized && !activityPaused && !pendingVkDestroy.get()) {
+                    val vkOk = NativeSaturnCore.nativeVkRender(
+                        handle,
+                        toNativeFilterMode(cfg?.rendererConfiguration?.videoFiltering),
+                        cfg?.aspectRatio?.nativeAspectMode ?: 0,
+                    )
+                    if (vkOk) {
+                        vkConsecutiveRenderFails = 0
+                    } else {
+                        vkConsecutiveRenderFails++
+                        if (vkConsecutiveRenderFails >= 3) {
+                            Log.w("EmulatorActivity", "Vulkan render failed $vkConsecutiveRenderFails times; falling back to OpenGL ES 3.2")
+                            vulkanInitialized = false
+                            NativeSaturnCore.nativeVkDestroy()
+                            triggerGlesFallback = true
+                        }
+                    }
+                }
+            }
+            if (triggerGlesFallback && running.get()) {
+                vkConsecutiveRenderFails = 0
+                useVulkan = false
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        activeConfig?.let { configureSurface(it) }
+                    }
+                }
+            }
+        } else if (glesInitialized) {
+            binding.glSurfaceMain.requestRender()
+        }
+    }
+
+    private fun paceToDeadline(deadlineNs: Long, periodNs: Long): Long? {
+        val nowNs = System.nanoTime()
+        val remainingNs = deadlineNs - nowNs
+        if (remainingNs > 0L) {
+            if (remainingNs > 450_000L) {
+                LockSupport.parkNanos(remainingNs - 450_000L)
+            }
+            while (running.get() && !activityPaused && !pendingVkDestroy.get() &&
+                System.nanoTime() < deadlineNs
+            ) {
+                Thread.onSpinWait()
+            }
+            return null
+        } else if (remainingNs < -periodNs * 4L) {
+            return nowNs
+        }
+        return null
+    }
+
     private fun startEmulationLoop() {
         if (!running.compareAndSet(false, true)) return
         emuThread = Thread({
+            runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY) }
             try {
                 var nextFrameDeadlineNs = System.nanoTime()
                 var targetFps = 59.826f
                 var lastFpsSyncMs = 0L
+                lastHudSampleNs = System.nanoTime()
+                emulatedFramesInWindow.set(0L)
                 while (running.get()) {
                     processPendingVulkanSurfaceLifecycle()
 
@@ -1242,44 +1418,50 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                         nextFrameDeadlineNs = System.nanoTime()
                         continue
                     }
-                    NativeSaturnCore.nativeRunFrame(h)
+
                     val cfg = activeConfig
-                    if (useVulkan) {
-                        var triggerGlesFallback = false
-                        synchronized(renderSurfaceLock) {
-                            if (vulkanInitialized && !activityPaused && !pendingVkDestroy.get()) {
-                                val vkOk = NativeSaturnCore.nativeVkRender(
-                                    h,
-                                    toNativeFilterMode(cfg?.rendererConfiguration?.videoFiltering),
-                                    cfg?.aspectRatio?.nativeAspectMode ?: 0,
-                                )
-                                if (vkOk) {
-                                    vkConsecutiveRenderFails = 0
-                                } else {
-                                    vkConsecutiveRenderFails++
-                                    if (vkConsecutiveRenderFails >= 3) {
-                                        Log.w("EmulatorActivity", "Vulkan render failed $vkConsecutiveRenderFails times; falling back to OpenGL ES 3.2")
-                                        vulkanInitialized = false
-                                        NativeSaturnCore.nativeVkDestroy()
-                                        triggerGlesFallback = true
-                                    }
-                                }
+                    val ffActive = viewModel.fastForwardActive.value
+                    val periodNs = (1_000_000_000.0 / targetFps.toDouble()).toLong()
+
+                    if (!ffActive) {
+                        NativeSaturnCore.nativeRunFrame(h)
+                        emulatedFramesInWindow.incrementAndGet()
+                        presentActiveFrame(h, cfg)
+                    } else {
+                        val ffMult = cfg?.fastForwardSpeedMultiplier ?: settingsRepository.getFastForwardSpeedMultiplier()
+                        if (ffMult <= 0f) {
+                            val lastPresentNs = System.nanoTime()
+                            var subFrames = 0
+                            while (running.get() && !viewModel.isPaused.value && !activityPaused &&
+                                viewModel.fastForwardActive.value && subFrames < 16
+                            ) {
+                                NativeSaturnCore.nativeRunFrames(h, 4, 1)
+                                subFrames += 4
+                                emulatedFramesInWindow.addAndGet(4L)
+                                if (System.nanoTime() - lastPresentNs >= 14_000_000L) break
                             }
+                            presentActiveFrame(h, cfg)
+                            nextFrameDeadlineNs = System.nanoTime()
+                        } else {
+                            val cappedMult = ffMult.coerceIn(1.5f, 16f)
+                            val batch = kotlin.math.ceil(cappedMult.toDouble()).toInt().coerceIn(2, 8)
+                            NativeSaturnCore.nativeRunFrames(h, batch, 1)
+                            emulatedFramesInWindow.addAndGet(batch.toLong())
+                            presentActiveFrame(h, cfg)
+                            nextFrameDeadlineNs += (periodNs.toDouble() * batch.toDouble() / cappedMult.toDouble()).toLong()
+                            paceToDeadline(nextFrameDeadlineNs, periodNs)?.let { nextFrameDeadlineNs = it }
                         }
-                        if (triggerGlesFallback && running.get()) {
-                            vkConsecutiveRenderFails = 0
-                            useVulkan = false
-                            runOnUiThread {
-                                if (!isFinishing && !isDestroyed) {
-                                    activeConfig?.let { configureSurface(it) }
-                                }
-                            }
-                        }
-                    } else if (glesInitialized) {
-                        binding.glSurfaceMain.requestRender()
                     }
+
                     val now = System.currentTimeMillis()
                     if (now - lastHudUpdateMs >= 500L) {
+                        val nowNs = System.nanoTime()
+                        val elapsedNs = (nowNs - lastHudSampleNs).coerceAtLeast(1_000_000L)
+                        val framesDone = emulatedFramesInWindow.getAndSet(0L)
+                        if (lastHudSampleNs != 0L) {
+                            measuredEmulatedFps = (framesDone.toDouble() * 1_000_000_000.0 / elapsedNs.toDouble()).toFloat()
+                        }
+                        lastHudSampleNs = nowNs
                         lastHudUpdateMs = now
                         binding.root.post {
                             if (!isFinishing && !isDestroyed && nativeHandle == h && h != 0L) {
@@ -1295,25 +1477,9 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                         }
                     }
 
-                    if (!viewModel.fastForwardActive.value) {
-                        val periodNs = (1_000_000_000.0 / targetFps.toDouble()).toLong()
+                    if (!ffActive) {
                         nextFrameDeadlineNs += periodNs
-                        val nowNs = System.nanoTime()
-                        val remainingNs = nextFrameDeadlineNs - nowNs
-                        if (remainingNs > 0L) {
-                            if (remainingNs > 450_000L) {
-                                LockSupport.parkNanos(remainingNs - 450_000L)
-                            }
-                            while (running.get() && !activityPaused && !pendingVkDestroy.get() &&
-                                System.nanoTime() < nextFrameDeadlineNs
-                            ) {
-                                Thread.onSpinWait()
-                            }
-                        } else if (remainingNs < -periodNs * 4L) {
-                            nextFrameDeadlineNs = nowNs
-                        }
-                    } else {
-                        nextFrameDeadlineNs = System.nanoTime()
+                        paceToDeadline(nextFrameDeadlineNs, periodNs)?.let { nextFrameDeadlineNs = it }
                     }
                 }
                 processPendingVulkanSurfaceLifecycle()
@@ -1462,10 +1628,12 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         if (!showFps && !showRes) return
         val w = runCatching { NativeSaturnCore.nativeGetVideoWidth(handle) }.getOrDefault(0).coerceAtLeast(1)
         val h = runCatching { NativeSaturnCore.nativeGetVideoHeight(handle) }.getOrDefault(0).coerceAtLeast(1)
-        val fps = runCatching { NativeSaturnCore.nativeGetVideoFps(handle) }.getOrDefault(0f).coerceAtLeast(0f)
+        val coreFps = runCatching { NativeSaturnCore.nativeGetVideoFps(handle) }.getOrDefault(59.826f).coerceAtLeast(1f)
+        val fps = if (measuredEmulatedFps > 0.1f) measuredEmulatedFps else coreFps
         if (showFps) {
             val frameMs = if (fps > 0.1f) 1000f / fps else 0f
-            binding.textFps.text = String.format(Locale.US, "%.1f FPS | %.1f ms", fps, frameMs)
+            val speedPct = ((fps / coreFps) * 100f + 0.5f).toInt().coerceAtLeast(0)
+            binding.textFps.text = String.format(Locale.US, "%.1f FPS (%d%%) | %.1f ms", fps, speedPct, frameMs)
         }
         if (showRes) {
             val backend = if (useVulkan) "Vulkan" else "GLES"
@@ -1488,45 +1656,20 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         lifecycleScope.launch {
             val updated = viewModel.loadConfigForRom(rom)
             activeConfig = updated
+            padTypeP1State = updated.padTypeP1
+            fastForwardMultiplierState = updated.fastForwardSpeedMultiplier
             soundEnabledState = updated.soundEnabled
-            NativeSaturnCore.nativeAudioPause(!soundEnabledState || pauseMenuVisible)
             computeViewportRect(updated)
             applyHudPosition()
             val h = nativeHandle
             if (h != 0L) {
+                applyFastForwardAndAudioState(h, viewModel.fastForwardActive.value)
                 val rootDir = StormSaturnApplication.resolveSaturnRootDir(this@EmulatorActivity)
                 val biosDir = withContext(Dispatchers.IO) {
                     SaturnBiosDirectoryResolver.resolveReadableBiosDir(this@EmulatorActivity, settingsRepository)
                 }
                 val saveDir = File(rootDir, "saves").apply { mkdirs() }
-                NativeSaturnCore.nativeConfigure(
-                    handle = h,
-                    coreId = updated.coreEngine.nativeId,
-                    resolutionScale = updated.rendererConfiguration.resolutionScaling,
-                    region = updated.region.nativeId,
-                    cartridge = updated.cartridge.nativeId,
-                    padTypeP1 = updated.padTypeP1.nativeId,
-                    hleBiosFallback = updated.hleBiosFallback,
-                    deinterlace = updated.deinterlace,
-                    transparentMesh = updated.transparentMesh,
-                    sh2Cache = updated.sh2Cache,
-                    threadedVdp = updated.threadedVdp,
-                    overscanCrop = updated.overscanCrop,
-                    firstScanline = updated.overscanCrop.coerceIn(0, 40),
-                    lastScanline = (239 - updated.overscanCrop).coerceIn(200, 239),
-                    widescreen169 = updated.widescreen169,
-                    frameSkip = updated.frameSkip,
-                    videoFilter = updated.rendererConfiguration.videoFiltering.ordinal,
-                    depth3dMode = updated.depth3dMode.nativeId,
-                    depth3dStrength = updated.depth3dStrength,
-                    masterVolume = if (updated.soundEnabled) updated.volume / 100f else 0f,
-                    audioInterpMode = updated.audioInterpolation.ordinal,
-                    rewindEnabled = updated.rewindEnabled,
-                    rewindBufferMb = 64,
-                    coresDir = applicationInfo.nativeLibraryDir,
-                    systemDir = biosDir.absolutePath,
-                    saveDir = saveDir.absolutePath,
-                )
+                applyNativeConfiguration(h, updated, biosDir, saveDir)
                 NativeSaturnCore.nativeSetCompilerOptions(
                     handle = h,
                     enabled = updated.stormCompilerEnabled,
@@ -1628,9 +1771,13 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     }
 
     private fun setEmulationPaused(paused: Boolean) {
+        if (!paused) {
+            reopenPauseAfterSubOverlay = false
+        }
         pauseMenuVisible = paused
         viewModel.setPaused(paused)
-        NativeSaturnCore.nativeAudioPause(paused || !soundEnabledState)
+        val muteFf = viewModel.fastForwardActive.value && settingsRepository.isMuteOnFastForwardEnabled()
+        NativeSaturnCore.nativeAudioPause(paused || !soundEnabledState || muteFf)
         activeRom?.let {
             StormSaturnForegroundService.update(this, it.config.customName ?: it.name, paused)
         }
@@ -1638,7 +1785,8 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
 
     private fun setEmulationPausedFromTranslator(paused: Boolean) {
         viewModel.setPaused(paused)
-        NativeSaturnCore.nativeAudioPause(paused || !soundEnabledState)
+        val muteFf = viewModel.fastForwardActive.value && settingsRepository.isMuteOnFastForwardEnabled()
+        NativeSaturnCore.nativeAudioPause(paused || !soundEnabledState || muteFf)
         activeRom?.let {
             StormSaturnForegroundService.update(this, it.config.customName ?: it.name, paused)
         }
@@ -1804,7 +1952,8 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         super.onResume()
         hideSystemBars()
         if (!useVulkan) binding.glSurfaceMain.onResume()
-        if (!pauseMenuVisible && soundEnabledState) NativeSaturnCore.nativeAudioPause(false)
+        val muteFf = viewModel.fastForwardActive.value && settingsRepository.isMuteOnFastForwardEnabled()
+        if (!pauseMenuVisible && soundEnabledState && !muteFf) NativeSaturnCore.nativeAudioPause(false)
         registerOrUnregisterGyro(viewModel.depth3dMode.value)
         translatorManager?.onHostResume()
         applyHudPosition()
@@ -1831,6 +1980,10 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
 
     override fun onDestroy() {
         isDestroying = true
+        consoleSkinPrefListener?.let {
+            PreferenceManager.getDefaultSharedPreferences(this).unregisterOnSharedPreferenceChangeListener(it)
+            consoleSkinPrefListener = null
+        }
         translatorManager?.onDestroy()
         translatorManager = null
         running.set(false)

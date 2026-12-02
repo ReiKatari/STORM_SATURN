@@ -208,6 +208,7 @@ public sealed class SkinsGalleryView : Grid
             {
                 prof.ConsoleSkin = captured.Skin;
                 s.ConsoleSkin = captured.Skin;
+                s.LastSelectedConsoleSkin = captured.Skin;
                 StormSaturnUiState.Instance.NotifySkinOrOverlayChanged();
                 RefreshBody();
             }));
@@ -643,9 +644,23 @@ public sealed class SkinsGalleryView : Grid
 
     private static Grid CreateCombo(string label, string[] options, int selectedIdx, Action<int> onChanged)
     {
-        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,220"), Margin = new Thickness(0, 2) };
-        g.Children.Add(new TextBlock { Text = label, FontSize = 11.5, Foreground = StormThemeBrushes.BodyText, VerticalAlignment = VerticalAlignment.Center });
-        var combo = new ComboBox { ItemsSource = options, SelectedIndex = Math.Clamp(selectedIdx, 0, Math.Max(0, options.Length - 1)), HorizontalAlignment = HorizontalAlignment.Stretch };
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12, Margin = new Thickness(0, 2) };
+        g.Children.Add(new TextBlock
+        {
+            Text = label,
+            FontSize = 11.5,
+            Foreground = StormThemeBrushes.BodyText,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextWrapping = TextWrapping.Wrap
+        });
+        var combo = new ComboBox
+        {
+            ItemsSource = options,
+            SelectedIndex = Math.Clamp(selectedIdx, 0, Math.Max(0, options.Length - 1)),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            MinWidth = 200,
+            MaxWidth = 260
+        };
         combo.SelectionChanged += (_, _) =>
         {
             if (combo.SelectedIndex >= 0) onChanged(combo.SelectedIndex);

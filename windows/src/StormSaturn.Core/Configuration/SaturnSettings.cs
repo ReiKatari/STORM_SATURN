@@ -136,7 +136,7 @@ public sealed class SaturnScreenRectSettings
 
 public sealed class SaturnSystemOverlayProfile
 {
-    public SaturnConsoleSkin ConsoleSkin { get; set; } = SaturnConsoleSkin.JpModel1Gray;
+    public SaturnConsoleSkin ConsoleSkin { get; set; } = SaturnConsoleSkin.None;
     public SaturnButtonTheme ButtonTheme { get; set; } = SaturnButtonTheme.Model2RoundRgb;
     public SaturnBezelStyle BezelStyle { get; set; } = SaturnBezelStyle.GlassDeck;
     public SaturnPadType PadType { get; set; } = SaturnPadType.Standard6Btn;
@@ -233,11 +233,20 @@ public sealed class SaturnSettings
     public bool AudioMuted { get; set; } = false;
     public bool RewindEnabled { get; set; } = true;
     public int RewindBufferMb { get; set; } = 64;
-    public int RewindInterval { get; set; } = 4;
+    public int RewindInterval { get; set; } = 15;
     public float FastForwardMultiplier { get; set; } = 3.0f;
 
+    public SaturnPadType TogglePadTypeP1()
+    {
+        PadTypeP1 = PadTypeP1 == SaturnPadType.Standard6Btn
+            ? SaturnPadType.Analog3D
+            : SaturnPadType.Standard6Btn;
+        return PadTypeP1;
+    }
+
     // 3D Console Skins & On-Screen Touch Pad
-    public SaturnConsoleSkin ConsoleSkin { get; set; } = SaturnConsoleSkin.JpModel1Gray;
+    public SaturnConsoleSkin ConsoleSkin { get; set; } = SaturnConsoleSkin.None;
+    public SaturnConsoleSkin LastSelectedConsoleSkin { get; set; } = SaturnConsoleSkin.None;
     public SaturnButtonTheme ButtonTheme { get; set; } = SaturnButtonTheme.Model2RoundRgb;
     public SaturnBezelStyle BezelStyle { get; set; } = SaturnBezelStyle.GlassDeck;
     public bool SkinNightDimming { get; set; } = false;
@@ -246,22 +255,77 @@ public sealed class SaturnSettings
     public float OverlayScale { get; set; } = 1.0f;
     public SaturnSystemOverlayProfile SaturnProfile { get; set; } = new()
     {
-        ConsoleSkin = SaturnConsoleSkin.JpModel1Gray,
+        ConsoleSkin = SaturnConsoleSkin.None,
         ButtonTheme = SaturnButtonTheme.Model2RoundRgb,
         BezelStyle = SaturnBezelStyle.GlassDeck,
     };
     public SaturnSystemOverlayProfile VSaturnProfile { get; set; } = new()
     {
-        ConsoleSkin = SaturnConsoleSkin.VSaturnRgJx1,
+        ConsoleSkin = SaturnConsoleSkin.None,
         ButtonTheme = SaturnButtonTheme.VSaturnRgJx1,
         BezelStyle = SaturnBezelStyle.GlassDeck,
     };
     public SaturnSystemOverlayProfile StvProfile { get; set; } = new()
     {
-        ConsoleSkin = SaturnConsoleSkin.StvArcadeCabinet,
+        ConsoleSkin = SaturnConsoleSkin.None,
         ButtonTheme = SaturnButtonTheme.ArcadeStvNeon,
         BezelStyle = SaturnBezelStyle.SaturnNeonDeck,
     };
+
+    public SaturnPlatformKind GetActiveConsolePlatform(SaturnPlatformKind? gamePlatform = null)
+    {
+        if (gamePlatform.HasValue) return gamePlatform.Value;
+        return ConsoleModel switch
+        {
+            SaturnConsoleModel.VictorVSaturn => SaturnPlatformKind.VictorVSaturn,
+            SaturnConsoleModel.SegaStv => SaturnPlatformKind.SegaStv,
+            _ => SaturnPlatformKind.SegaSaturn,
+        };
+    }
+
+    public static SaturnConsoleSkin GetDefaultConsoleSkinForPlatform(SaturnPlatformKind platform) => platform switch
+    {
+        SaturnPlatformKind.VictorVSaturn => SaturnConsoleSkin.VSaturnRgJx1,
+        SaturnPlatformKind.SegaStv => SaturnConsoleSkin.StvArcadeCabinet,
+        _ => SaturnConsoleSkin.JpModel1Gray,
+    };
+
+    public SaturnConsoleSkin ResolvePreferredConsoleSkin(SaturnPlatformKind? gamePlatform = null)
+    {
+        var plat = GetActiveConsolePlatform(gamePlatform);
+        var prof = GetOverlayProfileForPlatform(plat);
+        if (prof.ConsoleSkin != SaturnConsoleSkin.None) return prof.ConsoleSkin;
+        if (ConsoleSkin != SaturnConsoleSkin.None) return ConsoleSkin;
+        if (LastSelectedConsoleSkin != SaturnConsoleSkin.None) return LastSelectedConsoleSkin;
+        return GetDefaultConsoleSkinForPlatform(plat);
+    }
+
+    public void SetConsoleSkinAcrossProfiles(SaturnConsoleSkin skin, SaturnPlatformKind? gamePlatform = null)
+    {
+        var plat = GetActiveConsolePlatform(gamePlatform);
+        if (skin != SaturnConsoleSkin.None)
+        {
+            LastSelectedConsoleSkin = skin;
+            ConsoleSkin = skin;
+            GetOverlayProfileForPlatform(plat).ConsoleSkin = skin;
+            return;
+        }
+
+        var activeProfSkin = GetOverlayProfileForPlatform(plat).ConsoleSkin;
+        if (activeProfSkin != SaturnConsoleSkin.None)
+        {
+            LastSelectedConsoleSkin = activeProfSkin;
+        }
+        else if (ConsoleSkin != SaturnConsoleSkin.None)
+        {
+            LastSelectedConsoleSkin = ConsoleSkin;
+        }
+
+        ConsoleSkin = SaturnConsoleSkin.None;
+        SaturnProfile.ConsoleSkin = SaturnConsoleSkin.None;
+        VSaturnProfile.ConsoleSkin = SaturnConsoleSkin.None;
+        StvProfile.ConsoleSkin = SaturnConsoleSkin.None;
+    }
 
     public SaturnSystemOverlayProfile GetOverlayProfileForPlatform(SaturnPlatformKind platform) => platform switch
     {
@@ -539,9 +603,9 @@ public static class SaturnConfigService
         s.PlayTimeSeconds ??= new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
         s.SaturnProfile ??= new SaturnSystemOverlayProfile { ConsoleSkin = s.ConsoleSkin, ButtonTheme = s.ButtonTheme, BezelStyle = s.BezelStyle };
         s.SaturnProfile.ScreenRect ??= new SaturnScreenRectSettings();
-        s.VSaturnProfile ??= new SaturnSystemOverlayProfile { ConsoleSkin = SaturnConsoleSkin.VSaturnRgJx1, ButtonTheme = SaturnButtonTheme.VSaturnRgJx1 };
+        s.VSaturnProfile ??= new SaturnSystemOverlayProfile { ConsoleSkin = SaturnConsoleSkin.None, ButtonTheme = SaturnButtonTheme.VSaturnRgJx1 };
         s.VSaturnProfile.ScreenRect ??= new SaturnScreenRectSettings();
-        s.StvProfile ??= new SaturnSystemOverlayProfile { ConsoleSkin = SaturnConsoleSkin.StvArcadeCabinet, ButtonTheme = SaturnButtonTheme.ArcadeStvNeon };
+        s.StvProfile ??= new SaturnSystemOverlayProfile { ConsoleSkin = SaturnConsoleSkin.None, ButtonTheme = SaturnButtonTheme.ArcadeStvNeon };
         s.StvProfile.ScreenRect ??= new SaturnScreenRectSettings();
 
         s.JitCacheMb = Math.Clamp(s.JitCacheMb, 16, 512);
@@ -558,7 +622,7 @@ public static class SaturnConfigService
         s.MasterVolume = Math.Clamp(s.MasterVolume, 0f, 2.0f);
         s.AudioInterpMode = Math.Clamp(s.AudioInterpMode, 0, 2);
         s.RewindBufferMb = Math.Clamp(s.RewindBufferMb, 16, 256);
-        s.RewindInterval = Math.Clamp(s.RewindInterval, 1, 16);
+        s.RewindInterval = Math.Clamp(s.RewindInterval, 1, 30);
         s.FastForwardMultiplier = Math.Clamp(s.FastForwardMultiplier, 1f, 8f);
         s.OverlayOpacity = Math.Clamp(s.OverlayOpacity, 0.1f, 1.0f);
         s.OverlayScale = Math.Clamp(s.OverlayScale, 0.5f, 2.0f);

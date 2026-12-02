@@ -180,7 +180,7 @@ fun SgwStoreScreen(
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     onSearchQueryChanged: (String) -> Unit,
-    onFilterChanged: (SgwCatalogFilter) -> Unit,
+    onFilterChanged: (SgwStoreTab) -> Unit,
     onInstallOrUpdate: (SgwStoreItem, SgwDownloadSourceChoice, Rom?) -> Unit,
     onCancelDownload: () -> Unit,
     onDismissStatus: () -> Unit,
@@ -245,15 +245,16 @@ fun SgwStoreScreen(
         state.matchedLocalRomByItemKey,
         state.updatesByItemKey,
     ) {
-        if (state.filter == SgwCatalogFilter.UPDATES) {
+        if (state.filter == SgwStoreTab.UPDATES) {
             emptyList()
         } else {
             val raw = when (state.filter) {
-                SgwCatalogFilter.SATURN -> state.allCatalogItems
-                SgwCatalogFilter.V_SATURN -> state.allCatalogItems.filter { it.platform == SgwPlatform.V_SATURN }
-                SgwCatalogFilter.STV -> state.allCatalogItems.filter { it.platform == SgwPlatform.STV }
-                SgwCatalogFilter.TRANSLATIONS -> state.allCatalogItems.filter { it.hasRussian }
-                SgwCatalogFilter.UPDATES -> emptyList()
+                SgwStoreTab.ALL -> state.allCatalogItems
+                SgwStoreTab.SATURN -> state.allCatalogItems.filter { it.platform == SgwPlatform.SATURN }
+                SgwStoreTab.V_SATURN -> state.allCatalogItems.filter { it.platform == SgwPlatform.V_SATURN }
+                SgwStoreTab.STV -> state.allCatalogItems.filter { it.platform == SgwPlatform.STV }
+                SgwStoreTab.TRANSLATIONS -> state.allCatalogItems.filter { it.hasRussian }
+                SgwStoreTab.UPDATES -> emptyList()
             }
             val mapped = raw.mapNotNull { entry ->
                 if (q.isNotBlank() && !entry.matchesQuery(q)) return@mapNotNull null
@@ -344,13 +345,14 @@ fun SgwStoreScreen(
     }
 
     val rawTotalForTab = when (state.filter) {
-        SgwCatalogFilter.SATURN -> state.saturnCount
-        SgwCatalogFilter.V_SATURN -> state.vSaturnCount
-        SgwCatalogFilter.STV -> state.stvCount
-        SgwCatalogFilter.TRANSLATIONS -> state.translationsCount
-        SgwCatalogFilter.UPDATES -> state.updatesCount
+        SgwStoreTab.ALL -> state.allCount
+        SgwStoreTab.SATURN -> state.saturnCount
+        SgwStoreTab.V_SATURN -> state.vSaturnCount
+        SgwStoreTab.STV -> state.stvCount
+        SgwStoreTab.TRANSLATIONS -> state.translationsCount
+        SgwStoreTab.UPDATES -> state.updatesCount
     }
-    val visibleCount = if (state.filter == SgwCatalogFilter.UPDATES) {
+    val visibleCount = if (state.filter == SgwStoreTab.UPDATES) {
         filteredUpdates.size
     } else {
         evaluatedCatalogItems.size
@@ -364,7 +366,7 @@ fun SgwStoreScreen(
     ) {
         if (selectedItemKey == null) {
             null
-        } else if (state.filter == SgwCatalogFilter.UPDATES) {
+        } else if (state.filter == SgwStoreTab.UPDATES) {
             filteredUpdates.firstOrNull { it.key == selectedItemKey }
         } else {
             evaluatedCatalogItems.firstOrNull { it.key == selectedItemKey }
@@ -563,80 +565,48 @@ fun SgwStoreScreen(
                 }
             }
 
-            // Platform & Section Segmented Tabs with Live Counts (STORM DS style, Sega Saturn platform name)
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp),
+            // Platform & Section Segmented Tabs with Live Counts (Full Platform Names, STORM 3DS/GBCA parity)
+            val tabs = listOf(
+                SgwStoreTab.ALL to "${stringResource(R.string.sgw_tab_all_platforms)} (${state.allCount})",
+                SgwStoreTab.SATURN to "${SgwPlatform.SATURN.displayName} (${state.saturnCount})",
+                SgwStoreTab.V_SATURN to "${SgwPlatform.V_SATURN.displayName} (${state.vSaturnCount})",
+                SgwStoreTab.STV to "${SgwPlatform.STV.displayName} (${state.stvCount})",
+                SgwStoreTab.TRANSLATIONS to "${stringResource(R.string.sgw_tab_translations)} (${state.translationsCount})",
+                SgwStoreTab.UPDATES to stringResource(R.string.sgw_tab_updates, state.updatesCount),
+            )
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                val isWideTabs = maxWidth >= 380.dp
-                val tabs = buildList {
-                    add(
-                        Triple(
-                            SgwCatalogFilter.SATURN,
-                            if (isWideTabs && state.vSaturnCount == 0 && state.stvCount == 0) {
-                                "Sega Saturn (${state.saturnCount})"
-                            } else {
-                                "Saturn (${state.saturnCount})"
-                            },
-                            1.05f,
-                        ),
-                    )
-                    if (state.vSaturnCount > 0) {
-                        add(Triple(SgwCatalogFilter.V_SATURN, "V-Saturn (${state.vSaturnCount})", 0.95f))
-                    }
-                    if (state.stvCount > 0) {
-                        add(Triple(SgwCatalogFilter.STV, "ST-V (${state.stvCount})", 0.85f))
-                    }
-                    add(
-                        Triple(
-                            SgwCatalogFilter.TRANSLATIONS,
-                            "${stringResource(R.string.sgw_tab_translations)} (${state.translationsCount})",
-                            1.05f,
-                        ),
-                    )
-                    add(
-                        Triple(
-                            SgwCatalogFilter.UPDATES,
-                            stringResource(R.string.sgw_tab_updates, state.updatesCount),
-                            1.15f,
-                        ),
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    tabs.forEach { (tab, label, weightVal) ->
-                        val selected = state.filter == tab
-                        val activeBorder = if (selected) colors.green else colors.line
-                        val activeBg = if (selected) colors.red else colors.surface
-                        val activeTextColor = if (selected) Color.White else colors.text2
-                        Box(
-                            modifier = Modifier
-                                .weight(weightVal)
-                                .height(34.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(activeBg)
-                                .border(1.dp, activeBorder, RoundedCornerShape(10.dp))
-                                .clickable {
-                                    selectedItemKey = null
-                                    onFilterChanged(tab)
-                                }
-                                .padding(horizontal = 4.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = label,
-                                color = activeTextColor,
-                                fontFamily = Manrope,
-                                fontSize = 11.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                items(tabs, key = { it.first.name }) { (tab, label) ->
+                    val selected = state.filter == tab
+                    val activeBorder = if (selected) colors.green else colors.line
+                    val activeBg = if (selected) colors.red else colors.surface
+                    val activeTextColor = if (selected) Color.White else colors.text2
+                    Box(
+                        modifier = Modifier
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(activeBg)
+                            .border(1.dp, activeBorder, RoundedCornerShape(10.dp))
+                            .clickable {
+                                selectedItemKey = null
+                                onFilterChanged(tab)
+                            }
+                            .padding(horizontal = 11.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = label,
+                            color = activeTextColor,
+                            fontFamily = Manrope,
+                            fontSize = 11.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
                     }
                 }
             }
@@ -1024,7 +994,7 @@ private fun SgwListPane(
                 CircularProgressIndicator(color = colors.green)
             }
         }
-        state.filter == SgwCatalogFilter.UPDATES -> {
+        state.filter == SgwStoreTab.UPDATES -> {
             if (updateItems.isEmpty()) {
                 val hasCatalogError = state.allUpdateItems.isEmpty() && state.errorMessage != null
                 val message = when {
@@ -1086,11 +1056,12 @@ private fun SgwListPane(
         else -> {
             if (catalogItems.isEmpty()) {
                 val rawListEmpty = when (state.filter) {
-                    SgwCatalogFilter.SATURN -> state.allCatalogItems.isEmpty()
-                    SgwCatalogFilter.V_SATURN -> state.vSaturnCount == 0
-                    SgwCatalogFilter.STV -> state.stvCount == 0
-                    SgwCatalogFilter.TRANSLATIONS -> state.translationsCount == 0
-                    SgwCatalogFilter.UPDATES -> true
+                    SgwStoreTab.ALL -> state.allCatalogItems.isEmpty()
+                    SgwStoreTab.SATURN -> state.saturnCount == 0
+                    SgwStoreTab.V_SATURN -> state.vSaturnCount == 0
+                    SgwStoreTab.STV -> state.stvCount == 0
+                    SgwStoreTab.TRANSLATIONS -> state.translationsCount == 0
+                    SgwStoreTab.UPDATES -> true
                 }
                 val hasCatalogError = rawListEmpty && state.errorMessage != null
                 val message = when {

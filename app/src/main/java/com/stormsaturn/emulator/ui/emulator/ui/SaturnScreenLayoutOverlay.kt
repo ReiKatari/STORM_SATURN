@@ -11,6 +11,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Icon
+import androidx.compose.material.Slider
+import androidx.compose.material.SliderDefaults
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -32,6 +34,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -39,8 +42,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.preference.PreferenceManager
 import com.stormsaturn.emulator.R
+import com.stormsaturn.emulator.core.NativeSaturnCore
 import com.stormsaturn.emulator.domain.model.SaturnAspectRatio
+import com.stormsaturn.emulator.domain.model.SaturnDepth3dMode
+import com.stormsaturn.emulator.domain.model.SaturnFsrQuality
 import com.stormsaturn.emulator.domain.model.layout.LayoutConfiguration
 import com.stormsaturn.emulator.ui.common.UnifiedBackButton
 import com.stormsaturn.emulator.ui.common.bouncingClickable
@@ -64,12 +71,47 @@ fun SaturnScreenLayoutOverlay(
     onOpenButtonThemePicker: () -> Unit,
     onDismiss: () -> Unit,
     onResumeGame: (() -> Unit)? = null,
+    currentDepth3dMode: SaturnDepth3dMode? = null,
+    currentDepth3dStrength: Int? = null,
+    onDepth3dModeSelected: ((SaturnDepth3dMode) -> Unit)? = null,
+    onDepth3dStrengthChanged: ((Int) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val colors = watermelon
+    val prefs = remember(context) { PreferenceManager.getDefaultSharedPreferences(context) }
     var selectedAspect by remember(currentAspectRatio) { mutableStateOf(currentAspectRatio) }
     var selectedOrientation by remember(currentOrientationLock) { mutableStateOf(currentOrientationLock) }
     var selectedLayoutId by remember(activeLayoutId) { mutableStateOf(activeLayoutId) }
+    var selectedDepthMode by remember(currentDepth3dMode) {
+        mutableStateOf(
+            currentDepth3dMode ?: SaturnDepth3dMode.fromNativeId(
+                prefs.getString("video_depth_3d_mode", "0")?.toIntOrNull(),
+            ),
+        )
+    }
+    var selectedDepthStrength by remember(currentDepth3dStrength) {
+        mutableIntStateOf(
+            (currentDepth3dStrength ?: prefs.getInt("video_depth_3d_strength", 35)).coerceIn(0, 100),
+        )
+    }
+
+    fun applyFallbackPostProcess(mode: SaturnDepth3dMode, strength: Int) {
+        val fsrMode = (prefs.getString("video_fsr_mode", "0")?.toIntOrNull() ?: 0).coerceIn(0, 2)
+        val fsrQuality = SaturnFsrQuality.fromPreference(prefs.getString("video_fsr_quality_mode", "0"))
+        val fsrSharpness = prefs.getInt("video_fsr_sharpness", 50).coerceIn(0, 100)
+        val frameGen = prefs.getBoolean("video_frame_gen", false)
+        runCatching {
+            NativeSaturnCore.nativeSetPostProcess(
+                fsrMode = fsrMode,
+                rcasSharpness = fsrQuality.effectiveSharpnessFactor(fsrSharpness),
+                fsrQuality = fsrQuality.nativeId,
+                frameGenEnabled = frameGen,
+                frameGenAlpha = 0.5f,
+                depth3dMode = mode.nativeId,
+                depth3dFactor = strength.coerceIn(0, 100) / 100f,
+            )
+        }
+    }
 
     BackHandler(onBack = onDismiss)
 
@@ -115,7 +157,9 @@ fun SaturnScreenLayoutOverlay(
             modifier = Modifier
                 .widthIn(max = 760.dp)
                 .fillMaxWidth()
+                .statusBarsPadding()
                 .navigationBarsPadding()
+                .displayCutoutPadding()
                 .padding(bottom = 16.dp)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -124,11 +168,12 @@ fun SaturnScreenLayoutOverlay(
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            val maxSheetHeight = (LocalConfiguration.current.screenHeightDp * 0.85f).dp
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f, fill = false)
-                    .fillMaxHeight(0.85f)
+                    .heightIn(max = maxSheetHeight)
                     .padding(horizontal = 14.dp, vertical = 6.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .background(colors.surface)
@@ -137,8 +182,7 @@ fun SaturnScreenLayoutOverlay(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 14.dp, horizontal = 16.dp)
-                        .verticalScroll(rememberScrollState()),
+                        .padding(vertical = 14.dp, horizontal = 16.dp),
                 ) {
                     Row(
                         modifier = Modifier
@@ -195,6 +239,8 @@ fun SaturnScreenLayoutOverlay(
                                         fontFamily = SpaceGrotesk,
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false,
                                     )
                                 }
                             }
@@ -207,6 +253,13 @@ fun SaturnScreenLayoutOverlay(
                             .height(1.dp)
                             .background(colors.line),
                     )
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
 
                     // 1. Aspect Ratio Section
                     OverlaySectionLabel(stringResource(R.string.saturn_aspect_ratio_title))
@@ -282,7 +335,74 @@ fun SaturnScreenLayoutOverlay(
                         }
                     }
 
-                    // 4. Visual Customizers (Editor / 3D Skin / Button Theme)
+                    // 4. 3D Depth Mode & Live Strength Slider
+                    OverlaySectionLabel(stringResource(R.string.saturn_depth_3d_title))
+                    if (selectedDepthMode != SaturnDepth3dMode.OFF) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 8.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(colors.surface2)
+                                .border(1.dp, colors.line, RoundedCornerShape(14.dp))
+                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.saturn_3d_strength_short),
+                                fontFamily = SpaceGrotesk,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.text,
+                            )
+                            Slider(
+                                value = selectedDepthStrength.toFloat(),
+                                onValueChange = { raw ->
+                                    val clamped = raw.toInt().coerceIn(0, 100)
+                                    selectedDepthStrength = clamped
+                                    if (onDepth3dStrengthChanged != null) {
+                                        onDepth3dStrengthChanged(clamped)
+                                    } else {
+                                        prefs.edit().putInt("video_depth_3d_strength", clamped).apply()
+                                        applyFallbackPostProcess(selectedDepthMode, clamped)
+                                    }
+                                },
+                                valueRange = 0f..100f,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = colors.green,
+                                    activeTrackColor = colors.green,
+                                    inactiveTrackColor = colors.line,
+                                ),
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = "$selectedDepthStrength%",
+                                fontFamily = WatermelonMono,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.green,
+                            )
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SaturnDepth3dMode.entries.forEach { mode ->
+                            OverlayChoiceRow(
+                                label = mode.localizedName(context),
+                                selected = mode == selectedDepthMode,
+                            ) {
+                                selectedDepthMode = mode
+                                if (onDepth3dModeSelected != null) {
+                                    onDepth3dModeSelected(mode)
+                                } else {
+                                    prefs.edit().putString("video_depth_3d_mode", mode.nativeId.toString()).apply()
+                                    applyFallbackPostProcess(mode, selectedDepthStrength)
+                                }
+                            }
+                        }
+                    }
+
+                    // 5. Visual Customizers (Editor / 3D Skin / Button Theme)
                     Spacer(modifier = Modifier.height(14.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OverlayActionButton(
@@ -303,6 +423,7 @@ fun SaturnScreenLayoutOverlay(
                             accent = colors.text,
                             onClick = onOpenButtonThemePicker,
                         )
+                    }
                     }
                 }
             }

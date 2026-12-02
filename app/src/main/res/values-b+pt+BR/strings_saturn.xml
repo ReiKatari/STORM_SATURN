@@ -87,11 +87,11 @@
     <string name="saturn_filter_multi_disc">Multidisco</string>
     <string name="saturn_filter_translated_rus">Russo (RUS)</string>
     <string name="saturn_filter_saturn">Sega Saturn</string>
-    <string name="saturn_filter_vsaturn">V-Saturn</string>
-    <string name="saturn_filter_stv">ST-V</string>
+    <string name="saturn_filter_vsaturn">JVC Victor V-Saturn</string>
+    <string name="saturn_filter_stv">Sega ST-V</string>
     <string name="saturn_filter_saturn_empty">Nenhum jogo de Sega Saturn encontrado</string>
-    <string name="saturn_filter_vsaturn_empty">Nenhum jogo de V-Saturn encontrado</string>
-    <string name="saturn_filter_stv_empty">Nenhum jogo de ST-V encontrado</string>
+    <string name="saturn_filter_vsaturn_empty">Nenhum jogo de JVC Victor V-Saturn encontrado</string>
+    <string name="saturn_filter_stv_empty">Nenhum jogo de Sega ST-V encontrado</string>
     <string name="saturn_filter_multi_disc_empty">Nenhum jogo multidisco encontrado</string>
     <string name="saturn_filter_translated_rus_empty">Nenhum jogo em russo encontrado</string>
     <string name="stormsaturn_fgs_channel_name">STORM SATURN Emulation</string>
@@ -191,6 +191,7 @@
     <string name="saturn_swapped_to_disc">Trocado para o disco %1$d</string>
     <string name="saturn_disc_inserted">INSERIDO</string>
     <string name="saturn_skin_enable_3d">Ativar visual 3D do console</string>
+    <string name="saturn_skin_enable_3d_summary">Exibir um chassi decorativo de console 3D ao redor da tela do jogo (desativado por padrão)</string>
     <string name="saturn_skin_brightness_fmt">Brilho: %1$d%%</string>
     <string name="saturn_skin_active">ATIVO</string>
     <string name="saturn_bios_imported_fmt">%1$s importado</string>
@@ -473,4 +474,6 @@
     <string name="update_download_source_github">GitHub</string>
     <string name="update_download_source_sgw">STORM GAMES WORLD</string>
     <string name="storm_unified_core_title">STORM CORE</string>
+    <string name="sgw_tab_all_platforms">Todas as plataformas</string>
+    <string name="saturn_pause_controller_mode">Controle 6B / 3D</string>
 </resources>

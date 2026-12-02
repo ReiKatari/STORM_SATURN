@@ -72,10 +72,15 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             }
         }
 
-    private val prefChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+    private val prefChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
         if (!isAdded || context == null) return@OnSharedPreferenceChangeListener
         when (key) {
             "saturn_shader_preset" -> updateRetroArchShaderSummary()
+            "console_skin_enabled" -> {
+                val enabled = sp.getBoolean("console_skin_enabled", false)
+                findPreference<SwitchPreference>("console_skin_enabled")?.isChecked = enabled
+                updateConsoleSkinPickerState(enabled)
+            }
             "vulkan_driver_mode", "selected_vulkan_driver_id", "installed_vulkan_drivers_json" -> {
                 val rendererValue = findPreference<ListPreference>("video_renderer")?.value
                 updateVulkanDriverCategoryState(rendererValue)
@@ -262,7 +267,17 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         setupVulkanDriverPreferences(rendererPref?.value)
 
         // Console skin & HUD
-        findPreference<Preference>("console_skin_picker")?.setOnPreferenceClickListener {
+        val skinEnabledPref = findPreference<SwitchPreference>("console_skin_enabled")
+        val skinPickerPref = findPreference<Preference>("console_skin_picker")
+        val initialSkinEnabled = preferenceManager.sharedPreferences?.getBoolean("console_skin_enabled", false) ?: false
+        skinEnabledPref?.isChecked = initialSkinEnabled
+        updateConsoleSkinPickerState(initialSkinEnabled)
+        skinEnabledPref?.setOnPreferenceChangeListener { _, newValue ->
+            val enabled = newValue as? Boolean ?: false
+            updateConsoleSkinPickerState(enabled)
+            true
+        }
+        skinPickerPref?.setOnPreferenceClickListener {
             SaturnSkinPickerDialog.show(requireContext(), settingsRepository)
             true
         }
@@ -323,6 +338,9 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         }
         PreferenceManager.getDefaultSharedPreferences(ctx).registerOnSharedPreferenceChangeListener(prefChangeListener)
         updateRetroArchShaderSummary()
+        val skinEnabled = PreferenceManager.getDefaultSharedPreferences(ctx).getBoolean("console_skin_enabled", false)
+        findPreference<SwitchPreference>("console_skin_enabled")?.isChecked = skinEnabled
+        updateConsoleSkinPickerState(skinEnabled)
         val rendererValue = findPreference<ListPreference>("video_renderer")?.value
         updateVulkanDriverCategoryState(rendererValue)
         updateFsrVisibility(findPreference<ListPreference>("video_fsr_mode")?.value, rendererValue)
@@ -335,6 +353,18 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             }
         }
         super.onPause()
+    }
+
+    private fun updateConsoleSkinPickerState(enabled: Boolean) {
+        val ctx = context ?: return
+        findPreference<Preference>("console_skin_picker")?.apply {
+            isEnabled = enabled
+            summary = if (enabled) {
+                ctx.getString(R.string.saturn_console_skin_summary)
+            } else {
+                ctx.getString(R.string.off)
+            }
+        }
     }
 
     private fun fmtConv(raw: Int): String {

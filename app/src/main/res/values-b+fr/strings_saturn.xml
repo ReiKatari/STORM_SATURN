@@ -87,11 +87,11 @@
     <string name="saturn_filter_multi_disc">Multi-disques</string>
     <string name="saturn_filter_translated_rus">Russe (RUS)</string>
     <string name="saturn_filter_saturn">Sega Saturn</string>
-    <string name="saturn_filter_vsaturn">V-Saturn</string>
-    <string name="saturn_filter_stv">ST-V</string>
+    <string name="saturn_filter_vsaturn">JVC Victor V-Saturn</string>
+    <string name="saturn_filter_stv">Sega ST-V</string>
     <string name="saturn_filter_saturn_empty">Aucun jeu Sega Saturn trouvé</string>
-    <string name="saturn_filter_vsaturn_empty">Aucun jeu V-Saturn trouvé</string>
-    <string name="saturn_filter_stv_empty">Aucun jeu ST-V trouvé</string>
+    <string name="saturn_filter_vsaturn_empty">Aucun jeu JVC Victor V-Saturn trouvé</string>
+    <string name="saturn_filter_stv_empty">Aucun jeu Sega ST-V trouvé</string>
     <string name="saturn_filter_multi_disc_empty">Aucun jeu multi-disques trouvé</string>
     <string name="saturn_filter_translated_rus_empty">Aucun jeu en russe trouvé</string>
     <string name="stormsaturn_fgs_channel_name">STORM SATURN Emulation</string>
@@ -191,6 +191,7 @@
     <string name="saturn_swapped_to_disc">Disque %1$d inséré</string>
     <string name="saturn_disc_inserted">INSÉRÉ</string>
     <string name="saturn_skin_enable_3d">Activer le skin 3D de console</string>
+    <string name="saturn_skin_enable_3d_summary">Afficher un châssis de console 3D décoratif autour de l\'écran de jeu (désactivé par défaut)</string>
     <string name="saturn_skin_brightness_fmt">Luminosité: %1$d%%</string>
     <string name="saturn_skin_active">ACTIF</string>
     <string name="saturn_bios_imported_fmt">%1$s importé</string>
@@ -473,4 +474,6 @@
     <string name="update_download_source_github">GitHub</string>
     <string name="update_download_source_sgw">STORM GAMES WORLD</string>
     <string name="storm_unified_core_title">STORM CORE</string>
+    <string name="sgw_tab_all_platforms">Toutes les plateformes</string>
+    <string name="saturn_pause_controller_mode">Manette 6B / 3D</string>
 </resources>

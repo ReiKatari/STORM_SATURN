@@ -126,6 +126,8 @@ class LayoutEditorManagerView(
     private var previewHasCustomBackground by mutableStateOf(false)
     private var previewScreenRect by mutableStateOf<com.stormsaturn.emulator.domain.model.Rect?>(null)
     private var previewSurfaceSize by mutableStateOf(0 to 0)
+    private var lastTopInset = 0
+    private var lastBottomInset = 0
 
     val layoutEditorView get() = binding.viewLayoutEditor
     val imageBackground get() = binding.imageBackground
@@ -292,11 +294,18 @@ class LayoutEditorManagerView(
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, windowInsets ->
             val ignoreCutout = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
                 .getBoolean("system_ignore_display_cutout_in_layouts", false)
-            val cutoutInsets = if (ignoreCutout) androidx.core.graphics.Insets.NONE else windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout())
-            val topPadding = cutoutInsets.top
-            val bottomPadding = cutoutInsets.bottom
-            val leftPadding = cutoutInsets.left
-            val rightPadding = cutoutInsets.right
+            val insetTypes = if (ignoreCutout) {
+                WindowInsetsCompat.Type.systemBars()
+            } else {
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            }
+            val safeInsets = windowInsets.getInsets(insetTypes)
+            val topPadding = safeInsets.top
+            val bottomPadding = safeInsets.bottom
+            val leftPadding = safeInsets.left
+            val rightPadding = safeInsets.right
+            lastTopInset = topPadding
+            lastBottomInset = bottomPadding
 
             binding.layoutScalingContainer.setPadding(
                 leftPadding,
@@ -308,10 +317,21 @@ class LayoutEditorManagerView(
                 lp.topMargin = topPadding + context.dpToPixels(4f).toInt()
                 binding.layoutControls.layoutParams = lp
             }
+            (binding.layoutLiveTestBanner.layoutParams as? MarginLayoutParams)?.let { lp ->
+                lp.topMargin = topPadding + context.dpToPixels(8f).toInt()
+                binding.layoutLiveTestBanner.layoutParams = lp
+            }
 
             binding.viewLayoutEditor.safeAreaInsets = android.graphics.Rect(leftPadding, topPadding, rightPadding, bottomPadding)
+            applyScalingContainerMaxHeight()
 
             WindowInsetsCompat.CONSUMED
+        }
+
+        binding.root.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if ((bottom - top) != (oldBottom - oldTop)) {
+                applyScalingContainerMaxHeight()
+            }
         }
 
         binding.buttonUndo.setOnClickListener {
@@ -873,7 +893,7 @@ class LayoutEditorManagerView(
     fun reloadVisualPreviewSettings() {
         if (layoutTarget != LayoutTarget.MAIN_SCREEN) return
         val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
-        previewSkinEnabled = prefs.getBoolean("console_skin_enabled", true)
+        previewSkinEnabled = prefs.getBoolean("console_skin_enabled", false)
         updateConsoleSkinPreviewVisibility()
         val (surfW, surfH) = previewSurfaceSize
         if (surfW > 0 && surfH > 0) {
@@ -1245,26 +1265,58 @@ class LayoutEditorManagerView(
         binding.buttonCenterHorizontal.isVisible = true
         binding.buttonCenterVertical.isVisible = true
 
+        applyScalingContainerMaxHeight()
+
         if (!areScalingControlsShown) {
+            binding.layoutScalingContainer.isVisible = true
             if (animate) {
-                binding.layoutScalingContainer.isVisible = true
                 binding.layoutScalingContainer.post {
+                    val startOffset = binding.layoutScalingContainer.height.toFloat().takeIf { it > 0f }
+                        ?: (binding.root.height * 0.45f).takeIf { it > 0f }
+                        ?: 400f
+                    if (binding.layoutScalingContainer.translationY == 0f) {
+                        binding.layoutScalingContainer.translationY = startOffset
+                    }
                     binding.layoutScalingContainer
                         .animate()
-                        .y(binding.root.bottom.toFloat() - binding.layoutScalingContainer.height.toFloat())
+                        .translationY(0f)
                         .setDuration(CONTROLS_SLIDE_ANIMATION_DURATION_MS)
                         .withEndAction(null)
                         .start()
                 }
             } else {
-                binding.layoutScalingContainer.isVisible = true
-                binding.layoutScalingContainer.y = binding.root.bottom.toFloat() - binding.layoutScalingContainer.height.toFloat()
+                binding.layoutScalingContainer.translationY = 0f
             }
 
             areScalingControlsShown = true
+        } else {
+            binding.layoutScalingContainer.translationY = 0f
         }
 
         binding.layoutScalingContainer.requestFocus()
+    }
+
+    private fun applyScalingContainerMaxHeight() {
+        val rootH = binding.root.height
+        if (rootH <= 0) return
+        val availableH = (rootH - lastTopInset - lastBottomInset).coerceAtLeast(1)
+        val maxH = (availableH * 0.45f).roundToInt().coerceAtLeast(1)
+        val lp = binding.layoutScalingContainer.layoutParams ?: return
+        val containerWidth = binding.layoutScalingContainer.width.takeIf { it > 0 } ?: binding.root.width
+        if (containerWidth <= 0) return
+        val contentWidth = (containerWidth - binding.layoutScalingContainer.paddingLeft - binding.layoutScalingContainer.paddingRight)
+            .coerceAtLeast(1)
+        val widthSpec = MeasureSpec.makeMeasureSpec(contentWidth, MeasureSpec.EXACTLY)
+        val heightSpec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+        binding.layoutScaling.measure(widthSpec, heightSpec)
+        val desiredH = binding.layoutScaling.measuredHeight +
+            binding.layoutScalingContainer.paddingTop +
+            binding.layoutScalingContainer.paddingBottom
+        val targetH = if (desiredH > maxH) maxH else LayoutParams.WRAP_CONTENT
+        if (lp.height != targetH) {
+            lp.height = targetH
+            binding.layoutScalingContainer.layoutParams = lp
+        }
     }
 
     private fun hideScalingControls(animate: Boolean = true) {
@@ -1273,12 +1325,17 @@ class LayoutEditorManagerView(
         }
 
         binding.layoutScalingContainer.animate().cancel()
+        val fallbackHideDist = binding.layoutScalingContainer.height.toFloat()
+            .takeIf { it > 0f }
+            ?: (binding.root.height * 0.45f).takeIf { it > 0f }
+            ?: 600f
 
         if (animate) {
             binding.layoutScalingContainer.post {
+                val hideDist = binding.layoutScalingContainer.height.toFloat().takeIf { it > 0f } ?: fallbackHideDist
                 binding.layoutScalingContainer
                     .animate()
-                    .y(binding.root.bottom.toFloat())
+                    .translationY(hideDist)
                     .setDuration(CONTROLS_SLIDE_ANIMATION_DURATION_MS)
                     .withEndAction {
                         binding.layoutScalingContainer.isInvisible = true
@@ -1286,7 +1343,7 @@ class LayoutEditorManagerView(
                     .start()
             }
         } else {
-            binding.layoutScalingContainer.y = binding.layoutScalingContainer.bottom.toFloat()
+            binding.layoutScalingContainer.translationY = fallbackHideDist
             binding.layoutScalingContainer.isInvisible = true
         }
 

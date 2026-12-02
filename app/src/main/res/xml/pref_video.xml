@@ -35,7 +35,7 @@
             app:iconSpaceReserved="false"
             android:entries="@array/saturn_resolution_options"
             android:entryValues="@array/saturn_resolution_values"
-            android:defaultValue="2" />
+            android:defaultValue="1" />
 
         <ListPreference
             android:key="video_filtering"
@@ -265,8 +265,17 @@
         android:title="@string/saturn_hud_skin_cat"
         app:iconSpaceReserved="false">
 
+        <SwitchPreference
+            android:key="console_skin_enabled"
+            android:defaultValue="false"
+            android:title="@string/saturn_skin_enable_3d"
+            android:summary="@string/saturn_skin_enable_3d_summary"
+            android:persistent="true"
+            app:iconSpaceReserved="false" />
+
         <Preference
             android:key="console_skin_picker"
+            android:dependency="console_skin_enabled"
             android:title="@string/saturn_console_skin_title"
             android:summary="@string/saturn_console_skin_summary"
             app:iconSpaceReserved="false" />

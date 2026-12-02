@@ -87,11 +87,11 @@
     <string name="saturn_filter_multi_disc">Многодисковые</string>
     <string name="saturn_filter_translated_rus">На русском (RUS)</string>
     <string name="saturn_filter_saturn">Sega Saturn</string>
-    <string name="saturn_filter_vsaturn">V-Saturn</string>
-    <string name="saturn_filter_stv">ST-V</string>
+    <string name="saturn_filter_vsaturn">JVC Victor V-Saturn</string>
+    <string name="saturn_filter_stv">Sega ST-V</string>
     <string name="saturn_filter_saturn_empty">Игры Sega Saturn не найдены</string>
-    <string name="saturn_filter_vsaturn_empty">Игры V-Saturn не найдены</string>
-    <string name="saturn_filter_stv_empty">Игры ST-V не найдены</string>
+    <string name="saturn_filter_vsaturn_empty">Игры JVC Victor V-Saturn не найдены</string>
+    <string name="saturn_filter_stv_empty">Игры Sega ST-V не найдены</string>
     <string name="saturn_filter_multi_disc_empty">Многодисковые игры не найдены</string>
     <string name="saturn_filter_translated_rus_empty">Игры с русским переводом не найдены</string>
     <string name="stormsaturn_fgs_channel_name">Эмуляция STORM SATURN</string>
@@ -191,6 +191,7 @@
     <string name="saturn_swapped_to_disc">Переключено на диск %1$d</string>
     <string name="saturn_disc_inserted">ВСТАВЛЕН</string>
     <string name="saturn_skin_enable_3d">Включить 3D-скин консоли</string>
+    <string name="saturn_skin_enable_3d_summary">Отображать декоративный 3D-корпус консоли вокруг игрового экрана (по умолчанию выключено)</string>
     <string name="saturn_skin_brightness_fmt">Яркость: %1$d%%</string>
     <string name="saturn_skin_active">АКТИВЕН</string>
     <string name="saturn_bios_imported_fmt">Импортирован %1$s</string>
@@ -515,4 +516,6 @@
     <string name="update_download_source_ask">Спрашивать каждый раз</string>
     <string name="update_download_source_github">GitHub</string>
     <string name="update_download_source_sgw">STORM GAMES WORLD</string>
+    <string name="sgw_tab_all_platforms">Все платформы</string>
+    <string name="saturn_pause_controller_mode">Контроллер 6B / 3D</string>
 </resources>

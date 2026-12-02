@@ -15,15 +15,25 @@
 #else
 #include <dirent.h>
 #include <sys/mman.h>
+#include <sys/syscall.h>
 #include <unistd.h>
+#ifndef MFD_CLOEXEC
+#define MFD_CLOEXEC 0x0001U
+#endif
 #endif
 
 namespace storm {
 
 namespace {
 
+struct JitAllocInfo {
+    size_t size = 0;
+    void* rw_ptr = nullptr;
+    int fd = -1;
+};
+
 std::mutex g_jit_mu;
-std::unordered_map<void*, size_t> g_jit_allocs;
+std::unordered_map<void*, JitAllocInfo> g_jit_allocs;
 std::atomic<size_t> g_jit_total_bytes{0};
 std::atomic<size_t> g_jit_budget_bytes{128u * 1024u * 1024u};
 
@@ -113,31 +123,62 @@ void* storm_jit_exec_mem_alloc(size_t size, unsigned* out_mode, void** out_rw) {
     }
 
     void* ptr = nullptr;
+    void* rw_ptr = nullptr;
+    int alloc_fd = -1;
     unsigned mode = RETRO_EXEC_MEM_MODE_UNAVAILABLE;
 
 #ifdef _WIN32
     ptr = VirtualAlloc(nullptr, aligned, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
     if (ptr) {
+        rw_ptr = ptr;
         mode = RETRO_EXEC_MEM_MODE_RWX;
     }
 #else
     ptr = mmap(nullptr, aligned, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (ptr != MAP_FAILED && ptr != nullptr) {
+        rw_ptr = ptr;
         mode = RETRO_EXEC_MEM_MODE_RWX;
     } else {
         ptr = mmap(nullptr, aligned, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
         if (ptr == MAP_FAILED || ptr == nullptr) {
             ptr = nullptr;
         } else if (mprotect(ptr, aligned, PROT_READ | PROT_WRITE | PROT_EXEC) == 0) {
+            rw_ptr = ptr;
             mode = RETRO_EXEC_MEM_MODE_RWX;
         } else if (mprotect(ptr, aligned, PROT_READ | PROT_EXEC) == 0) {
             mprotect(ptr, aligned, PROT_READ | PROT_WRITE);
+            rw_ptr = ptr;
             mode = RETRO_EXEC_MEM_MODE_WX_TOGGLE;
         } else {
             munmap(ptr, aligned);
             ptr = nullptr;
         }
     }
+
+#if defined(__NR_memfd_create)
+    if (!ptr) {
+        int mfd = static_cast<int>(syscall(__NR_memfd_create, "storm_jit", MFD_CLOEXEC));
+        if (mfd >= 0) {
+            if (ftruncate(mfd, static_cast<off_t>(aligned)) == 0) {
+                void* rx_map = mmap(nullptr, aligned, PROT_READ | PROT_EXEC, MAP_SHARED, mfd, 0);
+                void* rw_map = mmap(nullptr, aligned, PROT_READ | PROT_WRITE, MAP_SHARED, mfd, 0);
+                if (rx_map != MAP_FAILED && rx_map != nullptr &&
+                    rw_map != MAP_FAILED && rw_map != nullptr) {
+                    ptr = rx_map;
+                    rw_ptr = rw_map;
+                    alloc_fd = mfd;
+                    mode = RETRO_EXEC_MEM_MODE_DUAL_MAP;
+                } else {
+                    if (rx_map != MAP_FAILED && rx_map != nullptr) munmap(rx_map, aligned);
+                    if (rw_map != MAP_FAILED && rw_map != nullptr) munmap(rw_map, aligned);
+                    close(mfd);
+                }
+            } else {
+                close(mfd);
+            }
+        }
+    }
+#endif
 #endif
 
     if (!ptr) {
@@ -149,21 +190,35 @@ void* storm_jit_exec_mem_alloc(size_t size, unsigned* out_mode, void** out_rw) {
 
     {
         std::lock_guard<std::mutex> lock(g_jit_mu);
-        g_jit_allocs[ptr] = aligned;
+        g_jit_allocs[ptr] = JitAllocInfo{aligned, rw_ptr, alloc_fd};
     }
     if (out_mode) *out_mode = mode;
-    if (out_rw) *out_rw = ptr;
+    if (out_rw) *out_rw = rw_ptr;
     return ptr;
 }
 
 void storm_jit_exec_mem_free(void* ptr, size_t size) {
     if (!ptr) return;
+    void* rx_ptr = ptr;
+    void* rw_ptr = nullptr;
+    int alloc_fd = -1;
     size_t freed_bytes = size > 0 ? align_up_page(size) : 0;
     {
         std::lock_guard<std::mutex> lock(g_jit_mu);
         auto it = g_jit_allocs.find(ptr);
+        if (it == g_jit_allocs.end()) {
+            for (auto scan = g_jit_allocs.begin(); scan != g_jit_allocs.end(); ++scan) {
+                if (scan->second.rw_ptr == ptr) {
+                    it = scan;
+                    break;
+                }
+            }
+        }
         if (it != g_jit_allocs.end()) {
-            freed_bytes = it->second;
+            rx_ptr = it->first;
+            freed_bytes = it->second.size;
+            rw_ptr = it->second.rw_ptr;
+            alloc_fd = it->second.fd;
             g_jit_allocs.erase(it);
         }
         if (freed_bytes > 0) {
@@ -174,9 +229,15 @@ void storm_jit_exec_mem_free(void* ptr, size_t size) {
     if (freed_bytes == 0) return;
 
 #ifdef _WIN32
-    VirtualFree(ptr, 0, MEM_RELEASE);
+    VirtualFree(rx_ptr, 0, MEM_RELEASE);
 #else
-    munmap(ptr, freed_bytes);
+    munmap(rx_ptr, freed_bytes);
+    if (rw_ptr && rw_ptr != rx_ptr) {
+        munmap(rw_ptr, freed_bytes);
+    }
+    if (alloc_fd >= 0) {
+        close(alloc_fd);
+    }
 #endif
 }
 
@@ -283,8 +344,8 @@ CoreFallbackPlan plan_core_fallback(const DiscPlanInput& input) {
             push_unique_core(plan.core_chain, STORM_SATURN_CORE_KRONOS);
         }
         push_unique_core(plan.core_chain, STORM_SATURN_CORE_YABAUSE);
-    } else {
-        // ACCURACY_SW_JIT and default AUTO_HYBRID with real BIOS: Beetle JIT -> Ymir -> YabaSanshiro -> Kronos -> Yabause
+    } else if (input.exec_profile == STORM_SATURN_EXEC_ACCURACY_SW_JIT) {
+        // ACCURACY_SW_JIT with real BIOS: Beetle JIT -> Ymir -> YabaSanshiro -> Kronos -> Yabause
         push_unique_core(plan.core_chain, STORM_SATURN_CORE_BEETLE);
         push_unique_core(plan.core_chain, STORM_SATURN_CORE_EMIR);
         push_unique_core(plan.core_chain, STORM_SATURN_CORE_YABASANSHIRO);
@@ -292,6 +353,23 @@ CoreFallbackPlan plan_core_fallback(const DiscPlanInput& input) {
             push_unique_core(plan.core_chain, STORM_SATURN_CORE_KRONOS);
         }
         push_unique_core(plan.core_chain, STORM_SATURN_CORE_YABAUSE);
+    } else {
+#if defined(__ANDROID__) && defined(__aarch64__)
+        // AUTO_HYBRID and default with real BIOS on Android ARM64: YabaSanshiro -> Beetle -> Ymir -> Yabause
+        push_unique_core(plan.core_chain, STORM_SATURN_CORE_YABASANSHIRO);
+        push_unique_core(plan.core_chain, STORM_SATURN_CORE_BEETLE);
+        push_unique_core(plan.core_chain, STORM_SATURN_CORE_EMIR);
+        push_unique_core(plan.core_chain, STORM_SATURN_CORE_YABAUSE);
+#else
+        // x86_64 / Win64 AUTO_HYBRID and default with real BIOS: Beetle JIT -> Ymir -> YabaSanshiro -> Kronos -> Yabause
+        push_unique_core(plan.core_chain, STORM_SATURN_CORE_BEETLE);
+        push_unique_core(plan.core_chain, STORM_SATURN_CORE_EMIR);
+        push_unique_core(plan.core_chain, STORM_SATURN_CORE_YABASANSHIRO);
+        if (!is_android) {
+            push_unique_core(plan.core_chain, STORM_SATURN_CORE_KRONOS);
+        }
+        push_unique_core(plan.core_chain, STORM_SATURN_CORE_YABAUSE);
+#endif
     }
 
     // Ensure all packaged cores appear as ultimate fallbacks (skip Kronos on Android when absent from jniLibs)

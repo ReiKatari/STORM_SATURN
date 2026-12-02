@@ -332,7 +332,7 @@ fun SaturnSkinOverlayView(
     val context = LocalContext.current
     val appColors = watermelon
     val prefs = remember { PreferenceManager.getDefaultSharedPreferences(context) }
-    var skinEnabled by remember { mutableStateOf(prefs.getBoolean("console_skin_enabled", true)) }
+    var skinEnabled by remember { mutableStateOf(prefs.getBoolean("console_skin_enabled", false)) }
     var skinThemeKey by remember {
         mutableStateOf(prefs.getString("console_skin_theme", "aurora_auto_theme") ?: "aurora_auto_theme")
     }
@@ -344,7 +344,7 @@ fun SaturnSkinOverlayView(
         DisposableEffect(prefs) {
             val listener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
                 when (key) {
-                    "console_skin_enabled" -> skinEnabled = sp.getBoolean(key, true)
+                    "console_skin_enabled" -> skinEnabled = sp.getBoolean(key, false)
                     "console_skin_theme" -> skinThemeKey = sp.getString(key, "aurora_auto_theme") ?: "aurora_auto_theme"
                     "console_skin_brightness" -> skinBrightness = sp.getInt(key, 85).coerceIn(30, 100)
                 }

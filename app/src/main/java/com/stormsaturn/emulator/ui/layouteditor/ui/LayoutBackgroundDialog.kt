@@ -6,7 +6,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Icon
 import androidx.compose.material.RadioButton
 import androidx.compose.material.RadioButtonDefaults
@@ -19,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -66,6 +69,9 @@ fun LayoutBackgroundDialog(
             modifier = Modifier
                 .fillMaxSize()
                 .background(colors.surface.copy(alpha = 0.65f))
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .displayCutoutPadding()
                 .clickable(onClick = onDismiss),
             contentAlignment = Alignment.Center,
         ) {
@@ -73,6 +79,7 @@ fun LayoutBackgroundDialog(
                 modifier = Modifier
                     .widthIn(max = 440.dp)
                     .fillMaxWidth(0.92f)
+                    .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.85f).dp)
                     .clip(RoundedCornerShape(20.dp))
                     .background(colors.surface)
                     .border(1.2.dp, colors.line, RoundedCornerShape(20.dp))
@@ -128,6 +135,12 @@ fun LayoutBackgroundDialog(
                     Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
                     Spacer(Modifier.height(14.dp))
 
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
                     // Background selection card
                     Box(
                         modifier = Modifier
@@ -232,8 +245,9 @@ fun LayoutBackgroundDialog(
                             }
                         }
                     }
+                    }
 
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(14.dp))
 
                     // Action buttons
                     Row(

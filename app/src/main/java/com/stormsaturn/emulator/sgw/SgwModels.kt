@@ -4,13 +4,16 @@ import kotlinx.serialization.Serializable
 
 enum class SgwPlatform(
     val platformId: Int,
-    val label: String,
+    val displayName: String,
     val slug: String,
     val badgeLabel: String,
 ) {
     SATURN(246, "Sega Saturn", "saturn", "Saturn"),
     V_SATURN(118, "JVC Victor V-Saturn", "vsaturn", "V-Saturn"),
     STV(259, "Sega ST-V", "stv", "ST-V");
+
+    val label: String
+        get() = displayName
 
     companion object {
         fun fromPlatformIdOrName(platformId: Int, platformName: String?): SgwPlatform? {

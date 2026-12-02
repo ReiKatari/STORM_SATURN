@@ -113,7 +113,7 @@
             android:title="@string/saturn_sh2_cache_title"
             android:summary="@string/saturn_sh2_cache_summary"
             app:iconSpaceReserved="false"
-            android:defaultValue="true" />
+            android:defaultValue="false" />
 
         <SwitchPreference
             android:key="show_boot_screen"

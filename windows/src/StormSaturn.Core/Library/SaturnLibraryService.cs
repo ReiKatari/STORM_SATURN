@@ -21,6 +21,9 @@ public enum SaturnLibraryFilter
     MultiDisc = 5,
     RetroAchievements = 6,
     RussianTranslations = 7,
+    SegaSaturn = 8,
+    VictorVSaturn = 9,
+    SegaStv = 10,
 }
 
 public enum SaturnSortMode
@@ -360,6 +363,9 @@ public sealed class SaturnLibraryService
             SaturnLibraryFilter.MultiDisc => q.Where(g => g.IsMultiDisc),
             SaturnLibraryFilter.RetroAchievements => q.Where(g => !string.IsNullOrWhiteSpace(g.RaHash) || g.RaGameId > 0),
             SaturnLibraryFilter.RussianTranslations => q.Where(g => g.IsRussianTranslation),
+            SaturnLibraryFilter.SegaSaturn => q.Where(g => g.PlatformKind == SaturnPlatformKind.SegaSaturn),
+            SaturnLibraryFilter.VictorVSaturn => q.Where(g => g.PlatformKind == SaturnPlatformKind.VictorVSaturn),
+            SaturnLibraryFilter.SegaStv => q.Where(g => g.PlatformKind == SaturnPlatformKind.SegaStv),
             _ => q,
         };
 

@@ -24,6 +24,14 @@ public enum SgwUpdateKind
     TranslationAvailable = 1,
 }
 
+public enum SgwPlatformFilter
+{
+    All = 0,
+    Saturn = 1,
+    VSaturn = 2,
+    Stv = 3,
+}
+
 public sealed class SgwTranslationReleaseInfo
 {
     public int Id { get; set; }
@@ -169,6 +177,21 @@ public sealed class SgwStoreService
     public const int StvPlatformId = 259;
     public static readonly int[] AllSaturnPlatformIds = [SaturnPlatformId, VSaturnPlatformId, StvPlatformId];
 
+    public static bool MatchesPlatform(SgwSaturnItem item, SgwPlatformFilter filter) => filter switch
+    {
+        SgwPlatformFilter.Saturn => item.PlatformId == SaturnPlatformId,
+        SgwPlatformFilter.VSaturn => item.PlatformId == VSaturnPlatformId,
+        SgwPlatformFilter.Stv => item.PlatformId == StvPlatformId,
+        _ => true,
+    };
+
+    public static string GetFullPlatformName(int platformId) => platformId switch
+    {
+        VSaturnPlatformId => "JVC Victor V-Saturn",
+        StvPlatformId => "Sega ST-V",
+        _ => "Sega Saturn",
+    };
+
     private static readonly TimeSpan s_cacheTtl = TimeSpan.FromMinutes(15);
     private static readonly Regex s_bracketTagRegex = new(@"\s*[\(\[][^\)\]]*[\)\]]", RegexOptions.Compiled);
     private static readonly Regex s_versionTagRegex = new(@"(?:^|[\s._\-\(\[])(?:(?:rev|ver|version|v)[\s._-]*)?(\d+(?:\.\d+){1,3})(?:$|[\s._\-\)\]])", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -214,7 +237,7 @@ public sealed class SgwStoreService
             ConnectCallback = ConnectWithSgwSmartDnsAsync,
         };
         _http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(90) };
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("STORM_SATURN/1.12.0 (Windows; Desktop)");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("STORM_SATURN/1.13.0 (Windows; Desktop)");
     }
 
     private static async ValueTask<Stream> ConnectWithSgwSmartDnsAsync(
@@ -349,7 +372,14 @@ public sealed class SgwStoreService
                 if (string.IsNullOrWhiteSpace(tr.TranslationVersion)) tr.TranslationVersion = existing.TranslationVersion;
                 tr.IsStormTeam = tr.IsStormTeam || existing.IsStormTeam;
                 tr.FileExists = tr.FileExists || existing.FileExists;
-                if (tr.PlatformId <= 0) tr.PlatformId = existing.PlatformId;
+                if (existing.PlatformId > 0 && Array.IndexOf(AllSaturnPlatformIds, existing.PlatformId) >= 0)
+                {
+                    tr.PlatformId = existing.PlatformId;
+                }
+                else if (tr.PlatformId <= 0)
+                {
+                    tr.PlatformId = SaturnPlatformId;
+                }
                 tr.CandidateDownloadUrls = BuildDownloadUrls(host, tr.GameId, tr.TranslationReleaseId, tr.DirectFileUrl, existing.FileExists, null);
             }
             merged[tr.GameId] = tr;

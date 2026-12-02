@@ -87,11 +87,11 @@
     <string name="saturn_filter_multi_disc">多光盘</string>
     <string name="saturn_filter_translated_rus">俄语翻译 (RUS)</string>
     <string name="saturn_filter_saturn">Sega Saturn</string>
-    <string name="saturn_filter_vsaturn">V-Saturn</string>
-    <string name="saturn_filter_stv">ST-V</string>
+    <string name="saturn_filter_vsaturn">JVC Victor V-Saturn</string>
+    <string name="saturn_filter_stv">Sega ST-V</string>
     <string name="saturn_filter_saturn_empty">未找到 Sega Saturn 游戏</string>
-    <string name="saturn_filter_vsaturn_empty">未找到 V-Saturn 游戏</string>
-    <string name="saturn_filter_stv_empty">未找到 ST-V 游戏</string>
+    <string name="saturn_filter_vsaturn_empty">未找到 JVC Victor V-Saturn 游戏</string>
+    <string name="saturn_filter_stv_empty">未找到 Sega ST-V 游戏</string>
     <string name="saturn_filter_multi_disc_empty">未找到多光盘游戏</string>
     <string name="saturn_filter_translated_rus_empty">未找到俄语翻译游戏</string>
     <string name="stormsaturn_fgs_channel_name">STORM SATURN Emulation</string>
@@ -191,6 +191,7 @@
     <string name="saturn_swapped_to_disc">已切换至第 %1$d 张光盘</string>
     <string name="saturn_disc_inserted">已插入</string>
     <string name="saturn_skin_enable_3d">启用 3D 主机外观</string>
+    <string name="saturn_skin_enable_3d_summary">在游戏画面周围显示装饰性 3D 主机机身框架（默认关闭）</string>
     <string name="saturn_skin_brightness_fmt">亮度: %1$d%%</string>
     <string name="saturn_skin_active">当前使用</string>
     <string name="saturn_bios_imported_fmt">已导入 %1$s</string>
@@ -473,4 +474,6 @@
     <string name="update_download_source_github">GitHub</string>
     <string name="update_download_source_sgw">STORM GAMES WORLD</string>
     <string name="storm_unified_core_title">STORM CORE</string>
+    <string name="sgw_tab_all_platforms">全部平台</string>
+    <string name="saturn_pause_controller_mode">手柄 6B / 3D</string>
 </resources>

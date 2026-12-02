@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -27,8 +26,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Icon
-import androidx.compose.material.Slider
-import androidx.compose.material.SliderDefaults
 import androidx.compose.material.Text
 import com.stormsaturn.emulator.ui.common.WatermelonSwitch
 import androidx.compose.material.icons.Icons
@@ -131,6 +128,7 @@ internal fun saturnPauseOptionIcon(
     SaturnPauseOption.AUTO_TRANSLATOR -> Icons.Filled.Translate
     SaturnPauseOption.CHEATS_RAM -> Icons.Filled.Code
     SaturnPauseOption.SCREEN_LAYOUT -> Icons.Filled.AspectRatio
+    SaturnPauseOption.CONTROLLER_MODE -> Icons.Filled.SportsEsports
     SaturnPauseOption.RETRO_ACHIEVEMENTS -> Icons.Filled.EmojiEvents
     SaturnPauseOption.SETTINGS -> Icons.Filled.Settings
     SaturnPauseOption.RESET -> Icons.Filled.RestartAlt
@@ -182,6 +180,9 @@ fun SaturnPauseMenuOverlay(
     onOpenRomSettings: () -> Unit,
     onReset: () -> Unit,
     onExit: () -> Unit,
+    isAnalog3dPad: Boolean = false,
+    fastForwardMultiplier: Float = -1f,
+    onToggleControllerMode: () -> Unit = {},
 ) {
     val colors = watermelon
     val context = LocalContext.current
@@ -335,6 +336,7 @@ fun SaturnPauseMenuOverlay(
             SaturnPauseOption.AUTO_TRANSLATOR -> onToggleTranslator()
             SaturnPauseOption.CHEATS_RAM -> onOpenCheatsAndRam()
             SaturnPauseOption.SCREEN_LAYOUT -> onOpenScreenLayout()
+            SaturnPauseOption.CONTROLLER_MODE -> onToggleControllerMode()
             SaturnPauseOption.RETRO_ACHIEVEMENTS -> onOpenAchievements()
             SaturnPauseOption.SETTINGS -> onOpenSettings()
             SaturnPauseOption.RESET -> onReset()
@@ -362,7 +364,6 @@ fun SaturnPauseMenuOverlay(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = if (colors.isDark) 0.82f else 0.65f))
-            .systemBarsPadding()
             .focusProperties { canFocus = false }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -606,7 +607,7 @@ fun SaturnPauseMenuOverlay(
                 }
             }
 
-            if (!isLandscape) {
+            if (rom != null && !isLandscape) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -655,46 +656,6 @@ fun SaturnPauseMenuOverlay(
                 }
             }
 
-            if (depth3dMode != SaturnDepth3dMode.OFF) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = horizontalEdge, vertical = 2.dp)
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(colors.surface2)
-                        .border(1.dp, colors.line, RoundedCornerShape(11.dp))
-                        .padding(horizontal = 11.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.saturn_3d_strength_short),
-                        fontFamily = Manrope,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.text2,
-                    )
-                    Slider(
-                        value = depth3dStrength.toFloat(),
-                        onValueChange = { onDepth3dStrengthChanged(it.toInt().coerceIn(0, 100)) },
-                        valueRange = 0f..100f,
-                        colors = SliderDefaults.colors(
-                            thumbColor = colors.green,
-                            activeTrackColor = colors.green,
-                            inactiveTrackColor = colors.line,
-                        ),
-                        modifier = Modifier.weight(1f).height(26.dp),
-                    )
-                    Text(
-                        text = "$depth3dStrength%",
-                        fontFamily = WatermelonMono,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.green,
-                    )
-                }
-            }
-
             val compactHeight = displayedOptions.size > 12
 
             // Flat Tile Grid (1:1 STORM DS parity: zero section headers, zero outer scroll box)
@@ -709,10 +670,13 @@ fun SaturnPauseMenuOverlay(
             ) {
                 items(displayedOptions, key = { it.name }) { option ->
                     val badge = when (option) {
+                        SaturnPauseOption.CONTROLLER_MODE -> if (isAnalog3dPad) "3D" else "6B"
                         SaturnPauseOption.QUICK_SAVE,
                         SaturnPauseOption.QUICK_LOAD -> "#${activeQuickSlot.coerceIn(1, 11)}"
-                        SaturnPauseOption.FAST_FORWARD -> if (fastForwardActive) stringResource(R.string.on).uppercase() else null
-                        SaturnPauseOption.DEPTH_3D_MODE -> if (depth3dMode != SaturnDepth3dMode.OFF) depth3dMode.localizedName(context).take(8) else null
+                        SaturnPauseOption.FAST_FORWARD -> if (fastForwardActive) {
+                            if (fastForwardMultiplier <= 0f) "MAX" else "${fastForwardMultiplier.toInt()}x"
+                        } else null
+                        SaturnPauseOption.DEPTH_3D_MODE -> if (depth3dMode != SaturnDepth3dMode.OFF) stringResource(R.string.on).uppercase() else null
                         SaturnPauseOption.DISC_SWAP -> if (discCount > 1) "${discCount}x" else null
                         SaturnPauseOption.REWIND -> if (hardcoreActive) "HC" else null
                         else -> null
@@ -752,6 +716,8 @@ fun SaturnPauseMenuOverlay(
                         size = 38.dp,
                         iconSize = 18.dp,
                     )
+                }
+                if (rom != null && isLandscape) {
                     Row(
                         modifier = Modifier
                             .height(38.dp)

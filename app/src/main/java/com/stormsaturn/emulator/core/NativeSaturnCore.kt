@@ -134,6 +134,7 @@ object NativeSaturnCore {
     external fun nativeSetKeys(handle: Long, port: Int, mask: Int)
     external fun nativeSetAnalog(handle: Long, port: Int, lx: Int, ly: Int, lTrig: Int, rTrig: Int)
     external fun nativeRunFrame(handle: Long): Int
+    external fun nativeRunFrames(handle: Long, count: Int, skipIntermediateVideo: Int): Int
     external fun nativeSetFastForward(handle: Long, mult: Float)
     external fun nativeGetVideoInfo(handle: Long): FloatArray // [w, h, fps, aspect]
     external fun nativeGetVideoFps(handle: Long): Float

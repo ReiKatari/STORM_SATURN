@@ -18,11 +18,11 @@
     } while (0)
 
 int main() {
-    // 1. Version check (must be "1.12.0", strictly no 'v' prefix)
+    // 1. Version check (must be "1.13.0", strictly no 'v' prefix)
     const char* ver = storm_saturn_version();
     CHECK(ver != nullptr);
     CHECK(ver[0] != 'v' && ver[0] != 'V');
-    CHECK(std::strcmp(ver, "1.12.0") == 0);
+    CHECK(std::strcmp(ver, "1.13.0") == 0);
     std::printf("[OK] Version: %s\n", ver);
 
     // 2. Context lifecycle & default config roundtrip
@@ -35,7 +35,7 @@ int main() {
     CHECK(cfg.resolution_scale == 1);
     CHECK(cfg.overscan_crop == 0);
     CHECK(cfg.rewind_buffer_mb == 64);
-    CHECK(cfg.rewind_interval == 15);
+    CHECK(cfg.rewind_interval == 30);
 
     cfg.resolution_scale = 2;
     cfg.depth_3d_mode = STORM_3D_MODE_REVERSE_INTERLACED;
@@ -181,6 +181,20 @@ int main() {
                                              url, sizeof(url), post, sizeof(post)) == 0);
     CHECK(std::strstr(post, "r=ping") != nullptr);
     std::printf("[OK] RetroAchievements request builders\n");
+
+    // 6b. Batch frame runner & front-frame lock guards
+    CHECK(storm_saturn_run_frames(nullptr, 1, 0) == STORM_ERR_INVALID_ARG);
+    CHECK(storm_saturn_run_frames(ctx, 4, 1) == STORM_ERR_ROM_LOAD);
+    const uint32_t* front_rgba = nullptr;
+    int front_w = 0, front_h = 0;
+    float front_fps = 0.0f, front_aspect = 0.0f;
+    CHECK(storm_saturn_acquire_front_frame(nullptr, &front_rgba, &front_w, &front_h, &front_fps, &front_aspect) == STORM_ERR_INVALID_ARG);
+    CHECK(storm_saturn_acquire_front_frame(ctx, nullptr, &front_w, &front_h, &front_fps, &front_aspect) == STORM_ERR_INVALID_ARG);
+    CHECK(storm_saturn_acquire_front_frame(ctx, &front_rgba, &front_w, &front_h, &front_fps, &front_aspect) == STORM_ERR_GENERIC);
+    CHECK(front_rgba == nullptr);
+    CHECK(storm_saturn_get_video_info(ctx, &front_w, &front_h, &front_fps, &front_aspect) == STORM_OK);
+    storm_saturn_release_front_frame(nullptr);
+    std::printf("[OK] Batch run_frames & acquire_front_frame contracts\n");
 
     // 7. Clean destroy
     storm_saturn_destroy(ctx);

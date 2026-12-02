@@ -1245,9 +1245,14 @@ public:
         if (!ready_) return false;
         if (!rgba || w <= 0 || h <= 0 || vp_w <= 0 || vp_h <= 0) return true;
 
-        const bool want_mailbox = mailbox_supported_ && (pp_get_fast_forward() > 1.05f);
-        if ((want_mailbox && swapchain_present_mode_ != VK_PRESENT_MODE_MAILBOX_KHR) ||
-            (!want_mailbox && swapchain_present_mode_ != VK_PRESENT_MODE_FIFO_KHR)) {
+        const bool ff_active = (pp_get_fast_forward() > 1.05f);
+        VkPresentModeKHR desired_mode = VK_PRESENT_MODE_FIFO_KHR;
+        if (mailbox_supported_) {
+            desired_mode = VK_PRESENT_MODE_MAILBOX_KHR;
+        } else if (ff_active && immediate_supported_) {
+            desired_mode = VK_PRESENT_MODE_IMMEDIATE_KHR;
+        }
+        if (swapchain_present_mode_ != desired_mode) {
             need_recreate_ = true;
         }
         if (need_recreate_) {
@@ -1294,11 +1299,12 @@ public:
         }
 
         const PostProcessParams post = get_post_process_params();
-        const bool fg_midpoint = post.frame_gen_enabled &&
+        const bool fg_midpoint = !ff_active &&
+                                 post.frame_gen_enabled &&
                                  post.frame_gen_alpha > 0.01f &&
                                  post.frame_gen_alpha < 0.99f;
-        const bool want_fsr = !librashader_has_preset() && (post.fsr_mode == 1 || post.fsr_mode == 2) && w <= 720 && h <= 576;
-        const bool want_3d = post.depth_3d_mode > 0 && post.depth_3d_factor > 0.01f;
+        const bool want_fsr = !ff_active && !librashader_has_preset() && (post.fsr_mode == 1 || post.fsr_mode == 2) && w <= 720 && h <= 576;
+        const bool want_3d = !ff_active && post.depth_3d_mode > 0 && post.depth_3d_factor > 0.01f;
         const bool need_cpu_history = fg_midpoint || (want_fsr && post.fsr_mode == 2);
 
         int upload_w = w;
@@ -1659,6 +1665,7 @@ private:
         }
 
         mailbox_supported_ = false;
+        immediate_supported_ = false;
         if (vk_.getPhysicalDeviceSurfacePresentModesKHR) {
             uint32_t pm_count = 0;
             if (vk_.getPhysicalDeviceSurfacePresentModesKHR(phys_, surface_, &pm_count, nullptr) == VK_SUCCESS && pm_count > 0) {
@@ -1667,16 +1674,20 @@ private:
                     for (VkPresentModeKHR pm : pms) {
                         if (pm == VK_PRESENT_MODE_MAILBOX_KHR) {
                             mailbox_supported_ = true;
-                            break;
+                        } else if (pm == VK_PRESENT_MODE_IMMEDIATE_KHR) {
+                            immediate_supported_ = true;
                         }
                     }
                 }
             }
         }
-        const VkPresentModeKHR chosen_present_mode =
-            (mailbox_supported_ && pp_get_fast_forward() > 1.05f)
-                ? VK_PRESENT_MODE_MAILBOX_KHR
-                : VK_PRESENT_MODE_FIFO_KHR;
+        const bool ff_active = (pp_get_fast_forward() > 1.05f);
+        VkPresentModeKHR chosen_present_mode = VK_PRESENT_MODE_FIFO_KHR;
+        if (mailbox_supported_) {
+            chosen_present_mode = VK_PRESENT_MODE_MAILBOX_KHR;
+        } else if (ff_active && immediate_supported_) {
+            chosen_present_mode = VK_PRESENT_MODE_IMMEDIATE_KHR;
+        }
         swapchain_present_mode_ = chosen_present_mode;
 
         if ((caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT) == 0) {
@@ -1922,6 +1933,7 @@ private:
         last_uploaded_seq_ = 0;
         fsr3_history_valid_ = false;
         mailbox_supported_ = false;
+        immediate_supported_ = false;
         swapchain_present_mode_ = VK_PRESENT_MODE_FIFO_KHR;
     }
 
@@ -1975,6 +1987,7 @@ private:
     std::vector<CpuUpscaleXTap> xtabs_;
     int xtab_sw_ = 0, xtab_dw_ = 0;
     bool mailbox_supported_ = false;
+    bool immediate_supported_ = false;
     VkPresentModeKHR swapchain_present_mode_ = VK_PRESENT_MODE_FIFO_KHR;
     int cached_w_ = 0, cached_h_ = 0;
     uint64_t last_uploaded_seq_ = 0;

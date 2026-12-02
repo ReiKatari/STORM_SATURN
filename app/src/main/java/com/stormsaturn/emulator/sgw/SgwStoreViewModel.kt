@@ -22,7 +22,8 @@ import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import javax.inject.Inject
 
-enum class SgwCatalogFilter {
+enum class SgwStoreTab {
+    ALL,
     SATURN,
     V_SATURN,
     STV,
@@ -30,16 +31,19 @@ enum class SgwCatalogFilter {
     UPDATES,
 }
 
+typealias SgwCatalogFilter = SgwStoreTab
+
 data class SgwStoreUiState(
     val isLoading: Boolean = true,
     val errorMessage: String? = null,
     val searchQuery: String = "",
-    val filter: SgwCatalogFilter = SgwCatalogFilter.SATURN,
+    val filter: SgwStoreTab = SgwStoreTab.ALL,
     val allCatalogItems: List<SgwStoreItem> = emptyList(),
     val items: List<SgwStoreItem> = emptyList(),
     val allUpdateItems: List<SgwGameUpdateInfo> = emptyList(),
     val updateItems: List<SgwGameUpdateInfo> = emptyList(),
     val totalCatalogCount: Int = 0,
+    val allCount: Int = 0,
     val saturnCount: Int = 0,
     val vSaturnCount: Int = 0,
     val stvCount: Int = 0,
@@ -68,7 +72,7 @@ class SgwStoreViewModel @Inject constructor(
     private val isLoading = MutableStateFlow(true)
     private val errorMessage = MutableStateFlow<String?>(null)
     private val searchQuery = MutableStateFlow("")
-    private val filter = MutableStateFlow(SgwCatalogFilter.SATURN)
+    private val filter = MutableStateFlow(SgwStoreTab.ALL)
     private val activeDownload = MutableStateFlow<SgwDownloadProgress?>(null)
     private val statusMessage = MutableStateFlow<Pair<String, Boolean>?>(null)
 
@@ -97,7 +101,7 @@ class SgwStoreViewModel @Inject constructor(
         val loading = values[2] as Boolean
         val error = values[3] as String?
         val query = values[4] as String
-        val activeFilter = values[5] as SgwCatalogFilter
+        val activeFilter = values[5] as SgwStoreTab
         @Suppress("UNCHECKED_CAST")
         val localRoms = values[6] as List<Rom>
         val download = values[7] as SgwDownloadProgress?
@@ -107,7 +111,8 @@ class SgwStoreViewModel @Inject constructor(
         val matchResult = SgwGameUpdateChecker.matchLocalRomsToCatalog(context, localRoms, catalog)
         val localByUri = localRoms.associateBy { it.uri.toString() }
 
-        val saturnCount = catalog.size
+        val allCount = catalog.size
+        val saturnCount = catalog.count { it.platform == SgwPlatform.SATURN }
         val vSaturnCount = catalog.count { it.platform == SgwPlatform.V_SATURN }
         val stvCount = catalog.count { it.platform == SgwPlatform.STV }
         val translationsCount = catalog.count { it.hasRussian }
@@ -117,11 +122,12 @@ class SgwStoreViewModel @Inject constructor(
         val normQuery = query.trim().lowercase()
         val filteredItems = catalog.filter { item ->
             val matchesFilter = when (activeFilter) {
-                SgwCatalogFilter.SATURN -> true
-                SgwCatalogFilter.V_SATURN -> item.platform == SgwPlatform.V_SATURN
-                SgwCatalogFilter.STV -> item.platform == SgwPlatform.STV
-                SgwCatalogFilter.TRANSLATIONS -> item.hasRussian
-                SgwCatalogFilter.UPDATES -> matchResult.updatesByItemKey.containsKey(item.key)
+                SgwStoreTab.ALL -> true
+                SgwStoreTab.SATURN -> item.platform == SgwPlatform.SATURN
+                SgwStoreTab.V_SATURN -> item.platform == SgwPlatform.V_SATURN
+                SgwStoreTab.STV -> item.platform == SgwPlatform.STV
+                SgwStoreTab.TRANSLATIONS -> item.hasRussian
+                SgwStoreTab.UPDATES -> matchResult.updatesByItemKey.containsKey(item.key)
             }
             if (!matchesFilter) return@filter false
             matchesQuery(item, normQuery)
@@ -142,7 +148,8 @@ class SgwStoreViewModel @Inject constructor(
             items = filteredItems,
             allUpdateItems = updatesListAll,
             updateItems = filteredUpdates,
-            totalCatalogCount = catalog.size,
+            totalCatalogCount = allCount,
+            allCount = allCount,
             saturnCount = saturnCount,
             vSaturnCount = vSaturnCount,
             stvCount = stvCount,
@@ -246,7 +253,7 @@ class SgwStoreViewModel @Inject constructor(
         searchQuery.value = query
     }
 
-    fun setFilter(newFilter: SgwCatalogFilter) {
+    fun setFilter(newFilter: SgwStoreTab) {
         filter.value = newFilter
     }
 

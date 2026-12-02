@@ -606,11 +606,68 @@ public sealed class SettingsView : Grid
         });
 
         sp.Children.Add(SectionTitle(LocalizationService.T("SecSkinsOverlayTitle")));
-        var skinBox = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+        var activePlat = s.GetActiveConsolePlatform(StormSaturnUiState.Instance.SelectedGame?.PlatformKind);
+        var prof = s.GetOverlayProfileForPlatform(activePlat);
+        var effectiveSkin = SaturnSkinCanvasControl.GetEffectiveSkin(s, prof, isFullscreen: false);
+        bool skinEnabled = effectiveSkin != SaturnConsoleSkin.None;
+        bool syncingSkinUi = false;
+
+        var skinBox = new ComboBox
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            IsEnabled = skinEnabled
+        };
         skinBox.Items.Add(LocalizationService.T("ShellNone"));
         foreach (var sk in SaturnSkinCanvasControl.AllSkins) skinBox.Items.Add(sk.DisplayName);
-        skinBox.SelectedIndex = Math.Clamp((int)s.ConsoleSkin, 0, Math.Max(0, skinBox.Items.Count - 1));
-        skinBox.SelectionChanged += (_, _) => { s.ConsoleSkin = (SaturnConsoleSkin)skinBox.SelectedIndex; StormSaturnUiState.Instance.NotifySkinOrOverlayChanged(); };
+        skinBox.SelectedIndex = Math.Clamp((int)effectiveSkin, 0, Math.Max(0, skinBox.Items.Count - 1));
+
+        AuroraNeonCheckBox? skinToggle = null;
+        skinToggle = MakeCheck(LocalizationService.T("ChkShowConsoleSkin"), skinEnabled, v =>
+        {
+            if (syncingSkinUi) return;
+            syncingSkinUi = true;
+            try
+            {
+                if (v)
+                {
+                    var restored = s.ResolvePreferredConsoleSkin(activePlat);
+                    s.SetConsoleSkinAcrossProfiles(restored, activePlat);
+                    skinBox.SelectedIndex = Math.Clamp((int)restored, 0, Math.Max(0, skinBox.Items.Count - 1));
+                    skinBox.IsEnabled = true;
+                }
+                else
+                {
+                    s.SetConsoleSkinAcrossProfiles(SaturnConsoleSkin.None, activePlat);
+                    skinBox.SelectedIndex = 0;
+                    skinBox.IsEnabled = false;
+                }
+            }
+            finally
+            {
+                syncingSkinUi = false;
+            }
+            StormSaturnUiState.Instance.NotifySkinOrOverlayChanged();
+        });
+        sp.Children.Add(skinToggle);
+
+        skinBox.SelectionChanged += (_, _) =>
+        {
+            if (syncingSkinUi || skinBox.SelectedIndex < 0) return;
+            syncingSkinUi = true;
+            try
+            {
+                var chosen = (SaturnConsoleSkin)Math.Clamp(skinBox.SelectedIndex, 0, Math.Max(0, skinBox.Items.Count - 1));
+                s.SetConsoleSkinAcrossProfiles(chosen, activePlat);
+                bool enabled = chosen != SaturnConsoleSkin.None;
+                if (skinToggle != null) skinToggle.IsChecked = enabled;
+                skinBox.IsEnabled = enabled;
+            }
+            finally
+            {
+                syncingSkinUi = false;
+            }
+            StormSaturnUiState.Instance.NotifySkinOrOverlayChanged();
+        };
         sp.Children.Add(LabelRow(LocalizationService.T("LblConsoleShell30"), skinBox));
 
         var btnThemeBox = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -619,7 +676,12 @@ public sealed class SettingsView : Grid
         btnThemeBox.SelectionChanged += (_, _) => { s.ButtonTheme = (SaturnButtonTheme)btnThemeBox.SelectedIndex; StormSaturnUiState.Instance.NotifySkinOrOverlayChanged(); };
         sp.Children.Add(LabelRow(LocalizationService.T("LblButtonTheme34"), btnThemeBox));
 
-        sp.Children.Add(MakeCheck(LocalizationService.T("ChkShowTouchPad"), s.ShowTouchOverlay, v => { s.ShowTouchOverlay = v; StormSaturnUiState.Instance.NotifySkinOrOverlayChanged(); }));
+        sp.Children.Add(MakeCheck(LocalizationService.T("ChkShowTouchPad"), s.ShowTouchOverlay, v =>
+        {
+            s.ShowTouchOverlay = v;
+            prof.ShowControlsDeck = v;
+            StormSaturnUiState.Instance.NotifySkinOrOverlayChanged();
+        }));
         sp.Children.Add(MakeCheck(LocalizationService.T("ChkNightDimming"), s.SkinNightDimming, v => { s.SkinNightDimming = v; StormSaturnUiState.Instance.NotifySkinOrOverlayChanged(); }));
         sp.Children.Add(MakeSliderRow(LocalizationService.T("LblOverlayOpacity"), (int)Math.Round(s.OverlayOpacity * 100), 10, 100, "%", v => { s.OverlayOpacity = v / 100f; StormSaturnUiState.Instance.NotifySkinOrOverlayChanged(); }));
 
@@ -838,7 +900,7 @@ public sealed class SettingsView : Grid
 
     private static Control LabelRow(string label, Control control)
     {
-        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("280,*"), ColumnSpacing = 12 };
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 12 };
         g.Children.Add(new TextBlock { Text = label, FontSize = 12, Foreground = StormThemeBrushes.PrimaryText, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
         g.Children.Add(control);
         Grid.SetColumn(control, 1);
@@ -867,7 +929,7 @@ public sealed class SettingsView : Grid
 
     private static Control MakeSliderRow(string label, int current, int min, int max, string unit, Action<int> onChanged)
     {
-        var lbl = new TextBlock { Text = $"{label}: {current}{unit}", FontSize = 12, Foreground = StormThemeBrushes.PrimaryText, VerticalAlignment = VerticalAlignment.Center };
+        var lbl = new TextBlock { Text = $"{label}: {current}{unit}", FontSize = 12, Foreground = StormThemeBrushes.PrimaryText, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
         var sl = new Slider { Minimum = min, Maximum = max, Value = Math.Clamp(current, min, max), VerticalAlignment = VerticalAlignment.Center };
         sl.PropertyChanged += (_, ch) =>
         {
@@ -878,7 +940,7 @@ public sealed class SettingsView : Grid
                 onChanged(val);
             }
         };
-        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("280,*"), ColumnSpacing = 12 };
+        var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 12 };
         g.Children.Add(lbl);
         g.Children.Add(sl);
         Grid.SetColumn(sl, 1);

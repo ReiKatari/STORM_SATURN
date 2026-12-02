@@ -116,7 +116,7 @@ fun SettingsDialogScaffold(
 ) {
     val colors = LocalWatermelonColors.current
 
-    BoxWithConstraints(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = if (colors.isDark) 0.82f else 0.65f))
@@ -126,19 +126,27 @@ fun SettingsDialogScaffold(
             ) { onDismiss() },
         contentAlignment = Alignment.BottomCenter,
     ) {
-        val maxPanelHeight = maxHeight * 0.85f
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
-                .widthIn(max = 760.dp)
-                .fillMaxWidth()
+                .fillMaxSize()
+                .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(bottom = 16.dp)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) { /* consume inner clicks */ },
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .displayCutoutPadding()
+                .imePadding(),
+            contentAlignment = Alignment.BottomCenter,
         ) {
+            val maxPanelHeight = maxHeight * 0.85f
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 760.dp)
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { /* consume inner clicks */ },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
             // Main Panel Card (Header + Content)
             Box(
                 modifier = Modifier
@@ -216,6 +224,7 @@ fun SettingsDialogScaffold(
                 onClick = onDismiss,
             )
         }
+        }
     }
 }
 
@@ -242,6 +251,7 @@ fun SettingsChoiceDialogContent(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier
                 .fillMaxWidth()
+                .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
@@ -316,6 +326,7 @@ fun SettingsEditTextDialogContent(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -785,6 +796,7 @@ fun SettingsRetroAchievementsLoginDialogContent(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -991,6 +1003,7 @@ fun SettingsConfirmDialogContent(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

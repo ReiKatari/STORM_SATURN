@@ -82,7 +82,7 @@ private fun SaturnSkinPickerContent(
     val context = LocalContext.current
     val colors = LocalWatermelonColors.current
     val prefs = remember { PreferenceManager.getDefaultSharedPreferences(context) }
-    var skinEnabled by remember { mutableStateOf(prefs.getBoolean("console_skin_enabled", true)) }
+    var skinEnabled by remember { mutableStateOf(prefs.getBoolean("console_skin_enabled", false)) }
     var selectedKey by remember { mutableStateOf(settingsRepository.getSelectedSkinTheme()) }
     var brightness by remember { mutableIntStateOf(settingsRepository.getSkinBrightness().coerceIn(30, 100)) }
     var selectedCategory by remember { mutableStateOf(SaturnSkinCategory.ALL) }
@@ -122,6 +122,7 @@ private fun SaturnSkinPickerContent(
                         fontFamily = SpaceGrotesk,
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
                     )
                     WatermelonSwitch(
                         checked = skinEnabled,
@@ -197,6 +198,7 @@ private fun SaturnSkinPickerContent(
                 columns = GridCells.Fixed(2),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .weight(1f, fill = false)
                     .heightIn(max = 430.dp),
                 contentPadding = PaddingValues(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),

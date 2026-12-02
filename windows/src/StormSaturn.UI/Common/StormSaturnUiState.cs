@@ -433,6 +433,13 @@ public sealed class StormSaturnUiState
         StateChanged?.Invoke();
     }
 
+    public SaturnPadType ToggleControllerPadMode()
+    {
+        var next = Settings.TogglePadTypeP1();
+        SaveSettings();
+        return next;
+    }
+
     public void NotifyUiScaleChanged() => UiScaleChanged?.Invoke();
     public void RequestToggleFullscreen() => FullscreenToggled?.Invoke();
     public void SetFullscreen(bool active) { IsFullscreen = active; FullscreenChanged?.Invoke(active); }

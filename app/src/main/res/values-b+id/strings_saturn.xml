@@ -87,11 +87,11 @@
     <string name="saturn_filter_multi_disc">Multi-Disk</string>
     <string name="saturn_filter_translated_rus">Bahasa Rusia (RUS)</string>
     <string name="saturn_filter_saturn">Sega Saturn</string>
-    <string name="saturn_filter_vsaturn">V-Saturn</string>
-    <string name="saturn_filter_stv">ST-V</string>
+    <string name="saturn_filter_vsaturn">JVC Victor V-Saturn</string>
+    <string name="saturn_filter_stv">Sega ST-V</string>
     <string name="saturn_filter_saturn_empty">Tidak ada game Sega Saturn yang ditemukan</string>
-    <string name="saturn_filter_vsaturn_empty">Tidak ada game V-Saturn yang ditemukan</string>
-    <string name="saturn_filter_stv_empty">Tidak ada game ST-V yang ditemukan</string>
+    <string name="saturn_filter_vsaturn_empty">Tidak ada game JVC Victor V-Saturn yang ditemukan</string>
+    <string name="saturn_filter_stv_empty">Tidak ada game Sega ST-V yang ditemukan</string>
     <string name="saturn_filter_multi_disc_empty">Tidak ada game multi-disk yang ditemukan</string>
     <string name="saturn_filter_translated_rus_empty">Tidak ada game berbahasa Rusia yang ditemukan</string>
     <string name="stormsaturn_fgs_channel_name">STORM SATURN Emulation</string>
@@ -191,6 +191,7 @@
     <string name="saturn_swapped_to_disc">Diganti ke Disk %1$d</string>
     <string name="saturn_disc_inserted">TERPASANG</string>
     <string name="saturn_skin_enable_3d">Aktifkan skin konsol 3D</string>
+    <string name="saturn_skin_enable_3d_summary">Tampilkan sasis konsol 3D dekoratif di sekitar layar permainan (mati secara default)</string>
     <string name="saturn_skin_brightness_fmt">Kecerahan: %1$d%%</string>
     <string name="saturn_skin_active">AKTIF</string>
     <string name="saturn_bios_imported_fmt">Mengimpor %1$s</string>
@@ -473,4 +474,6 @@
     <string name="update_download_source_github">GitHub</string>
     <string name="update_download_source_sgw">STORM GAMES WORLD</string>
     <string name="storm_unified_core_title">STORM CORE</string>
+    <string name="sgw_tab_all_platforms">Semua Platform</string>
+    <string name="saturn_pause_controller_mode">Kontroler 6B / 3D</string>
 </resources>

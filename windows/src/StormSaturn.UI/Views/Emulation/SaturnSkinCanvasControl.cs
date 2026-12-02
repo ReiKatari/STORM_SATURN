@@ -48,7 +48,7 @@ public sealed class SaturnSkinCanvasControl : Control
 {
     private WriteableBitmap? _cachedBitmap;
     private string _lastKey = string.Empty;
-    private SaturnConsoleSkin _skin = SaturnConsoleSkin.JpModel1Gray;
+    private SaturnConsoleSkin _skin = SaturnConsoleSkin.None;
     private Rect _viewportRect;
     private bool _nightDimming;
 
@@ -115,6 +115,16 @@ public sealed class SaturnSkinCanvasControl : Control
         return AllSkins.FirstOrDefault(s => s.Skin == skin) ?? AllSkins[0];
     }
 
+    public static SaturnConsoleSkin GetEffectiveSkin(
+        SaturnSettings settings,
+        SaturnSystemOverlayProfile? profile = null,
+        bool isFullscreen = false)
+    {
+        bool hideSkin = isFullscreen && (profile?.ScreenRect?.HideSkinInFullscreen ?? false);
+        if (hideSkin) return SaturnConsoleSkin.None;
+        return profile?.ConsoleSkin ?? settings.ConsoleSkin;
+    }
+
     public static Rect ComputeViewportRect(
         double width,
         double height,
@@ -126,9 +136,8 @@ public sealed class SaturnSkinCanvasControl : Control
         bool isFullscreen = false)
     {
         var scr = profile?.ScreenRect;
-        SaturnConsoleSkin effSkin = profile?.ConsoleSkin ?? settings.ConsoleSkin;
-        bool hideSkin = isFullscreen && (scr?.HideSkinInFullscreen ?? false);
-        bool noSkin = effSkin == SaturnConsoleSkin.None || hideSkin;
+        SaturnConsoleSkin effSkin = GetEffectiveSkin(settings, profile, isFullscreen);
+        bool noSkin = effSkin == SaturnConsoleSkin.None;
 
         if (scr != null && (scr.UseCustom || scr.ScreenPreset == 4))
         {
@@ -150,16 +159,12 @@ public sealed class SaturnSkinCanvasControl : Control
             ? 16.0 / 9.0
             : Math.Clamp(aspectRatio > 0.5f ? aspectRatio : 4.0 / 3.0, 1.0, 2.2);
 
-        double padX = noSkin ? 12 : Math.Clamp(width * 0.065, 22, 92);
-        double padTop = noSkin ? 10 : Math.Clamp(height * 0.05, 18, 44);
-        bool showDeck = profile?.ShowControlsDeck ?? settings.ShowTouchOverlay;
-        double deckReserve = showDeck ? Math.Clamp(height * 0.22, 90, 175) : (noSkin ? 10 : 38);
-        if (fullStretchPreset && noSkin)
-        {
-            padX = 0;
-            padTop = 0;
-            deckReserve = showDeck ? Math.Clamp(height * 0.20, 80, 160) : 0;
-        }
+        bool showDeck = settings.ShowTouchOverlay;
+        double padX = noSkin ? 0 : Math.Clamp(width * 0.065, 22, 92);
+        double padTop = noSkin ? 0 : Math.Clamp(height * 0.05, 18, 44);
+        double deckReserve = noSkin
+            ? (showDeck ? Math.Clamp(height * 0.20, 80, 160) : 0)
+            : (showDeck ? Math.Clamp(height * 0.22, 90, 175) : 38);
         double availW = Math.Max(80, width - padX * 2);
         double availH = Math.Max(64, height - padTop - deckReserve);
 
