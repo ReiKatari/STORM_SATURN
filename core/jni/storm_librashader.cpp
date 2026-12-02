@@ -9,8 +9,10 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <mutex>
 #include <string>
+#include <unordered_map>
 
 #define LIBRA_RUNTIME_OPENGL 1
 #define LIBRA_RUNTIME_VULKAN 1
@@ -103,10 +105,12 @@ struct LibraLoader {
 
     PFN_libra_gl_filter_chain_create gl_create = nullptr;
     PFN_libra_gl_filter_chain_frame gl_frame = nullptr;
+    PFN_libra_gl_filter_chain_set_param gl_set_param = nullptr;
     PFN_libra_gl_filter_chain_free gl_free = nullptr;
 
     PFN_libra_vk_filter_chain_create vk_create = nullptr;
     PFN_libra_vk_filter_chain_frame vk_frame = nullptr;
+    PFN_libra_vk_filter_chain_set_param vk_set_param = nullptr;
     PFN_libra_vk_filter_chain_free vk_free = nullptr;
 
     bool ensure_loaded() {
@@ -132,9 +136,11 @@ struct LibraLoader {
         load(preset_free, "libra_preset_free");
         load(gl_create, "libra_gl_filter_chain_create");
         load(gl_frame, "libra_gl_filter_chain_frame");
+        load(gl_set_param, "libra_gl_filter_chain_set_param");
         load(gl_free, "libra_gl_filter_chain_free");
         load(vk_create, "libra_vk_filter_chain_create");
         load(vk_frame, "libra_vk_filter_chain_frame");
+        load(vk_set_param, "libra_vk_filter_chain_set_param");
         load(vk_free, "libra_vk_filter_chain_free");
         LOGI("liblibrashader.so loaded (gl=%d, vk=%d)", gl_create ? 1 : 0, vk_create ? 1 : 0);
         return preset_ctx_create && preset_create_with_options && preset_free;
@@ -174,9 +180,33 @@ public:
     void set_preset(const std::string& path) {
         std::lock_guard<std::mutex> lock(mu_);
         if (desired_preset_ != path) {
-            desired_preset_ = path;
-            failed_preset_.clear();
+            param_overrides_.clear();
         }
+        desired_preset_ = path;
+        desired_gen_++;
+        failed_preset_.clear();
+    }
+
+    void set_param(const std::string& name, float value) {
+        std::lock_guard<std::mutex> lock(mu_);
+        if (name.empty()) return;
+        param_overrides_[name] = value;
+        auto& api = loader();
+        if (gl_chain_ && api.gl_set_param) {
+            if (libra_error_t err = api.gl_set_param(&gl_chain_, name.c_str(), value)) {
+                api.consume_error("gl.set_param", err);
+            }
+        }
+        if (vk_chain_ && api.vk_set_param) {
+            if (libra_error_t err = api.vk_set_param(&vk_chain_, name.c_str(), value)) {
+                api.consume_error("vk.set_param", err);
+            }
+        }
+    }
+
+    void clear_params() {
+        std::lock_guard<std::mutex> lock(mu_);
+        param_overrides_.clear();
     }
 
     std::string get_preset() {
@@ -206,7 +236,7 @@ public:
         auto& api = loader();
         if (!api.ensure_loaded() || !api.gl_create || !api.gl_frame) return false;
 
-        if (gl_chain_ && gl_active_preset_ != desired_preset_) {
+        if (gl_chain_ && (gl_active_preset_ != desired_preset_ || gl_active_gen_ != desired_gen_)) {
             reset_gl_locked();
         }
 
@@ -274,7 +304,15 @@ public:
                 return false;
             }
             gl_active_preset_ = desired_preset_;
+            gl_active_gen_ = desired_gen_;
             gl_frame_count_ = 0;
+            if (api.gl_set_param) {
+                for (const auto& kv : param_overrides_) {
+                    if (libra_error_t err = api.gl_set_param(&gl_chain_, kv.first.c_str(), kv.second)) {
+                        api.consume_error("gl.init_set_param", err);
+                    }
+                }
+            }
             last_status_ = "OpenGL ES 3.2: " + desired_preset_;
         }
 
@@ -347,7 +385,7 @@ public:
         auto& api = loader();
         if (!api.ensure_loaded() || !api.vk_create || !api.vk_frame) return false;
 
-        if (vk_chain_ && (vk_active_preset_ != desired_preset_ || vk_device_ != device)) {
+        if (vk_chain_ && (vk_active_preset_ != desired_preset_ || vk_active_gen_ != desired_gen_ || vk_device_ != device)) {
             reset_vk_locked();
         }
 
@@ -387,7 +425,7 @@ public:
             c_opt.frames_in_flight = std::max<uint32_t>(2u, frames_in_flight);
             c_opt.force_no_mipmaps = false;
             c_opt.use_dynamic_rendering = false;
-            c_opt.disable_cache = false;
+            c_opt.disable_cache = true;
 
             if (libra_error_t err = api.vk_create(&preset, vk_info, &c_opt, &vk_chain_)) {
                 last_status_ = api.consume_error("vk.chain_create", err);
@@ -396,8 +434,16 @@ public:
                 return false;
             }
             vk_active_preset_ = desired_preset_;
+            vk_active_gen_ = desired_gen_;
             vk_device_ = device;
             vk_frame_count_ = 0;
+            if (api.vk_set_param) {
+                for (const auto& kv : param_overrides_) {
+                    if (libra_error_t err = api.vk_set_param(&vk_chain_, kv.first.c_str(), kv.second)) {
+                        api.consume_error("vk.init_set_param", err);
+                    }
+                }
+            }
             last_status_ = "Vulkan: " + desired_preset_;
         }
 
@@ -461,9 +507,12 @@ private:
     std::string desired_preset_;
     std::string failed_preset_;
     std::string last_status_ = "Waiting for preset";
+    uint64_t desired_gen_ = 0;
+    std::unordered_map<std::string, float> param_overrides_;
 
     libra_gl_filter_chain_t gl_chain_ = nullptr;
     std::string gl_active_preset_;
+    uint64_t gl_active_gen_ = 0;
     GLuint gl_out_tex_ = 0;
     GLuint gl_out_fbo_ = 0;
     uint32_t gl_out_w_ = 0;
@@ -475,6 +524,7 @@ private:
     libra_vk_filter_chain_t vk_chain_ = nullptr;
     VkDevice vk_device_ = VK_NULL_HANDLE;
     std::string vk_active_preset_;
+    uint64_t vk_active_gen_ = 0;
     uint32_t vk_last_src_w_ = 0;
     uint32_t vk_last_src_h_ = 0;
     uint64_t vk_frame_count_ = 0;
@@ -488,6 +538,8 @@ bool librashader_is_available() { return g_libra.is_available(); }
 bool librashader_has_preset() { return g_libra.is_available() && !g_libra.get_preset().empty(); }
 std::string librashader_status() { return g_libra.status(); }
 void librashader_set_preset(const std::string& path) { g_libra.set_preset(path); }
+void librashader_set_param(const std::string& name, float value) { g_libra.set_param(name, value); }
+void librashader_clear_params() { g_libra.clear_params(); }
 void librashader_reset_gl() { g_libra.reset_gl(); }
 void librashader_reset_vk() { g_libra.reset_vk(); }
 

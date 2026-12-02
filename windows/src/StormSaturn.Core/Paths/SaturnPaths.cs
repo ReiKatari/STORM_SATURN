@@ -22,6 +22,11 @@ public static class SaturnPaths
     public static string StatesDirectory => Path.Combine(RootDirectory, "states");
     public static string BiosDirectory => Path.Combine(RootDirectory, "bios");
     public static string CheatsDirectory => Path.Combine(RootDirectory, "cheats");
+    public static string OverlaysDirectory => Path.Combine(RootDirectory, "overlays");
+    public static string CustomBezelsDirectory => Path.Combine(OverlaysDirectory, "custom_bezels");
+    public static string UserShadersDirectory => Path.Combine(RootDirectory, "shaders");
+    public static string CustomShadersDirectory => Path.Combine(UserShadersDirectory, "custom");
+    public static string RetroArchPackDirectory => Path.Combine(UserShadersDirectory, "retroarch_pack");
     public static string ConfigDirectory => Path.Combine(RootDirectory, "config");
     public static string CacheDirectory => Path.Combine(RootDirectory, "cache");
     public static string CoversDirectory => Path.Combine(CacheDirectory, "covers");
@@ -83,6 +88,11 @@ public static class SaturnPaths
             Directory.CreateDirectory(StatesDirectory);
             Directory.CreateDirectory(BiosDirectory);
             Directory.CreateDirectory(CheatsDirectory);
+            Directory.CreateDirectory(OverlaysDirectory);
+            Directory.CreateDirectory(CustomBezelsDirectory);
+            Directory.CreateDirectory(UserShadersDirectory);
+            Directory.CreateDirectory(CustomShadersDirectory);
+            Directory.CreateDirectory(RetroArchPackDirectory);
             Directory.CreateDirectory(ConfigDirectory);
             Directory.CreateDirectory(CacheDirectory);
             Directory.CreateDirectory(CoversDirectory);

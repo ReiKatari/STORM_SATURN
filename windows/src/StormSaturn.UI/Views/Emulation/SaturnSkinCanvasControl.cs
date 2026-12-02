@@ -7,7 +7,9 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using SkiaSharp;
 using StormSaturn.Core.Configuration;
+using StormSaturn.Core.Localization;
 using StormSaturn.Core.Native;
+using StormSaturn.Core.Subsystems;
 
 namespace StormSaturn.UI.Views.Emulation;
 
@@ -49,6 +51,9 @@ public sealed class SaturnSkinCanvasControl : Control
     private WriteableBitmap? _cachedBitmap;
     private string _lastKey = string.Empty;
     private SaturnConsoleSkin _skin = SaturnConsoleSkin.None;
+    private string _imageBezelKey = string.Empty;
+    private int _bezelBrightness = 100;
+    private SaturnPlatformKind _platform = SaturnPlatformKind.SegaSaturn;
     private Rect _viewportRect;
     private bool _nightDimming;
 
@@ -125,6 +130,17 @@ public sealed class SaturnSkinCanvasControl : Control
         return profile?.ConsoleSkin ?? settings.ConsoleSkin;
     }
 
+    public static string GetEffectiveImageBezel(
+        SaturnSettings settings,
+        SaturnPlatformKind platform,
+        bool isFullscreen = false)
+    {
+        var profile = settings.GetOverlayProfileForPlatform(platform);
+        bool hideSkin = isFullscreen && (profile?.ScreenRect?.HideSkinInFullscreen ?? false);
+        if (hideSkin) return string.Empty;
+        return settings.GetEffectiveImageBezelForPlatform(platform);
+    }
+
     public static Rect ComputeViewportRect(
         double width,
         double height,
@@ -133,11 +149,15 @@ public sealed class SaturnSkinCanvasControl : Control
         float aspectRatio,
         SaturnSettings settings,
         SaturnSystemOverlayProfile? profile = null,
-        bool isFullscreen = false)
+        bool isFullscreen = false,
+        SaturnPlatformKind? platform = null)
     {
+        var activePlat = platform ?? settings.GetActiveConsolePlatform();
         var scr = profile?.ScreenRect;
         SaturnConsoleSkin effSkin = GetEffectiveSkin(settings, profile, isFullscreen);
-        bool noSkin = effSkin == SaturnConsoleSkin.None;
+        string activeBezel = GetEffectiveImageBezel(settings, activePlat, isFullscreen);
+        bool hasBezel = !string.IsNullOrEmpty(activeBezel);
+        bool noSkinAndNoBezel = effSkin == SaturnConsoleSkin.None && !hasBezel;
 
         if (scr != null && (scr.UseCustom || scr.ScreenPreset == 4))
         {
@@ -154,15 +174,57 @@ public sealed class SaturnSkinCanvasControl : Control
         bool widePreset = preset == 1 || settings.Widescreen169 || settings.ScaleMode == SaturnScaleMode.Widescreen169;
         bool integerPreset = preset == 2 || (preset < 0 && settings.ScaleMode == SaturnScaleMode.IntegerPixelPerfect);
         bool fullStretchPreset = preset == 3 || (preset < 0 && settings.ScaleMode == SaturnScaleMode.StretchFill);
+        bool rotated = scr != null && (scr.RotationDeg == 90 || scr.RotationDeg == 270);
 
-        double effAspect = widePreset
+        double effAspect = widePreset && !hasBezel
             ? 16.0 / 9.0
-            : Math.Clamp(aspectRatio > 0.5f ? aspectRatio : 4.0 / 3.0, 1.0, 2.2);
+            : (hasBezel
+                ? (rotated ? 3.0 / 4.0 : 4.0 / 3.0)
+                : Math.Clamp(aspectRatio > 0.5f ? aspectRatio : 4.0 / 3.0, 1.0, 2.2));
 
         bool showDeck = settings.ShowTouchOverlay;
-        double padX = noSkin ? 0 : Math.Clamp(width * 0.065, 22, 92);
-        double padTop = noSkin ? 0 : Math.Clamp(height * 0.05, 18, 44);
-        double deckReserve = noSkin
+
+        if (hasBezel && !fullStretchPreset && !integerPreset)
+        {
+            var entry = BezelCatalogService.Instance.FindBezel(activeBezel);
+            bool portrait = height > width;
+            if (portrait)
+            {
+                double topMarquee = Math.Clamp(height * 0.14, 68, 150);
+                double sideRail = Math.Clamp(width * 0.05, 14, 34);
+                double chin = Math.Clamp(height * 0.055, 34, 68);
+                double deck = showDeck ? Math.Clamp(height * 0.22, 118, 220) : 12;
+                double aW = Math.Max(80, width - sideRail * 2);
+                double aH = Math.Max(64, height - topMarquee - chin - deck);
+                FitAspect(aW, aH, effAspect, out double bW, out double bH);
+                double bx = Math.Round((width - bW) * 0.5);
+                double by = Math.Round(topMarquee + (aH - bH) * 0.5);
+                return new Rect(bx, by, Math.Round(bW), Math.Round(bH));
+            }
+            else
+            {
+                double canvasW = Math.Max(320, entry?.CanvasW ?? 1280);
+                double canvasH = Math.Max(240, entry?.CanvasH ?? 720);
+                double cutTopRatio = Math.Clamp((entry?.CutTop ?? 10) / canvasH, 0.01, 0.16);
+                double cutBotRatio = Math.Clamp((canvasH - (entry?.CutBottom ?? 710)) / canvasH, 0.01, 0.16);
+                double wingRatio = Math.Clamp((entry?.CutLeft ?? 170) / canvasW, 0.06, 0.24);
+
+                double padT = Math.Round(height * cutTopRatio);
+                double deck = showDeck ? Math.Clamp(height * 0.17, 68, 128) : 0;
+                double padB = Math.Max(Math.Round(height * cutBotRatio), deck);
+                double minSide = Math.Round(Math.Min(width * wingRatio, height * 0.22));
+                double aW = Math.Max(80, width - minSide * 2);
+                double aH = Math.Max(64, height - padT - padB);
+                FitAspect(aW, aH, effAspect, out double bW, out double bH);
+                double bx = Math.Round((width - bW) * 0.5);
+                double by = Math.Round(padT + (aH - bH) * 0.5);
+                return new Rect(bx, by, Math.Round(bW), Math.Round(bH));
+            }
+        }
+
+        double padX = noSkinAndNoBezel ? 0 : Math.Clamp(width * 0.065, 22, 92);
+        double padTop = noSkinAndNoBezel ? 0 : Math.Clamp(height * 0.05, 18, 44);
+        double deckReserve = noSkinAndNoBezel
             ? (showDeck ? Math.Clamp(height * 0.20, 80, 160) : 0)
             : (showDeck ? Math.Clamp(height * 0.22, 90, 175) : 38);
         double availW = Math.Max(80, width - padX * 2);
@@ -182,16 +244,7 @@ public sealed class SaturnSkinCanvasControl : Control
         }
         else
         {
-            if (availW / availH > effAspect)
-            {
-                drawH = availH;
-                drawW = drawH * effAspect;
-            }
-            else
-            {
-                drawW = availW;
-                drawH = drawW / effAspect;
-            }
+            FitAspect(availW, availH, effAspect, out drawW, out drawH);
         }
 
         double x = Math.Round((width - drawW) * 0.5);
@@ -199,27 +252,50 @@ public sealed class SaturnSkinCanvasControl : Control
         return new Rect(x, y, Math.Round(drawW), Math.Round(drawH));
     }
 
-    public void UpdateSkin(SaturnConsoleSkin skin, Rect viewportRect, bool nightDimming)
+    private static void FitAspect(double maxW, double maxH, double aspect, out double outW, out double outH)
+    {
+        if (maxW / maxH > aspect)
+        {
+            outH = maxH;
+            outW = outH * aspect;
+        }
+        else
+        {
+            outW = maxW;
+            outH = outW / aspect;
+        }
+    }
+
+    public void UpdateSkin(
+        SaturnConsoleSkin skin,
+        Rect viewportRect,
+        bool nightDimming,
+        string? imageBezelKey = null,
+        int bezelBrightness = 100,
+        SaturnPlatformKind platform = SaturnPlatformKind.SegaSaturn)
     {
         _skin = skin;
         _viewportRect = viewportRect;
         _nightDimming = nightDimming;
+        _imageBezelKey = imageBezelKey ?? string.Empty;
+        _bezelBrightness = Math.Clamp(bezelBrightness, 30, 100);
+        _platform = platform;
         InvalidateVisual();
     }
 
     public override void Render(Avalonia.Media.DrawingContext context)
     {
-        if (_skin == SaturnConsoleSkin.None) return;
+        if (_skin == SaturnConsoleSkin.None && string.IsNullOrEmpty(_imageBezelKey)) return;
         int w = (int)Math.Round(Bounds.Width);
         int h = (int)Math.Round(Bounds.Height);
         if (w < 64 || h < 64) return;
 
-        string key = $"{w}x{h}|{_skin}|{_nightDimming}|{_viewportRect.X},{_viewportRect.Y},{_viewportRect.Width},{_viewportRect.Height}";
+        string key = $"{w}x{h}|{_skin}|{_imageBezelKey}|{_bezelBrightness}|{_platform}|{_nightDimming}|{_viewportRect.X},{_viewportRect.Y},{_viewportRect.Width},{_viewportRect.Height}";
         if (_cachedBitmap == null || _lastKey != key)
         {
             _lastKey = key;
             _cachedBitmap?.Dispose();
-            _cachedBitmap = RenderChassisBitmap(w, h, _viewportRect, GetPalette(_skin), _nightDimming, isPreview: false);
+            _cachedBitmap = RenderChassisBitmap(w, h, _viewportRect, GetPalette(_skin), _nightDimming, isPreview: false, _imageBezelKey, _bezelBrightness, _platform);
         }
         if (_cachedBitmap != null)
         {
@@ -245,14 +321,18 @@ public sealed class SaturnSkinCanvasControl : Control
         bool showShoulders,
         bool nightDimming,
         float opacity,
-        float scale)
+        float scale,
+        string? imageBezelKey = null,
+        int bezelBrightness = 100,
+        SaturnPlatformKind platform = SaturnPlatformKind.SegaSaturn)
     {
         int w = Math.Max(160, width);
         int h = Math.Max(100, height);
-        bool wide = !scr.UseCustom && scr.ScreenPreset == 1;
-        bool full = !scr.UseCustom && scr.ScreenPreset == 3;
-        double padX = skinPal.Skin == SaturnConsoleSkin.None ? 12 : 30;
-        double padTop = skinPal.Skin == SaturnConsoleSkin.None ? 10 : 18;
+        bool hasBezel = !string.IsNullOrWhiteSpace(imageBezelKey);
+        bool wide = !hasBezel && !scr.UseCustom && scr.ScreenPreset == 1;
+        bool full = !hasBezel && !scr.UseCustom && scr.ScreenPreset == 3;
+        double padX = (skinPal.Skin == SaturnConsoleSkin.None && !hasBezel) ? 12 : 30;
+        double padTop = (skinPal.Skin == SaturnConsoleSkin.None && !hasBezel) ? 10 : 18;
         double deckRes = showButtons ? 54 : 18;
         double avW = Math.Max(40, w - padX * 2);
         double avH = Math.Max(32, h - padTop - deckRes);
@@ -282,9 +362,9 @@ public sealed class SaturnSkinCanvasControl : Control
         }
         var sr = new Rect(rx, ry, rw, rh);
 
-        using var baseBmp = skinPal.Skin == SaturnConsoleSkin.None
+        using var baseBmp = (skinPal.Skin == SaturnConsoleSkin.None && !hasBezel)
             ? null
-            : RenderChassisBitmap(w, h, sr, skinPal, nightDimming, isPreview: true);
+            : RenderChassisBitmap(w, h, sr, skinPal, nightDimming, isPreview: true, imageBezelKey, bezelBrightness, platform);
         using var ovBmp = SaturnTouchOverlayControl.RenderOverlayBitmap(
             w, h, sr, btnPal, bezelStyle, padType, showButtons, showShoulders,
             Math.Clamp(scale * 0.66f, 0.45f, 1.0f), opacity, (uint)(SaturnKeyMask.A | SaturnKeyMask.Z),
@@ -322,7 +402,54 @@ public sealed class SaturnSkinCanvasControl : Control
         return wb;
     }
 
-    public static WriteableBitmap RenderChassisBitmap(int width, int height, Rect screenRect, SaturnSkinPalette p, bool nightDimming, bool isPreview)
+    public static WriteableBitmap RenderBezelPreviewBitmap(
+        int width,
+        int height,
+        SaturnPlatformKind platform,
+        BezelEntry? entry)
+    {
+        int w = Math.Max(64, width);
+        int h = Math.Max(48, height);
+        var wb = new WriteableBitmap(new PixelSize(w, h), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
+        using var locked = wb.Lock();
+        var info = new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using var surface = SKSurface.Create(info, locked.Address, locked.RowBytes);
+        var canvas = surface.Canvas;
+        canvas.Clear(SKColor.Parse("#0B0D16"));
+
+        if (entry == null)
+        {
+            using var nonePaint = new SKPaint { Color = SKColor.Parse("#334155"), Style = SKPaintStyle.Stroke, StrokeWidth = 2, IsAntialias = true };
+            canvas.DrawRoundRect(new SKRoundRect(new SKRect(8, 8, w - 8, h - 8), 8), nonePaint);
+            using var txtFont = new SKFont(SKTypeface.Default, 11f);
+            using var txtPaint = new SKPaint { Color = SKColor.Parse("#E2E8F0"), IsAntialias = true };
+            canvas.DrawText(LocalizationService.T("SkinsNoShell"), w * 0.5f, h * 0.54f, SKTextAlign.Center, txtFont, txtPaint);
+            canvas.Flush();
+            return wb;
+        }
+
+        var bmp = BezelCatalogService.Instance.LoadBezelBitmap(entry.Id);
+        if (bmp != null)
+        {
+            FitAspect(w * 0.72, h * 0.88, 4.0 / 3.0, out double sw, out double sh);
+            var screenRect = new Rect((w - sw) * 0.5, (h - sh) * 0.5, sw, sh);
+            DrawArtisticBezel(canvas, w, h, screenRect, platform, bmp, entry, nightDimming: false, dimmingPercent: 100, isPreview: true);
+        }
+
+        canvas.Flush();
+        return wb;
+    }
+
+    public static WriteableBitmap RenderChassisBitmap(
+        int width,
+        int height,
+        Rect screenRect,
+        SaturnSkinPalette p,
+        bool nightDimming,
+        bool isPreview,
+        string? imageBezelKey = null,
+        int bezelBrightness = 100,
+        SaturnPlatformKind platform = SaturnPlatformKind.SegaSaturn)
     {
         int w = Math.Max(64, width);
         int h = Math.Max(64, height);
@@ -333,9 +460,340 @@ public sealed class SaturnSkinCanvasControl : Control
         var canvas = surface.Canvas;
         canvas.Clear(isPreview ? SKColor.Parse("#0B0D16") : SKColors.Transparent);
 
-        DrawSaturnChassis(canvas, w, h, screenRect, p, nightDimming, isPreview);
+        if (!string.IsNullOrEmpty(imageBezelKey))
+        {
+            var entry = BezelCatalogService.Instance.FindBezel(imageBezelKey);
+            var bmp = BezelCatalogService.Instance.LoadBezelBitmap(imageBezelKey);
+            if (bmp != null)
+            {
+                DrawArtisticBezel(canvas, w, h, screenRect, platform, bmp, entry, nightDimming, bezelBrightness, isPreview);
+                canvas.Flush();
+                return wb;
+            }
+        }
+
+        if (p.Skin != SaturnConsoleSkin.None)
+        {
+            DrawSaturnChassis(canvas, w, h, screenRect, p, nightDimming, isPreview);
+        }
         canvas.Flush();
         return wb;
+    }
+
+    private static string GetPlatformDisplayName(SaturnPlatformKind platform) => platform switch
+    {
+        SaturnPlatformKind.VictorVSaturn => "JVC VICTOR V-SATURN",
+        SaturnPlatformKind.SegaStv => "SEGA ST-V TITAN",
+        _ => "SEGA SATURN",
+    };
+
+    private static string GetPlatformShortTag(SaturnPlatformKind platform) => platform switch
+    {
+        SaturnPlatformKind.VictorVSaturn => "V-SATURN",
+        SaturnPlatformKind.SegaStv => "ST-V",
+        _ => "SATURN",
+    };
+
+    private static void DrawArtisticBezel(
+        SKCanvas canvas,
+        int w,
+        int h,
+        Rect screenRect,
+        SaturnPlatformKind platform,
+        SKBitmap bezelBmp,
+        BezelEntry? entry,
+        bool nightDimming,
+        int dimmingPercent,
+        bool isPreview)
+    {
+        using var img = SKImage.FromBitmap(bezelBmp);
+        if (img == null) return;
+
+        float bw = bezelBmp.Width;
+        float bh = bezelBmp.Height;
+        float cutL = Math.Clamp(entry?.CutLeft ?? (bw * 0.133f), 1f, bw * 0.45f);
+        float cutT = Math.Clamp(entry?.CutTop ?? (bh * 0.014f), 0f, bh * 0.35f);
+        float cutR = Math.Clamp(entry?.CutRight ?? (bw * 0.867f), cutL + 16f, bw - 1f);
+        float cutB = Math.Clamp(entry?.CutBottom ?? (bh * 0.986f), cutT + 16f, bh);
+
+        float sx = (float)screenRect.X;
+        float sy = (float)screenRect.Y;
+        float sw = (float)screenRect.Width;
+        float sh = (float)screenRect.Height;
+
+        var sampling = new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear);
+        SKColor accent = SKColor.TryParse(entry?.AccentHex, out var parsedAccent) ? parsedAccent : SKColor.Parse("#38BDF8");
+
+        if (w >= h)
+        {
+            // Landscape / Ultrawide: full-height proportional artwork pillars + smooth studio outer rails
+            float pillarScale = h / Math.Max(1f, bh);
+            float leftWingW = Math.Max(1f, cutL * pillarScale);
+            float rightWingW = Math.Max(1f, (bw - cutR) * pillarScale);
+            float leftOuterStart = sx - leftWingW;
+            float rightOuterEnd = sx + sw + rightWingW;
+
+            using (var backdropPaint = new SKPaint
+            {
+                Shader = SKShader.CreateLinearGradient(
+                    new SKPoint(0f, 0f),
+                    new SKPoint(0f, h),
+                    [SKColor.Parse("#070A10"), SKColor.Parse("#0E131D"), SKColor.Parse("#070A10")],
+                    [0f, 0.5f, 1f],
+                    SKShaderTileMode.Clamp)
+            })
+            {
+                canvas.DrawRect(new SKRect(0f, 0f, w, h), backdropPaint);
+            }
+
+            // Left hardware artwork pillar at full height h, clipped inside [0 .. sx]
+            if (sx > 0.5f)
+            {
+                canvas.Save();
+                canvas.ClipRect(new SKRect(0f, 0f, sx + 1f, h));
+                canvas.DrawImage(img, new SKRect(0f, 0f, cutL, bh), new SKRect(leftOuterStart, 0f, sx + 1f, h), sampling, null);
+                canvas.Restore();
+            }
+
+            // Right hardware artwork pillar at full height h, clipped inside [sx + sw .. w]
+            if (sx + sw < w - 0.5f)
+            {
+                canvas.Save();
+                canvas.ClipRect(new SKRect(sx + sw - 1f, 0f, w, h));
+                canvas.DrawImage(img, new SKRect(cutR, 0f, bw, bh), new SKRect(sx + sw - 1f, 0f, rightOuterEnd, h), sampling, null);
+                canvas.Restore();
+            }
+
+            // Top & bottom frame bars spanning [sx .. sx + sw]
+            if (sy > 0.5f)
+            {
+                if (cutT >= 4f && sy <= cutT * pillarScale * 1.8f)
+                {
+                    canvas.DrawImage(img, new SKRect(cutL, 0f, cutR, cutT), new SKRect(sx - 1f, 0f, sx + sw + 1f, sy + 1f), sampling, null);
+                }
+                else
+                {
+                    using var barPaint = new SKPaint
+                    {
+                        Shader = SKShader.CreateLinearGradient(
+                            new SKPoint(0f, 0f),
+                            new SKPoint(0f, sy),
+                            [SKColor.Parse("#070A11"), SKColor.Parse("#101622")],
+                            null,
+                            SKShaderTileMode.Clamp)
+                    };
+                    canvas.DrawRect(new SKRect(sx - 1f, 0f, sx + sw + 1f, sy), barPaint);
+                    using var rimPaint = new SKPaint { Color = accent.WithAlpha(140), StrokeWidth = 1.5f, IsAntialias = true };
+                    canvas.DrawLine(sx, sy - 1f, sx + sw, sy - 1f, rimPaint);
+                }
+            }
+            if (sy + sh < h - 0.5f)
+            {
+                float botH = h - (sy + sh);
+                float srcBotH = bh - cutB;
+                if (srcBotH >= 4f && botH <= srcBotH * pillarScale * 1.8f)
+                {
+                    canvas.DrawImage(img, new SKRect(cutL, cutB, cutR, bh), new SKRect(sx - 1f, sy + sh - 1f, sx + sw + 1f, h), sampling, null);
+                }
+                else
+                {
+                    using var barPaint = new SKPaint
+                    {
+                        Shader = SKShader.CreateLinearGradient(
+                            new SKPoint(0f, sy + sh),
+                            new SKPoint(0f, h),
+                            [SKColor.Parse("#101622"), SKColor.Parse("#070A11")],
+                            null,
+                            SKShaderTileMode.Clamp)
+                    };
+                    canvas.DrawRect(new SKRect(sx - 1f, sy + sh, sx + sw + 1f, h), barPaint);
+                    using var rimPaint = new SKPaint { Color = accent.WithAlpha(140), StrokeWidth = 1.5f, IsAntialias = true };
+                    canvas.DrawLine(sx, sy + sh + 1f, sx + sw, sy + sh + 1f, rimPaint);
+                }
+            }
+
+            // Ultrawide outer studio metallic wings + subtle top/bottom pinstripes + smooth 28% pillar feather
+            if (leftOuterStart > 2f)
+            {
+                using var outerPaintL = new SKPaint
+                {
+                    Shader = SKShader.CreateLinearGradient(
+                        new SKPoint(0f, 0f),
+                        new SKPoint(leftOuterStart, 0f),
+                        [SKColor.Parse("#06090F"), SKColor.Parse("#0C111B")],
+                        null,
+                        SKShaderTileMode.Clamp)
+                };
+                canvas.DrawRect(new SKRect(0f, 0f, leftOuterStart, h), outerPaintL);
+
+                using var pinPaintL = new SKPaint { Color = accent.WithAlpha(72), StrokeWidth = 1.5f, IsAntialias = true };
+                canvas.DrawLine(0f, 6f, leftOuterStart, 6f, pinPaintL);
+                canvas.DrawLine(0f, h - 6f, leftOuterStart, h - 6f, pinPaintL);
+
+                float featherEnd = Math.Min(sx, leftOuterStart + leftWingW * 0.28f);
+                if (featherEnd > leftOuterStart + 1f)
+                {
+                    using var featherPaintL = new SKPaint
+                    {
+                        Shader = SKShader.CreateLinearGradient(
+                            new SKPoint(leftOuterStart, 0f),
+                            new SKPoint(featherEnd, 0f),
+                            [SKColor.Parse("#0C111B"), SKColor.Empty],
+                            null,
+                            SKShaderTileMode.Clamp)
+                    };
+                    canvas.DrawRect(new SKRect(leftOuterStart, 0f, featherEnd, h), featherPaintL);
+                }
+            }
+
+            if (rightOuterEnd < w - 2f)
+            {
+                using var outerPaintR = new SKPaint
+                {
+                    Shader = SKShader.CreateLinearGradient(
+                        new SKPoint(rightOuterEnd, 0f),
+                        new SKPoint(w, 0f),
+                        [SKColor.Parse("#0C111B"), SKColor.Parse("#06090F")],
+                        null,
+                        SKShaderTileMode.Clamp)
+                };
+                canvas.DrawRect(new SKRect(rightOuterEnd, 0f, w, h), outerPaintR);
+
+                using var pinPaintR = new SKPaint { Color = accent.WithAlpha(72), StrokeWidth = 1.5f, IsAntialias = true };
+                canvas.DrawLine(rightOuterEnd, 6f, w, 6f, pinPaintR);
+                canvas.DrawLine(rightOuterEnd, h - 6f, w, h - 6f, pinPaintR);
+
+                float featherStart = Math.Max(sx + sw, rightOuterEnd - rightWingW * 0.28f);
+                if (rightOuterEnd > featherStart + 1f)
+                {
+                    using var featherPaintR = new SKPaint
+                    {
+                        Shader = SKShader.CreateLinearGradient(
+                            new SKPoint(featherStart, 0f),
+                            new SKPoint(rightOuterEnd, 0f),
+                            [SKColor.Empty, SKColor.Parse("#0C111B")],
+                            null,
+                            SKShaderTileMode.Clamp)
+                    };
+                    canvas.DrawRect(new SKRect(featherStart, 0f, rightOuterEnd, h), featherPaintR);
+                }
+            }
+        }
+        else
+        {
+            // Portrait / Tall window: Top marquee header banner from bezel wings + thin side rails + sleek bottom chin strictly above touch deck
+            using var bgPaint = new SKPaint
+            {
+                Shader = SKShader.CreateLinearGradient(
+                    new SKPoint(0f, 0f),
+                    new SKPoint(0f, h),
+                    [SKColor.Parse("#0B0E18"), SKColor.Parse("#06080F")],
+                    null,
+                    SKShaderTileMode.Clamp)
+            };
+            canvas.DrawRect(new SKRect(0f, 0f, w, h), bgPaint);
+
+            // Top marquee header composed from left & right bezel wings
+            float marqueeH = Math.Max(24f, sy - 6f);
+            float halfW = w * 0.5f;
+            canvas.DrawImage(img, new SKRect(0f, 0f, cutL, bh), new SKRect(0f, 0f, halfW, marqueeH), sampling, null);
+            canvas.DrawImage(img, new SKRect(cutR, 0f, bw, bh), new SKRect(halfW, 0f, w, marqueeH), sampling, null);
+
+            using var marqueeVignette = new SKPaint
+            {
+                Shader = SKShader.CreateLinearGradient(
+                    new SKPoint(0f, marqueeH * 0.45f),
+                    new SKPoint(0f, marqueeH),
+                    [new SKColor(8, 10, 18, 20), new SKColor(8, 10, 18, 220)],
+                    null,
+                    SKShaderTileMode.Clamp)
+            };
+            canvas.DrawRect(new SKRect(0f, 0f, w, marqueeH), marqueeVignette);
+
+            string titleText = entry?.Title ?? GetPlatformDisplayName(platform);
+            using var mType = SKTypeface.FromFamilyName("Segoe UI", SKFontStyleWeight.Bold, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright);
+            using var mFont = new SKFont(mType, isPreview ? 7.5f : Math.Clamp(marqueeH * 0.19f, 11f, 17f));
+            using var mPaint = new SKPaint { Color = SKColors.White, IsAntialias = true };
+            canvas.DrawText(titleText, w * 0.5f, marqueeH - (isPreview ? 6f : 14f), SKTextAlign.Center, mFont, mPaint);
+
+            // Thin side rails hugging screenRect
+            float railSampleW = Math.Max(8f, Math.Min(cutL, 48f));
+            if (sx > 0f)
+            {
+                canvas.DrawImage(img, new SKRect(cutL - railSampleW, cutT, cutL, cutB), new SKRect(0f, sy, sx + 1f, sy + sh), sampling, null);
+            }
+            if (sx + sw < w)
+            {
+                canvas.DrawImage(img, new SKRect(cutR, cutT, Math.Min(bw, cutR + railSampleW), cutB), new SKRect(sx + sw - 1f, sy, w, sy + sh), sampling, null);
+            }
+
+            // Sleek bottom chin directly below screenRect and strictly above touch control deck
+            float chinH = isPreview ? 12f : Math.Clamp(h * 0.052f, 30f, 60f);
+            float chinTop = sy + sh;
+            float chinBot = Math.Min(h, chinTop + chinH);
+            using var chinPaint = new SKPaint
+            {
+                Shader = SKShader.CreateLinearGradient(
+                    new SKPoint(0f, chinTop),
+                    new SKPoint(0f, chinBot),
+                    [SKColor.Parse("#191E2D"), SKColor.Parse("#0B0E17")],
+                    null,
+                    SKShaderTileMode.Clamp)
+            };
+            canvas.DrawRect(new SKRect(0f, chinTop, w, chinBot), chinPaint);
+            using var trimLine = new SKPaint { Color = accent.WithAlpha(210), StrokeWidth = isPreview ? 1.2f : 2.2f, IsAntialias = true };
+            canvas.DrawLine(sx, chinTop + 1f, sx + sw, chinTop + 1f, trimLine);
+            canvas.DrawLine(0f, chinBot - 1f, w, chinBot - 1f, trimLine);
+
+            using var ledGlow = new SKPaint { Color = accent, IsAntialias = true };
+            canvas.DrawCircle(sx + (isPreview ? 6f : 14f), (chinTop + chinBot) * 0.5f, isPreview ? 1.6f : 3.2f, ledGlow);
+            using var chinFont = new SKFont(mType, isPreview ? 6.5f : 11f);
+            using var chinTxt = new SKPaint { Color = SKColor.Parse("#CBD5E1"), IsAntialias = true };
+            canvas.DrawText(GetPlatformDisplayName(platform), w * 0.5f, (chinTop + chinBot) * 0.5f + (isPreview ? 2.5f : 4f), SKTextAlign.Center, chinFont, chinTxt);
+        }
+
+        // Subtle inner bezel rim around screenRect
+        var cutoutRect = new SKRect(sx, sy, sx + sw, sy + sh);
+        using (var rimPaint = new SKPaint { Color = accent.WithAlpha(115), Style = SKPaintStyle.Stroke, StrokeWidth = isPreview ? 1.2f : 2.0f, IsAntialias = true })
+        {
+            var outerRim = cutoutRect;
+            outerRim.Inflate(1f, 1f);
+            canvas.DrawRect(outerRim, rimPaint);
+        }
+
+        // Brightness / Night dimming veil (30..100%)
+        int clampedDim = Math.Clamp(dimmingPercent, 30, 100);
+        int dimAlpha = (int)Math.Round((100 - clampedDim) * 2.55);
+        if (nightDimming) dimAlpha = Math.Max(dimAlpha, 88);
+        if (!isPreview && dimAlpha > 0)
+        {
+            using var dimPaint = new SKPaint { Color = new SKColor(4, 6, 12, (byte)Math.Clamp(dimAlpha, 0, 200)), IsAntialias = false };
+            canvas.DrawRect(new SKRect(0, 0, w, h), dimPaint);
+        }
+
+        // Crisp screen cutout / preview mockup
+        if (isPreview)
+        {
+            using var lcdFill = new SKPaint
+            {
+                Shader = SKShader.CreateLinearGradient(
+                    new SKPoint(cutoutRect.Left, cutoutRect.Top),
+                    new SKPoint(cutoutRect.Right, cutoutRect.Bottom),
+                    [Mix(accent, SKColor.Parse("#0F172A"), 0.72f), SKColor.Parse("#0B101E")],
+                    null,
+                    SKShaderTileMode.Clamp),
+                IsAntialias = true
+            };
+            canvas.DrawRect(cutoutRect, lcdFill);
+            using var dotFont = new SKFont(SKTypeface.Default, 8.2f);
+            using var dotPaint = new SKPaint { Color = accent, IsAntialias = true };
+            canvas.DrawText(GetPlatformShortTag(platform), cutoutRect.MidX, cutoutRect.MidY + 3f, SKTextAlign.Center, dotFont, dotPaint);
+        }
+        else
+        {
+            using var clearPaint = new SKPaint { BlendMode = SKBlendMode.Clear, IsAntialias = false };
+            canvas.DrawRect(cutoutRect, clearPaint);
+        }
     }
 
     private static void DrawSaturnChassis(SKCanvas canvas, int w, int h, Rect sr, SaturnSkinPalette p, bool nightDimming, bool isPreview)

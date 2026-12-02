@@ -142,6 +142,7 @@ public sealed class SaturnSystemOverlayProfile
     public SaturnPadType PadType { get; set; } = SaturnPadType.Standard6Btn;
     public SaturnVideoFilter VideoFilter { get; set; } = SaturnVideoFilter.DitherBlend;
     public string RetroArchShaderPath { get; set; } = string.Empty;
+    public string ImageBezelKey { get; set; } = string.Empty;
     public float Opacity { get; set; } = 0.88f;
     public float Scale { get; set; } = 1.0f;
     public bool ShowControlsDeck { get; set; } = true;
@@ -219,6 +220,8 @@ public sealed class SaturnSettings
     public SaturnVideoFilter VideoFilter { get; set; } = SaturnVideoFilter.DitherBlend;
     public string SlangpShaderPath { get; set; } = string.Empty;
     public bool EnableLibrashader { get; set; } = false;
+    public string ShaderPassFilter { get; set; } = "default"; // "default", "nearest", "linear"
+    public int ShaderPassScale { get; set; } = 0; // 0 = default, 1..5 = 1x..5x
     public int FsrSharpness { get; set; } = 50;
     public SaturnFsrQuality FsrQualityMode { get; set; } = SaturnFsrQuality.UltraQuality;
     public bool FrameGeneration { get; set; } = false;
@@ -244,9 +247,12 @@ public sealed class SaturnSettings
         return PadTypeP1;
     }
 
-    // 3D Console Skins & On-Screen Touch Pad
+    // 3D Console Skins, Curated Image Bezels & On-Screen Touch Pad
     public SaturnConsoleSkin ConsoleSkin { get; set; } = SaturnConsoleSkin.None;
     public SaturnConsoleSkin LastSelectedConsoleSkin { get; set; } = SaturnConsoleSkin.None;
+    public bool EnableImageBezel { get; set; } = false;
+    public bool BezelAutoPerSystem { get; set; } = true;
+    public int BezelBrightness { get; set; } = 100;
     public SaturnButtonTheme ButtonTheme { get; set; } = SaturnButtonTheme.Model2RoundRgb;
     public SaturnBezelStyle BezelStyle { get; set; } = SaturnBezelStyle.GlassDeck;
     public bool SkinNightDimming { get; set; } = false;
@@ -333,6 +339,82 @@ public sealed class SaturnSettings
         SaturnPlatformKind.SegaStv => StvProfile,
         _ => SaturnProfile,
     };
+
+    public static string NormalizeBezelKey(string? key)
+    {
+        if (string.IsNullOrWhiteSpace(key)) return string.Empty;
+        string trimmed = key.Trim();
+        return string.Equals(trimmed, "none", StringComparison.OrdinalIgnoreCase) ? string.Empty : trimmed;
+    }
+
+    public string GetImageBezelForPlatform(SaturnPlatformKind platform)
+    {
+        string profKey = NormalizeBezelKey(GetOverlayProfileForPlatform(platform).ImageBezelKey);
+        if (BezelAutoPerSystem || !string.IsNullOrEmpty(profKey))
+        {
+            return profKey;
+        }
+        foreach (var p in new[] { SaturnPlatformKind.SegaSaturn, SaturnPlatformKind.VictorVSaturn, SaturnPlatformKind.SegaStv })
+        {
+            string k = NormalizeBezelKey(GetOverlayProfileForPlatform(p).ImageBezelKey);
+            if (!string.IsNullOrEmpty(k)) return k;
+        }
+        return string.Empty;
+    }
+
+    public string GetEffectiveImageBezelForPlatform(SaturnPlatformKind platform) =>
+        EnableImageBezel ? GetImageBezelForPlatform(platform) : string.Empty;
+
+    public void SetImageBezelForPlatform(SaturnPlatformKind platform, string? bezelKey)
+    {
+        string norm = NormalizeBezelKey(bezelKey);
+        if (BezelAutoPerSystem)
+        {
+            GetOverlayProfileForPlatform(platform).ImageBezelKey = norm;
+        }
+        else
+        {
+            SaturnProfile.ImageBezelKey = norm;
+            VSaturnProfile.ImageBezelKey = norm;
+            StvProfile.ImageBezelKey = norm;
+        }
+
+        if (!string.IsNullOrEmpty(norm))
+        {
+            EnableImageBezel = true;
+            var rect = GetOverlayProfileForPlatform(platform).ScreenRect;
+            if (rect != null && !rect.UseCustom && rect.ScreenPreset == 1)
+            {
+                rect.ScreenPreset = 0;
+            }
+        }
+        else
+        {
+            bool anyActive = !string.IsNullOrEmpty(NormalizeBezelKey(SaturnProfile.ImageBezelKey))
+                          || !string.IsNullOrEmpty(NormalizeBezelKey(VSaturnProfile.ImageBezelKey))
+                          || !string.IsNullOrEmpty(NormalizeBezelKey(StvProfile.ImageBezelKey));
+            if (!anyActive)
+            {
+                EnableImageBezel = false;
+            }
+        }
+    }
+
+    public void SetImageBezelEnabled(bool enabled, SaturnPlatformKind? activePlatform = null)
+    {
+        EnableImageBezel = enabled;
+        if (!enabled) return;
+
+        var plat = GetActiveConsolePlatform(activePlatform);
+        if (string.IsNullOrEmpty(GetImageBezelForPlatform(plat)))
+        {
+            var first = Subsystems.BezelCatalogService.Instance.GetBezelsForPlatform(plat).FirstOrDefault();
+            if (first != null)
+            {
+                SetImageBezelForPlatform(plat, first.Id);
+            }
+        }
+    }
 
     // Keyboard Mappings (Avalonia Key names)
     public Dictionary<string, string> KeyBindings { get; set; } = new()
@@ -626,6 +708,17 @@ public static class SaturnConfigService
         s.FastForwardMultiplier = Math.Clamp(s.FastForwardMultiplier, 1f, 8f);
         s.OverlayOpacity = Math.Clamp(s.OverlayOpacity, 0.1f, 1.0f);
         s.OverlayScale = Math.Clamp(s.OverlayScale, 0.5f, 2.0f);
+        s.BezelBrightness = Math.Clamp(s.BezelBrightness, 30, 100);
+        s.ShaderPassScale = Math.Clamp(s.ShaderPassScale, 0, 5);
+        s.ShaderPassFilter = s.ShaderPassFilter?.Trim().ToLowerInvariant() switch
+        {
+            "nearest" => "nearest",
+            "linear" => "linear",
+            _ => "default",
+        };
+        s.SaturnProfile.ImageBezelKey = SaturnSettings.NormalizeBezelKey(s.SaturnProfile.ImageBezelKey);
+        s.VSaturnProfile.ImageBezelKey = SaturnSettings.NormalizeBezelKey(s.VSaturnProfile.ImageBezelKey);
+        s.StvProfile.ImageBezelKey = SaturnSettings.NormalizeBezelKey(s.StvProfile.ImageBezelKey);
         s.DefaultUpdateSource = s.DefaultUpdateSource?.Trim().ToLowerInvariant() switch
         {
             "github" => "github",

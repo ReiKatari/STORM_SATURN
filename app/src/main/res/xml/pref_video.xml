@@ -266,6 +266,21 @@
         app:iconSpaceReserved="false">
 
         <SwitchPreference
+            android:key="image_bezel_enabled"
+            android:defaultValue="false"
+            android:title="@string/saturn_image_bezel_enable"
+            android:summary="@string/saturn_image_bezel_enable_summary"
+            android:persistent="true"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="image_bezel_picker"
+            android:dependency="image_bezel_enabled"
+            android:title="@string/saturn_image_bezel_picker_title"
+            android:summary="@string/saturn_image_bezel_picker_summary"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreference
             android:key="console_skin_enabled"
             android:defaultValue="false"
             android:title="@string/saturn_skin_enable_3d"

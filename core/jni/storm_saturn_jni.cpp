@@ -27,6 +27,8 @@ void gles_destroy();
 
 bool librashader_is_available();
 void librashader_set_preset(const std::string& path);
+void librashader_set_param(const std::string& name, float value);
+void librashader_clear_params();
 
 bool vk_configure_driver(int mode, const std::string& driver_path,
                          const std::string& hook_dir, const std::string& tmp_dir);
@@ -887,6 +889,19 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeSetRetroArchShader(JNI
     std::string p = jstr_to_std(env, presetPath);
     storm::librashader_set_preset(p);
     return storm::librashader_is_available() ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeSetRetroArchShaderParam(JNIEnv* env, jobject, jstring paramName, jfloat value) {
+    std::string name = jstr_to_std(env, paramName);
+    if (!name.empty()) {
+        storm::librashader_set_param(name, static_cast<float>(value));
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeClearRetroArchShaderParams(JNIEnv*, jobject) {
+    storm::librashader_clear_params();
 }
 
 JNIEXPORT jboolean JNICALL

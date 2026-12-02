@@ -226,6 +226,25 @@ public sealed class SkinsGalleryView : Grid
         skinCard.Content = skinStack;
         _bodyStack.Children.Add(skinCard);
 
+        // 1b. Curated Image Bezels (Saturn / V-Saturn / ST-V + Custom PNG/WebP/CFG)
+        var bezelCard = new AuroraGlassCard { Padding = new Thickness(16), SpotlightEnabled = true };
+        bezelCard.Content = ImageBezelSelectorPanel.Build(
+            plat,
+            this,
+            compactMode: false,
+            onPlatformTabChanged: nextPlat =>
+            {
+                _selectedSystemTab = nextPlat switch
+                {
+                    SaturnPlatformKind.VictorVSaturn => 1,
+                    SaturnPlatformKind.SegaStv => 2,
+                    _ => 0,
+                };
+                RefreshBody();
+            },
+            onChanged: () => UpdateStudioPreview(s, prof, plat));
+        _bodyStack.Children.Add(bezelCard);
+
         // 2. Interactive Live Skin + Touch Overlay Preview Studio & Button Themes
         var overlayCard = new AuroraGlassCard { Padding = new Thickness(16), SpotlightEnabled = true };
         _ovGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,320"), ColumnSpacing = 16, RowSpacing = 12 };
@@ -494,20 +513,25 @@ public sealed class SkinsGalleryView : Grid
             StormSaturnUiState.Instance.NotifySkinOrOverlayChanged();
         }));
 
-        var shaderFiles = DiscoverRetroArchShaders();
+        var shaderFiles = RetroArchSkslShaderEngine.DiscoverAllShaders();
         var shaderLabels = new List<string> { LocalizationService.T("SlangNone") };
-        shaderLabels.AddRange(shaderFiles.Select(Path.GetFileNameWithoutExtension)!);
+        shaderLabels.AddRange(shaderFiles.Select(Path.GetFileName)!);
         int shaderIdx = 0;
-        if (!string.IsNullOrWhiteSpace(prof.RetroArchShaderPath))
+        string curShader = !string.IsNullOrWhiteSpace(prof.RetroArchShaderPath) ? prof.RetroArchShaderPath : s.SlangpShaderPath;
+        if (!string.IsNullOrWhiteSpace(curShader))
         {
-            int found = shaderFiles.FindIndex(f => string.Equals(f, prof.RetroArchShaderPath, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(Path.GetFileName(f), Path.GetFileName(prof.RetroArchShaderPath), StringComparison.OrdinalIgnoreCase));
+            int found = shaderFiles.FindIndex(f => string.Equals(f, curShader, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(Path.GetFileName(f), Path.GetFileName(curShader), StringComparison.OrdinalIgnoreCase));
             if (found >= 0) shaderIdx = found + 1;
         }
-        screenStack.Children.Add(CreateCombo("RetroArch .slangp Shader", shaderLabels.ToArray(), shaderIdx, idx =>
+        screenStack.Children.Add(CreateCombo("RetroArch Shader (.glsl/.glslp/.slang/.slangp)", shaderLabels.ToArray(), shaderIdx, idx =>
         {
             prof.RetroArchShaderPath = idx == 0 ? string.Empty : shaderFiles[idx - 1];
             s.SlangpShaderPath = prof.RetroArchShaderPath;
+            if (!string.IsNullOrWhiteSpace(s.SlangpShaderPath))
+            {
+                s.EnableLibrashader = true;
+            }
             StormSaturnUiState.Instance.NotifySkinOrOverlayChanged();
         }));
 
@@ -533,26 +557,23 @@ public sealed class SkinsGalleryView : Grid
         _bodyStack.Children.Add(screenCard);
     }
 
-    private void UpdateStudioPreview(SaturnSettings s, SaturnSystemOverlayProfile prof)
+    private void UpdateStudioPreview(SaturnSettings s, SaturnSystemOverlayProfile prof, SaturnPlatformKind? platOverride = null)
     {
         if (_studioLivePreview == null) return;
+        SaturnPlatformKind plat = platOverride ?? _selectedSystemTab switch
+        {
+            1 => SaturnPlatformKind.VictorVSaturn,
+            2 => SaturnPlatformKind.SegaStv,
+            _ => SaturnPlatformKind.SegaSaturn,
+        };
         var skinPal = SaturnSkinCanvasControl.GetPalette(prof.ConsoleSkin);
         var btnPal = SaturnTouchOverlayControl.GetPalette(prof.ButtonTheme);
+        string activeBezel = s.GetEffectiveImageBezelForPlatform(plat);
         _studioLivePreview.Source = SaturnSkinCanvasControl.RenderStudioPreviewBitmap(
             300, 185, skinPal, btnPal, prof.BezelStyle, prof.PadType,
             prof.ScreenRect, prof.ShowControlsDeck, prof.ShowShoulders,
-            s.SkinNightDimming, prof.Opacity, prof.Scale);
-    }
-
-    private static List<string> DiscoverRetroArchShaders()
-    {
-        if (Directory.Exists(SaturnPaths.ShadersDirectory))
-        {
-            return Directory.EnumerateFiles(SaturnPaths.ShadersDirectory, "*.slangp", SearchOption.TopDirectoryOnly)
-                .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
-                .ToList();
-        }
-        return [];
+            s.SkinNightDimming, prof.Opacity, prof.Scale,
+            activeBezel, s.BezelBrightness, plat);
     }
 
     private static Border BuildSkinTile(SaturnSkinPalette pal, bool isSelected, Action onSelect)

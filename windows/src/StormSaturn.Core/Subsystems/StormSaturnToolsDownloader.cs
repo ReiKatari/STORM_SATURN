@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Net.Http;
 using System.Text.Json;
 using StormSaturn.Core.Native;
+using StormSaturn.Core.Paths;
 
 namespace StormSaturn.Core.Subsystems;
 
@@ -57,7 +58,7 @@ public static class StormSaturnToolsDownloader
         try
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(3) };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("STORM-SATURN-Windows/1.13.0");
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("STORM-SATURN-Windows/1.14.0");
             http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
 
             progress?.Report(new DownloadProgress("metadata", 0, -1));
@@ -223,5 +224,108 @@ public static class StormSaturnToolsDownloader
         }
 
         return fallbackUrl != null ? (tag, fallbackUrl) : null;
+    }
+
+    public static Task<DownloadResult> DownloadSlangPackAsync(
+        IProgress<DownloadProgress>? progress = null,
+        CancellationToken ct = default)
+        => DownloadShaderPackAsync(isGlsl: false, progress, ct);
+
+    public static Task<DownloadResult> DownloadGlslPackAsync(
+        IProgress<DownloadProgress>? progress = null,
+        CancellationToken ct = default)
+        => DownloadShaderPackAsync(isGlsl: true, progress, ct);
+
+    public static async Task<DownloadResult> DownloadShaderPackAsync(
+        bool isGlsl,
+        IProgress<DownloadProgress>? progress = null,
+        CancellationToken ct = default)
+    {
+        SaturnPaths.EnsureDirectories();
+        string packName = isGlsl ? "shaders_glsl.zip" : "shaders_slang.zip";
+        string targetFolder = Path.Combine(SaturnPaths.RetroArchPackDirectory, isGlsl ? "glsl-shaders" : "slang-shaders");
+        string tempZip = Path.Combine(SaturnPaths.CacheDirectory, $".{packName}_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}.zip");
+
+        string[] urls = isGlsl
+            ? [
+                "https://buildbot.libretro.com/assets/frontend/shaders_glsl.zip",
+                "https://github.com/libretro/glsl-shaders/archive/refs/heads/master.zip",
+              ]
+            : [
+                "https://buildbot.libretro.com/assets/frontend/shaders_slang.zip",
+                "https://github.com/libretro/slang-shaders/archive/refs/heads/master.zip",
+              ];
+
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(4) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("STORM-SATURN-Windows/1.14.0");
+
+            string? lastErr = null;
+            foreach (string url in urls)
+            {
+                ct.ThrowIfCancellationRequested();
+                try
+                {
+                    progress?.Report(new DownloadProgress("downloading", 0, -1));
+                    using var resp = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+                    if (!resp.IsSuccessStatusCode)
+                    {
+                        lastErr = $"HTTP {(int)resp.StatusCode}";
+                        continue;
+                    }
+
+                    long total = resp.Content.Headers.ContentLength ?? -1L;
+                    long copied = 0L;
+                    progress?.Report(new DownloadProgress("downloading", 0, total));
+
+                    await using (var netStream = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false))
+                    await using (var fs = new FileStream(tempZip, FileMode.Create, FileAccess.Write, FileShare.None, 32768, useAsync: true))
+                    {
+                        byte[] buf = new byte[32768];
+                        while (true)
+                        {
+                            int read = await netStream.ReadAsync(buf, ct).ConfigureAwait(false);
+                            if (read <= 0) break;
+                            await fs.WriteAsync(buf.AsMemory(0, read), ct).ConfigureAwait(false);
+                            copied += read;
+                            progress?.Report(new DownloadProgress("downloading", copied, total));
+                        }
+                    }
+
+                    progress?.Report(new DownloadProgress("extracting", copied, total));
+                    if (Directory.Exists(targetFolder))
+                    {
+                        Directory.Delete(targetFolder, recursive: true);
+                    }
+                    var extracted = await Task.Run(() => ExtractZipAndDeleteArchive(tempZip, targetFolder), ct).ConfigureAwait(false);
+                    if (extracted.Count > 0)
+                    {
+                        return new DownloadResult(true, extracted, packName);
+                    }
+                    lastErr = "Empty archive";
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    lastErr = ex.Message;
+                }
+            }
+
+            return new DownloadResult(false, [], packName, lastErr ?? "Download failed");
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(tempZip)) File.Delete(tempZip);
+            }
+            catch
+            {
+            }
+        }
     }
 }

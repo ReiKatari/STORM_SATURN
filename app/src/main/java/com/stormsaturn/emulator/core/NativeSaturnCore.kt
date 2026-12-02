@@ -218,6 +218,8 @@ object NativeSaturnCore {
     external fun nativeVkConfigureDriver(mode: Int, driverPath: String, hookDir: String, tmpDir: String): Int
     external fun nativeSetGyroTilt(tiltX: Float, tiltY: Float)
     external fun nativeSetRetroArchShader(presetPath: String): Boolean
+    external fun nativeSetRetroArchShaderParam(paramName: String, value: Float)
+    external fun nativeClearRetroArchShaderParams()
     external fun nativeIsLibrashaderAvailable(): Boolean
 
     // Vulkan + Custom GPU Driver (Adrenotools / Turnip / PanVK)

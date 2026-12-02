@@ -15,7 +15,7 @@ $releasesDir = Join-Path $repoRoot "releases"
 if (-not (Test-Path $payloadDir)) { New-Item -ItemType Directory -Path $payloadDir -Force | Out-Null }
 if (-not (Test-Path $releasesDir)) { New-Item -ItemType Directory -Path $releasesDir -Force | Out-Null }
 
-$appVersion = "1.13.0"
+$appVersion = "1.14.0"
 try {
     [xml]$projXml = Get-Content $desktopProj
     $verNode = ($projXml.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ } | Select-Object -First 1)
@@ -67,6 +67,13 @@ if (Test-Path $ymirSrc) {
 $librashaderSrc = Join-Path $repoRoot "third_party\librashader_win64\librashader_capi.dll"
 if (Test-Path $librashaderSrc) {
     Copy-Item $librashaderSrc (Join-Path $publishDir "librashader_capi.dll") -Force
+}
+
+$bezelsSrc = Join-Path $scriptDir "assets\bezels"
+$bezelsDst = Join-Path $publishDir "bezels"
+if (Test-Path $bezelsSrc) {
+    New-Item -ItemType Directory -Path $bezelsDst -Force | Out-Null
+    Copy-Item "$bezelsSrc\*" $bezelsDst -Recurse -Force
 }
 
 $shadersSrc = Join-Path $scriptDir "assets\shaders"

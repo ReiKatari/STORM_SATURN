@@ -27,8 +27,11 @@ class RetroArchShaderLibraryManager @Inject constructor(
         private const val TAG = "RetroArchShaderLibrary"
 
         const val SHADER_PACKAGE_URL = "https://buildbot.libretro.com/assets/frontend/shaders_slang.zip"
+        const val SHADER_GLSL_PACKAGE_URL = "https://buildbot.libretro.com/assets/frontend/shaders_glsl.zip"
 
         const val KEY_LIBRARY_VERSION = "video_retroarch_shader_library_version"
+        private const val KEY_BUNDLED_SEED_VERSION = "bundled_shaders_seed_version"
+        private const val CURRENT_BUNDLED_SEED_VERSION = 11400
 
         private const val CONNECT_TIMEOUT_MS = 10_000
         private const val READ_TIMEOUT_MS = 30_000
@@ -95,7 +98,9 @@ class RetroArchShaderLibraryManager @Inject constructor(
 
     private val installedRoot: File get() = File(shaderRoot, "installed")
     private val manifestFile: File get() = File(shaderRoot, "installed.json")
-    private val downloadFile: File get() {
+    private val downloadFile: File get() = resolveDownloadFile("shaders_slang.zip.part")
+
+    private fun resolveDownloadFile(fileName: String): File {
         val extRoot = runCatching { android.os.Environment.getExternalStorageDirectory() }.getOrNull()
         val extCacheDir = extRoot?.let { File(it, "STORM SATURN/cache/retroarch-shaders") }
         val cacheDir = if (extCacheDir != null && isDirectoryWritable(extCacheDir)) {
@@ -103,35 +108,39 @@ class RetroArchShaderLibraryManager @Inject constructor(
         } else {
             File(context.cacheDir, "retroarch-shaders")
         }
-        return File(cacheDir, "shaders_slang.zip.part")
+        return File(cacheDir, fileName)
     }
 
     @Synchronized
     fun ensureBundledShadersExtracted(): Boolean {
-        val existingPreset = if (installedRoot.isDirectory) {
-            installedRoot.walkTopDown().any { it.isFile && it.name.endsWith(".slangp", ignoreCase = true) }
+        val supportedExts = setOf("slangp", "slang", "glslp", "glsl")
+        val seededVer = sharedPreferences.getInt(KEY_BUNDLED_SEED_VERSION, 0)
+        val existingBundled = if (installedRoot.isDirectory && seededVer >= CURRENT_BUNDLED_SEED_VERSION) {
+            installedRoot.walkTopDown().any { it.isFile && it.extension.lowercase() in supportedExts }
         } else {
             false
         }
-        if (existingPreset) {
+        if (existingBundled) {
             bundledSeedAttempted = true
             return true
         }
-        if (bundledSeedAttempted) return false
+        if (bundledSeedAttempted && seededVer >= CURRENT_BUNDLED_SEED_VERSION) return false
         bundledSeedAttempted = true
         return runCatching {
-            val bundledFiles = context.assets.list("shaders").orEmpty()
-                .filter { it.endsWith(".slang", ignoreCase = true) || it.endsWith(".slangp", ignoreCase = true) }
+            val bundledFiles = context.assets.list("shaders").orEmpty().filter { name ->
+                val ext = name.substringAfterLast('.', "").lowercase()
+                ext in supportedExts
+            }
             if (bundledFiles.isEmpty()) return@runCatching false
 
-            val presetDir = File(installedRoot, "3ds-presets").apply { mkdirs() }
+            val presetDir = File(installedRoot, "saturn-presets").apply { mkdirs() }
             if (!presetDir.isDirectory || !presetDir.canWrite()) return@runCatching false
 
             var copiedBytes = 0L
             var copiedCount = 0
             for (assetName in bundledFiles) {
                 val outFile = File(presetDir, assetName)
-                if (!outFile.isFile || outFile.length() == 0L) {
+                if (!outFile.isFile || outFile.length() == 0L || seededVer < CURRENT_BUNDLED_SEED_VERSION) {
                     context.assets.open("shaders/$assetName").use { input ->
                         FileOutputStream(outFile).use { output ->
                             copiedBytes += input.copyTo(output)
@@ -142,6 +151,7 @@ class RetroArchShaderLibraryManager @Inject constructor(
                 }
                 copiedCount++
             }
+            sharedPreferences.edit().putInt(KEY_BUNDLED_SEED_VERSION, CURRENT_BUNDLED_SEED_VERSION).apply()
             if (!manifestFile.isFile) {
                 val json = JSONObject().apply {
                     put("sourceUrl", "bundled://assets/shaders")
@@ -149,7 +159,6 @@ class RetroArchShaderLibraryManager @Inject constructor(
                     put("installedAtMillis", System.currentTimeMillis())
                     put("installedBytes", copiedBytes)
                     put("fileCount", copiedCount)
-                    put("rootSubdirectory", "3ds-presets")
                 }
                 manifestFile.parentFile?.mkdirs()
                 manifestFile.writeText(json.toString())
@@ -195,8 +204,8 @@ class RetroArchShaderLibraryManager @Inject constructor(
         }.getOrNull()
     }
 
-    fun fetchRemoteInfo(): RemoteShaderPackage {
-        val connection = openConnection("HEAD")
+    fun fetchRemoteInfo(packageUrl: String = SHADER_PACKAGE_URL): RemoteShaderPackage {
+        val connection = openConnection("HEAD", packageUrl)
         try {
             val responseCode = connection.responseCode
             if (responseCode !in 200..299) {
@@ -224,31 +233,111 @@ class RetroArchShaderLibraryManager @Inject constructor(
     }
 
     suspend fun install(onProgress: (InstallProgress) -> Unit) {
-        val remote = fetchRemoteInfo()
+        installPackFromUrl(SHADER_PACKAGE_URL, "slang-pack", "shaders_slang.zip.part", onProgress)
+    }
+
+    suspend fun installGlslPack(onProgress: (InstallProgress) -> Unit) {
+        installPackFromUrl(SHADER_GLSL_PACKAGE_URL, "glsl-pack", "shaders_glsl.zip.part", onProgress)
+    }
+
+    private suspend fun installPackFromUrl(
+        packageUrl: String,
+        targetFolderName: String,
+        archiveName: String,
+        onProgress: (InstallProgress) -> Unit,
+    ) {
+        val remote = fetchRemoteInfo(packageUrl)
         ensureEnoughFreeSpace(remote.contentLength)
 
+        val tempArchive = resolveDownloadFile(archiveName)
         val pendingRoot = File(shaderRoot, "pending-${UUID.randomUUID()}")
         try {
-            download(remote, onProgress)
-            extract(pendingRoot, onProgress)
+            downloadFromUrl(packageUrl, tempArchive, remote, onProgress)
+            extractArchive(tempArchive, pendingRoot, onProgress)
 
             onProgress(InstallProgress.Finalizing)
             val rootSubdirectory = RetroArchShaderArchive.detectRootSubdirectory(pendingRoot)
-
-            installedRoot.deleteRecursively()
-            installedRoot.parentFile?.mkdirs()
-            if (!pendingRoot.renameTo(installedRoot)) {
-                throw ShaderInstallException(ShaderInstallException.Reason.CorruptArchive)
+            val sourceDir = if (rootSubdirectory.isNullOrBlank()) pendingRoot else File(pendingRoot, rootSubdirectory)
+            val targetDir = File(installedRoot, targetFolderName)
+            targetDir.deleteRecursively()
+            targetDir.parentFile?.mkdirs()
+            if (!sourceDir.renameTo(targetDir)) {
+                targetDir.mkdirs()
+                sourceDir.copyRecursively(targetDir, overwrite = true)
             }
+            pendingRoot.deleteRecursively()
 
-            writeManifest(remote, rootSubdirectory)
+            writeManifest(remote, null, packageUrl)
             bumpLibraryVersion()
         } catch (e: Throwable) {
             pendingRoot.deleteRecursively()
             throw e
         } finally {
-            downloadFile.delete()
+            tempArchive.delete()
         }
+    }
+
+    fun importCustomShaderUri(uri: android.net.Uri): Pair<Int, String?> {
+        val resolver = context.contentResolver
+        var fileName = "custom_shader.glsl"
+        resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val col = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                if (col >= 0) {
+                    cursor.getString(col)?.takeIf { it.isNotBlank() }?.let { fileName = it }
+                }
+            }
+        }
+        val cleanName = fileName.substringAfterLast('/').substringAfterLast('\\')
+            .replace(Regex("""[^A-Za-z0-9._-]"""), "_")
+            .ifBlank { "custom_shader.glsl" }
+        val customDir = File(installedRoot, "custom").apply { mkdirs() }
+        val ext = cleanName.substringAfterLast('.', "").lowercase()
+        val supportedExts = setOf("slangp", "slang", "glslp", "glsl")
+
+        if (ext == "zip") {
+            val tmpZip = resolveDownloadFile("import_${UUID.randomUUID()}.zip").apply { parentFile?.mkdirs() }
+            return try {
+                resolver.openInputStream(uri)?.use { input ->
+                    FileOutputStream(tmpZip).use { output -> input.copyTo(output) }
+                } ?: return 0 to null
+                var imported = 0
+                var firstRel: String? = null
+                val destCanonical = customDir.canonicalFile
+                java.util.zip.ZipFile(tmpZip).use { zf ->
+                    val entries = zf.entries()
+                    while (entries.hasMoreElements()) {
+                        val entry = entries.nextElement()
+                        if (entry.isDirectory) continue
+                        val outFile = File(destCanonical, entry.name).canonicalFile
+                        if (!outFile.path.startsWith(destCanonical.path + File.separator)) continue
+                        outFile.parentFile?.mkdirs()
+                        zf.getInputStream(entry).use { input ->
+                            FileOutputStream(outFile).use { output -> input.copyTo(output) }
+                        }
+                        val eExt = outFile.extension.lowercase()
+                        if (eExt in supportedExts) {
+                            imported++
+                            if (firstRel == null || eExt == "slangp" || eExt == "glslp") {
+                                firstRel = "custom/" + outFile.relativeTo(destCanonical).invariantSeparatorsPath
+                            }
+                        }
+                    }
+                }
+                bumpLibraryVersion()
+                imported to firstRel
+            } finally {
+                tmpZip.delete()
+            }
+        }
+
+        if (ext !in supportedExts) return 0 to null
+        val destFile = File(customDir, cleanName)
+        resolver.openInputStream(uri)?.use { input ->
+            FileOutputStream(destFile).use { output -> input.copyTo(output) }
+        } ?: return 0 to null
+        bumpLibraryVersion()
+        return 1 to "custom/$cleanName"
     }
 
     fun importLocalDirectory(sourceDir: File): Int {
@@ -314,8 +403,13 @@ class RetroArchShaderLibraryManager @Inject constructor(
         File(shaderRoot, "current").deleteRecursively()
         downloadFile.delete()
         sharedPreferences.edit()
-            .remove("video_retroarch_shader_preset")
+            .remove("saturn_shader_preset")
+            .remove("saturn_shader_filter")
+            .remove("saturn_shader_scale")
+            .remove("retroarch_shader_params")
+            .remove(KEY_BUNDLED_SEED_VERSION)
             .apply()
+        bundledSeedAttempted = false
         bumpLibraryVersion()
     }
 
@@ -342,11 +436,16 @@ class RetroArchShaderLibraryManager @Inject constructor(
         }
     }
 
-    private suspend fun download(remote: RemoteShaderPackage, onProgress: (InstallProgress) -> Unit) {
-        downloadFile.parentFile?.mkdirs()
-        downloadFile.delete()
+    private suspend fun downloadFromUrl(
+        packageUrl: String,
+        targetFile: File,
+        remote: RemoteShaderPackage,
+        onProgress: (InstallProgress) -> Unit,
+    ) {
+        targetFile.parentFile?.mkdirs()
+        targetFile.delete()
 
-        val connection = openConnection("GET")
+        val connection = openConnection("GET", packageUrl)
         try {
             val responseCode = try {
                 connection.responseCode
@@ -360,7 +459,7 @@ class RetroArchShaderLibraryManager @Inject constructor(
             val totalSize = connection.contentLengthLong.takeIf { it > 0 } ?: remote.contentLength
             var downloaded = 0L
             connection.inputStream.use { input ->
-                FileOutputStream(downloadFile).use { output ->
+                FileOutputStream(targetFile).use { output ->
                     val buffer = ByteArray(64 * 1024)
                     while (true) {
                         currentCoroutineContext().ensureActive()
@@ -375,7 +474,7 @@ class RetroArchShaderLibraryManager @Inject constructor(
                 }
             }
 
-            if (totalSize > 0 && downloadFile.length() != totalSize) {
+            if (totalSize > 0 && targetFile.length() != totalSize) {
                 throw ShaderInstallException(ShaderInstallException.Reason.Truncated)
             }
         } catch (e: ShaderInstallException) {
@@ -388,9 +487,9 @@ class RetroArchShaderLibraryManager @Inject constructor(
         }
     }
 
-    private suspend fun extract(pendingRoot: File, onProgress: (InstallProgress) -> Unit) {
+    private suspend fun extractArchive(archiveFile: File, pendingRoot: File, onProgress: (InstallProgress) -> Unit) {
         try {
-            RetroArchShaderArchive.extract(downloadFile, pendingRoot) { done, total ->
+            RetroArchShaderArchive.extract(archiveFile, pendingRoot) { done, total ->
                 onProgress(InstallProgress.Extracting(done, total))
             }
         } catch (e: RetroArchShaderArchive.InvalidArchiveException) {
@@ -398,7 +497,7 @@ class RetroArchShaderLibraryManager @Inject constructor(
         }
     }
 
-    private fun writeManifest(remote: RemoteShaderPackage, rootSubdirectory: String?) {
+    private fun writeManifest(remote: RemoteShaderPackage, rootSubdirectory: String?, sourceUrl: String = SHADER_PACKAGE_URL) {
         var installedBytes = 0L
         var fileCount = 0
         installedRoot.walkTopDown().forEach {
@@ -409,7 +508,7 @@ class RetroArchShaderLibraryManager @Inject constructor(
         }
 
         val json = JSONObject().apply {
-            put("sourceUrl", SHADER_PACKAGE_URL)
+            put("sourceUrl", sourceUrl)
             put("remoteContentLength", remote.contentLength)
             put("installedAtMillis", System.currentTimeMillis())
             put("installedBytes", installedBytes)
@@ -427,8 +526,8 @@ class RetroArchShaderLibraryManager @Inject constructor(
             .apply()
     }
 
-    private fun openConnection(method: String): HttpURLConnection {
-        return (URL(SHADER_PACKAGE_URL).openConnection() as HttpURLConnection).apply {
+    private fun openConnection(method: String, packageUrl: String = SHADER_PACKAGE_URL): HttpURLConnection {
+        return (URL(packageUrl).openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS

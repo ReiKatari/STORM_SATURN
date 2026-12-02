@@ -37,6 +37,10 @@ class DefaultLayoutProvider(
         PreferenceManager.getDefaultSharedPreferences(context).getBoolean("console_skin_enabled", false)
     }.getOrDefault(false)
 
+    internal fun isImageBezelEnabled(): Boolean = runCatching {
+        PreferenceManager.getDefaultSharedPreferences(context).getBoolean("image_bezel_enabled", false)
+    }.getOrDefault(false)
+
     private fun resolveConfiguredAspectRatio(areaWidth: Int, areaHeight: Int): Float {
         val raw = runCatching {
             PreferenceManager.getDefaultSharedPreferences(context).getString("saturn_aspect_ratio", "4_3")
@@ -388,7 +392,7 @@ class DefaultLayoutProvider(
     ): ScreenLayout {
         require(singleScreenComponent?.isScreen() != false) { "When specifying a single screen component, it must be a screen component" }
 
-        val skinEnabled = isConsoleSkinEnabled()
+        val skinEnabled = isConsoleSkinEnabled() || isImageBezelEnabled()
         val safe = effectiveInsets(insets)
         val skinSideInset = if (skinEnabled) dp(6f) else 0
         val safeLeft = safe.left + skinSideInset
@@ -453,8 +457,11 @@ class DefaultLayoutProvider(
         val centerAreaTop = safeTop + topBarReserve
 
         val screenArea = centerScreenIn(centerAreaWidth, centerAreaHeight)
+        val minX = safeLeft + leftRail
+        val maxX = (width - safeRight - rightRail - screenArea.width).coerceAtLeast(minX)
+        val centeredX = ((width - screenArea.width) / 2).coerceIn(minX, maxX)
         val offsetScreen = Rect(
-            safeLeft + leftRail + screenArea.x,
+            centeredX,
             centerAreaTop + screenArea.y,
             screenArea.width,
             screenArea.height,
@@ -492,7 +499,7 @@ class DefaultLayoutProvider(
             safeRight = safeRight,
             deckTopY = mainFold.foldBounds.bottom,
             bottomAnchor = height - safeBottom,
-            skinEnabled = isConsoleSkinEnabled(),
+            skinEnabled = isConsoleSkinEnabled() || isImageBezelEnabled(),
         )
 
         return ScreenLayout(
@@ -601,7 +608,9 @@ class DefaultLayoutProvider(
             sWidth = centerAreaWidth
             sHeight = (sWidth / targetAspect).toInt()
         }
-        val x = safeLeft + leftRail + (centerAreaWidth - sWidth) / 2
+        val minX = safeLeft + leftRail
+        val maxX = (width - safeRight - rightRail - sWidth).coerceAtLeast(minX)
+        val x = ((width - sWidth) / 2).coerceIn(minX, maxX)
         val y = centerAreaTop + (centerAreaHeight - sHeight) / 2
         val screenRect = Rect(x, y, sWidth, sHeight)
 

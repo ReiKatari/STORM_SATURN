@@ -139,7 +139,7 @@ object SaturnEmulator {
         val shaderRegex = Regex("""shader\d+\s*=\s*"?([^"\r\n]+)"?""")
         shaderRegex.findAll(presetText).forEach { match ->
             val rel = match.groupValues[1].trim()
-            val child = File(presetFile.parentFile, rel)
+            val child = File(rel).let { if (it.isAbsolute) it else File(presetFile.parentFile, rel) }
             if (child.isFile) filesToScan.add(child)
         }
         val paramRegex = Regex(

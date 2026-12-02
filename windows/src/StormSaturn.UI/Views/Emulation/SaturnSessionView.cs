@@ -595,9 +595,16 @@ public sealed class SaturnSessionView : Grid
 
     private void PushFrameToViewport()
     {
-        var emu = StormSaturnUiState.Instance.Emulator;
-        var s = StormSaturnUiState.Instance.Settings;
-        _viewport.UpdateFromSession(emu, s.VideoFilter, s.FsrSharpness, (int)s.FsrQualityMode, s.FrameGeneration, s.Depth3DMode, s.Depth3DStrength, s.Depth3DConvergence, s.Depth3DMouseSensitivity);
+        var st = StormSaturnUiState.Instance;
+        var emu = st.Emulator;
+        var s = st.Settings;
+        var activePlat = s.GetActiveConsolePlatform(st.SelectedGame?.PlatformKind);
+        var prof = s.GetOverlayProfileForPlatform(activePlat);
+        string activeShader = !string.IsNullOrWhiteSpace(s.SlangpShaderPath) ? s.SlangpShaderPath : prof.RetroArchShaderPath;
+        _viewport.UpdateFromSession(
+            emu, s.VideoFilter, s.FsrSharpness, (int)s.FsrQualityMode, s.FrameGeneration,
+            s.Depth3DMode, s.Depth3DStrength, s.Depth3DConvergence, s.Depth3DMouseSensitivity,
+            s.EnableLibrashader, activeShader, s.ShaderPassFilter, s.ShaderPassScale);
 
         var m = StormSaturnUiState.Instance.LastMetrics;
         float nextAspect = m.AspectRatio > 0.5f ? m.AspectRatio : (4f / 3f);
@@ -623,8 +630,10 @@ public sealed class SaturnSessionView : Grid
         var prof = s.GetOverlayProfileForPlatform(activePlat);
         bool isFs = st.IsFullscreen;
         SaturnConsoleSkin effSkin = SaturnSkinCanvasControl.GetEffectiveSkin(s, prof, isFs);
+        string activeBezel = SaturnSkinCanvasControl.GetEffectiveImageBezel(s, activePlat, isFs);
+        string activeShader = !string.IsNullOrWhiteSpace(s.SlangpShaderPath) ? s.SlangpShaderPath : prof.RetroArchShaderPath;
 
-        var vp = SaturnSkinCanvasControl.ComputeViewportRect(w, h, _srcW, _srcH, _aspect, s, prof, isFs);
+        var vp = SaturnSkinCanvasControl.ComputeViewportRect(w, h, _srcW, _srcH, _aspect, s, prof, isFs, activePlat);
         _viewport.Width = vp.Width;
         _viewport.Height = vp.Height;
         _viewport.Margin = new Thickness(vp.X, vp.Y, 0, 0);
@@ -637,13 +646,20 @@ public sealed class SaturnSessionView : Grid
         {
             _viewport.RenderTransform = null;
         }
-        _viewport.InvalidateVisual();
+        _viewport.UpdateShaderOptions(s.EnableLibrashader, activeShader, s.ShaderPassFilter, s.ShaderPassScale);
 
-        _skinCanvas.UpdateSkin(effSkin, vp, s.SkinNightDimming);
+        _skinCanvas.UpdateSkin(effSkin, vp, s.SkinNightDimming, activeBezel, s.BezelBrightness, activePlat);
         _touchOverlay.Configure(s.ButtonTheme, s.BezelStyle, s.PadTypeP1, s.OverlayOpacity, s.OverlayScale, s.ShowTouchOverlay, vp, prof.ShowShoulders);
 
-        var pal = SaturnSkinCanvasControl.GetPalette(effSkin);
-        _skinLabel.Text = effSkin == SaturnConsoleSkin.None ? LocalizationService.T("HudNoShell") : pal.DisplayName;
+        if (!string.IsNullOrEmpty(activeBezel))
+        {
+            _skinLabel.Text = BezelCatalogService.Instance.FindBezel(activeBezel)?.Title ?? activeBezel;
+        }
+        else
+        {
+            var pal = SaturnSkinCanvasControl.GetPalette(effSkin);
+            _skinLabel.Text = effSkin == SaturnConsoleSkin.None ? LocalizationService.T("HudNoShell") : pal.DisplayName;
+        }
         _depthLabel.Text = s.Depth3DMode == Saturn3DMode.Off ? LocalizationService.T("Hud3dOff") : $"3D {s.Depth3DStrength}%";
     }
 

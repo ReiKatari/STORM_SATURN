@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Storm.AuroraFluid.Kit.Controls;
 using Storm.AuroraFluid.Kit.Icons;
@@ -503,27 +504,200 @@ public sealed class SettingsView : Grid
 
         sp.Children.Add(MakeCheck(LocalizationService.T("ChkFrameGen"), s.FrameGeneration, v => { s.FrameGeneration = v; SaveNow(); }));
 
-        // .slangp Shader Presets
+        // RetroArch Shaders (.glsl / .glslp / .slang / .slangp / .zip) + Pass Filter/Scale + Pack Downloads
         sp.Children.Add(SectionTitle(LocalizationService.T("SecSlangTitle")));
+        var shaderFiles = RetroArchSkslShaderEngine.DiscoverAllShaders();
         var slangCombo = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
         slangCombo.Items.Add(LocalizationService.T("SlangNone"));
-        var presets = Directory.Exists(SaturnPaths.ShadersDirectory)
-            ? Directory.GetFiles(SaturnPaths.ShadersDirectory, "*.slangp").OrderBy(f => f).ToList()
-            : [];
         int slangIdx = 0;
-        for (int i = 0; i < presets.Count; i++)
+        for (int i = 0; i < shaderFiles.Count; i++)
         {
-            slangCombo.Items.Add(Path.GetFileName(presets[i]));
-            if (string.Equals(presets[i], s.SlangpShaderPath, StringComparison.OrdinalIgnoreCase)) slangIdx = i + 1;
+            string f = shaderFiles[i];
+            string label = Path.GetFileName(f);
+            if (f.StartsWith(SaturnPaths.RetroArchPackDirectory, StringComparison.OrdinalIgnoreCase))
+            {
+                string rel = Path.GetRelativePath(SaturnPaths.RetroArchPackDirectory, f).Replace('\\', '/');
+                label = $"[Pack] {rel}";
+            }
+            else if (f.StartsWith(SaturnPaths.CustomShadersDirectory, StringComparison.OrdinalIgnoreCase))
+            {
+                label = $"[Custom] {label}";
+            }
+            slangCombo.Items.Add(label);
+            if (string.Equals(f, s.SlangpShaderPath, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(Path.GetFileName(f), Path.GetFileName(s.SlangpShaderPath), StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(s.SlangpShaderPath) && slangIdx == 0)
+            {
+                slangIdx = i + 1;
+            }
         }
         slangCombo.SelectedIndex = slangIdx;
+
+        AuroraNeonCheckBox? libCheck = null;
         slangCombo.SelectionChanged += (_, _) =>
         {
-            s.SlangpShaderPath = slangCombo.SelectedIndex <= 0 ? string.Empty : presets[slangCombo.SelectedIndex - 1];
+            if (slangCombo.SelectedIndex < 0) return;
+            s.SlangpShaderPath = slangCombo.SelectedIndex == 0 ? string.Empty : shaderFiles[slangCombo.SelectedIndex - 1];
+            var activeProf = s.GetOverlayProfileForPlatform(s.GetActiveConsolePlatform(StormSaturnUiState.Instance.SelectedGame?.PlatformKind));
+            activeProf.RetroArchShaderPath = s.SlangpShaderPath;
+            if (!string.IsNullOrWhiteSpace(s.SlangpShaderPath))
+            {
+                s.EnableLibrashader = true;
+                if (libCheck != null) libCheck.IsChecked = true;
+            }
+            RetroArchSkslShaderEngine.InvalidateCache();
             SaveNow();
         };
         sp.Children.Add(slangCombo);
-        sp.Children.Add(MakeCheck(LocalizationService.T("ChkLibrashader"), s.EnableLibrashader, v => { s.EnableLibrashader = v; SaveNow(); }));
+
+        libCheck = MakeCheck(LocalizationService.T("ChkLibrashader"), s.EnableLibrashader, v =>
+        {
+            s.EnableLibrashader = v;
+            SaveNow();
+        });
+        sp.Children.Add(libCheck);
+
+        string[] filterValues = ["default", "nearest", "linear"];
+        int filterIdx = Math.Max(0, Array.IndexOf(filterValues, (s.ShaderPassFilter ?? "default").ToLowerInvariant()));
+        sp.Children.Add(LabelRow(LocalizationService.T("LblShaderPassFilter"), MakeEnumCombo(
+            [
+                LocalizationService.T("ShaderFilterDefault"),
+                LocalizationService.T("ShaderFilterNearest"),
+                LocalizationService.T("ShaderFilterLinear")
+            ],
+            filterIdx,
+            v =>
+            {
+                s.ShaderPassFilter = filterValues[Math.Clamp(v, 0, filterValues.Length - 1)];
+                SaveNow();
+            })));
+
+        sp.Children.Add(LabelRow(LocalizationService.T("LblShaderPassScale"), MakeEnumCombo(
+            [LocalizationService.T("ShaderScaleDefault"), "1x", "2x", "3x", "4x", "5x"],
+            Math.Clamp(s.ShaderPassScale, 0, 5),
+            v =>
+            {
+                s.ShaderPassScale = Math.Clamp(v, 0, 5);
+                SaveNow();
+            })));
+
+        var shaderStatusLbl = new TextBlock
+        {
+            IsVisible = false,
+            FontSize = 11.5,
+            Foreground = StormThemeBrushes.Accent,
+            TextWrapping = TextWrapping.Wrap
+        };
+
+        var shaderActionsRow = new WrapPanel { Orientation = Orientation.Horizontal };
+
+        var importShaderBtn = new AuroraVolumetricButton
+        {
+            Height = 32,
+            Margin = new Thickness(0, 0, 8, 6),
+            Padding = new Thickness(12, 0),
+            Content = new TextBlock { Text = LocalizationService.T("BtnImportShader"), FontSize = 11.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }
+        };
+        importShaderBtn.Click += async (_, _) =>
+        {
+            var top = TopLevel.GetTopLevel(this);
+            if (top?.StorageProvider == null) return;
+            var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = LocalizationService.T("ShaderImportPickerTitle"),
+                AllowMultiple = false,
+                FileTypeFilter =
+                [
+                    new FilePickerFileType("RetroArch Shaders") { Patterns = ["*.glsl", "*.glslp", "*.slang", "*.slangp", "*.zip"] }
+                ]
+            });
+            string? picked = files.Count > 0 ? files[0].TryGetLocalPath() : null;
+            if (string.IsNullOrWhiteSpace(picked)) return;
+
+            string? imported = RetroArchSkslShaderEngine.ImportCustomShader(picked);
+            if (!string.IsNullOrWhiteSpace(imported))
+            {
+                s.SlangpShaderPath = imported;
+                s.GetOverlayProfileForPlatform(s.GetActiveConsolePlatform(StormSaturnUiState.Instance.SelectedGame?.PlatformKind)).RetroArchShaderPath = imported;
+                s.EnableLibrashader = true;
+                SaveNow();
+                StormSaturnUiState.Instance.NotifyStatus(LocalizationService.F("ShaderImportSuccessFmt", Path.GetFileName(imported)));
+                LoadTab(1);
+            }
+            else
+            {
+                shaderStatusLbl.Text = LocalizationService.T("ShaderImportFailed");
+                shaderStatusLbl.IsVisible = true;
+            }
+        };
+        shaderActionsRow.Children.Add(importShaderBtn);
+
+        AuroraVolumetricButton? dlSlangBtn = null;
+        AuroraVolumetricButton? dlGlslBtn = null;
+
+        async Task DownloadPackAsync(bool isGlsl)
+        {
+            if (dlSlangBtn != null) dlSlangBtn.IsEnabled = false;
+            if (dlGlslBtn != null) dlGlslBtn.IsEnabled = false;
+            string packLabel = isGlsl ? "shaders_glsl.zip" : "shaders_slang.zip";
+            shaderStatusLbl.IsVisible = true;
+            shaderStatusLbl.Text = LocalizationService.F("ShaderDownloadingFmt", packLabel);
+
+            var prog = new Progress<StormSaturnToolsDownloader.DownloadProgress>(p =>
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (p.Stage == "extracting")
+                    {
+                        shaderStatusLbl.Text = LocalizationService.F("ShaderExtractingFmt", packLabel);
+                    }
+                    else if (p.TotalBytes > 0)
+                    {
+                        int pct = (int)Math.Clamp(p.DownloadedBytes * 100L / p.TotalBytes, 0, 100);
+                        shaderStatusLbl.Text = $"{LocalizationService.F("ShaderDownloadingFmt", packLabel)} ({pct}%)";
+                    }
+                });
+            });
+
+            var res = await StormSaturnToolsDownloader.DownloadShaderPackAsync(isGlsl, prog);
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (dlSlangBtn != null) dlSlangBtn.IsEnabled = true;
+                if (dlGlslBtn != null) dlGlslBtn.IsEnabled = true;
+                if (res.Success)
+                {
+                    RetroArchSkslShaderEngine.InvalidateCache();
+                    StormSaturnUiState.Instance.NotifyStatus(LocalizationService.F("ShaderPackInstalledFmt", packLabel, res.ExtractedFiles.Count));
+                    LoadTab(1);
+                }
+                else
+                {
+                    shaderStatusLbl.Text = LocalizationService.F("ShaderPackFailedFmt", packLabel, res.ErrorMessage ?? "Error");
+                }
+            });
+        }
+
+        dlSlangBtn = new AuroraVolumetricButton
+        {
+            Height = 32,
+            Margin = new Thickness(0, 0, 8, 6),
+            Padding = new Thickness(12, 0),
+            Content = new TextBlock { Text = LocalizationService.T("BtnDownloadSlangPack"), FontSize = 11.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }
+        };
+        dlSlangBtn.Click += async (_, _) => await DownloadPackAsync(isGlsl: false);
+        shaderActionsRow.Children.Add(dlSlangBtn);
+
+        dlGlslBtn = new AuroraVolumetricButton
+        {
+            Height = 32,
+            Margin = new Thickness(0, 0, 8, 6),
+            Padding = new Thickness(12, 0),
+            Content = new TextBlock { Text = LocalizationService.T("BtnDownloadGlslPack"), FontSize = 11.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }
+        };
+        dlGlslBtn.Click += async (_, _) => await DownloadPackAsync(isGlsl: true);
+        shaderActionsRow.Children.Add(dlGlslBtn);
+
+        sp.Children.Add(shaderActionsRow);
+        sp.Children.Add(shaderStatusLbl);
 
         // 3D Depth
         sp.Children.Add(SectionTitle(LocalizationService.T("Sec3dDepthTitle")));
@@ -684,6 +858,22 @@ public sealed class SettingsView : Grid
         }));
         sp.Children.Add(MakeCheck(LocalizationService.T("ChkNightDimming"), s.SkinNightDimming, v => { s.SkinNightDimming = v; StormSaturnUiState.Instance.NotifySkinOrOverlayChanged(); }));
         sp.Children.Add(MakeSliderRow(LocalizationService.T("LblOverlayOpacity"), (int)Math.Round(s.OverlayOpacity * 100), 10, 100, "%", v => { s.OverlayOpacity = v / 100f; StormSaturnUiState.Instance.NotifySkinOrOverlayChanged(); }));
+
+        sp.Children.Add(new Border
+        {
+            Margin = new Thickness(0, 6, 0, 0),
+            Padding = new Thickness(12),
+            CornerRadius = new CornerRadius(10),
+            Background = StormThemeBrushes.RowSurface,
+            BorderBrush = StormThemeBrushes.SubtleBorder,
+            BorderThickness = new Thickness(1),
+            Child = ImageBezelSelectorPanel.Build(
+                activePlat,
+                this,
+                compactMode: true,
+                onPlatformTabChanged: null,
+                onChanged: () => StormSaturnUiState.Instance.NotifySkinOrOverlayChanged())
+        });
 
         return sp;
     }

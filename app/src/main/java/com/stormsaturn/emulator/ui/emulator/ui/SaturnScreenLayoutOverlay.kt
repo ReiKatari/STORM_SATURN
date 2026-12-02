@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.VideogameAsset
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -68,6 +69,7 @@ fun SaturnScreenLayoutOverlay(
     onLayoutSelected: (UUID) -> Unit,
     onOpenLayoutEditor: () -> Unit,
     onOpenSkinPicker: () -> Unit,
+    onOpenBezelPicker: (() -> Unit)? = null,
     onOpenButtonThemePicker: () -> Unit,
     onDismiss: () -> Unit,
     onResumeGame: (() -> Unit)? = null,
@@ -402,7 +404,7 @@ fun SaturnScreenLayoutOverlay(
                         }
                     }
 
-                    // 5. Visual Customizers (Editor / 3D Skin / Button Theme)
+                    // 5. Visual Customizers (Editor / Bezels / 3D Skin / Button Theme)
                     Spacer(modifier = Modifier.height(14.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OverlayActionButton(
@@ -411,6 +413,14 @@ fun SaturnScreenLayoutOverlay(
                             accent = colors.green,
                             onClick = onOpenLayoutEditor,
                         )
+                        if (onOpenBezelPicker != null) {
+                            OverlayActionButton(
+                                icon = Icons.Filled.Tv,
+                                label = stringResource(R.string.saturn_image_bezel_picker_title),
+                                accent = colors.text,
+                                onClick = onOpenBezelPicker,
+                            )
+                        }
                         OverlayActionButton(
                             icon = Icons.Filled.Palette,
                             label = stringResource(R.string.saturn_skin_picker_title),

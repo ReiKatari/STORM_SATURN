@@ -72,10 +72,62 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             }
         }
 
+    private val shaderImportLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null || !isAdded) return@registerForActivityResult
+            viewLifecycleOwner.lifecycleScope.launch {
+                val (count, firstRel) = withContext(Dispatchers.IO) {
+                    shaderLibraryManager.importCustomShaderUri(uri)
+                }
+                val ctx = context ?: return@launch
+                if (count > 0) {
+                    if (!firstRel.isNullOrBlank()) {
+                        val sp = PreferenceManager.getDefaultSharedPreferences(ctx)
+                        sp.edit().putString("saturn_shader_preset", firstRel).apply()
+                        val filter = sp.getString("saturn_shader_filter", "default") ?: "default"
+                        val scale = sp.getString("saturn_shader_scale", "default") ?: "default"
+                        com.stormsaturn.emulator.ui.settings.RetroArchShaderDialogs.applyConfiguredShaderToNative(
+                            ctx, firstRel, filter, scale,
+                        )
+                    }
+                    updateRetroArchShaderSummary()
+                    Toast.makeText(ctx, getString(R.string.retroarch_shader_imported_fmt, count), Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(ctx, R.string.video_retroarch_shader_error_corrupt, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
+    private val bezelImportLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null || !isAdded) return@registerForActivityResult
+            viewLifecycleOwner.lifecycleScope.launch {
+                val ctx = context ?: return@launch
+                val imported = com.stormsaturn.emulator.data.BezelRepository.importCustomBezelUri(ctx, uri)
+                if (imported != null) {
+                    PreferenceManager.getDefaultSharedPreferences(ctx)
+                        .edit()
+                        .putBoolean(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ENABLED, true)
+                        .putString(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ID, imported.storageId)
+                        .apply()
+                    findPreference<SwitchPreference>("image_bezel_enabled")?.isChecked = true
+                    updateImageBezelPickerState(true)
+                    Toast.makeText(ctx, getString(R.string.saturn_image_bezel_imported_fmt, imported.title), Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(ctx, R.string.saturn_image_bezel_import_failed, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
     private val prefChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
         if (!isAdded || context == null) return@OnSharedPreferenceChangeListener
         when (key) {
-            "saturn_shader_preset" -> updateRetroArchShaderSummary()
+            "saturn_shader_preset", "saturn_shader_filter", "saturn_shader_scale" -> updateRetroArchShaderSummary()
+            "image_bezel_enabled", "image_bezel_id" -> {
+                val enabled = sp.getBoolean("image_bezel_enabled", false)
+                findPreference<SwitchPreference>("image_bezel_enabled")?.isChecked = enabled
+                updateImageBezelPickerState(enabled)
+            }
             "console_skin_enabled" -> {
                 val enabled = sp.getBoolean("console_skin_enabled", false)
                 findPreference<SwitchPreference>("console_skin_enabled")?.isChecked = enabled
@@ -259,12 +311,39 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         // RetroArch Shader Pack (single unified entry, live active preset summary)
         updateRetroArchShaderSummary()
         findPreference<Preference>("video_retroarch_shader_settings")?.setOnPreferenceClickListener {
-            showRetroArchShaderPackDialog(requireContext(), shaderLibraryManager)
+            showRetroArchShaderPackDialog(
+                context = requireContext(),
+                shaderLibraryManager = shaderLibraryManager,
+                onImportCustomShader = {
+                    shaderImportLauncher.launch(arrayOf("*/*"))
+                },
+            )
             true
         }
 
         // Vulkan Driver Center (exact 5-item STORM DS parity)
         setupVulkanDriverPreferences(rendererPref?.value)
+
+        // Artistic image bezels (OFF by default) + Console 3D skin (OFF by default) & HUD
+        val bezelEnabledPref = findPreference<SwitchPreference>("image_bezel_enabled")
+        val bezelPickerPref = findPreference<Preference>("image_bezel_picker")
+        val initialBezelEnabled = preferenceManager.sharedPreferences?.getBoolean("image_bezel_enabled", false) ?: false
+        bezelEnabledPref?.isChecked = initialBezelEnabled
+        updateImageBezelPickerState(initialBezelEnabled)
+        bezelEnabledPref?.setOnPreferenceChangeListener { _, newValue ->
+            val enabled = newValue as? Boolean ?: false
+            updateImageBezelPickerState(enabled)
+            true
+        }
+        bezelPickerPref?.setOnPreferenceClickListener {
+            com.stormsaturn.emulator.ui.emulator.skin.SaturnBezelPickerDialog.show(
+                context = requireContext(),
+                onImportBezel = {
+                    bezelImportLauncher.launch(arrayOf("image/png", "image/webp", "image/jpeg", "application/octet-stream", "*/*"))
+                },
+            )
+            true
+        }
 
         // Console skin & HUD
         val skinEnabledPref = findPreference<SwitchPreference>("console_skin_enabled")
@@ -338,6 +417,9 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         }
         PreferenceManager.getDefaultSharedPreferences(ctx).registerOnSharedPreferenceChangeListener(prefChangeListener)
         updateRetroArchShaderSummary()
+        val bezelEnabled = PreferenceManager.getDefaultSharedPreferences(ctx).getBoolean("image_bezel_enabled", false)
+        findPreference<SwitchPreference>("image_bezel_enabled")?.isChecked = bezelEnabled
+        updateImageBezelPickerState(bezelEnabled)
         val skinEnabled = PreferenceManager.getDefaultSharedPreferences(ctx).getBoolean("console_skin_enabled", false)
         findPreference<SwitchPreference>("console_skin_enabled")?.isChecked = skinEnabled
         updateConsoleSkinPickerState(skinEnabled)
@@ -353,6 +435,25 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             }
         }
         super.onPause()
+    }
+
+    private fun updateImageBezelPickerState(enabled: Boolean) {
+        val ctx = context ?: return
+        findPreference<Preference>("image_bezel_picker")?.apply {
+            isEnabled = enabled
+            if (!enabled) {
+                summary = ctx.getString(R.string.off)
+            } else {
+                val id = PreferenceManager.getDefaultSharedPreferences(ctx)
+                    .getString(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ID, com.stormsaturn.emulator.data.BezelRepository.BEZEL_ID_AUTO)
+                val title = if (id.isNullOrBlank() || id == com.stormsaturn.emulator.data.BezelRepository.BEZEL_ID_AUTO) {
+                    ctx.getString(R.string.saturn_image_bezel_auto)
+                } else {
+                    com.stormsaturn.emulator.data.BezelRepository.findByIdOrKey(ctx, id)?.title ?: id
+                }
+                summary = "${ctx.getString(R.string.saturn_image_bezel_picker_summary)} ($title)"
+            }
+        }
     }
 
     private fun updateConsoleSkinPickerState(enabled: Boolean) {
@@ -790,10 +891,16 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             putInt("video_depth_3d_gyro_sensitivity", 100)
             putBoolean("video_depth_3d_invert_gyro", false)
             remove("saturn_shader_preset")
+            remove("saturn_shader_filter")
+            remove("saturn_shader_scale")
+            remove("retroarch_shader_params")
             apply()
         }
         if (NativeCoreLoader.load()) {
-            runCatching { NativeSaturnCore.nativeSetRetroArchShader("") }
+            runCatching {
+                NativeSaturnCore.nativeClearRetroArchShaderParams()
+                NativeSaturnCore.nativeSetRetroArchShader("")
+            }
         }
 
         findPreference<ListPreference>("video_internal_resolution")?.value = "2"

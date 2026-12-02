@@ -63,6 +63,10 @@ public sealed class SkiaSaturnViewportControl : Control
     private int _depth3DMouseSensitivity = 100;
     private float _mouseParallaxX;
     private float _mouseParallaxY;
+    private bool _enableLibrashader;
+    private string _slangpShaderPath = string.Empty;
+    private string _shaderPassFilter = "default";
+    private int _shaderPassScale;
     private volatile bool _pendingHistoryReset;
 
     private nint _lastGrHandle;
@@ -111,6 +115,22 @@ public sealed class SkiaSaturnViewportControl : Control
         }
     }
 
+    public void UpdateShaderOptions(
+        bool enableLibrashader,
+        string? slangpShaderPath,
+        string? shaderPassFilter,
+        int shaderPassScale)
+    {
+        lock (_stateLock)
+        {
+            _enableLibrashader = enableLibrashader;
+            _slangpShaderPath = slangpShaderPath ?? string.Empty;
+            _shaderPassFilter = string.IsNullOrWhiteSpace(shaderPassFilter) ? "default" : shaderPassFilter.Trim().ToLowerInvariant();
+            _shaderPassScale = Math.Clamp(shaderPassScale, 0, 5);
+        }
+        InvalidateVisual();
+    }
+
     public void UpdateFromSession(
         SaturnEmulatorSession emu,
         SaturnVideoFilter filter,
@@ -120,7 +140,11 @@ public sealed class SkiaSaturnViewportControl : Control
         Saturn3DMode depth3DMode,
         int depth3DStrength,
         int depth3DConvergence = 0,
-        int depth3DMouseSensitivity = 100)
+        int depth3DMouseSensitivity = 100,
+        bool enableLibrashader = false,
+        string? slangpShaderPath = null,
+        string? shaderPassFilter = null,
+        int shaderPassScale = 0)
     {
         lock (_stateLock)
         {
@@ -147,6 +171,10 @@ public sealed class SkiaSaturnViewportControl : Control
             _depth3DStrength = Math.Clamp(depth3DStrength, 0, 100);
             _depth3DConvergence = Math.Clamp(depth3DConvergence, -50, 50);
             _depth3DMouseSensitivity = Math.Clamp(depth3DMouseSensitivity, 50, 250);
+            _enableLibrashader = enableLibrashader;
+            _slangpShaderPath = slangpShaderPath ?? string.Empty;
+            _shaderPassFilter = string.IsNullOrWhiteSpace(shaderPassFilter) ? "default" : shaderPassFilter.Trim().ToLowerInvariant();
+            _shaderPassScale = Math.Clamp(shaderPassScale, 0, 5);
         }
 
         InvalidateVisual();
@@ -230,13 +258,14 @@ public sealed class SkiaSaturnViewportControl : Control
             _lastGrHandle = grHandle;
         }
 
-        int srcW, srcH, fsrSharpness, fsrQualityMode, depth3DStrength, depth3DConvergence, depth3DMouseSensitivity;
+        int srcW, srcH, fsrSharpness, fsrQualityMode, depth3DStrength, depth3DConvergence, depth3DMouseSensitivity, shaderPassScale;
         long frameSeq;
         uint haltonIndex;
         float fgProgress, mouseX, mouseY;
         SaturnVideoFilter filter;
         Saturn3DMode depth3DMode;
-        bool frameGen;
+        bool frameGen, enableLibrashader;
+        string slangpShaderPath, shaderPassFilter;
         SKImage? currImage = null;
         SKImage? prevImage = null;
 
@@ -264,6 +293,10 @@ public sealed class SkiaSaturnViewportControl : Control
             depth3DMouseSensitivity = _depth3DMouseSensitivity;
             mouseX = _mouseParallaxX;
             mouseY = _mouseParallaxY;
+            enableLibrashader = _enableLibrashader;
+            slangpShaderPath = _slangpShaderPath;
+            shaderPassFilter = _shaderPassFilter;
+            shaderPassScale = _shaderPassScale;
 
             var srcInfo = new SKImageInfo(srcW, srcH, SKColorType.Bgra8888, SKAlphaType.Premul);
             currImage = SKImage.FromPixelCopy(srcInfo, _currBgra.AsSpan(0, need), srcW * 4);
@@ -336,13 +369,29 @@ public sealed class SkiaSaturnViewportControl : Control
                 using var midSurf = CreateOffscreenSurface(gr, midW, midH);
                 if (midSurf != null)
                 {
-                    DrawFilterPipeline(midSurf.Canvas, gr, workingImage, prevImage ?? workingImage, srcW, srcH, midW, midH, SKRect.Create(0, 0, midW, midH), filter, haltonIndex, fsrSharpness, fsrQualityMode);
+                    bool shaderDrawn = enableLibrashader && !string.IsNullOrWhiteSpace(slangpShaderPath)
+                        && RetroArchSkslShaderEngine.TryRenderPreset(
+                            midSurf.Canvas, gr, workingImage, srcW, srcH, midW, midH, SKRect.Create(0, 0, midW, midH),
+                            frameSeq, slangpShaderPath, shaderPassFilter, shaderPassScale);
+                    if (!shaderDrawn)
+                    {
+                        DrawFilterPipeline(midSurf.Canvas, gr, workingImage, prevImage ?? workingImage, srcW, srcH, midW, midH, SKRect.Create(0, 0, midW, midH), filter, haltonIndex, fsrSharpness, fsrQualityMode);
+                    }
                     filteredSurfaceImg = midSurf.Snapshot();
                     if (filteredSurfaceImg != null && Draw3DDepthPass(canvas, filteredSurfaceImg, midW, midH, dstRect, depth3DMode, depth3DStrength, depth3DConvergence, mouseX * (depth3DMouseSensitivity / 100f), mouseY * (depth3DMouseSensitivity / 100f)))
                     {
                         return;
                     }
                 }
+            }
+
+            if (enableLibrashader && !string.IsNullOrWhiteSpace(slangpShaderPath) &&
+                RetroArchSkslShaderEngine.TryRenderPreset(
+                    canvas, gr, workingImage, srcW, srcH, outW, outH, dstRect,
+                    frameSeq, slangpShaderPath, shaderPassFilter, shaderPassScale))
+            {
+                DisposeHistoryOnRenderThread();
+                return;
             }
 
             if (!DrawFilterPipeline(canvas, gr, workingImage, prevImage ?? workingImage, srcW, srcH, outW, outH, dstRect, filter, haltonIndex, fsrSharpness, fsrQualityMode))

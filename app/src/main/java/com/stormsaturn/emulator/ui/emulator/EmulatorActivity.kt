@@ -191,6 +191,29 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         }
     }
 
+    private val bezelImportLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            val imported = com.stormsaturn.emulator.data.BezelRepository.importCustomBezelUri(this@EmulatorActivity, uri)
+            if (imported != null) {
+                PreferenceManager.getDefaultSharedPreferences(this@EmulatorActivity)
+                    .edit()
+                    .putBoolean(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ENABLED, true)
+                    .putString(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ID, imported.storageId)
+                    .apply()
+                Toast.makeText(
+                    this@EmulatorActivity,
+                    getString(R.string.saturn_image_bezel_imported_fmt, imported.title),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            } else {
+                Toast.makeText(this@EmulatorActivity, R.string.saturn_image_bezel_import_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     private val layoutEditorLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         activeLayoutIdState = settingsRepository.getSelectedLayoutId()
         uiLayoutProvider.notifyConsoleSkinChanged()
@@ -235,6 +258,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     private var raToastBanner by mutableStateOf<String?>(null)
     private var saturnViewportRect by mutableStateOf<Rect?>(null)
     private var currentScreenBounds by mutableStateOf<Rect?>(null)
+    private var lastInstantiatedLayoutOrientation: Orientation? = null
     @Volatile private var currentUiInsets: Insets = Insets.Zero
     @Volatile private var lastHudUpdateMs: Long = 0L
     private val emulatedFramesInWindow = AtomicLong(0L)
@@ -281,11 +305,26 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
 
         val sharedPrefs = PreferenceManager.getDefaultSharedPreferences(this)
         consoleSkinPrefListener?.let { sharedPrefs.unregisterOnSharedPreferenceChangeListener(it) }
-        val skinListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == "console_skin_enabled") {
-                runOnUiThread {
-                    uiLayoutProvider.notifyConsoleSkinChanged()
-                    activeConfig?.let { computeViewportRect(it) }
+        val skinListener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
+            when (key) {
+                "console_skin_enabled",
+                com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ENABLED,
+                com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ID -> {
+                    runOnUiThread {
+                        uiLayoutProvider.notifyConsoleSkinChanged()
+                        activeConfig?.let { computeViewportRect(it) }
+                    }
+                }
+                "saturn_shader_preset", "saturn_shader_filter", "saturn_shader_scale" -> {
+                    val rawPreset = sp.getString("saturn_shader_preset", "").orEmpty()
+                    val filter = sp.getString("saturn_shader_filter", "default") ?: "default"
+                    val scale = sp.getString("saturn_shader_scale", "default") ?: "default"
+                    com.stormsaturn.emulator.ui.settings.RetroArchShaderDialogs.applyConfiguredShaderToNative(
+                        context = this@EmulatorActivity,
+                        rawPreset = rawPreset,
+                        filterOverride = filter,
+                        scaleOverride = scale,
+                    )
                 }
             }
         }
@@ -518,7 +557,8 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
 
         lifecycleScope.launch {
             uiLayoutProvider.currentLayout.collectLatest { pair ->
-                val (_, uiLayout) = pair ?: return@collectLatest
+                val (variant, uiLayout) = pair ?: return@collectLatest
+                lastInstantiatedLayoutOrientation = variant.orientation
                 binding.viewLayoutControls.instantiateLayout(uiLayout, LayoutTarget.MAIN_SCREEN)
                 currentScreenBounds = binding.viewLayoutControls.getSaturnScreenRect()
                 val cfg = activeConfig
@@ -563,11 +603,25 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         }
     }
 
+    private fun resolveActiveSystem(rom: Rom): SaturnConsoleSystem {
+        val overrideModel = rom.config.consoleModel ?: SaturnConsoleSystem.fromPreference(settingsRepository.getConsoleModel())
+        return SaturnConsoleSystem.detectForMetadata(
+            fileName = rom.fileName,
+            romName = rom.name,
+            developerName = rom.developerName,
+            format = if (rom.fileName.endsWith(".zip", ignoreCase = true)) "STV" else "",
+            overrideModel = overrideModel,
+        )
+    }
+
     private fun setupComposeLayers(rom: Rom) {
         binding.layoutConsoleSkin.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
         binding.layoutConsoleSkin.setContent {
             StormTheme {
-                SaturnSkinOverlayView(screenRect = saturnViewportRect)
+                SaturnSkinOverlayView(
+                    screenRect = saturnViewportRect,
+                    consoleSystem = resolveActiveSystem(rom),
+                )
             }
         }
 
@@ -860,6 +914,15 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                             }
                         },
                         onDismiss = { closeSubOverlayAndMaybeReopenPause { showScreenLayoutOverlay = false } },
+                        onOpenBezelPicker = {
+                            com.stormsaturn.emulator.ui.emulator.skin.SaturnBezelPickerDialog.show(
+                                context = this@EmulatorActivity,
+                                activeSystem = resolveActiveSystem(rom),
+                                onImportBezel = {
+                                    bezelImportLauncher.launch(arrayOf("image/png", "image/webp", "image/jpeg", "application/octet-stream", "*/*"))
+                                },
+                            )
+                        },
                         onResumeGame = {
                             reopenPauseAfterSubOverlay = false
                             showScreenLayoutOverlay = false
@@ -1032,11 +1095,20 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
 
                 // Configure RetroArch shader & post-process
                 effectiveConfig.rendererConfiguration.retroArchShader.presetPath?.let { preset ->
-                    val resolvedShader = com.stormsaturn.emulator.ui.settings.RetroArchShaderDialogs
+                    val rawPath = com.stormsaturn.emulator.ui.settings.RetroArchShaderDialogs
                         .resolvePresetFilePath(this@EmulatorActivity, preset)
+                        ?: File(File(rootDir, "shaders/retroarch-shaders/installed"), preset).takeIf { it.isFile }?.absolutePath
                         ?: File(File(rootDir, "shaders/retroarch-shaders"), preset).takeIf { it.isFile }?.absolutePath
-                    if (!resolvedShader.isNullOrBlank()) {
-                        NativeSaturnCore.nativeSetRetroArchShader(resolvedShader)
+                    if (!rawPath.isNullOrBlank()) {
+                        val sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this@EmulatorActivity)
+                        val shaderFilter = sp.getString("saturn_shader_filter", "default") ?: "default"
+                        val shaderScale = sp.getString("saturn_shader_scale", "default") ?: "default"
+                        com.stormsaturn.emulator.ui.settings.RetroArchShaderDialogs.applyConfiguredShaderToNative(
+                            context = this@EmulatorActivity,
+                            rawPreset = rawPath,
+                            filterOverride = shaderFilter,
+                            scaleOverride = shaderScale,
+                        )
                     }
                 }
                 NativeSaturnCore.nativeSetPostProcess(
@@ -1148,6 +1220,10 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             if (binding.root.width <= 0 || binding.root.height <= 0) return@post
             val totalW = binding.root.width
             val totalH = binding.root.height
+            val currentRootOrientation = if (totalW > totalH) Orientation.LANDSCAPE else Orientation.PORTRAIT
+            if (lastInstantiatedLayoutOrientation != null && lastInstantiatedLayoutOrientation != currentRootOrientation) {
+                return@post
+            }
             val rawBounds = binding.viewLayoutControls.getSaturnScreenRect()
                 ?: currentScreenBounds
                 ?: Rect(0, 0, totalW, totalH)

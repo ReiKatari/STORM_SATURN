@@ -7,6 +7,7 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,10 +39,12 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -117,6 +120,8 @@ object RetroArchShaderDialogs {
         return roots.filter { it.isDirectory }
     }
 
+    private val SUPPORTED_SHADER_EXTENSIONS = setOf("slangp", "slang", "glslp", "glsl")
+
     fun listInstalledPresetRelativePaths(context: Context): List<String> {
         val roots = resolveInstalledPresetRoots(context)
         val found = linkedSetOf<String>()
@@ -124,12 +129,39 @@ object RetroArchShaderDialogs {
             if (!root.isDirectory) continue
             root.walkTopDown()
                 .maxDepth(5)
-                .filter { it.isFile && it.extension.equals("slangp", ignoreCase = true) }
+                .filter { it.isFile && it.extension.lowercase(Locale.ROOT) in SUPPORTED_SHADER_EXTENSIONS }
                 .forEach { file ->
                     found += file.relativeTo(root).invariantSeparatorsPath
                 }
         }
         return found.sorted()
+    }
+
+    fun applyConfiguredShaderToNative(context: Context, rawPreset: String?, filterOverride: String, scaleOverride: String) {
+        if (!NativeCoreLoader.load()) return
+        val value = rawPreset?.trim().orEmpty()
+        if (value.isBlank() || value.equals("none", ignoreCase = true)) {
+            runCatching {
+                NativeSaturnCore.nativeClearRetroArchShaderParams()
+                NativeSaturnCore.nativeSetRetroArchShader("")
+            }
+            return
+        }
+        val rawPath = resolvePresetFilePath(context, value) ?: value
+        val playablePath = RetroArchGlslToSlangConverter.resolvePlayableSlangpPath(
+            context = context,
+            rawFilePath = rawPath,
+            filterOverride = filterOverride,
+            scaleOverride = scaleOverride,
+        ) ?: rawPath
+        runCatching {
+            NativeSaturnCore.nativeSetRetroArchShader(playablePath)
+            val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
+            val paramMap = parseParameterMap(prefs.getString("retroarch_shader_params", null))
+            paramMap.forEach { (k, v) ->
+                NativeSaturnCore.nativeSetRetroArchShaderParam(k, v)
+            }
+        }
     }
 
     fun resolvePresetFilePath(context: Context, rawPresetPath: String?): String? {
@@ -214,10 +246,12 @@ object RetroArchShaderDialogs {
 fun showRetroArchShaderPackDialog(
     context: Context,
     shaderLibraryManager: RetroArchShaderLibraryManager,
+    onImportCustomShader: (() -> Unit)? = null,
 ) {
     showSettingsComposeDialog(context) { dismiss ->
         RetroArchShaderManagerContent(
             shaderLibraryManager = shaderLibraryManager,
+            onImportCustomShader = onImportCustomShader,
             onDismiss = dismiss,
         )
     }
@@ -226,6 +260,7 @@ fun showRetroArchShaderPackDialog(
 @Composable
 private fun RetroArchShaderManagerContent(
     shaderLibraryManager: RetroArchShaderLibraryManager,
+    onImportCustomShader: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -234,6 +269,8 @@ private fun RetroArchShaderManagerContent(
     val prefs = remember { androidx.preference.PreferenceManager.getDefaultSharedPreferences(context) }
 
     var selectedPreset by remember { mutableStateOf(prefs.getString("saturn_shader_preset", "").orEmpty()) }
+    var shaderFilter by remember { mutableStateOf(prefs.getString("saturn_shader_filter", "default") ?: "default") }
+    var shaderScale by remember { mutableStateOf(prefs.getString("saturn_shader_scale", "default") ?: "default") }
     var presets by remember { mutableStateOf<List<String>>(emptyList()) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("ALL") }
@@ -257,6 +294,21 @@ private fun RetroArchShaderManagerContent(
 
     LaunchedEffect(Unit) { refreshState() }
 
+    DisposableEffect(prefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
+            when (key) {
+                RetroArchShaderLibraryManager.KEY_LIBRARY_VERSION -> {
+                    scope.launch { refreshState() }
+                }
+                "saturn_shader_preset" -> {
+                    selectedPreset = sp.getString("saturn_shader_preset", "").orEmpty()
+                }
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+
     val categories = remember(presets) {
         val dirs = presets.mapNotNull { path ->
             path.substringBefore('/', "").takeIf { path.contains('/') && it.isNotBlank() }
@@ -273,18 +325,21 @@ private fun RetroArchShaderManagerContent(
         }
     }
 
-    fun applySelection(preset: String?) {
+    fun applySelection(
+        preset: String? = selectedPreset,
+        filter: String = shaderFilter,
+        scale: String = shaderScale,
+    ) {
         val value = preset.orEmpty()
         selectedPreset = value
-        prefs.edit().putString("saturn_shader_preset", value).apply()
-        if (NativeCoreLoader.load()) {
-            if (value.isBlank()) {
-                runCatching { NativeSaturnCore.nativeSetRetroArchShader("") }
-            } else {
-                val resolved = RetroArchShaderDialogs.resolvePresetFilePath(context, value) ?: value
-                runCatching { NativeSaturnCore.nativeSetRetroArchShader(resolved) }
-            }
-        }
+        shaderFilter = filter
+        shaderScale = scale
+        prefs.edit()
+            .putString("saturn_shader_preset", value)
+            .putString("saturn_shader_filter", filter)
+            .putString("saturn_shader_scale", scale)
+            .apply()
+        RetroArchShaderDialogs.applyConfiguredShaderToNative(context, value, filter, scale)
     }
 
     if (showManualDialog) {
@@ -349,9 +404,53 @@ private fun RetroArchShaderManagerContent(
                     }
                 }
 
+                fun runInstall(fetcher: suspend (onProg: (RetroArchShaderLibraryManager.InstallProgress) -> Unit) -> Unit) {
+                    isInstalling = true
+                    installProgress = 0.05f
+                    installStatusText = context.getString(R.string.video_retroarch_shader_downloading)
+                    scope.launch {
+                        val result = runCatching {
+                            withContext(Dispatchers.IO) {
+                                fetcher { prog ->
+                                    scope.launch(Dispatchers.Main) {
+                                        when (prog) {
+                                            is RetroArchShaderLibraryManager.InstallProgress.Downloading -> {
+                                                val upd = prog.update
+                                                if (upd.totalSize > 0L) {
+                                                    installProgress = (upd.downloadedBytes.toFloat() / upd.totalSize.toFloat()).coerceIn(0.05f, 1f)
+                                                }
+                                                installStatusText = context.getString(R.string.video_retroarch_shader_downloading)
+                                            }
+                                            is RetroArchShaderLibraryManager.InstallProgress.Extracting -> {
+                                                val tot = prog.entriesTotal.coerceAtLeast(1)
+                                                installProgress = (prog.entriesDone.toFloat() / tot.toFloat()).coerceIn(0.05f, 1f)
+                                                installStatusText = context.getString(R.string.video_retroarch_shader_extracting)
+                                            }
+                                            RetroArchShaderLibraryManager.InstallProgress.Finalizing -> {
+                                                installProgress = 1f
+                                                installStatusText = context.getString(R.string.video_retroarch_shader_finalizing)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        isInstalling = false
+                        installStatusText = null
+                        if (result.isFailure) {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.video_retroarch_shader_error_network),
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                        refreshState()
+                    }
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Row(
                         modifier = Modifier
@@ -359,63 +458,58 @@ private fun RetroArchShaderManagerContent(
                             .clip(RoundedCornerShape(10.dp))
                             .background(colors.green.copy(alpha = 0.16f))
                             .border(1.dp, colors.green.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
-                            .clickable(enabled = !isInstalling) {
-                                isInstalling = true
-                                installProgress = 0.05f
-                                installStatusText = context.getString(R.string.video_retroarch_shader_downloading)
-                                scope.launch {
-                                    val result = runCatching {
-                                        withContext(Dispatchers.IO) {
-                                            shaderLibraryManager.install { prog ->
-                                                scope.launch(Dispatchers.Main) {
-                                                    when (prog) {
-                                                        is RetroArchShaderLibraryManager.InstallProgress.Downloading -> {
-                                                            val upd = prog.update
-                                                            if (upd.totalSize > 0L) {
-                                                                installProgress = (upd.downloadedBytes.toFloat() / upd.totalSize.toFloat()).coerceIn(0.05f, 1f)
-                                                            }
-                                                            installStatusText = context.getString(R.string.video_retroarch_shader_downloading)
-                                                        }
-                                                        is RetroArchShaderLibraryManager.InstallProgress.Extracting -> {
-                                                            val tot = prog.entriesTotal.coerceAtLeast(1)
-                                                            installProgress = (prog.entriesDone.toFloat() / tot.toFloat()).coerceIn(0.05f, 1f)
-                                                            installStatusText = context.getString(R.string.video_retroarch_shader_extracting)
-                                                        }
-                                                        RetroArchShaderLibraryManager.InstallProgress.Finalizing -> {
-                                                            installProgress = 1f
-                                                            installStatusText = context.getString(R.string.video_retroarch_shader_finalizing)
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                    isInstalling = false
-                                    installStatusText = null
-                                    if (result.isFailure) {
-                                        Toast.makeText(
-                                            context,
-                                            context.getString(R.string.video_retroarch_shader_error_network),
-                                            Toast.LENGTH_LONG,
-                                        ).show()
-                                    }
-                                    refreshState()
-                                }
-                            }
-                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                            .clickable(enabled = !isInstalling) { runInstall { p -> shaderLibraryManager.install(p) } }
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center,
                     ) {
-                        Icon(Icons.Filled.CloudDownload, contentDescription = null, tint = colors.green, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
+                        Icon(Icons.Filled.CloudDownload, contentDescription = null, tint = colors.green, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(5.dp))
                         Text(
-                            text = installStatusText ?: stringResource(R.string.retroarch_shader_pack_install_btn),
+                            text = installStatusText ?: stringResource(R.string.retroarch_shader_download_slang),
                             color = colors.green,
-                            fontSize = 12.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(colors.surface)
+                            .border(1.dp, colors.green.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                            .clickable(enabled = !isInstalling) { runInstall { p -> shaderLibraryManager.installGlslPack(p) } }
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(Icons.Filled.CloudDownload, contentDescription = null, tint = colors.text, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = stringResource(R.string.retroarch_shader_download_glsl),
+                            color = colors.text,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    if (onImportCustomShader != null) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colors.bg)
+                                .border(1.dp, colors.line, RoundedCornerShape(10.dp))
+                                .clickable(enabled = !isInstalling) { onImportCustomShader() }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Filled.FileOpen, contentDescription = null, tint = colors.text, modifier = Modifier.size(16.dp))
+                        }
                     }
 
                     if (isInstalled) {
@@ -433,7 +527,7 @@ private fun RetroArchShaderManagerContent(
                                         refreshState()
                                     }
                                 }
-                                .padding(horizontal = 10.dp, vertical = 9.dp),
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(Icons.Filled.DeleteOutline, contentDescription = null, tint = colors.text2, modifier = Modifier.size(16.dp))
@@ -448,6 +542,135 @@ private fun RetroArchShaderManagerContent(
                         backgroundColor = colors.bg,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                }
+            }
+
+            // Pass #0 Filter, Scale & Parameters (RetroArch Shader #0 Parity)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colors.surface2)
+                    .border(1.dp, colors.line, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.retroarch_shader_filter_title),
+                        color = colors.text2,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    val filterOptions = listOf(
+                        "default" to stringResource(R.string.retroarch_shader_filter_default),
+                        "nearest" to stringResource(R.string.retroarch_shader_filter_nearest),
+                        "linear" to stringResource(R.string.retroarch_shader_filter_linear),
+                    )
+                    filterOptions.forEach { (key, label) ->
+                        val active = shaderFilter == key
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (active) colors.green.copy(alpha = 0.2f) else colors.bg)
+                                .border(1.dp, if (active) colors.green else colors.line, RoundedCornerShape(10.dp))
+                                .clickable { applySelection(selectedPreset, key, shaderScale) }
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                text = label,
+                                color = if (active) colors.green else colors.text2,
+                                fontSize = 10.5.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.retroarch_shader_scale_title),
+                        color = colors.text2,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    val scaleOptions = listOf(
+                        "default" to stringResource(R.string.retroarch_shader_scale_default),
+                        "1x" to "1x",
+                        "2x" to "2x",
+                        "3x" to "3x",
+                        "4x" to "4x",
+                        "5x" to "5x",
+                    )
+                    scaleOptions.forEach { (key, label) ->
+                        val active = shaderScale == key
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (active) colors.green.copy(alpha = 0.2f) else colors.bg)
+                                .border(1.dp, if (active) colors.green else colors.line, RoundedCornerShape(10.dp))
+                                .clickable { applySelection(selectedPreset, shaderFilter, key) }
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                text = label,
+                                color = if (active) colors.green else colors.text2,
+                                fontSize = 10.5.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            )
+                        }
+                    }
+                    if (selectedPreset.isNotBlank() && selectedPreset != "none") {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colors.bg)
+                                .border(1.dp, colors.line, RoundedCornerShape(10.dp))
+                                .clickable {
+                                    val savedParams = prefs.getString("retroarch_shader_params", null)
+                                    RetroArchShaderDialogs.showShaderParametersDialog(
+                                        context = context,
+                                        rawPresetPath = selectedPreset,
+                                        currentParamsText = savedParams,
+                                        onLiveChanged = { serialized ->
+                                            prefs.edit().putString("retroarch_shader_params", serialized).apply()
+                                            if (NativeCoreLoader.load()) {
+                                                RetroArchShaderDialogs.parseParameterMap(serialized).forEach { (k, v) ->
+                                                    runCatching { NativeSaturnCore.nativeSetRetroArchShaderParam(k, v) }
+                                                }
+                                            }
+                                        },
+                                        onSaved = { serialized ->
+                                            prefs.edit().putString("retroarch_shader_params", serialized).apply()
+                                            applySelection(selectedPreset, shaderFilter, shaderScale)
+                                        },
+                                    )
+                                }
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Filled.Tune, contentDescription = null, tint = colors.text, modifier = Modifier.size(13.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = stringResource(R.string.retroarch_shader_params_btn),
+                                color = colors.text,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
                 }
             }
 
@@ -698,6 +921,11 @@ private fun ShaderPresetRow(
     onClick: () -> Unit,
 ) {
     val colors = LocalWatermelonColors.current
+    val ext = label.substringAfterLast('.', "").lowercase(Locale.ROOT)
+    val badge = when (ext) {
+        "glsl", "glslp", "slang", "slangp" -> ext.uppercase(Locale.ROOT)
+        else -> null
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -715,7 +943,27 @@ private fun ShaderPresetRow(
             fontSize = 12.5.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
+        if (badge != null) {
+            Spacer(Modifier.width(6.dp))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(if (badge.startsWith("GLSL")) colors.green.copy(alpha = 0.14f) else colors.bg)
+                    .border(1.dp, colors.line, RoundedCornerShape(6.dp))
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = badge,
+                    color = if (badge.startsWith("GLSL")) colors.green else colors.text2,
+                    fontFamily = WatermelonMono,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
         if (selected) {
             Spacer(Modifier.width(8.dp))
             Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = colors.green, modifier = Modifier.size(16.dp))

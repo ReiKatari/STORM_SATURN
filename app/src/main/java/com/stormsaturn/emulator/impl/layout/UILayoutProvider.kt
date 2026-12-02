@@ -56,7 +56,7 @@ class UILayoutProvider(private val defaultLayoutProvider: DefaultLayoutProvider)
             )
             UILayoutVariant(normalizedSize, insets, orientation, folds, resolvedDisplays)
         }
-    }.distinctUntilChanged().debounce(32.milliseconds)
+    }.distinctUntilChanged().debounce(16.milliseconds)
 
     private val _currentLayoutConfiguration = MutableStateFlow<LayoutConfiguration?>(null)
     private val skinLayoutVersion = MutableStateFlow(0)

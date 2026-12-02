@@ -2,8 +2,20 @@ package com.stormsaturn.emulator.ui.emulator.skin
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.graphics.Bitmap
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
+import android.graphics.Rect as AndroidRect
+import android.graphics.RectF as AndroidRectF
 import android.graphics.Typeface
+import androidx.compose.runtime.LaunchedEffect
+import com.stormsaturn.emulator.data.BezelRepository
+import com.stormsaturn.emulator.data.ImageBezelDef
+import com.stormsaturn.emulator.domain.model.SaturnConsoleSystem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,6 +42,7 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
@@ -328,6 +341,7 @@ fun SaturnSkinOverlayView(
     modifier: Modifier = Modifier,
     overrideTheme: SaturnSkinTheme? = null,
     brightnessOverride: Int? = null,
+    consoleSystem: SaturnConsoleSystem = SaturnConsoleSystem.SEGA_SATURN,
 ) {
     val context = LocalContext.current
     val appColors = watermelon
@@ -339,6 +353,18 @@ fun SaturnSkinOverlayView(
     var skinBrightness by remember {
         mutableIntStateOf(prefs.getInt("console_skin_brightness", 85).coerceIn(30, 100))
     }
+    var imageBezelEnabled by remember {
+        mutableStateOf(prefs.getBoolean(BezelRepository.PREF_IMAGE_BEZEL_ENABLED, false))
+    }
+    var imageBezelId by remember {
+        mutableStateOf(
+            prefs.getString(BezelRepository.PREF_IMAGE_BEZEL_ID, BezelRepository.BEZEL_ID_AUTO)
+                ?: BezelRepository.BEZEL_ID_AUTO,
+        )
+    }
+    var imageBezelOpacity by remember {
+        mutableIntStateOf(prefs.getInt(BezelRepository.PREF_IMAGE_BEZEL_OPACITY, 100).coerceIn(30, 100))
+    }
 
     if (overrideTheme == null) {
         DisposableEffect(prefs) {
@@ -347,6 +373,11 @@ fun SaturnSkinOverlayView(
                     "console_skin_enabled" -> skinEnabled = sp.getBoolean(key, false)
                     "console_skin_theme" -> skinThemeKey = sp.getString(key, "aurora_auto_theme") ?: "aurora_auto_theme"
                     "console_skin_brightness" -> skinBrightness = sp.getInt(key, 85).coerceIn(30, 100)
+                    BezelRepository.PREF_IMAGE_BEZEL_ENABLED -> imageBezelEnabled = sp.getBoolean(key, false)
+                    BezelRepository.PREF_IMAGE_BEZEL_ID -> imageBezelId =
+                        sp.getString(key, BezelRepository.BEZEL_ID_AUTO) ?: BezelRepository.BEZEL_ID_AUTO
+                    BezelRepository.PREF_IMAGE_BEZEL_OPACITY ->
+                        imageBezelOpacity = sp.getInt(key, 100).coerceIn(30, 100)
                 }
             }
             prefs.registerOnSharedPreferenceChangeListener(listener)
@@ -354,18 +385,32 @@ fun SaturnSkinOverlayView(
         }
     }
 
-    if (overrideTheme == null && (!skinEnabled || screenRect == null || screenRect.width <= 0 || screenRect.height <= 0)) {
-        return
+    if (screenRect == null || screenRect.width <= 0 || screenRect.height <= 0) return
+    val rect = screenRect
+
+    val useImageBezel = overrideTheme == null && imageBezelEnabled
+    val use3dSkin = overrideTheme != null || (!useImageBezel && skinEnabled)
+    if (!useImageBezel && !use3dSkin) return
+
+    val activeBezel = remember(useImageBezel, consoleSystem, imageBezelId) {
+        if (useImageBezel) BezelRepository.resolveActiveBezel(context, consoleSystem, imageBezelId) else null
     }
-    val rect = screenRect ?: return
-    if (rect.width <= 0 || rect.height <= 0) return
+    var bezelBmp by remember(activeBezel?.cacheKey) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(useImageBezel, activeBezel?.cacheKey) {
+        bezelBmp = if (useImageBezel && activeBezel != null) {
+            withContext(Dispatchers.IO) { BezelRepository.loadBezelBitmap(context, activeBezel) }
+        } else {
+            null
+        }
+    }
 
     val theme = overrideTheme ?: SaturnSkinTheme.fromKey(skinThemeKey)
-    if (theme == SaturnSkinTheme.NONE) return
+    if (!useImageBezel && theme == SaturnSkinTheme.NONE) return
 
     val accent = Color(AppThemeManager.getAccentColor(context))
     val palette = paletteFor(theme, accent, appColors.bg, appColors.surface, appColors.line)
     val brightnessFactor = (brightnessOverride ?: skinBrightness).coerceIn(30, 100) / 100f
+    val bezelAlpha = imageBezelOpacity.coerceIn(30, 100) / 100f
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
 
@@ -373,9 +418,16 @@ fun SaturnSkinOverlayView(
         val wInt = with(density) { maxWidth.toPx() }.toInt().coerceAtLeast(1)
         val hInt = with(density) { maxHeight.toPx() }.toInt().coerceAtLeast(1)
 
+        val loadedBmp = bezelBmp?.takeIf { !it.isRecycled }
+        val loadedDef = activeBezel
+
         val cachedBitmap = remember(
             wInt,
             hInt,
+            useImageBezel,
+            loadedDef?.cacheKey,
+            loadedBmp,
+            bezelAlpha,
             theme,
             rect.x,
             rect.y,
@@ -395,11 +447,22 @@ fun SaturnSkinOverlayView(
                     canvas = ComposeCanvas(bmp),
                     size = Size(wInt.toFloat(), hInt.toFloat()),
                 ) {
-                    drawSaturn3dConsoleFrame(
-                        viewport = rect,
-                        palette = palette,
-                        brightness = brightnessFactor,
-                    )
+                    if (useImageBezel && loadedDef != null && loadedBmp != null) {
+                        drawArtisticImageBezelFrame(
+                            w = wInt.toFloat(),
+                            h = hInt.toFloat(),
+                            viewport = rect,
+                            bezel = loadedDef,
+                            bmp = loadedBmp,
+                            alphaFactor = bezelAlpha,
+                        )
+                    } else if (use3dSkin && theme != SaturnSkinTheme.NONE) {
+                        drawSaturn3dConsoleFrame(
+                            viewport = rect,
+                            palette = palette,
+                            brightness = brightnessFactor,
+                        )
+                    }
                 }
             }
         }
@@ -408,6 +471,343 @@ fun SaturnSkinOverlayView(
             drawImage(cachedBitmap)
         }
     }
+}
+
+private fun Color.scaleRgb(factor: Float): Color = Color(
+    red = (red * factor).coerceIn(0f, 1f),
+    green = (green * factor).coerceIn(0f, 1f),
+    blue = (blue * factor).coerceIn(0f, 1f),
+    alpha = alpha,
+)
+
+private fun parseBezelAccent(hex: String): Color =
+    runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(Color(0xFF38BDF8))
+
+private fun DrawScope.drawArtisticImageBezelFrame(
+    w: Float,
+    h: Float,
+    viewport: Rect,
+    bezel: ImageBezelDef,
+    bmp: Bitmap,
+    alphaFactor: Float,
+) {
+    val vx = viewport.x.toFloat()
+    val vy = viewport.y.toFloat()
+    val vw = viewport.width.toFloat()
+    val vh = viewport.height.toFloat()
+    val vRight = vx + vw
+    val vBottom = vy + vh
+
+    val bw = bmp.width.coerceAtLeast(4)
+    val bh = bmp.height.coerceAtLeast(4)
+    val sx = bw.toFloat() / bezel.canvasW.coerceAtLeast(1)
+    val sy = bh.toFloat() / bezel.canvasH.coerceAtLeast(1)
+    val cLeft = (bezel.cutLeft * sx).roundToInt().coerceIn(1, bw - 2)
+    val cTop = (bezel.cutTop * sy).roundToInt().coerceIn(0, bh - 2)
+    val cRight = (bezel.cutRight * sx).roundToInt().coerceIn(cLeft + 1, bw - 1)
+    val cBottom = (bezel.cutBottom * sy).roundToInt().coerceIn(cTop + 1, bh)
+
+    val accent = parseBezelAccent(bezel.accentHex)
+    val dim = 1.0f
+    val bezelPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        alpha = (alphaFactor * 255f).roundToInt().coerceIn(40, 255)
+        colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setScale(dim, dim, dim, 1f) })
+    }
+
+    val cutoutPath = Path().apply {
+        addRoundRect(
+            RoundRect(
+                left = vx,
+                top = vy,
+                right = vRight,
+                bottom = vBottom,
+                cornerRadius = CornerRadius(4f, 4f),
+            ),
+        )
+    }
+
+    clipPath(path = cutoutPath, clipOp = ClipOp.Difference) {
+        if (w >= h) {
+            // Landscape / Ultrawide: full-height proportional artwork pillars + smooth studio outer rails
+            val pillarScale = h / bh.toFloat().coerceAtLeast(1f)
+            val leftPillarW = (cLeft * pillarScale).coerceAtLeast(1f)
+            val rightPillarW = ((bw - cRight) * pillarScale).coerceAtLeast(1f)
+            val pillarLeft = vx - leftPillarW
+            val pillarRight = vRight + rightPillarW
+
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color(0xFF070A10).copy(alpha = alphaFactor),
+                        Color(0xFF0E131D).copy(alpha = alphaFactor),
+                        Color(0xFF070A10).copy(alpha = alphaFactor),
+                    ),
+                ),
+                size = Size(w, h),
+            )
+
+            drawIntoCanvas { canvas ->
+                val nc = canvas.nativeCanvas
+
+                // Left hardware artwork pillar at full height h, clipped cleanly inside [0 .. vx]
+                if (vx > 0.5f && cLeft > 0) {
+                    nc.save()
+                    nc.clipRect(0f, 0f, vx, h)
+                    nc.drawBitmap(bmp, AndroidRect(0, 0, cLeft, bh), AndroidRectF(pillarLeft, 0f, vx, h), bezelPaint)
+                    nc.restore()
+                }
+
+                // Right hardware artwork pillar at full height h, clipped cleanly inside [vRight .. w]
+                if (vRight < w - 0.5f && bw - cRight > 0) {
+                    nc.save()
+                    nc.clipRect(vRight, 0f, w, h)
+                    nc.drawBitmap(bmp, AndroidRect(cRight, 0, bw, bh), AndroidRectF(vRight, 0f, pillarRight, h), bezelPaint)
+                    nc.restore()
+                }
+
+                // Top and bottom frame bars between [vx .. vRight]
+                if (vy > 0.5f) {
+                    if (cTop >= 4 && vy <= cTop * pillarScale * 1.8f) {
+                        nc.drawBitmap(bmp, AndroidRect(cLeft, 0, cRight, cTop), AndroidRectF(vx, 0f, vRight, vy), bezelPaint)
+                    } else {
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color(0xFF070A11).copy(alpha = alphaFactor),
+                                    Color(0xFF101622).copy(alpha = alphaFactor),
+                                ),
+                                startY = 0f,
+                                endY = vy,
+                            ),
+                            topLeft = Offset(vx, 0f),
+                            size = Size(vw, vy),
+                        )
+                        drawLine(
+                            color = accent.copy(alpha = 0.55f * alphaFactor),
+                            start = Offset(vx, vy - 1f),
+                            end = Offset(vRight, vy - 1f),
+                            strokeWidth = 1.5f,
+                        )
+                    }
+                }
+                if (vBottom < h - 0.5f) {
+                    val botH = h - vBottom
+                    val srcBotH = bh - cBottom
+                    if (srcBotH >= 4 && botH <= srcBotH * pillarScale * 1.8f) {
+                        nc.drawBitmap(bmp, AndroidRect(cLeft, cBottom, cRight, bh), AndroidRectF(vx, vBottom, vRight, h), bezelPaint)
+                    } else {
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color(0xFF101622).copy(alpha = alphaFactor),
+                                    Color(0xFF070A11).copy(alpha = alphaFactor),
+                                ),
+                                startY = vBottom,
+                                endY = h,
+                            ),
+                            topLeft = Offset(vx, vBottom),
+                            size = Size(vw, botH),
+                        )
+                        drawLine(
+                            color = accent.copy(alpha = 0.55f * alphaFactor),
+                            start = Offset(vx, vBottom + 1f),
+                            end = Offset(vRight, vBottom + 1f),
+                            strokeWidth = 1.5f,
+                        )
+                    }
+                }
+            }
+
+            // Ultrawide outer studio rails with smooth 28% outer-edge feather (no mirrored seam)
+            if (pillarLeft > 2f) {
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color(0xFF06090F).copy(alpha = alphaFactor),
+                            Color(0xFF0C111B).copy(alpha = alphaFactor),
+                        ),
+                        startX = 0f,
+                        endX = pillarLeft,
+                    ),
+                    topLeft = Offset(0f, 0f),
+                    size = Size(pillarLeft, h),
+                )
+                drawLine(
+                    color = accent.copy(alpha = 0.28f * alphaFactor),
+                    start = Offset(0f, 6f),
+                    end = Offset(pillarLeft, 6f),
+                    strokeWidth = 1.5f,
+                )
+                drawLine(
+                    color = accent.copy(alpha = 0.28f * alphaFactor),
+                    start = Offset(0f, h - 6f),
+                    end = Offset(pillarLeft, h - 6f),
+                    strokeWidth = 1.5f,
+                )
+                val featherEnd = (pillarLeft + leftPillarW * 0.28f).coerceAtMost(vx)
+                if (featherEnd > pillarLeft + 1f) {
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(
+                                Color(0xFF0C111B).copy(alpha = alphaFactor),
+                                Color.Transparent,
+                            ),
+                            startX = pillarLeft,
+                            endX = featherEnd,
+                        ),
+                        topLeft = Offset(pillarLeft, 0f),
+                        size = Size(featherEnd - pillarLeft, h),
+                    )
+                }
+            }
+            if (pillarRight < w - 2f) {
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color(0xFF0C111B).copy(alpha = alphaFactor),
+                            Color(0xFF06090F).copy(alpha = alphaFactor),
+                        ),
+                        startX = pillarRight,
+                        endX = w,
+                    ),
+                    topLeft = Offset(pillarRight, 0f),
+                    size = Size(w - pillarRight, h),
+                )
+                drawLine(
+                    color = accent.copy(alpha = 0.28f * alphaFactor),
+                    start = Offset(pillarRight, 6f),
+                    end = Offset(w, 6f),
+                    strokeWidth = 1.5f,
+                )
+                drawLine(
+                    color = accent.copy(alpha = 0.28f * alphaFactor),
+                    start = Offset(pillarRight, h - 6f),
+                    end = Offset(w, h - 6f),
+                    strokeWidth = 1.5f,
+                )
+                val featherStart = (pillarRight - rightPillarW * 0.28f).coerceAtLeast(vRight)
+                if (pillarRight > featherStart + 1f) {
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color(0xFF0C111B).copy(alpha = alphaFactor),
+                            ),
+                            startX = featherStart,
+                            endX = pillarRight,
+                        ),
+                        topLeft = Offset(featherStart, 0f),
+                        size = Size(pillarRight - featherStart, h),
+                    )
+                }
+            }
+        } else {
+            // Portrait: Top Marquee Header + slim Left/Right rails + compact Chin strictly above touch deck
+            val marqueeH = vy.coerceAtLeast(1f)
+            val chinH = (vh * 0.068f).coerceIn(18f, 36f)
+            val chinBottom = (vBottom + chinH).coerceAtMost(h)
+            val darkMetalTop = Color(0xFF1B202C).copy(alpha = alphaFactor)
+            val darkMetalBot = Color(0xFF0D1018).copy(alpha = alphaFactor)
+
+            drawRect(
+                brush = Brush.verticalGradient(listOf(darkMetalBot, darkMetalTop)),
+                topLeft = Offset(0f, 0f),
+                size = Size(w, marqueeH),
+            )
+            drawIntoCanvas { canvas ->
+                val nc = canvas.nativeCanvas
+                val wingW = (w * 0.30f).coerceAtLeast(24f)
+                val wingPaint = Paint(bezelPaint).apply { alpha = (alphaFactor * 175f).roundToInt().coerceIn(30, 220) }
+                nc.drawBitmap(bmp, AndroidRect(0, (bh * 0.12f).toInt(), cLeft, (bh * 0.88f).toInt().coerceAtLeast(2)), AndroidRectF(0f, 0f, wingW, marqueeH), wingPaint)
+                nc.drawBitmap(bmp, AndroidRect(cRight, (bh * 0.12f).toInt(), bw, (bh * 0.88f).toInt().coerceAtLeast(2)), AndroidRectF(w - wingW, 0f, w, marqueeH), wingPaint)
+            }
+            drawRect(
+                brush = Brush.horizontalGradient(
+                    listOf(Color.Black.copy(alpha = 0.15f * alphaFactor), Color(0xFF0D111A).copy(alpha = 0.88f * alphaFactor), Color.Black.copy(alpha = 0.15f * alphaFactor)),
+                ),
+                topLeft = Offset(0f, 0f),
+                size = Size(w, marqueeH),
+            )
+            drawLine(
+                brush = Brush.horizontalGradient(listOf(Color.Transparent, accent.copy(alpha = 0.85f * alphaFactor), Color.Transparent)),
+                start = Offset(0f, marqueeH - 1.5f),
+                end = Offset(w, marqueeH - 1.5f),
+                strokeWidth = 2.2f,
+            )
+
+            if (marqueeH >= 28f) {
+                val badgeH = (marqueeH * 0.36f).coerceIn(18f, 26f)
+                val badgeW = (w * 0.72f).coerceAtMost(420f)
+                val badgeLeft = (w - badgeW) * 0.5f
+                val badgeTop = (marqueeH - badgeH - 7f).coerceAtLeast(2f)
+                drawRoundRect(
+                    color = Color(0xFF0A0E16).copy(alpha = 0.88f * alphaFactor),
+                    topLeft = Offset(badgeLeft, badgeTop),
+                    size = Size(badgeW, badgeH),
+                    cornerRadius = CornerRadius(badgeH * 0.45f, badgeH * 0.45f),
+                )
+                drawRoundRect(
+                    color = accent.copy(alpha = 0.62f * alphaFactor),
+                    topLeft = Offset(badgeLeft, badgeTop),
+                    size = Size(badgeW, badgeH),
+                    cornerRadius = CornerRadius(badgeH * 0.45f, badgeH * 0.45f),
+                    style = Stroke(width = 1.3f),
+                )
+                drawIntoCanvas { canvas ->
+                    val fontSize = (badgeH * 0.50f).coerceIn(9.5f, 14f)
+                    val paint = Paint().apply {
+                        isAntiAlias = true
+                        color = Color(0xFFF8FAFC).copy(alpha = 0.94f * alphaFactor).toArgb()
+                        textAlign = Paint.Align.CENTER
+                        textSize = fontSize
+                        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                        letterSpacing = 0.04f
+                    }
+                    val baseline = badgeTop + badgeH * 0.5f - (paint.descent() + paint.ascent()) * 0.5f
+                    canvas.nativeCanvas.drawText(bezel.title, w * 0.5f, baseline, paint)
+                }
+            }
+
+            if (vx > 0.5f) {
+                drawRect(
+                    brush = Brush.horizontalGradient(listOf(darkMetalBot, darkMetalTop), startX = 0f, endX = vx),
+                    topLeft = Offset(0f, vy),
+                    size = Size(vx, vh),
+                )
+                drawLine(accent.copy(alpha = 0.65f * alphaFactor), Offset(1.5f, vy), Offset(1.5f, vBottom), strokeWidth = 2f)
+            }
+            if (vRight < w - 0.5f) {
+                drawRect(
+                    brush = Brush.horizontalGradient(listOf(darkMetalTop, darkMetalBot), startX = vRight, endX = w),
+                    topLeft = Offset(vRight, vy),
+                    size = Size(w - vRight, vh),
+                )
+                drawLine(accent.copy(alpha = 0.65f * alphaFactor), Offset(w - 1.5f, vy), Offset(w - 1.5f, vBottom), strokeWidth = 2f)
+            }
+
+            val actualChinH = (chinBottom - vBottom).coerceAtLeast(1f)
+            drawRoundRect(
+                brush = Brush.verticalGradient(listOf(darkMetalTop, darkMetalBot), startY = vBottom, endY = chinBottom),
+                topLeft = Offset(0f, vBottom),
+                size = Size(w, actualChinH),
+                cornerRadius = CornerRadius(12f, 12f),
+            )
+            drawLine(
+                brush = Brush.horizontalGradient(listOf(Color.Transparent, accent.copy(alpha = 0.85f * alphaFactor), Color.Transparent)),
+                start = Offset(12f, chinBottom - 1.5f),
+                end = Offset(w - 12f, chinBottom - 1.5f),
+                strokeWidth = 2.0f,
+            )
+        }
+    }
+
+    drawRoundRect(
+        color = accent.copy(alpha = 0.42f * alphaFactor),
+        topLeft = Offset(vx - 1f, vy - 1f),
+        size = Size(vw + 2f, vh + 2f),
+        cornerRadius = CornerRadius(4f, 4f),
+        style = Stroke(width = 2.0f),
+    )
 }
 
 private fun DrawScope.drawSaturn3dConsoleFrame(
