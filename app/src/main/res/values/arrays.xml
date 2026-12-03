@@ -126,10 +126,8 @@
         <item>bottom_right</item>
     </string-array>
     <string-array name="video_renderer_values">
-        <item>software</item>
-        <item>opengl</item>
         <item>vulkan</item>
-        <item>compute</item>
+        <item>opengl</item>
     </string-array>
     <string-array name="video_internal_resolution_values" translatable="false">
         <item>1</item>
@@ -211,6 +209,16 @@
         <item>matrix</item>
         <item>solar</item>
         <item>sakura</item>
+        <item>classic_oled</item>
+        <item>system</item>
+    </string-array>
+    <string-array name="input_fast_forward_mode_options">
+        <item>@string/input_fast_forward_mode_toggle</item>
+        <item>@string/input_fast_forward_mode_hold</item>
+    </string-array>
+    <string-array name="input_fast_forward_mode_values" translatable="false">
+        <item>toggle</item>
+        <item>hold</item>
     </string-array>
     <string-array name="fast_forward_speed_multiplier_values">
         <item>-1</item>
@@ -390,10 +398,12 @@
         <item>🇫🇷 Français</item>
         <item>🇨🇳 简体中文</item>
         <item>🇯🇵 日本語</item>
+        <item>🇰🇷 한국어</item>
         <item>🇪🇸 Español</item>
         <item>🇮🇹 Italiano</item>
         <item>🇵🇹 Português (Brasil)</item>
         <item>🇮🇩 Bahasa Indonesia</item>
+        <item>🇮🇳 हिन्दी</item>
     </string-array>
     <string-array name="app_language_values">
         <item>default</item>
@@ -403,10 +413,12 @@
         <item>fr</item>
         <item>zh-Hans</item>
         <item>ja</item>
+        <item>ko</item>
         <item>es</item>
         <item>it</item>
         <item>pt-BR</item>
         <item>id</item>
+        <item>hi</item>
     </string-array>
     <string-array name="dsiware_boot_mode_entries">
         <item>@string/dsiware_boot_mode_autoload</item>
@@ -927,5 +939,13 @@
         <item>auto</item>
         <item>portrait</item>
         <item>landscape</item>
+    </string-array>
+    <string-array name="fast_forward_mode_entries">
+        <item>@string/input_fast_forward_mode_toggle</item>
+        <item>@string/input_fast_forward_mode_hold</item>
+    </string-array>
+    <string-array name="fast_forward_mode_values" translatable="false">
+        <item>toggle</item>
+        <item>hold</item>
     </string-array>
 </resources>

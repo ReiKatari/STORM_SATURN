@@ -21,6 +21,7 @@ void android_audio_stop();
 void android_audio_pause(bool paused);
 
 bool gles_init();
+void gles_set_program_cache_dir(const std::string& dir);
 void gles_resize(int w, int h);
 void gles_render(const uint32_t* rgba, int w, int h, int vp_x, int vp_y, int vp_w, int vp_h, int filter_mode);
 void gles_destroy();
@@ -32,6 +33,7 @@ void librashader_clear_params();
 
 bool vk_configure_driver(int mode, const std::string& driver_path,
                          const std::string& hook_dir, const std::string& tmp_dir);
+void vk_set_pipeline_cache_file(const std::string& path);
 bool vk_probe_full_info(uint32_t& out_vendor_id,
                         std::string& out_device_name,
                         std::string& out_device_api_ver,
@@ -907,6 +909,16 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeClearRetroArchShaderPa
 JNIEXPORT jboolean JNICALL
 Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeIsLibrashaderAvailable(JNIEnv*, jobject) {
     return storm::librashader_is_available() ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVkSetPipelineCacheFile(JNIEnv* env, jobject, jstring path) {
+    storm::vk_set_pipeline_cache_file(jstr_to_std(env, path));
+}
+
+JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeSetShaderCacheDir(JNIEnv* env, jobject, jstring dir) {
+    storm::gles_set_program_cache_dir(jstr_to_std(env, dir));
 }
 
 JNIEXPORT jboolean JNICALL

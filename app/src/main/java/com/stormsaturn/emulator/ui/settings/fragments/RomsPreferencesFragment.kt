@@ -46,6 +46,18 @@ class RomsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
     @Inject lateinit var settingsBackupManager: SettingsBackupManager
 
     private var clearRomCachePreference: Preference? = null
+    private val volumeFolderLauncher = registerForActivityResult(
+        com.stormsaturn.emulator.common.contracts.DirectoryPickerContract(com.stormsaturn.emulator.common.Permission.READ_WRITE),
+    ) { uri ->
+        if (uri != null) {
+            val ctx = context ?: return@registerForActivityResult
+            val prefs = PreferenceManager.getDefaultSharedPreferences(ctx)
+            val dirs = (prefs.getStringSet("rom_search_dirs", emptySet()) ?: emptySet()).toMutableSet()
+            dirs.add(uri.toString())
+            prefs.edit().putStringSet("rom_search_dirs", dirs).apply()
+            updateRomSearchDirsSummary(dirs)
+        }
+    }
     private var romSearchDirsPref: StoragePickerPreference? = null
     private var libretroCoversPref: SwitchPreference? = null
     private var raCoversPref: SwitchPreference? = null
@@ -66,6 +78,27 @@ class RomsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
                 true
             }
             updateRomSearchDirsSummary()
+        }
+        findPreference<Preference>("rom_storage_volumes")?.setOnPreferenceClickListener {
+            val ctx = context ?: return@setOnPreferenceClickListener true
+            val volumes = com.stormsaturn.emulator.utils.RemovableStorageHelper.listStorageVolumes(ctx)
+            val labels = volumes.map { vol ->
+                val kindTitle = when (vol.kind) {
+                    com.stormsaturn.emulator.utils.StorageVolumeKind.INTERNAL -> getString(R.string.storage_volume_internal)
+                    com.stormsaturn.emulator.utils.StorageVolumeKind.MICRO_SD -> getString(R.string.storage_volume_microsd)
+                    com.stormsaturn.emulator.utils.StorageVolumeKind.USB_OTG -> getString(R.string.storage_volume_usb)
+                }
+                val suffix = vol.path?.let { " ($it)" }.orEmpty()
+                "$kindTitle$suffix"
+            }.toTypedArray()
+            androidx.appcompat.app.AlertDialog.Builder(ctx)
+                .setTitle(R.string.storage_volumes_quick_title)
+                .setItems(labels) { _, idx ->
+                    volumeFolderLauncher.launch(volumes[idx].rootTreeUri)
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+            true
         }
 
         findPreference<ListPreference>("rom_card_style")?.let { cardStylePreference ->

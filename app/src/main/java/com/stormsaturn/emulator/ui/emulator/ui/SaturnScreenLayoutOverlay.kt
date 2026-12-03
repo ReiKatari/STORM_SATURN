@@ -84,6 +84,7 @@ fun SaturnScreenLayoutOverlay(
     var selectedAspect by remember(currentAspectRatio) { mutableStateOf(currentAspectRatio) }
     var selectedOrientation by remember(currentOrientationLock) { mutableStateOf(currentOrientationLock) }
     var selectedLayoutId by remember(activeLayoutId) { mutableStateOf(activeLayoutId) }
+    var screenViewLocked by remember { mutableStateOf(prefs.getBoolean("video_screen_view_locked", false)) }
     var selectedDepthMode by remember(currentDepth3dMode) {
         mutableStateOf(
             currentDepth3dMode ?: SaturnDepth3dMode.fromNativeId(
@@ -407,11 +408,19 @@ fun SaturnScreenLayoutOverlay(
                     // 5. Visual Customizers (Editor / Bezels / 3D Skin / Button Theme)
                     Spacer(modifier = Modifier.height(14.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OverlayChoiceRow(
+                            label = stringResource(R.string.screen_view_lock_title),
+                            selected = screenViewLocked,
+                        ) {
+                            val next = !screenViewLocked
+                            screenViewLocked = next
+                            prefs.edit().putBoolean("video_screen_view_locked", next).apply()
+                        }
                         OverlayActionButton(
                             icon = Icons.Filled.Edit,
                             label = stringResource(R.string.saturn_edit_layout),
-                            accent = colors.green,
-                            onClick = onOpenLayoutEditor,
+                            accent = if (screenViewLocked) colors.text3 else colors.green,
+                            onClick = { if (!screenViewLocked) onOpenLayoutEditor() },
                         )
                         if (onOpenBezelPicker != null) {
                             OverlayActionButton(

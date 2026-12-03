@@ -179,6 +179,7 @@ class RomListFragment : Fragment() {
                         onOpenSingleRom = { (activity as? RomListActivity)?.openSingleRom() },
                         onRandomRom = { (activity as? RomListActivity)?.launchRandomRom() },
                         onCheckUpdates = { (activity as? RomListActivity)?.checkForUpdatesManually() },
+                        onOpenMultiplayer = { startActivity(Intent(requireContext(), com.stormsaturn.emulator.multiplayer.MultiplayerActivity::class.java)) },
                         onOpenSettings = { (activity as? RomListActivity)?.openSettings() },
                         onOpenPlayerStats = { (activity as? RomListActivity)?.openPlayerStats() },
                         onReportProblem = { (activity as? RomListActivity)?.reportProblem(topContinueRom) },

@@ -98,6 +98,7 @@ public static class SaturnPaths
             Directory.CreateDirectory(CoversDirectory);
             Directory.CreateDirectory(ScreenshotsDirectory);
             Directory.CreateDirectory(LogsDirectory);
+            StormSaturn.Core.Subsystems.BiosService.EnsureBundledBiosExtracted(BiosDirectory);
         }
         catch (Exception ex)
         {

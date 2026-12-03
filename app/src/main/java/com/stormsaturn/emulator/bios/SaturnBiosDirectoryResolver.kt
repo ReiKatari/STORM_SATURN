@@ -18,10 +18,47 @@ import java.io.FileOutputStream
  * across custom SAF URIs, shared STORM SATURN storage, and app-internal fallback.
  */
 object SaturnBiosDirectoryResolver {
+    private val BUNDLED_BIOS_FILES = listOf(
+        "saturn_bios.bin",
+        "sega_101.bin",
+        "mpr-17933.bin",
+        "hisaturn.bin",
+        "vsaturn.bin",
+        "stvbios.zip",
+    )
+
+    fun extractBundledBiosIfNeeded(context: Context, targetDir: File) {
+        runCatching {
+            targetDir.mkdirs()
+            val assets = context.assets
+            for (fileName in BUNDLED_BIOS_FILES) {
+                val dst = File(targetDir, fileName)
+                if (!dst.isFile || dst.length() == 0L) {
+                    runCatching {
+                        assets.open("bios/$fileName").use { inp ->
+                            FileOutputStream(dst).use { out -> inp.copyTo(out) }
+                        }
+                    }
+                }
+            }
+            val vsaturnSrc = File(targetDir, "vsaturn.bin")
+            val vsaturnCanonical = File(targetDir, "vsaturn_bios.bin")
+            if (vsaturnSrc.isFile && vsaturnSrc.length() >= 512L * 1024L && (!vsaturnCanonical.isFile || vsaturnCanonical.length() == 0L)) {
+                runCatching {
+                    FileInputStream(vsaturnSrc).use { inp ->
+                        FileOutputStream(vsaturnCanonical).use { out -> inp.copyTo(out) }
+                    }
+                }
+            }
+        }
+    }
+
     fun resolveReadableBiosDir(context: Context, settingsRepository: SettingsRepository): File {
         val rootDir = StormSaturnApplication.resolveSaturnRootDir(context)
         val defaultExtDir = File(rootDir, "bios").apply { mkdirs() }
         val internalBiosDir = File(context.filesDir, "bios").apply { mkdirs() }
+        extractBundledBiosIfNeeded(context, defaultExtDir)
+        extractBundledBiosIfNeeded(context, internalBiosDir)
 
         val customUri = settingsRepository.getBiosDirectory()
         val resolvedCustomFile = customUri?.let { uri ->

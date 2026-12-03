@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
@@ -111,6 +112,7 @@ fun WatermelonLibraryHeader(
     onCheckUpdates: () -> Unit = {},
     sgwUpdateCount: Int = 0,
     onOpenSgwStore: (openUpdatesTab: Boolean) -> Unit = {},
+    onOpenMultiplayer: () -> Unit = {},
     onOpenSettings: () -> Unit,
     onOpenPlayerStats: () -> Unit = {},
     onReportProblem: () -> Unit = {},
@@ -217,6 +219,14 @@ fun WatermelonLibraryHeader(
 
                 Spacer(Modifier.weight(1f))
 
+                IconButton(onClick = onOpenMultiplayer, modifier = Modifier.size(38.dp)) {
+                    Icon(
+                        imageVector = Icons.Filled.Groups,
+                        contentDescription = stringResource(R.string.multiplayer),
+                        tint = colors.text2,
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
                 Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
                     IconButton(onClick = { onOpenSgwStore(sgwUpdateCount > 0) }, modifier = Modifier.size(40.dp)) {
                         Icon(
@@ -369,7 +379,7 @@ fun FilterChipsRow(
     val accentColor = Color(com.stormsaturn.emulator.ui.theme.AppThemeManager.getAccentColor())
     LazyRow(
         modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp),
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(items, key = { (filter, _) -> filter.name }) { (filter, label) ->
@@ -419,7 +429,7 @@ fun ModFilterChipsRow(
 
     LazyRow(
         modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 6.dp),
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         item(key = "mod_all") {

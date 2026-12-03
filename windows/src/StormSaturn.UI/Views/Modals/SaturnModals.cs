@@ -740,8 +740,13 @@ public sealed class StormUpdateModal : AuroraGlassCard
             _bodyHost.Children.Add(progBar);
             _bodyHost.Children.Add(statusLbl);
 
+            var dlRow = new WrapPanel { Orientation = Orientation.Horizontal, ItemSpacing = 8, LineSpacing = 6 };
             var dlBtn = new AuroraVolumetricButton { Height = 36, Padding = new Thickness(16, 0), IsHero = true };
             dlBtn.Content = new TextBlock { Text = LocalizationService.T("UpdateDownload"), FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
+            var hideBgBtn = new AuroraVolumetricButton { Height = 36, Padding = new Thickness(14, 0), IsVisible = false };
+            hideBgBtn.Content = new TextBlock { Text = LocalizationService.T("UpdateBgHideBtn"), FontSize = 11.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            hideBgBtn.Click += (_, _) => CloseRequested?.Invoke();
+
             dlBtn.Click += async (_, _) =>
             {
                 if (_isDownloading) return;
@@ -749,32 +754,41 @@ public sealed class StormUpdateModal : AuroraGlassCard
                 _cts = new CancellationTokenSource();
                 progBar.IsVisible = true;
                 statusLbl.IsVisible = true;
+                hideBgBtn.IsVisible = true;
+                int lastNotifiedPct = -1;
                 string dest = Path.Combine(Path.GetTempPath(), string.IsNullOrWhiteSpace(assetName) ? $"STORM_SATURN_{latestClean}_Setup.exe" : assetName);
                 var prog = new Progress<StormUpdateProgress>(p =>
                 {
+                    int pct = p.TotalBytes > 0 ? (int)Math.Clamp(100.0 * p.DownloadedBytes / p.TotalBytes, 0, 100) : 0;
                     Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                     {
-                        if (p.TotalBytes > 0) progBar.Value = Math.Clamp(100.0 * p.DownloadedBytes / p.TotalBytes, 0, 100);
+                        progBar.Value = pct;
                         statusLbl.Text = $"{p.DownloadedBytes / (1024.0 * 1024.0):0.0} MB | {p.SpeedMbPerSec:0.1} MB/s";
+                        if (pct != lastNotifiedPct && (pct % 5 == 0 || pct == 100))
+                        {
+                            lastNotifiedPct = pct;
+                            StormSaturnUiState.Instance.NotifyStatus(LocalizationService.F("UpdateBgDownloadFmt", pct));
+                        }
                     });
                 });
                 bool ok = await StormSaturnUiState.Instance.UpdateService.DownloadAndVerifyAsync(dlUrl, dest, expectedSha, prog, _cts.Token);
                 _isDownloading = false;
                 if (ok && dest.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                 {
+                    StormSaturnUiState.Instance.NotifyStatus(LocalizationService.T("UpdateBgDoneMsg"));
                     try { Process.Start(new ProcessStartInfo(dest) { UseShellExecute = true }); } catch { }
                 }
             };
-            _bodyHost.Children.Add(dlBtn);
+            dlRow.Children.Add(dlBtn);
+            dlRow.Children.Add(hideBgBtn);
+            _bodyHost.Children.Add(dlRow);
 
             // Secondary actions: Skip version + Open release page
             var secRow = new WrapPanel { Orientation = Orientation.Horizontal, ItemSpacing = 8, LineSpacing = 6 };
             var skipBtn = new AuroraVolumetricButton { Height = 30, Padding = new Thickness(12, 0) };
             skipBtn.Content = new TextBlock
             {
-                Text = string.Equals(LocalizationService.CurrentLanguage, "ru", StringComparison.OrdinalIgnoreCase)
-                    ? "Пропустить версию"
-                    : "Skip version",
+                Text = LocalizationService.T("UpdateSkipVersion"),
                 FontSize = 11.5,
                 VerticalAlignment = VerticalAlignment.Center
             };
@@ -791,9 +805,7 @@ public sealed class StormUpdateModal : AuroraGlassCard
                 var openPageBtn = new AuroraVolumetricButton { Height = 30, Padding = new Thickness(12, 0) };
                 openPageBtn.Content = new TextBlock
                 {
-                    Text = string.Equals(LocalizationService.CurrentLanguage, "ru", StringComparison.OrdinalIgnoreCase)
-                        ? "Открыть страницу релиза"
-                        : "Open release page",
+                    Text = LocalizationService.T("UpdateOpenReleasePage"),
                     FontSize = 11.5,
                     Foreground = StormThemeBrushes.Accent,
                     VerticalAlignment = VerticalAlignment.Center

@@ -40,6 +40,8 @@ public sealed class StormSaturnMainView : Grid
     private readonly SgwStoreView _storeView;
     private readonly SkinsGalleryView _skinsView;
     private readonly AchievementsView _achievementsView;
+    private readonly NetplayView _netplayView;
+    private readonly PlayerStatsView _statsView;
     private readonly SettingsView _settingsView;
     private readonly SaturnSessionView _emulationView;
     private readonly StormStatusBar _statusBar;
@@ -88,6 +90,8 @@ public sealed class StormSaturnMainView : Grid
         _storeView = new SgwStoreView { IsVisible = false };
         _skinsView = new SkinsGalleryView { IsVisible = false };
         _achievementsView = new AchievementsView { IsVisible = false };
+        _netplayView = new NetplayView { IsVisible = false };
+        _statsView = new PlayerStatsView { IsVisible = false };
         _settingsView = new SettingsView { IsVisible = false };
         _emulationView = new SaturnSessionView { IsVisible = false };
 
@@ -95,6 +99,8 @@ public sealed class StormSaturnMainView : Grid
         _centerGrid.Children.Add(_storeView);
         _centerGrid.Children.Add(_skinsView);
         _centerGrid.Children.Add(_achievementsView);
+        _centerGrid.Children.Add(_netplayView);
+        _centerGrid.Children.Add(_statsView);
         _centerGrid.Children.Add(_settingsView);
         _centerGrid.Children.Add(_emulationView);
         workspaceGrid.Children.Add(_centerGrid);
@@ -164,6 +170,8 @@ public sealed class StormSaturnMainView : Grid
         _storeView.IsVisible = false;
         _skinsView.IsVisible = false;
         _achievementsView.IsVisible = false;
+        _netplayView.IsVisible = false;
+        _statsView.IsVisible = false;
         _settingsView.IsVisible = false;
         UpdateResponsiveChrome();
         _emulationView.SetupVerifyUiPreview();
@@ -437,7 +445,7 @@ public sealed class StormSaturnMainView : Grid
             AllowMultiple = false,
             FileTypeFilter =
             [
-                new FilePickerFileType("Sega Saturn Disc Images") { Patterns = ["*.chd", "*.cue", "*.ccd", "*.iso", "*.mds", "*.m3u", "*.zip", "*.7z"] },
+                new FilePickerFileType("Sega Saturn Disc Images") { Patterns = ["*.chd", "*.cue", "*.ccd", "*.iso", "*.mds", "*.mdf", "*.m3u", "*.zip", "*.7z", "*.rar"] },
                 FilePickerFileTypes.All
             ]
         });
@@ -517,10 +525,13 @@ public sealed class StormSaturnMainView : Grid
         _storeView.IsVisible = section == NavSectionKind.Store;
         _skinsView.IsVisible = section == NavSectionKind.Skins;
         _achievementsView.IsVisible = section == NavSectionKind.Achievements;
+        _netplayView.IsVisible = section == NavSectionKind.Netplay;
+        _statsView.IsVisible = section == NavSectionKind.Stats;
         _settingsView.IsVisible = section == NavSectionKind.Settings;
         if (_storeView.IsVisible) _ = _storeView.EnsureLoadedAsync();
         if (_skinsView.IsVisible) _skinsView.RefreshBody();
         if (_achievementsView.IsVisible) _achievementsView.RefreshData();
+        if (_statsView.IsVisible) _statsView.Refresh();
     }
 
     private void SwitchToEmulation(bool active)
@@ -533,6 +544,8 @@ public sealed class StormSaturnMainView : Grid
         _storeView.IsVisible = showShell && sec == NavSectionKind.Store;
         _skinsView.IsVisible = showShell && sec == NavSectionKind.Skins;
         _achievementsView.IsVisible = showShell && sec == NavSectionKind.Achievements;
+        _netplayView.IsVisible = showShell && sec == NavSectionKind.Netplay;
+        _statsView.IsVisible = showShell && sec == NavSectionKind.Stats;
         _settingsView.IsVisible = showShell && sec == NavSectionKind.Settings;
         UpdateResponsiveChrome();
         if (_emulationView.IsVisible) _emulationView.Focus();

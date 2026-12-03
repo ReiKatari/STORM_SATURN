@@ -9,6 +9,11 @@ import android.graphics.Paint
 import android.graphics.Rect as AndroidRect
 import android.graphics.RectF as AndroidRectF
 import android.graphics.Typeface
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
 import com.stormsaturn.emulator.data.BezelRepository
 import com.stormsaturn.emulator.data.ImageBezelDef
@@ -467,8 +472,26 @@ fun SaturnSkinOverlayView(
             }
         }
 
+        val pulseAlpha = if (use3dSkin && theme != SaturnSkinTheme.NONE) {
+            val inf = rememberInfiniteTransition(label = "saturn_skin_led")
+            inf.animateFloat(
+                initialValue = 0.25f,
+                targetValue = 0.92f,
+                animationSpec = infiniteRepeatable(tween(1400), RepeatMode.Reverse),
+                label = "led_pulse",
+            ).value
+        } else {
+            0f
+        }
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawImage(cachedBitmap)
+            if (pulseAlpha > 0f) {
+                val ledR = (size.minDimension * 0.008f).coerceIn(3f, 7f)
+                val lx = (rect.x + rect.width * 0.12f).coerceIn(ledR * 2f, size.width - ledR * 2f)
+                val ly = (rect.y + rect.height + ledR * 3f).coerceAtMost(size.height - ledR * 2f)
+                drawCircle(color = palette.powerLed.copy(alpha = pulseAlpha), radius = ledR, center = Offset(lx, ly))
+                drawCircle(color = palette.powerLed.copy(alpha = pulseAlpha * 0.35f), radius = ledR * 2.2f, center = Offset(lx, ly))
+            }
         }
     }
 }

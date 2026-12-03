@@ -8,9 +8,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>STORM_SATURN</AssemblyName>
     <RootNamespace>StormSaturn.Desktop</RootNamespace>
-    <Version>1.14.0</Version>
-    <AssemblyVersion>1.14.0.0</AssemblyVersion>
-    <FileVersion>1.14.0.0</FileVersion>
+    <Version>1.15.0</Version>
+    <AssemblyVersion>1.15.0.0</AssemblyVersion>
+    <FileVersion>1.15.0.0</FileVersion>
     <Company>STORM TEAM</Company>
     <Product>STORM SATURN</Product>
     <ApplicationIcon>..\..\..\app.ico</ApplicationIcon>
@@ -43,6 +43,7 @@
     <None Include="..\..\..\logo.png" Link="assets\logo.png" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\..\logo.png')" />
     <None Include="..\..\assets\bezels\**\*.*" Link="bezels\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\assets\bezels')" />
     <None Include="..\..\assets\shaders\**\*.*" Link="shaders\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\assets\shaders')" />
+    <None Include="..\..\assets\bios\**\*.*" Link="bios\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\assets\bios')" />
   </ItemGroup>
 
 </Project>

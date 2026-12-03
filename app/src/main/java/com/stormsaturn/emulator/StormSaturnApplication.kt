@@ -101,6 +101,11 @@ class StormSaturnApplication : Application(), Configuration.Provider {
                     ).forEach { File(rootBase, it).mkdirs() }
 
                     val biosDir = File(rootBase, "bios")
+                    val internalBiosDir = File(context.filesDir, "bios")
+                    runCatching {
+                        com.stormsaturn.emulator.bios.SaturnBiosDirectoryResolver.extractBundledBiosIfNeeded(context, biosDir)
+                        com.stormsaturn.emulator.bios.SaturnBiosDirectoryResolver.extractBundledBiosIfNeeded(context, internalBiosDir)
+                    }
                     if (NativeCoreLoader.load()) {
                         runCatching { NativeSaturnCore.nativeSyncBiosAliases(biosDir.absolutePath) }
                     }
@@ -133,11 +138,15 @@ class StormSaturnApplication : Application(), Configuration.Provider {
         super.attachBaseContext(base)
         runCatching { FreedrenoSettings.applyAtStartup(base) }
         NativeCoreLoader.load()
+        if (NativeCoreLoader.load()) {
+            runCatching { NativeSaturnCore.nativeSetShaderCacheDir(base.cacheDir.absolutePath) }
+        }
     }
 
     override fun onCreate() {
         appContext = this
         super.onCreate()
+        runCatching { com.stormsaturn.emulator.common.AppLocaleSync.syncFromPreferences(this) }
         runCatching { System.setProperty("http.agent", buildStormSaturnRaUserAgent(this)) }
         installCrashHandler()
         runCatching { ButtonThemeManager.init(this) }

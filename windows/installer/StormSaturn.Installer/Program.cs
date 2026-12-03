@@ -135,6 +135,7 @@ public sealed class InstallerForm : Form
                 "it" => 8,
                 "pt" => 9,
                 "hi" => 10,
+                "id" => 11,
                 _ => 1 // default fallback -> "en"
             };
         }
@@ -146,7 +147,7 @@ public sealed class InstallerForm : Form
 
     private static string DetectDefaultLanguageCode()
     {
-        string[] langs = { "ru", "en", "de", "fr", "zh", "ko", "ja", "es", "it", "pt", "hi" };
+        string[] langs = { "ru", "en", "de", "fr", "zh", "ko", "ja", "es", "it", "pt", "hi", "id" };
         int idx = DetectDefaultLanguageIndex();
         return langs[Math.Clamp(idx, 0, langs.Length - 1)];
     }
@@ -473,6 +474,32 @@ public sealed class InstallerForm : Form
             "✓ पूर्ण",
             "बंद करें",
             "✗ इंस्टॉलेशन त्रुटि: "
+        },
+        ["id"] = new[] {
+            $"Panduan Pemasangan • Versi {AppVersion}",
+            "Mode Pemasangan:",
+            $"📦 Pemasangan standar di C:\\Program Files\\{AppFolderName}",
+            "⚡ Mode Portabel (folder data/ dan .portable, tanpa menulis registri)",
+            "Folder tujuan (mendukung Seret dan Lepas dari Windows Explorer):",
+            "📂 Telusuri...",
+            "✨ Seret dan lepaskan folder apa saja dari Explorer langsung ke jendela ini (UAC UIPI aktif)",
+            "Opsi integrasi sistem:",
+            $"🖥️  Buat pintasan di Desktop ({AppDisplayName}.lnk)",
+            "📌  Tambahkan ke Menu Mulai dan daftar aplikasi Windows",
+            "🛡️  Tambahkan pengecualian Windows Firewall (masuk dan keluar)",
+            "🔐  Pasang sertifikat kepercayaan terpadu STORM SERTIFICATE (SIGNATURE)",
+            $"⚡  Jalankan {AppDisplayName} segera setelah pemasangan selesai",
+            "✖ Batal",
+            "⚡ Pasang",
+            $"Menghentikan proses {AppDisplayName} yang berjalan...",
+            "Mendaftarkan sertifikat STORM SERTIFICATE (SIGNATURE)...",
+            $"Mengekstrak file {AppDisplayName} {AppVersion}...",
+            "Membuat pintasan dan mendaftarkan di Windows...",
+            "Mengonfigurasi aturan Windows Firewall (masuk dan keluar)...",
+            $"✨ {AppDisplayName} {AppVersion} berhasil dipasang!",
+            "✓ Selesai",
+            "Tutup",
+            "✗ Kesalahan pemasangan: "
         }
     };
 
@@ -656,7 +683,7 @@ public sealed class InstallerForm : Form
         cmbLang.Items.AddRange(new object[] {
             "Русский (ru)", "English (en)", "Deutsch (de)", "Français (fr)",
             "简体中文 (zh)", "한국어 (ko)", "日本語 (ja)", "Español (es)",
-            "Italiano (it)", "Português (pt)", "हिन्दी (hi)"
+            "Italiano (it)", "Português (pt)", "हिन्दी (hi)", "Bahasa Indonesia (id)"
         });
         cmbLang.SelectedIndex = 0;
         cmbLang.SelectedIndexChanged += (s, e) => ChangeLanguageByIndex(cmbLang.SelectedIndex);
@@ -993,7 +1020,7 @@ public sealed class InstallerForm : Form
 
     private void ChangeLanguageByIndex(int index)
     {
-        string[] langs = { "ru", "en", "de", "fr", "zh", "ko", "ja", "es", "it", "pt", "hi" };
+        string[] langs = { "ru", "en", "de", "fr", "zh", "ko", "ja", "es", "it", "pt", "hi", "id" };
         currentLang = langs[Math.Clamp(index, 0, langs.Length - 1)];
 
         lblSubtitle.Text = T(0);

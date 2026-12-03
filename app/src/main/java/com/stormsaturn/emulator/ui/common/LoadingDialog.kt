@@ -35,7 +35,7 @@ class LoadingDialog(context: Context) : Dialog(context) {
             Theme.MATRIX -> MatrixWatermelonColors
             Theme.SOLAR -> SolarWatermelonColors
             Theme.SAKURA -> SakuraWatermelonColors
-            Theme.DARK, Theme.SYSTEM -> DarkWatermelonColors
+            Theme.DARK, Theme.SYSTEM, Theme.CLASSIC_OLED -> DarkWatermelonColors
         }
         val palette = getCustomizedAccentColors(baseColors, AppThemeManager.accentColorState.value)
         val density = context.resources.displayMetrics.density

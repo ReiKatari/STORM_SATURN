@@ -257,6 +257,10 @@ public sealed class SaturnSettings
     public SaturnBezelStyle BezelStyle { get; set; } = SaturnBezelStyle.GlassDeck;
     public bool SkinNightDimming { get; set; } = false;
     public bool ShowTouchOverlay { get; set; } = false;
+    public bool ShowTouchControls { get; set; } = true;
+    public bool HideTouchOnGamepad { get; set; } = true;
+    public string FastForwardMode { get; set; } = "toggle"; // "toggle" | "hold"
+    public bool ScreenViewLocked { get; set; } = false;
     public float OverlayOpacity { get; set; } = 0.88f;
     public float OverlayScale { get; set; } = 1.0f;
     public SaturnSystemOverlayProfile SaturnProfile { get; set; } = new()
@@ -433,6 +437,8 @@ public sealed class SaturnSettings
         ["R"] = "E",
         ["Start"] = "Return",
         ["FastForward"] = "Space",
+        ["HoldFastForward"] = "LeftShift",
+        ["OpenMenu"] = "F1",
         ["Rewind"] = "Backspace",
         ["QuickSave"] = "F5",
         ["QuickLoad"] = "F7",

@@ -8,6 +8,16 @@
             app:iconSpaceReserved="false">
 
         <ListPreference
+                android:key="app_language"
+                android:title="@string/app_language"
+                android:summary="@string/app_language_summary"
+                android:entries="@array/app_language_options"
+                android:entryValues="@array/app_language_values"
+                android:defaultValue="default"
+                app:useSimpleSummaryProvider="true"
+                app:iconSpaceReserved="false" />
+
+        <ListPreference
                 android:key="theme"
                 android:title="@string/theme"
                 android:summary="%s"

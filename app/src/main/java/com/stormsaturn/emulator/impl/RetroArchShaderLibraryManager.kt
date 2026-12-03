@@ -31,7 +31,7 @@ class RetroArchShaderLibraryManager @Inject constructor(
 
         const val KEY_LIBRARY_VERSION = "video_retroarch_shader_library_version"
         private const val KEY_BUNDLED_SEED_VERSION = "bundled_shaders_seed_version"
-        private const val CURRENT_BUNDLED_SEED_VERSION = 11400
+        private const val CURRENT_BUNDLED_SEED_VERSION = 11500
 
         private const val CONNECT_TIMEOUT_MS = 10_000
         private const val READ_TIMEOUT_MS = 30_000
@@ -113,7 +113,7 @@ class RetroArchShaderLibraryManager @Inject constructor(
 
     @Synchronized
     fun ensureBundledShadersExtracted(): Boolean {
-        val supportedExts = setOf("slangp", "slang", "glslp", "glsl")
+        val supportedExts = setOf("slangp", "slang", "glslp", "glsl", "json")
         val seededVer = sharedPreferences.getInt(KEY_BUNDLED_SEED_VERSION, 0)
         val existingBundled = if (installedRoot.isDirectory && seededVer >= CURRENT_BUNDLED_SEED_VERSION) {
             installedRoot.walkTopDown().any { it.isFile && it.extension.lowercase() in supportedExts }
@@ -127,30 +127,37 @@ class RetroArchShaderLibraryManager @Inject constructor(
         if (bundledSeedAttempted && seededVer >= CURRENT_BUNDLED_SEED_VERSION) return false
         bundledSeedAttempted = true
         return runCatching {
-            val bundledFiles = context.assets.list("shaders").orEmpty().filter { name ->
-                val ext = name.substringAfterLast('.', "").lowercase()
-                ext in supportedExts
-            }
-            if (bundledFiles.isEmpty()) return@runCatching false
+            val topEntries = context.assets.list("shaders").orEmpty()
+            if (topEntries.isEmpty()) return@runCatching false
 
             val presetDir = File(installedRoot, "saturn-presets").apply { mkdirs() }
             if (!presetDir.isDirectory || !presetDir.canWrite()) return@runCatching false
 
             var copiedBytes = 0L
             var copiedCount = 0
-            for (assetName in bundledFiles) {
-                val outFile = File(presetDir, assetName)
-                if (!outFile.isFile || outFile.length() == 0L || seededVer < CURRENT_BUNDLED_SEED_VERSION) {
-                    context.assets.open("shaders/$assetName").use { input ->
-                        FileOutputStream(outFile).use { output ->
-                            copiedBytes += input.copyTo(output)
+            fun copyTree(assetRel: String, dstDir: File) {
+                val items = context.assets.list(assetRel) ?: return
+                for (name in items) {
+                    val childRel = "$assetRel/$name"
+                    val childDst = File(dstDir, name)
+                    val sub = context.assets.list(childRel)
+                    if (!sub.isNullOrEmpty()) {
+                        childDst.mkdirs()
+                        copyTree(childRel, childDst)
+                    } else if (name.substringAfterLast('.', "").lowercase() in supportedExts) {
+                        if (!childDst.isFile || childDst.length() == 0L || seededVer < CURRENT_BUNDLED_SEED_VERSION) {
+                            childDst.parentFile?.mkdirs()
+                            context.assets.open(childRel).use { input ->
+                                FileOutputStream(childDst).use { output -> copiedBytes += input.copyTo(output) }
+                            }
+                        } else {
+                            copiedBytes += childDst.length()
                         }
+                        copiedCount++
                     }
-                } else {
-                    copiedBytes += outFile.length()
                 }
-                copiedCount++
             }
+            copyTree("shaders", presetDir)
             sharedPreferences.edit().putInt(KEY_BUNDLED_SEED_VERSION, CURRENT_BUNDLED_SEED_VERSION).apply()
             if (!manifestFile.isFile) {
                 val json = JSONObject().apply {
@@ -293,7 +300,7 @@ class RetroArchShaderLibraryManager @Inject constructor(
             .ifBlank { "custom_shader.glsl" }
         val customDir = File(installedRoot, "custom").apply { mkdirs() }
         val ext = cleanName.substringAfterLast('.', "").lowercase()
-        val supportedExts = setOf("slangp", "slang", "glslp", "glsl")
+        val supportedExts = setOf("slangp", "slang", "glslp", "glsl", "json")
 
         if (ext == "zip") {
             val tmpZip = resolveDownloadFile("import_${UUID.randomUUID()}.zip").apply { parentFile?.mkdirs() }

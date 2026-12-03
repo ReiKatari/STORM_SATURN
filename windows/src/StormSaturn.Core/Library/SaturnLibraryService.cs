@@ -41,7 +41,7 @@ public enum SaturnSortMode
 /// </summary>
 public sealed class SaturnLibraryService
 {
-    private static readonly string[] s_supportedExts = [".m3u", ".chd", ".cue", ".ccd", ".iso", ".mds", ".zip", ".7z"];
+    private static readonly string[] s_supportedExts = [".m3u", ".chd", ".cue", ".ccd", ".iso", ".mds", ".mdf", ".zip", ".7z", ".rar"];
     private static readonly HttpClient s_coverHttp = new() { Timeout = TimeSpan.FromSeconds(15) };
     private static readonly Regex s_discNumberRegex = new(@"\(\s*Disc\s*(\d+)(?:\s*of\s*(\d+))?\s*\)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
@@ -71,6 +71,78 @@ public sealed class SaturnLibraryService
     {
         string ext = Path.GetExtension(path);
         return s_supportedExts.Any(e => string.Equals(e, ext, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public static string ResolvePlayableDiscPath(string path, SaturnPlatformKind platformKind)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return path;
+        string ext = Path.GetExtension(path).ToLowerInvariant();
+        if (ext == ".zip" && platformKind == SaturnPlatformKind.SegaStv) return path;
+        if (ext is not (".zip" or ".7z" or ".rar")) return path;
+
+        try
+        {
+            string key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(path + "|" + new FileInfo(path).Length)))[..16];
+            string outDir = Path.Combine(SaturnPaths.CacheDirectory, "disc_cache", key);
+            string marker = Path.Combine(outDir, ".extracted");
+            if (!File.Exists(marker))
+            {
+                if (Directory.Exists(outDir))
+                {
+                    try { Directory.Delete(outDir, recursive: true); } catch { }
+                }
+                Directory.CreateDirectory(outDir);
+                if (ext == ".zip")
+                {
+                    System.IO.Compression.ZipFile.ExtractToDirectory(path, outDir, overwriteFiles: true);
+                }
+                else
+                {
+                    string? sevenZip = Find7zExecutable();
+                    if (sevenZip != null)
+                    {
+                        using var proc = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                        {
+                            FileName = sevenZip,
+                            Arguments = $"x -y \"-o{outDir}\" \"{path}\"",
+                            CreateNoWindow = true,
+                            UseShellExecute = false
+                        });
+                        proc?.WaitForExit(120000);
+                    }
+                }
+                File.WriteAllText(marker, DateTime.UtcNow.ToString("O"));
+            }
+
+            string[] prio = [".m3u", ".cue", ".chd", ".iso", ".ccd", ".mds", ".mdf"];
+            var allFiles = Directory.EnumerateFiles(outDir, "*.*", SearchOption.AllDirectories).ToList();
+            foreach (string pe in prio)
+            {
+                string? match = allFiles.FirstOrDefault(f => string.Equals(Path.GetExtension(f), pe, StringComparison.OrdinalIgnoreCase));
+                if (!string.IsNullOrWhiteSpace(match)) return match;
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[SaturnLibraryService] Archive extract error '{path}': {ex.Message}");
+        }
+        return path;
+    }
+
+    private static string? Find7zExecutable()
+    {
+        string[] candidates = [
+            Path.Combine(AppContext.BaseDirectory, "tools", "7z.exe"),
+            Path.Combine(AppContext.BaseDirectory, "7z.exe"),
+            @"C:\Program Files\7-Zip\7z.exe",
+            @"C:\Program Files (x86)\7-Zip\7z.exe",
+            "7z.exe"
+        ];
+        foreach (string c in candidates)
+        {
+            if (c == "7z.exe" || File.Exists(c)) return c;
+        }
+        return null;
     }
 
     public async Task ScanDirectoriesAsync(IEnumerable<string> configuredDirs, CancellationToken ct = default)

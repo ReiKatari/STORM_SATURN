@@ -309,17 +309,39 @@ private fun RetroArchShaderManagerContent(
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
-    val categories = remember(presets) {
-        val dirs = presets.mapNotNull { path ->
-            path.substringBefore('/', "").takeIf { path.contains('/') && it.isNotBlank() }
-        }.distinct().sorted()
-        listOf("ALL") + dirs
+    val catalogMeta = remember(presets) {
+        runCatching {
+            val raw = context.assets.open("shaders/shaders_catalog.json").bufferedReader().use { it.readText() }
+            val arr = org.json.JSONArray(raw)
+            val byFile = HashMap<String, Pair<String, Boolean>>()
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val grp = o.optString("group", o.optString("category", "pixel")).ifBlank { "pixel" }
+                val feat = o.optBoolean("featured", false)
+                listOf(o.optString("slangpFallback"), o.optString("presetPath")).filter { it.isNotBlank() }.forEach { rel ->
+                    byFile[rel] = grp to feat
+                    byFile[rel.substringAfterLast('/')] = grp to feat
+                }
+            }
+            byFile
+        }.getOrDefault(emptyMap())
+    }
+    val categories = remember(presets, catalogMeta) {
+        listOf("ALL", "featured", "handheld", "crt", "pixel", "upscale_aa", "analog_fx", "custom")
     }
 
-    val filteredPresets = remember(presets, searchQuery, selectedCategory) {
+    val filteredPresets = remember(presets, searchQuery, selectedCategory, catalogMeta) {
         val q = searchQuery.trim().lowercase(Locale.ROOT)
         presets.filter { path ->
-            val catOk = selectedCategory == "ALL" || path.startsWith("$selectedCategory/")
+            val relName = path.substringAfter("saturn-presets/")
+            val fileName = relName.substringAfterLast('/')
+            val meta = catalogMeta[relName] ?: catalogMeta[fileName]
+            val catOk = when (selectedCategory) {
+                "ALL" -> true
+                "featured" -> meta?.second == true
+                "custom" -> meta == null
+                else -> meta?.first == selectedCategory || path.startsWith("$selectedCategory/")
+            }
             val qOk = q.isEmpty() || path.lowercase(Locale.ROOT).contains(q)
             catOk && qOk
         }

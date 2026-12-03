@@ -473,20 +473,53 @@ public sealed class SaturnLibraryView : Grid
             string emptyTitle = !string.IsNullOrWhiteSpace(StormSaturnUiState.Instance.ActiveModFilter)
                 ? LocalizationService.T("FilterModEmpty")
                 : LocalizationService.T("LibraryEmptyTitle");
+            var emptyStack = new StackPanel { Spacing = 10 };
+            emptyStack.Children.Add(new TextBlock { Text = emptyTitle, FontSize = 16, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.PrimaryText });
+            emptyStack.Children.Add(new TextBlock { Text = LocalizationService.T("LibraryEmptyDesc"), FontSize = 12, Foreground = StormThemeBrushes.SecondaryText, TextWrapping = TextWrapping.Wrap });
+            var ctaWrap = new WrapPanel { Orientation = Orientation.Horizontal };
+            var pickBtn = new AuroraVolumetricButton
+            {
+                Height = 32,
+                Padding = new Thickness(14, 0),
+                Margin = new Thickness(0, 0, 8, 6),
+                IsHero = true,
+                Content = new TextBlock { Text = LocalizationService.T("AddFolderBtn"), FontSize = 12, FontWeight = FontWeight.Bold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center }
+            };
+            pickBtn.Click += async (_, _) => await PickAndAddFolderAsync();
+            ctaWrap.Children.Add(pickBtn);
+            try
+            {
+                foreach (var drv in DriveInfo.GetDrives().Where(d => d.IsReady && d.DriveType is DriveType.Fixed or DriveType.Removable).Take(4))
+                {
+                    string drvRoot = drv.RootDirectory.FullName;
+                    string label = string.IsNullOrWhiteSpace(drv.VolumeLabel) ? drv.DriveType.ToString() : drv.VolumeLabel;
+                    var db = new AuroraVolumetricButton
+                    {
+                        Height = 32,
+                        Padding = new Thickness(12, 0),
+                        Margin = new Thickness(0, 0, 8, 6),
+                        Content = new TextBlock { Text = LocalizationService.F("BtnDriveQuickScanFmt", drv.Name.TrimEnd('\\'), label), FontSize = 11.5, Foreground = StormThemeBrushes.PrimaryText, VerticalAlignment = VerticalAlignment.Center }
+                    };
+                    db.Click += async (_, _) =>
+                    {
+                        if (!StormSaturnUiState.Instance.Settings.GameDirectories.Contains(drvRoot, StringComparer.OrdinalIgnoreCase))
+                        {
+                            StormSaturnUiState.Instance.Settings.GameDirectories.Add(drvRoot);
+                            StormSaturnUiState.Instance.SaveSettings();
+                        }
+                        await StormSaturnUiState.Instance.Library.ScanDirectoriesAsync(StormSaturnUiState.Instance.Settings.GameDirectories);
+                    };
+                    ctaWrap.Children.Add(db);
+                }
+            }
+            catch { }
+            emptyStack.Children.Add(ctaWrap);
             var empty = new AuroraGlassCard
             {
-                Width = 520,
+                Width = 560,
                 Padding = new Thickness(24),
                 Margin = new Thickness(0, 20, 0, 0),
-                Content = new StackPanel
-                {
-                    Spacing = 8,
-                    Children =
-                    {
-                        new TextBlock { Text = emptyTitle, FontSize = 16, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.PrimaryText },
-                        new TextBlock { Text = LocalizationService.T("LibraryEmptyDesc"), FontSize = 12, Foreground = StormThemeBrushes.SecondaryText, TextWrapping = TextWrapping.Wrap }
-                    }
-                }
+                Content = emptyStack
             };
             if (mode == SaturnLibraryViewMode.ListTable) _listPanel.Children.Add(empty);
             else _cardsWrap.Children.Add(empty);

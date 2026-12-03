@@ -1,7 +1,9 @@
 package com.stormsaturn.emulator.ui.settings.fragments
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.preference.ListPreference
+import androidx.preference.Preference
 import androidx.preference.PreferenceManager
 import androidx.preference.SeekBarPreference
 import androidx.preference.SwitchPreference
@@ -56,6 +58,11 @@ class SystemPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
             }
         }
 
+        findPreference<Preference>("system_open_multiplayer_hub")?.setOnPreferenceClickListener {
+            startActivity(Intent(requireContext(), com.stormsaturn.emulator.multiplayer.MultiplayerActivity::class.java))
+            true
+        }
+
         val compilerModePref = findPreference<ListPreference>("storm_compiler_mode")
         compilerModePref?.let { pref ->
             updateCompilerModeSummary(pref, pref.value ?: "2")
@@ -73,6 +80,10 @@ class SystemPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
                     .putBoolean("enable_storm_compiler", enableCompiler)
                     .putString("performance_mode", perfMode)
                     .apply()
+                findPreference<ListPreference>("performance_mode")?.let { pp ->
+                    pp.value = perfMode
+                    updatePerfModeSummary(pp, perfMode)
+                }
                 if (hardcore && mode == "3") {
                     pref.value = "2"
                     updateCompilerModeSummary(pref, "2")
@@ -82,6 +93,29 @@ class SystemPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
                 true
             }
         }
+
+        val perfModePref = findPreference<ListPreference>("performance_mode")
+        perfModePref?.let { pref ->
+            updatePerfModeSummary(pref, pref.value ?: "auto")
+            pref.setOnPreferenceChangeListener { p, newValue ->
+                val mode = newValue as? String ?: "auto"
+                updatePerfModeSummary(p as ListPreference, mode)
+                true
+            }
+        }
+    }
+
+    private fun updatePerfModeSummary(pref: ListPreference, value: String) {
+        val idx = pref.findIndexOfValue(value)
+        val entry = if (idx >= 0 && idx < pref.entries.size) pref.entries[idx].toString() else value
+        val descRes = when (value) {
+            "battery" -> R.string.saturn_perf_desc_battery
+            "balanced" -> R.string.saturn_perf_desc_balanced
+            "performance" -> R.string.saturn_perf_desc_performance
+            else -> R.string.saturn_perf_desc_auto
+        }
+        pref.summaryProvider = null
+        pref.summary = "$entry\n${getString(descRes)}"
     }
 
     private fun updateExecProfileSummary(pref: ListPreference, value: String) {
@@ -121,7 +155,17 @@ class SystemPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
                 ocPref.summaryProvider = null
                 ocPref.summary = getString(R.string.saturn_sh2_overclock_hardcore_locked)
             } else {
-                ocPref.summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
+                val updateOcSummary: (String) -> Unit = { v ->
+                    val idx = ocPref.findIndexOfValue(v)
+                    val entry = if (idx >= 0 && idx < ocPref.entries.size) ocPref.entries[idx].toString() else "$v%"
+                    ocPref.summaryProvider = null
+                    ocPref.summary = getString(R.string.saturn_overclock_desc_fmt, entry)
+                }
+                updateOcSummary(ocPref.value ?: "100")
+                ocPref.setOnPreferenceChangeListener { _, nv ->
+                    updateOcSummary(nv as? String ?: "100")
+                    true
+                }
             }
         }
 

@@ -158,6 +158,16 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
             pref.isVisible = requireContext().isSustainedPerformanceModeAvailable()
         }
 
+        findPreference<ListPreference>(com.stormsaturn.emulator.common.AppLocaleSync.PREF_APP_LANGUAGE)?.let { langPref ->
+            helper.bindPreferenceSummaryToValue(langPref)
+            langPref.setOnPreferenceChangeListener { _, newValue ->
+                val tag = newValue as? String ?: com.stormsaturn.emulator.common.AppLocaleSync.VALUE_DEFAULT
+                com.stormsaturn.emulator.common.AppLocaleSync.applyLanguageTag(tag)
+                activity?.recreate()
+                true
+            }
+        }
+
         val accentPreference = findPreference<ListPreference>("theme_accent_color")
         if (accentPreference != null) {
             if (accentPreference.value.isNullOrEmpty()) {
@@ -478,7 +488,7 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
 
                 val rootJson = org.json.JSONObject()
                 rootJson.put("app", "STORM SATURN")
-                val vName = (runCatching { appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName }.getOrNull() ?: "1.14.0").removePrefix("v").removePrefix("V")
+                val vName = (runCatching { appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName }.getOrNull() ?: "1.15.0").removePrefix("v").removePrefix("V")
                 rootJson.put("version", vName)
                 rootJson.put("timestamp", System.currentTimeMillis())
 

@@ -85,6 +85,9 @@ public sealed class SaturnSessionView : Grid
     private int _activeSlot = 1;
     private bool _fgLoopActive;
     private bool _fgLoopScheduled;
+    private bool _ffKeyDown;
+    private bool _pauseKeyDown;
+    private bool _lastGpConnected;
 
     public SaturnSessionView()
     {
@@ -549,6 +552,12 @@ public sealed class SaturnSessionView : Grid
 
         var settings = StormSaturnUiState.Instance.Settings;
         uint gpMask = emu.Gamepad.PollSaturnPad(0, settings.PadTypeP1, out _, out _, out _, out _, out _);
+        bool gpNow = emu.Gamepad.IsConnected;
+        if (gpNow != _lastGpConnected)
+        {
+            _lastGpConnected = gpNow;
+            InvalidateStageLayout();
+        }
         _touchOverlay.SetVisualPressedMask(_keyboardMask | _touchMask | gpMask);
 
         var m = StormSaturnUiState.Instance.LastMetrics;
@@ -649,7 +658,9 @@ public sealed class SaturnSessionView : Grid
         _viewport.UpdateShaderOptions(s.EnableLibrashader, activeShader, s.ShaderPassFilter, s.ShaderPassScale);
 
         _skinCanvas.UpdateSkin(effSkin, vp, s.SkinNightDimming, activeBezel, s.BezelBrightness, activePlat);
-        _touchOverlay.Configure(s.ButtonTheme, s.BezelStyle, s.PadTypeP1, s.OverlayOpacity, s.OverlayScale, s.ShowTouchOverlay, vp, prof.ShowShoulders);
+        bool gpConn = StormSaturnUiState.Instance.Emulator.Gamepad.IsConnected;
+        bool effectiveTouch = s.ShowTouchControls && s.ShowTouchOverlay && !(s.HideTouchOnGamepad && gpConn);
+        _touchOverlay.Configure(s.ButtonTheme, s.BezelStyle, s.PadTypeP1, s.OverlayOpacity, s.OverlayScale, effectiveTouch, vp, prof.ShowShoulders);
 
         if (!string.IsNullOrEmpty(activeBezel))
         {
@@ -1341,27 +1352,51 @@ public sealed class SaturnSessionView : Grid
 
     private void OnViewKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape)
+        var s = StormSaturnUiState.Instance.Settings;
+        if (e.Key == Key.Escape || Matches(e.Key, s.KeyBindings, "OpenMenu", Key.F1))
         {
-            if (_subModalBackdrop.IsVisible) CloseSubModal();
-            else SetPauseOverlay(!_pauseOverlay.IsVisible);
+            if (!_pauseKeyDown)
+            {
+                _pauseKeyDown = true;
+                if (_subModalBackdrop.IsVisible) CloseSubModal();
+                else SetPauseOverlay(!_pauseOverlay.IsVisible);
+            }
             e.Handled = true;
             return;
         }
         if (_pauseOverlay.IsVisible || _subModalBackdrop.IsVisible || TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox) return;
 
-        var s = StormSaturnUiState.Instance.Settings;
         if (Matches(e.Key, s.KeyBindings, "QuickSave", Key.F5)) { PerformQuickSave(_activeSlot); e.Handled = true; return; }
         if (Matches(e.Key, s.KeyBindings, "QuickLoad", Key.F7)) { PerformQuickLoad(_activeSlot); e.Handled = true; return; }
         if (Matches(e.Key, s.KeyBindings, "SwapDisc", Key.F9)) { OpenDiscSwapperModal(); e.Handled = true; return; }
         if (Matches(e.Key, s.KeyBindings, "Screenshot", Key.F12)) { TakeScreenshot(); e.Handled = true; return; }
-        if (Matches(e.Key, s.KeyBindings, "FastForward", Key.Space))
+        if (Matches(e.Key, s.KeyBindings, "HoldFastForward", Key.LeftShift))
         {
             if (!StormSaturnUiState.Instance.Emulator.IsFastForward)
             {
                 StormSaturnUiState.Instance.Emulator.SetFastForward(true, s.FastForwardMultiplier);
                 _ffText.Text = $"{LocalizationService.T("HudFfPrefix")} ({s.FastForwardMultiplier:0.#}x)";
                 UpdateSpeedControlVisuals();
+            }
+            e.Handled = true;
+            return;
+        }
+        if (Matches(e.Key, s.KeyBindings, "FastForward", Key.Space))
+        {
+            bool isHoldMode = string.Equals(s.FastForwardMode, "hold", StringComparison.OrdinalIgnoreCase);
+            if (isHoldMode)
+            {
+                if (!StormSaturnUiState.Instance.Emulator.IsFastForward)
+                {
+                    StormSaturnUiState.Instance.Emulator.SetFastForward(true, s.FastForwardMultiplier);
+                    _ffText.Text = $"{LocalizationService.T("HudFfPrefix")} ({s.FastForwardMultiplier:0.#}x)";
+                    UpdateSpeedControlVisuals();
+                }
+            }
+            else if (!_ffKeyDown)
+            {
+                _ffKeyDown = true;
+                ToggleFastForward();
             }
             e.Handled = true;
             return;
@@ -1381,11 +1416,32 @@ public sealed class SaturnSessionView : Grid
     private void OnViewKeyUp(object? sender, KeyEventArgs e)
     {
         var s = StormSaturnUiState.Instance.Settings;
+        if (e.Key == Key.Escape || Matches(e.Key, s.KeyBindings, "OpenMenu", Key.F1))
+        {
+            _pauseKeyDown = false;
+            e.Handled = true;
+            return;
+        }
+        if (Matches(e.Key, s.KeyBindings, "HoldFastForward", Key.LeftShift))
+        {
+            if (StormSaturnUiState.Instance.Emulator.IsFastForward)
+            {
+                StormSaturnUiState.Instance.Emulator.SetFastForward(false, 1.0f);
+                _ffText.Text = $"{LocalizationService.T("HudFfPrefix")} (1x)";
+                UpdateSpeedControlVisuals();
+            }
+            e.Handled = true;
+            return;
+        }
         if (Matches(e.Key, s.KeyBindings, "FastForward", Key.Space))
         {
-            StormSaturnUiState.Instance.Emulator.SetFastForward(false, 1.0f);
-            _ffText.Text = $"{LocalizationService.T("HudFfPrefix")} (1x)";
-            UpdateSpeedControlVisuals();
+            _ffKeyDown = false;
+            if (string.Equals(s.FastForwardMode, "hold", StringComparison.OrdinalIgnoreCase) && StormSaturnUiState.Instance.Emulator.IsFastForward)
+            {
+                StormSaturnUiState.Instance.Emulator.SetFastForward(false, 1.0f);
+                _ffText.Text = $"{LocalizationService.T("HudFfPrefix")} (1x)";
+                UpdateSpeedControlVisuals();
+            }
             e.Handled = true;
             return;
         }

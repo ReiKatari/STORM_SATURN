@@ -81,6 +81,9 @@ object SaturnEmulator {
 
     fun setVulkanPipelineCacheFile(path: String) {
         activeVulkanPipelineCachePath = path
+        if (NativeCoreLoader.load()) {
+            runCatching { NativeSaturnCore.nativeVkSetPipelineCacheFile(path) }
+        }
     }
 
     fun setVulkanCompositorMode(mode: Int) {

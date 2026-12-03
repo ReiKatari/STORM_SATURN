@@ -3,11 +3,31 @@ package com.stormsaturn.emulator.common.device
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
+import android.os.Process
 import com.stormsaturn.emulator.domain.model.VideoRenderer
 import com.stormsaturn.emulator.impl.AdrenoVulkanDriverSupport
 import java.io.File
 
+data class CpuCoreSignature(
+    val implementer: Int,
+    val part: Int,
+)
+
+data class DeviceHardwareSnapshot(
+    val is64BitProcess: Boolean,
+    val gpuModel: String,
+    val socModel: String,
+    val glEsMajor: Int,
+    val glEsMinor: Int,
+    val totalRamMb: Long,
+    val isLowRamDevice: Boolean,
+    val sdkInt: Int,
+    val cpuCoreCount: Int,
+    val cpuCores: List<CpuCoreSignature> = emptyList(),
+)
+
 object DevicePerformanceProfiler {
+    private val ARM_LITTLE_PARTS = setOf(0xd03, 0xd04, 0xd05, 0xc07, 0xc05, 0xc09)
 
     enum class DeviceTier {
         LEGACY_LOW,
@@ -102,8 +122,15 @@ object DevicePerformanceProfiler {
             combined.contains("dimensity 94") ||
             (totalRamMb >= 10000 && cpuCores >= 8 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
 
+        val cpuCoreSigs = readProcCpuInfoSignatures()
+        val allCoresArmLittle = cpuCoreSigs.isNotEmpty() &&
+            cpuCoreSigs.all { it.implementer == 0x41 && it.part in ARM_LITTLE_PARTS }
+        val is64Bit = runCatching {
+            Process.is64Bit() && Build.SUPPORTED_64_BIT_ABIS.orEmpty().isNotEmpty()
+        }.getOrDefault(Build.SUPPORTED_64_BIT_ABIS.orEmpty().isNotEmpty())
+
         val tier = when {
-            isLegacyGpu || totalRamMb <= 3500 || Build.VERSION.SDK_INT <= Build.VERSION_CODES.Q -> DeviceTier.LEGACY_LOW
+            !is64Bit || isLegacyGpu || allCoresArmLittle || totalRamMb <= 3500 || Build.VERSION.SDK_INT <= Build.VERSION_CODES.Q -> DeviceTier.LEGACY_LOW
             isFlagshipChip -> DeviceTier.FLAGSHIP
             totalRamMb >= 7000 && cpuCores >= 8 -> DeviceTier.HIGH_END
             else -> DeviceTier.MID_RANGE
@@ -160,5 +187,61 @@ object DevicePerformanceProfiler {
             isLegacyOrLowEnd = (tier == DeviceTier.LEGACY_LOW),
             supportsHighRefreshRate = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && tier != DeviceTier.LEGACY_LOW,
         ).also { cachedProfile = it }
+    }
+
+    internal fun parseProcCpuInfoSignatures(cpuInfoText: String): List<CpuCoreSignature> {
+        val result = ArrayList<CpuCoreSignature>(8)
+        var currentImplementer: Int? = null
+        var currentPart: Int? = null
+
+        fun flushPending() {
+            val impl = currentImplementer
+            val part = currentPart
+            if (impl != null && part != null) {
+                result.add(CpuCoreSignature(impl, part))
+            }
+            currentImplementer = null
+            currentPart = null
+        }
+
+        cpuInfoText.lineSequence().forEach { rawLine ->
+            val line = rawLine.trim()
+            if (line.isEmpty()) {
+                flushPending()
+                return@forEach
+            }
+            val colonIdx = line.indexOf(':')
+            if (colonIdx <= 0) return@forEach
+            val key = line.substring(0, colonIdx).trim().lowercase()
+            val value = line.substring(colonIdx + 1).trim()
+            when (key) {
+                "processor" -> {
+                    if (currentImplementer != null && currentPart != null) {
+                        flushPending()
+                    }
+                }
+                "cpu implementer" -> currentImplementer = parseHexOrInt(value)
+                "cpu part" -> currentPart = parseHexOrInt(value)
+            }
+        }
+        flushPending()
+        return result
+    }
+
+    private fun readProcCpuInfoSignatures(): List<CpuCoreSignature> {
+        return runCatching {
+            val file = File("/proc/cpuinfo")
+            if (!file.canRead()) return emptyList()
+            parseProcCpuInfoSignatures(file.readText())
+        }.getOrDefault(emptyList())
+    }
+
+    private fun parseHexOrInt(raw: String): Int? {
+        val trimmed = raw.trim().lowercase()
+        return if (trimmed.startsWith("0x")) {
+            trimmed.removePrefix("0x").toIntOrNull(16)
+        } else {
+            trimmed.toIntOrNull()
+        }
     }
 }

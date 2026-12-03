@@ -91,12 +91,15 @@ class NoRomSearchDirectoriesFragment : Fragment() {
         val disabledFilePicker = if (directoryPickerComponent == null) findDisabledFilePicker() else null
         val pickerNotFound = directoryPickerComponent == null && disabledFilePicker == null
         val isPickerDisabled = disabledFilePicker != null
+        val storageVolumes = com.stormsaturn.emulator.utils.RemovableStorageHelper.listStorageVolumes(requireContext())
 
         return ComposeView(requireContext()).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 StormTheme {
                     NoDirectoriesScreen(
+                        storageVolumes = storageVolumes,
+                        onVolumeClick = { vol -> if (!pickerNotFound && !isPickerDisabled) romPickerLauncher.launch(vol.rootTreeUri) },
                         isPickerDisabled = isPickerDisabled,
                         pickerNotFound = pickerNotFound,
                         onOpenSettings = { (activity as? RomListActivity)?.openSettings() },
@@ -134,6 +137,8 @@ class NoRomSearchDirectoriesFragment : Fragment() {
 
 @Composable
 private fun NoDirectoriesScreen(
+    storageVolumes: List<com.stormsaturn.emulator.utils.StorageVolumeDescriptor> = emptyList(),
+    onVolumeClick: (com.stormsaturn.emulator.utils.StorageVolumeDescriptor) -> Unit = {},
     isPickerDisabled: Boolean,
     pickerNotFound: Boolean,
     onOpenSettings: () -> Unit,
@@ -263,6 +268,30 @@ private fun NoDirectoriesScreen(
                             fontSize = 14.sp,
                             color = colors.text,
                         )
+                    }
+                    if (storageVolumes.isNotEmpty()) {
+                        Spacer(Modifier.height(14.dp))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            storageVolumes.forEach { vol ->
+                                val lbl = when (vol.kind) {
+                                    com.stormsaturn.emulator.utils.StorageVolumeKind.INTERNAL -> stringResource(R.string.storage_volume_internal)
+                                    com.stormsaturn.emulator.utils.StorageVolumeKind.MICRO_SD -> stringResource(R.string.storage_volume_microsd)
+                                    com.stormsaturn.emulator.utils.StorageVolumeKind.USB_OTG -> stringResource(R.string.storage_volume_usb)
+                                }
+                                androidx.compose.material.OutlinedButton(
+                                    onClick = { onVolumeClick(vol) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(backgroundColor = colors.surface2, contentColor = colors.text),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, colors.line),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text(lbl, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                }
+                            }
+                        }
                     }
                 }
             }

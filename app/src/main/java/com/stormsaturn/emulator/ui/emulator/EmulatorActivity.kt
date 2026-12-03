@@ -9,6 +9,11 @@ import android.graphics.Bitmap
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
+import android.hardware.input.InputManager
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
+import androidx.core.content.getSystemService
 import android.hardware.SensorManager
 import android.opengl.GLSurfaceView
 import android.os.Build
@@ -59,6 +64,7 @@ import com.stormsaturn.emulator.common.vibration.TouchVibrator
 import com.stormsaturn.emulator.core.NativeSaturnCore
 import com.stormsaturn.emulator.databinding.ActivityEmulatorBinding
 import com.stormsaturn.emulator.domain.model.*
+import com.stormsaturn.emulator.domain.model.input.FastForwardMode
 import com.stormsaturn.emulator.domain.model.layout.Insets
 import com.stormsaturn.emulator.domain.model.layout.LayoutComponent
 import com.stormsaturn.emulator.domain.model.layout.LayoutConfiguration
@@ -162,6 +168,15 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     private var lastDiscPath: String? = null
     private var sessionStartMs: Long = 0L
     private var translatorManager: GameTranslatorManager? = null
+    private val connectedControllerManager = com.stormsaturn.emulator.ui.emulator.input.ConnectedControllerManager()
+    @Volatile private var physicalKeyMask: Int = 0
+    @Volatile private var physicalAnalogX: Int = 0
+    @Volatile private var physicalAnalogY: Int = 0
+    private val fastForwardMode: FastForwardMode
+        get() = FastForwardMode.fromPreferenceValue(
+            PreferenceManager.getDefaultSharedPreferences(this).getString("input_fast_forward_mode", FastForwardMode.TOGGLE.prefValue),
+        )
+    private var ffHeldKeyActive: Boolean = false
     private var consoleSkinPrefListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
 
     private val settingsLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -315,6 +330,19 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                         activeConfig?.let { computeViewportRect(it) }
                     }
                 }
+                "input_disable_touch_controls", "input_hide_touch_on_gamepad" -> {
+                    runOnUiThread {
+                        val sp2 = PreferenceManager.getDefaultSharedPreferences(this@EmulatorActivity)
+                        binding.viewLayoutControls.configureSettings(
+                            softInputBehaviour = com.stormsaturn.emulator.domain.model.input.SoftInputBehaviour.ALWAYS_VISIBLE,
+                            inputAlpha = (sp2.getInt("input_opacity", 75).coerceIn(15, 100) / 100f),
+                            hapticEnabled = sp2.getBoolean("input_touch_haptic_feedback_enabled", true),
+                            controllersConnected = connectedControllerManager.hasPhysicalGamepad.value,
+                            disableAllTouch = sp2.getBoolean("input_disable_touch_controls", false),
+                            hideTouchOnGamepad = sp2.getBoolean("input_hide_touch_on_gamepad", true),
+                        )
+                    }
+                }
                 "saturn_shader_preset", "saturn_shader_filter", "saturn_shader_scale" -> {
                     val rawPreset = sp.getString("saturn_shader_preset", "").orEmpty()
                     val filter = sp.getString("saturn_shader_filter", "default") ?: "default"
@@ -416,7 +444,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             override fun onKeyMaskChanged(mask: Int) {
                 currentKeyMask = mask
                 val h = nativeHandle
-                if (h != 0L) NativeSaturnCore.nativeSetKeys(h, 0, mask)
+                if (h != 0L) NativeSaturnCore.nativeSetKeys(h, 0, mask or physicalKeyMask)
             }
 
             override fun onAnalogChanged(lx: Int, ly: Int) {
@@ -577,11 +605,18 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 settingsRepository.isTouchHapticFeedbackEnabled(),
             ) { behaviour, opacityPct, haptic ->
                 Triple(behaviour, (opacityPct.coerceIn(10, 100) / 100f), haptic)
-            }.collectLatest { (behaviour, alpha, haptic) ->
+            }.combine(connectedControllerManager.hasPhysicalGamepad) { triple, gpConn -> triple to gpConn }.collectLatest { (triple, gpConn) ->
+                val (behaviour, alpha, haptic) = triple
+                val sp = PreferenceManager.getDefaultSharedPreferences(this@EmulatorActivity)
+                val disableTouch = sp.getBoolean("input_disable_touch_controls", false)
+                val hideOnGp = sp.getBoolean("input_hide_touch_on_gamepad", true)
                 binding.viewLayoutControls.configureSettings(
                     softInputBehaviour = behaviour,
                     inputAlpha = alpha,
                     hapticEnabled = haptic,
+                    controllersConnected = gpConn,
+                    disableAllTouch = disableTouch,
+                    hideTouchOnGamepad = hideOnGp,
                 )
             }
         }
@@ -1842,6 +1877,93 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
+
+    private fun setFastForwardDirect(enable: Boolean) {
+        val cur = viewModel.fastForwardActive.value
+        if (cur != enable) {
+            val next = viewModel.toggleFastForward(nativeHandle)
+            binding.viewLayoutControls.setFastForwardActive(next)
+        }
+    }
+
+    private fun handlePhysicalFrontendInput(input: Input, pressed: Boolean, repeatCount: Int) {
+        when (input) {
+            Input.PAUSE -> if (pressed && repeatCount == 0) togglePauseMenu()
+            Input.FAST_FORWARD -> {
+                if (fastForwardMode == FastForwardMode.HOLD) {
+                    ffHeldKeyActive = pressed
+                    setFastForwardDirect(pressed)
+                } else if (pressed && repeatCount == 0) {
+                    val next = viewModel.toggleFastForward(nativeHandle)
+                    binding.viewLayoutControls.setFastForwardActive(next)
+                    showBanner(getString(if (next) R.string.saturn_fast_forward_on else R.string.saturn_fast_forward_off))
+                }
+            }
+            Input.HOLD_FAST_FORWARD -> {
+                ffHeldKeyActive = pressed
+                setFastForwardDirect(pressed)
+            }
+            Input.TOGGLE_SOFT_INPUT -> if (pressed && repeatCount == 0) {
+                val sp = PreferenceManager.getDefaultSharedPreferences(this)
+                val nextDisable = !sp.getBoolean("input_disable_touch_controls", false)
+                sp.edit().putBoolean("input_disable_touch_controls", nextDisable).apply()
+            }
+            Input.QUICK_SAVE -> if (pressed && repeatCount == 0) performQuickSave(viewModel.activeQuickSlot.value)
+            Input.QUICK_LOAD -> if (pressed && repeatCount == 0) performQuickLoad(viewModel.activeQuickSlot.value)
+            Input.REWIND -> if (pressed && repeatCount == 0) performRewindStep()
+            Input.TAKE_SCREENSHOT -> if (pressed && repeatCount == 0) performTakeScreenshot()
+            Input.RESET -> if (pressed && repeatCount == 0) {
+                val h = nativeHandle
+                if (h != 0L) NativeSaturnCore.nativeReset(h)
+            }
+            Input.DISC_SWAP -> if (pressed && repeatCount == 0) {
+                setEmulationPaused(true)
+                openDiscSwapper()
+            }
+            else -> Unit
+        }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val code = event.keyCode
+        val action = event.action
+        val ctrlCfg = settingsRepository.getControllerConfiguration()
+        val mapped = ctrlCfg.keyToInput(code) ?: when (code) {
+            KeyEvent.KEYCODE_BUTTON_MODE, KeyEvent.KEYCODE_F1 -> Input.PAUSE
+            KeyEvent.KEYCODE_BUTTON_THUMBR, KeyEvent.KEYCODE_TAB -> Input.FAST_FORWARD
+            else -> null
+        }
+        if (mapped != null) {
+            val pressed = action == KeyEvent.ACTION_DOWN
+            if (mapped.isSystemInput && mapped.nativeMask != 0) {
+                if (pressed) physicalKeyMask = physicalKeyMask or mapped.nativeMask
+                else if (action == KeyEvent.ACTION_UP) physicalKeyMask = physicalKeyMask and mapped.nativeMask.inv()
+                val h = nativeHandle
+                if (h != 0L) NativeSaturnCore.nativeSetKeys(h, 0, currentKeyMask or physicalKeyMask)
+                return true
+            } else if (!mapped.isSystemInput) {
+                if (pressed || action == KeyEvent.ACTION_UP) {
+                    handlePhysicalFrontendInput(mapped, pressed, event.repeatCount)
+                    return true
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
+        if ((ev.source and InputDevice.SOURCE_JOYSTICK) != 0 && ev.action == MotionEvent.ACTION_MOVE) {
+            val lx = (ev.getAxisValue(MotionEvent.AXIS_X) * 127f).toInt().coerceIn(-127, 127)
+            val ly = (ev.getAxisValue(MotionEvent.AXIS_Y) * 127f).toInt().coerceIn(-127, 127)
+            val dead = 16
+            physicalAnalogX = if (kotlin.math.abs(lx) < dead) 0 else lx
+            physicalAnalogY = if (kotlin.math.abs(ly) < dead) 0 else ly
+            val h = nativeHandle
+            if (h != 0L) NativeSaturnCore.nativeSetAnalog(h, 0, physicalAnalogX, physicalAnalogY, 0, 0)
+        }
+        return super.dispatchGenericMotionEvent(ev)
+    }
+
     private fun togglePauseMenu() {
         setEmulationPaused(!pauseMenuVisible)
     }
@@ -2003,6 +2125,8 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             val bcrFile = SaturnBiosDirectoryResolver.resolveBackupRamFile(this, rom)
             runCatching { NativeSaturnCore.nativeSaveBackupRam(h, bcrFile.absolutePath) }
         }
+        getSystemService<InputManager>()?.unregisterInputDeviceListener(connectedControllerManager)
+        connectedControllerManager.stopTrackingControllers()
         translatorManager?.onHostPause()
         sensorManager?.unregisterListener(this)
         if (!useVulkan) {
@@ -2026,6 +2150,8 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     override fun onResume() {
         activityPaused = false
         super.onResume()
+        getSystemService<InputManager>()?.registerInputDeviceListener(connectedControllerManager, null)
+        connectedControllerManager.startTrackingControllers()
         hideSystemBars()
         if (!useVulkan) binding.glSurfaceMain.onResume()
         val muteFf = viewModel.fastForwardActive.value && settingsRepository.isMuteOnFastForwardEnabled()

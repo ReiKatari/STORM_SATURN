@@ -221,9 +221,14 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         val fsrSharpnessPref = findPreference<SeekBarPreference>("video_fsr_sharpness")
 
         updateFsrVisibility(fsrModePref?.value, rendererPref?.value)
-        fsrModePref?.setOnPreferenceChangeListener { _, newValue ->
-            updateFsrVisibility(newValue as? String, findPreference<ListPreference>("video_renderer")?.value)
-            true
+        fsrModePref?.let { pref ->
+            updateFsrModeSummary(pref, pref.value ?: "0")
+            pref.setOnPreferenceChangeListener { _, newValue ->
+                val modeStr = newValue as? String ?: "0"
+                updateFsrModeSummary(pref, modeStr)
+                updateFsrVisibility(modeStr, findPreference<ListPreference>("video_renderer")?.value)
+                true
+            }
         }
         fsrQualityPref?.setOnPreferenceChangeListener { _, newValue ->
             val mappedSharpness = when ((newValue as? String)?.trim()) {
@@ -471,6 +476,18 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
     private fun fmtConv(raw: Int): String {
         val signed = raw - 50
         return if (signed > 0) "+$signed%" else "$signed%"
+    }
+
+    private fun updateFsrModeSummary(pref: ListPreference, modeVal: String) {
+        val idx = pref.findIndexOfValue(modeVal)
+        val entry = if (idx >= 0 && idx < pref.entries.size) pref.entries[idx].toString() else modeVal
+        val descRes = when (modeVal.trim()) {
+            "1" -> R.string.saturn_fsr_desc_fsr1
+            "2" -> R.string.saturn_fsr_desc_fsr3
+            else -> R.string.saturn_fsr_desc_off
+        }
+        pref.summaryProvider = null
+        pref.summary = "$entry\n${getString(descRes)}"
     }
 
     private fun updateFsrVisibility(modeVal: String?, rendererValue: String? = findPreference<ListPreference>("video_renderer")?.value) {

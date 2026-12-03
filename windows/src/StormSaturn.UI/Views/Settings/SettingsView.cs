@@ -729,6 +729,7 @@ public sealed class SettingsView : Grid
         sp.Children.Add(MakeSliderRow(LocalizationService.T("LblFirstScanline"), s.FirstScanline, 0, 40, string.Empty, v => { s.FirstScanline = v; SaveNow(); }));
         sp.Children.Add(MakeSliderRow(LocalizationService.T("LblLastScanline"), s.LastScanline, 200, 239, string.Empty, v => { s.LastScanline = v; SaveNow(); }));
         sp.Children.Add(MakeSliderRow(LocalizationService.T("LblFrameSkip"), s.FrameSkip, 0, 3, string.Empty, v => { s.FrameSkip = v; SaveNow(); }));
+        sp.Children.Add(MakeCheck(LocalizationService.T("ChkScreenViewLock"), s.ScreenViewLocked, v => { s.ScreenViewLocked = v; SaveNow(); }));
 
         return sp;
     }
@@ -753,7 +754,7 @@ public sealed class SettingsView : Grid
         sp.Children.Add(SectionTitle(LocalizationService.T("SecKeymapTitle")));
 
         var grid = new WrapPanel { Orientation = Orientation.Horizontal };
-        string[] actions = ["Up", "Down", "Left", "Right", "A", "B", "C", "X", "Y", "Z", "L", "R", "Start", "FastForward", "Rewind", "QuickSave", "QuickLoad", "SwapDisc", "Screenshot"];
+        string[] actions = ["Up", "Down", "Left", "Right", "A", "B", "C", "X", "Y", "Z", "L", "R", "Start", "FastForward", "HoldFastForward", "OpenMenu", "Rewind", "QuickSave", "QuickLoad", "SwapDisc", "Screenshot"];
         foreach (string act in actions)
         {
             string curKey = s.KeyBindings.TryGetValue(act, out string? kv) ? kv : "?";
@@ -850,6 +851,21 @@ public sealed class SettingsView : Grid
         btnThemeBox.SelectionChanged += (_, _) => { s.ButtonTheme = (SaturnButtonTheme)btnThemeBox.SelectedIndex; StormSaturnUiState.Instance.NotifySkinOrOverlayChanged(); };
         sp.Children.Add(LabelRow(LocalizationService.T("LblButtonTheme34"), btnThemeBox));
 
+        sp.Children.Add(LabelRow(LocalizationService.T("LblFastForwardMode"), MakeEnumCombo(
+            [LocalizationService.T("FfModeToggle"), LocalizationService.T("FfModeHold")],
+            string.Equals(s.FastForwardMode, "hold", StringComparison.OrdinalIgnoreCase) ? 1 : 0,
+            v => { s.FastForwardMode = v == 1 ? "hold" : "toggle"; SaveNow(); })));
+
+        sp.Children.Add(MakeCheck(LocalizationService.T("ChkEnableTouchControls"), s.ShowTouchControls, v =>
+        {
+            s.ShowTouchControls = v;
+            StormSaturnUiState.Instance.NotifySkinOrOverlayChanged();
+        }));
+        sp.Children.Add(MakeCheck(LocalizationService.T("ChkHideTouchOnGamepad"), s.HideTouchOnGamepad, v =>
+        {
+            s.HideTouchOnGamepad = v;
+            StormSaturnUiState.Instance.NotifySkinOrOverlayChanged();
+        }));
         sp.Children.Add(MakeCheck(LocalizationService.T("ChkShowTouchPad"), s.ShowTouchOverlay, v =>
         {
             s.ShowTouchOverlay = v;
@@ -1074,6 +1090,25 @@ public sealed class SettingsView : Grid
         updBtn.Content = new TextBlock { Text = LocalizationService.T("MenuCheckUpdates"), FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
         updBtn.Click += (_, _) => StormSaturnUiState.Instance.RequestUpdateCheck(true);
         sp.Children.Add(updBtn);
+
+        sp.Children.Add(new Border
+        {
+            Margin = new Thickness(0, 8, 0, 0),
+            Padding = new Thickness(14),
+            CornerRadius = new CornerRadius(12),
+            Background = StormThemeBrushes.RowSurface,
+            BorderBrush = StormThemeBrushes.SubtleBorder,
+            BorderThickness = new Thickness(1),
+            Child = new StackPanel
+            {
+                Spacing = 6,
+                Children =
+                {
+                    new TextBlock { Text = LocalizationService.T("AboutCreditsTitle"), FontSize = 13, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.Accent },
+                    new TextBlock { Text = LocalizationService.T("AboutCreditsBody"), FontSize = 11.5, Foreground = StormThemeBrushes.SecondaryText, TextWrapping = TextWrapping.Wrap }
+                }
+            }
+        });
 
         return sp;
     }

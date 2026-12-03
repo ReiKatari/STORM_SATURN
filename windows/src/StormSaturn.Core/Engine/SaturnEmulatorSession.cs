@@ -311,7 +311,8 @@ public sealed class SaturnEmulatorSession : IDisposable
             NativeSaturnInterop.storm_saturn_set_hardcore_mode(_ctx, 0);
             NativeSaturnInterop.TrySetConsoleModel(_ctx, (int)consoleModel);
 
-            int rc = NativeSaturnInterop.storm_saturn_load_game(_ctx, game.FilePath);
+            string launchPath = StormSaturn.Core.Library.SaturnLibraryService.ResolvePlayableDiscPath(game.FilePath, game.PlatformKind);
+            int rc = NativeSaturnInterop.storm_saturn_load_game(_ctx, launchPath);
             if (rc != 0) return false;
 
             NativeSaturnInterop.storm_saturn_set_hardcore_mode(_ctx, _hardcoreMode ? 1 : 0);
@@ -329,7 +330,7 @@ public sealed class SaturnEmulatorSession : IDisposable
             string? loadedHash = NativeSaturnInterop.GetLoadedRaHash(_ctx);
             LoadedRaHash = !string.IsNullOrWhiteSpace(loadedHash)
                 ? loadedHash
-                : raService.ComputeDiscHash(game.FilePath);
+                : raService.ComputeDiscHash(launchPath);
 
             _activeBackupRamPath = SaturnPaths.GetBackupRamPath(_activeGameKey);
             _lastFlushedBackupRam = null;

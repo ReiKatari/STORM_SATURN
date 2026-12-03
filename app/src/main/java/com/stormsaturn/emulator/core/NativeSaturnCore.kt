@@ -216,6 +216,8 @@ object NativeSaturnCore {
     ): Int
     external fun nativeGetCompilerTelemetry(handle: Long): String
     external fun nativeVkConfigureDriver(mode: Int, driverPath: String, hookDir: String, tmpDir: String): Int
+    external fun nativeVkSetPipelineCacheFile(path: String)
+    external fun nativeSetShaderCacheDir(dir: String)
     external fun nativeSetGyroTilt(tiltX: Float, tiltY: Float)
     external fun nativeSetRetroArchShader(presetPath: String): Boolean
     external fun nativeSetRetroArchShaderParam(paramName: String, value: Float)

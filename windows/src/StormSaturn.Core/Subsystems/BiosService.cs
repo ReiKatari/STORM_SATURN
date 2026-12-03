@@ -167,6 +167,46 @@ public static class BiosService
         return list;
     }
 
+    public static void EnsureBundledBiosExtracted(string biosDir)
+    {
+        if (string.IsNullOrWhiteSpace(biosDir)) return;
+        try
+        {
+            Directory.CreateDirectory(biosDir);
+            string[] candidateDirs =
+            [
+                Path.Combine(AppContext.BaseDirectory, "bios"),
+                @"F:\STORM SATURN\windows\assets\bios",
+            ];
+            string? srcDir = candidateDirs.FirstOrDefault(Directory.Exists);
+            if (srcDir != null)
+            {
+                string[] bundled = ["saturn_bios.bin", "sega_101.bin", "mpr-17933.bin", "hisaturn.bin", "vsaturn.bin", "stvbios.zip"];
+                foreach (string fileName in bundled)
+                {
+                    string src = Path.Combine(srcDir, fileName);
+                    string dst = Path.Combine(biosDir, fileName);
+                    if (File.Exists(src) && (!File.Exists(dst) || SafeFileLength(dst) == 0))
+                    {
+                        File.Copy(src, dst, overwrite: true);
+                    }
+                }
+            }
+
+            string vsaturnAlias = Path.Combine(biosDir, "vsaturn.bin");
+            string vsaturnCanonical = Path.Combine(biosDir, VSaturnCanonicalFile);
+            if (File.Exists(vsaturnAlias) && (!File.Exists(vsaturnCanonical) || SafeFileLength(vsaturnCanonical) == 0))
+            {
+                File.Copy(vsaturnAlias, vsaturnCanonical, overwrite: true);
+            }
+
+            SyncIsolatedGroup(biosDir, VSaturnCanonicalFile, VSaturnAliases, StandardBiosBytes);
+        }
+        catch
+        {
+        }
+    }
+
     public static void SyncAllAliases(string biosDir)
     {
         if (string.IsNullOrWhiteSpace(biosDir)) return;

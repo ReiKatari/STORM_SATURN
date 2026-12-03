@@ -1,6 +1,7 @@
 #include "storm_saturn_core.h"
 #include "storm_compiler.h"
 #include "storm_internal.hpp"
+#include "storm_perf_policy.hpp"
 #include "../jni/storm_postprocess.hpp"
 
 #include <algorithm>
@@ -2314,6 +2315,7 @@ STORM_SATURN_API void storm_saturn_destroy(StormSaturnContext* ctx) {
     }
     storm::unregister_fast_input(ctx);
     storm::erase_compiler_state(ctx);
+    storm::perf_shutdown();
     delete ctx;
 }
 
@@ -2940,6 +2942,12 @@ STORM_SATURN_API int storm_saturn_run_frames(StormSaturnContext* ctx, int count,
 
     const int clamped_count = std::clamp(count, 1, 16);
     storm::TlsCtxGuard guard(ctx);
+    const bool pin_big = (ctx->perf_mode != STORM_PERF_BATTERY);
+    const int64_t target_frame_ns = (ctx->front_fps > 45.0f && ctx->front_fps < 70.0f)
+        ? static_cast<int64_t>(1000000000.0 / static_cast<double>(ctx->front_fps))
+        : 16666667LL;
+    storm::perf_begin_frame(pin_big, target_frame_ns);
+    const auto frame_t0 = std::chrono::steady_clock::now();
     if (ctx->hw_gl.active) {
         storm::hw_gl_make_current(ctx->hw_gl);
     }
@@ -2986,6 +2994,11 @@ STORM_SATURN_API int storm_saturn_run_frames(StormSaturnContext* ctx, int count,
         }
     }
 
+    const auto frame_t1 = std::chrono::steady_clock::now();
+    const int64_t elapsed_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(frame_t1 - frame_t0).count();
+    if (clamped_count == 1) {
+        storm::perf_end_frame(elapsed_ns);
+    }
     return STORM_OK;
 }
 

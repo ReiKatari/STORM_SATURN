@@ -21,6 +21,8 @@ public enum NavSectionKind
     Skins = 4,
     Achievements = 5,
     Settings = 6,
+    Netplay = 7,
+    Stats = 8,
 }
 
 public sealed class StormSaturnUiState

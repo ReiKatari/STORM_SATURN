@@ -53,6 +53,7 @@
         android:appCategory="game"
         android:enableOnBackInvokedCallback="true"
         android:isGame="true"
+        android:localeConfig="@xml/locales_config"
         android:theme="@style/AppTheme">
 
         <meta-data
@@ -206,6 +207,12 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:excludeFromRecents="true"
             android:noHistory="true"
+            android:exported="false" />
+
+        <activity
+            android:name=".multiplayer.MultiplayerActivity"
+            android:label="@string/multiplayer"
+            android:parentActivityName=".ui.romlist.RomListActivity"
             android:exported="false" />
 
         <activity

@@ -37,6 +37,8 @@ public sealed class NavRailView : Border
         AddItem(topStack, NavSectionKind.Store, AuroraIconKind.WifiGlobe, LocalizationService.T("NavStore"));
         AddItem(topStack, NavSectionKind.Skins, AuroraIconKind.ShaderPrism, LocalizationService.T("NavSkins"));
         AddItem(topStack, NavSectionKind.Achievements, AuroraIconKind.TrophyCrown, LocalizationService.T("NavAchievements"));
+        AddItem(topStack, NavSectionKind.Netplay, AuroraIconKind.WifiGlobe, LocalizationService.T("NavNetplay"));
+        AddItem(topStack, NavSectionKind.Stats, AuroraIconKind.SpeedGauge, LocalizationService.T("NavStats"));
         rootGrid.Children.Add(topStack);
 
         var bottomStack = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
@@ -155,6 +157,8 @@ public sealed class NavRailView : Border
                 NavSectionKind.Store => LocalizationService.T("NavStore"),
                 NavSectionKind.Skins => LocalizationService.T("NavSkins"),
                 NavSectionKind.Achievements => LocalizationService.T("NavAchievements"),
+                NavSectionKind.Netplay => LocalizationService.T("NavNetplay"),
+                NavSectionKind.Stats => LocalizationService.T("NavStats"),
                 NavSectionKind.Settings => LocalizationService.T("NavSettings"),
                 _ => item.Label.Text
             };
@@ -189,6 +193,8 @@ public sealed class NavDockView : Border
         AddBtn(row, NavSectionKind.Store, AuroraIconKind.WifiGlobe, LocalizationService.T("NavStore"));
         AddBtn(row, NavSectionKind.Skins, AuroraIconKind.ShaderPrism, LocalizationService.T("NavSkins"));
         AddBtn(row, NavSectionKind.Achievements, AuroraIconKind.TrophyCrown, LocalizationService.T("NavAchievements"));
+        AddBtn(row, NavSectionKind.Netplay, AuroraIconKind.WifiGlobe, LocalizationService.T("NavNetplay"));
+        AddBtn(row, NavSectionKind.Stats, AuroraIconKind.SpeedGauge, LocalizationService.T("NavStats"));
         AddBtn(row, NavSectionKind.Settings, AuroraIconKind.SettingsCore, LocalizationService.T("NavSettings"));
         Child = row;
 

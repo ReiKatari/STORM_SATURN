@@ -6,9 +6,15 @@
 #include "storm_postprocess.hpp"
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
 #include <mutex>
 #include <string>
+#include <unordered_map>
+#include <vector>
 
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "StormSaturnGLES3", __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "StormSaturnGLES3", __VA_ARGS__)
 
 namespace storm {
@@ -19,11 +25,121 @@ extern void librashader_reset_gl();
 
 static std::mutex g_gles_ver_mu;
 static std::string g_gles_version_str;
+static std::string g_gles_cache_dir;
+
+void gles_set_program_cache_dir(const std::string& dir) {
+    std::lock_guard<std::mutex> lock(g_gles_ver_mu);
+    g_gles_cache_dir = dir;
+}
 
 std::string gles_get_version_string() {
     std::lock_guard<std::mutex> lock(g_gles_ver_mu);
     return g_gles_version_str;
 }
+
+namespace {
+
+struct GlProgBinaryEntry {
+    GLenum format = 0;
+    std::vector<uint8_t> data;
+};
+
+static uint64_t fnv1a_64(const void* data, size_t len, uint64_t seed = 14695981039346656037ULL) {
+    const auto* p = static_cast<const uint8_t*>(data);
+    uint64_t h = seed;
+    for (size_t i = 0; i < len; ++i) {
+        h ^= p[i];
+        h *= 1099511628211ULL;
+    }
+    return h;
+}
+
+static uint64_t hash_program_key(const char* renderer, const char* version, const char* vs, const char* fs) {
+    uint64_t h = 14695981039346656037ULL;
+    if (renderer) h = fnv1a_64(renderer, std::strlen(renderer), h);
+    if (version) h = fnv1a_64(version, std::strlen(version), h);
+    if (vs) h = fnv1a_64(vs, std::strlen(vs), h);
+    if (fs) h = fnv1a_64(fs, std::strlen(fs), h);
+    return h;
+}
+
+class GlProgramCache {
+public:
+    void load(const std::string& path) {
+        entries_.clear();
+        dirty_ = false;
+        path_ = path;
+        if (path_.empty()) return;
+        FILE* f = std::fopen(path_.c_str(), "rb");
+        if (!f) return;
+        uint32_t magic = 0, ver = 0, count = 0;
+        if (std::fread(&magic, 4, 1, f) != 1 || magic != 0x53474C33u ||
+            std::fread(&ver, 4, 1, f) != 1 || ver != 1u ||
+            std::fread(&count, 4, 1, f) != 1 || count > 64u) {
+            std::fclose(f);
+            return;
+        }
+        for (uint32_t i = 0; i < count; ++i) {
+            uint64_t key = 0;
+            uint32_t fmt = 0, len = 0;
+            if (std::fread(&key, 8, 1, f) != 1 ||
+                std::fread(&fmt, 4, 1, f) != 1 ||
+                std::fread(&len, 4, 1, f) != 1 ||
+                len == 0 || len > 16u * 1024u * 1024u) {
+                break;
+            }
+            std::vector<uint8_t> buf(len);
+            if (std::fread(buf.data(), len, 1, f) != 1) break;
+            entries_[key] = GlProgBinaryEntry{static_cast<GLenum>(fmt), std::move(buf)};
+        }
+        std::fclose(f);
+    }
+
+    void save_if_dirty() {
+        if (!dirty_ || path_.empty()) return;
+        std::string tmp = path_ + ".tmp";
+        FILE* f = std::fopen(tmp.c_str(), "wb");
+        if (!f) return;
+        uint32_t magic = 0x53474C33u, ver = 1u, count = static_cast<uint32_t>(entries_.size());
+        bool ok = std::fwrite(&magic, 4, 1, f) == 1 &&
+                  std::fwrite(&ver, 4, 1, f) == 1 &&
+                  std::fwrite(&count, 4, 1, f) == 1;
+        for (const auto& kv : entries_) {
+            if (!ok) break;
+            uint64_t key = kv.first;
+            uint32_t fmt = static_cast<uint32_t>(kv.second.format);
+            uint32_t len = static_cast<uint32_t>(kv.second.data.size());
+            ok = std::fwrite(&key, 8, 1, f) == 1 &&
+                 std::fwrite(&fmt, 4, 1, f) == 1 &&
+                 std::fwrite(&len, 4, 1, f) == 1 &&
+                 std::fwrite(kv.second.data.data(), len, 1, f) == 1;
+        }
+        std::fclose(f);
+        if (ok) {
+            std::rename(tmp.c_str(), path_.c_str());
+            dirty_ = false;
+        } else {
+            std::remove(tmp.c_str());
+        }
+    }
+
+    const GlProgBinaryEntry* find(uint64_t key) const {
+        auto it = entries_.find(key);
+        return (it != entries_.end()) ? &it->second : nullptr;
+    }
+
+    void store(uint64_t key, GLenum format, std::vector<uint8_t>&& data) {
+        entries_[key] = GlProgBinaryEntry{format, std::move(data)};
+        dirty_ = true;
+    }
+
+private:
+    std::string path_;
+    std::unordered_map<uint64_t, GlProgBinaryEntry> entries_;
+    bool dirty_ = false;
+};
+
+} // namespace
 
 static GLuint compile_shader(GLenum type, const char* src) {
     GLuint s = glCreateShader(type);
@@ -41,7 +157,24 @@ static GLuint compile_shader(GLenum type, const char* src) {
     return s;
 }
 
-static GLuint link_program(const char* vs_src, const char* fs_src) {
+static GLuint link_program(const char* vs_src, const char* fs_src,
+                           GlProgramCache* cache = nullptr,
+                           const char* gl_renderer = nullptr,
+                           const char* gl_version = nullptr) {
+    const uint64_t key = cache ? hash_program_key(gl_renderer, gl_version, vs_src, fs_src) : 0ULL;
+    if (cache) {
+        if (const GlProgBinaryEntry* cached = cache->find(key)) {
+            GLuint prog = glCreateProgram();
+            glProgramBinary(prog, cached->format, cached->data.data(), static_cast<GLsizei>(cached->data.size()));
+            GLint ok = 0;
+            glGetProgramiv(prog, GL_LINK_STATUS, &ok);
+            if (ok == GL_TRUE) {
+                return prog;
+            }
+            glDeleteProgram(prog);
+        }
+    }
+
     GLuint vs = compile_shader(GL_VERTEX_SHADER, vs_src);
     GLuint fs = compile_shader(GL_FRAGMENT_SHADER, fs_src);
     if (!vs || !fs) {
@@ -50,6 +183,9 @@ static GLuint link_program(const char* vs_src, const char* fs_src) {
         return 0;
     }
     GLuint prog = glCreateProgram();
+    if (cache) {
+        glProgramParameteri(prog, GL_PROGRAM_BINARY_RETRIEVABLE_HINT, GL_TRUE);
+    }
     glAttachShader(prog, vs);
     glAttachShader(prog, fs);
     glLinkProgram(prog);
@@ -63,6 +199,20 @@ static GLuint link_program(const char* vs_src, const char* fs_src) {
         LOGE("Program link failed: %s", log);
         glDeleteProgram(prog);
         return 0;
+    }
+    if (cache) {
+        GLint bin_len = 0;
+        glGetProgramiv(prog, GL_PROGRAM_BINARY_LENGTH, &bin_len);
+        if (bin_len > 0 && bin_len < 16 * 1024 * 1024) {
+            std::vector<uint8_t> bin(static_cast<size_t>(bin_len));
+            GLsizei actual_len = 0;
+            GLenum fmt = 0;
+            glGetProgramBinary(prog, bin_len, &actual_len, &fmt, bin.data());
+            if (actual_len > 0 && actual_len <= bin_len) {
+                bin.resize(static_cast<size_t>(actual_len));
+                cache->store(key, fmt, std::move(bin));
+            }
+        }
     }
     return prog;
 }
@@ -570,19 +720,35 @@ public:
         destroy();
 
         const GLubyte* gl_ver = glGetString(GL_VERSION);
-        if (gl_ver) {
+        const GLubyte* gl_ren = glGetString(GL_RENDERER);
+        const char* gl_ver_cstr = gl_ver ? reinterpret_cast<const char*>(gl_ver) : "";
+        const char* gl_ren_cstr = gl_ren ? reinterpret_cast<const char*>(gl_ren) : "";
+        std::string cache_path;
+        {
             std::lock_guard<std::mutex> lock(g_gles_ver_mu);
-            g_gles_version_str = reinterpret_cast<const char*>(gl_ver);
+            if (gl_ver) g_gles_version_str = gl_ver_cstr;
+            if (!g_gles_cache_dir.empty()) {
+                cache_path = g_gles_cache_dir + "/storm_gles3_progcache.bin";
+            }
         }
 
-        prog_ = link_program(kPostVertexShader, kSaturnDisplayFragmentShader);
+        GlProgramCache prog_cache;
+        if (!cache_path.empty()) {
+            prog_cache.load(cache_path);
+        }
+        GlProgramCache* cache_ptr = cache_path.empty() ? nullptr : &prog_cache;
+
+        prog_ = link_program(kPostVertexShader, kSaturnDisplayFragmentShader, cache_ptr, gl_ren_cstr, gl_ver_cstr);
         if (!prog_) return false;
 
-        prog_fg_ = link_program(kPostVertexShader, kFrameGenFragmentShader);
-        prog_easu_ = link_program(kPostVertexShader, kFsr1EasuFragmentShader);
-        prog_temporal_ = link_program(kPostVertexShader, kFsr3TemporalFragmentShader);
-        prog_rcas_ = link_program(kPostVertexShader, kFsrRcasFragmentShader);
-        prog_3d_ = link_program(kPostVertexShader, kDepth3dFragmentShader);
+        prog_fg_ = link_program(kPostVertexShader, kFrameGenFragmentShader, cache_ptr, gl_ren_cstr, gl_ver_cstr);
+        prog_easu_ = link_program(kPostVertexShader, kFsr1EasuFragmentShader, cache_ptr, gl_ren_cstr, gl_ver_cstr);
+        prog_temporal_ = link_program(kPostVertexShader, kFsr3TemporalFragmentShader, cache_ptr, gl_ren_cstr, gl_ver_cstr);
+        prog_rcas_ = link_program(kPostVertexShader, kFsrRcasFragmentShader, cache_ptr, gl_ren_cstr, gl_ver_cstr);
+        prog_3d_ = link_program(kPostVertexShader, kDepth3dFragmentShader, cache_ptr, gl_ren_cstr, gl_ver_cstr);
+        if (cache_ptr) {
+            prog_cache.save_if_dirty();
+        }
 
         glGenTextures(2, tex_);
         for (int i = 0; i < 2; ++i) {

@@ -42,6 +42,15 @@
             app:showSeekBarValue="true" />
 
         <ListPreference
+            android:key="performance_mode"
+            android:title="@string/storm_perf_mode_title"
+            android:summary="%s"
+            app:iconSpaceReserved="false"
+            android:entries="@array/saturn_perf_mode_options"
+            android:entryValues="@array/saturn_perf_mode_values"
+            android:defaultValue="auto" />
+
+        <ListPreference
             android:key="saturn_sh2_overclock"
             android:title="@string/saturn_sh2_overclock_title"
             android:summary="%s"
@@ -121,5 +130,16 @@
             android:summary="@string/saturn_show_boot_anim_summary"
             app:iconSpaceReserved="false"
             android:defaultValue="true" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:title="@string/multiplayer"
+        app:iconSpaceReserved="false">
+
+        <Preference
+            android:key="system_open_multiplayer_hub"
+            android:title="@string/mp_settings_open_hub_title"
+            android:summary="@string/mp_settings_open_hub_summary"
+            app:iconSpaceReserved="false" />
     </PreferenceCategory>
 </PreferenceScreen>
