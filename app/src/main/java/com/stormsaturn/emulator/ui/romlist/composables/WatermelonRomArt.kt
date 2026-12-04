@@ -410,8 +410,8 @@ fun WatermelonRomArt(
     val activeModel: Any? = when {
         customCover != null -> customCover
         isLocalFileBoxArt && effectiveBoxArtUrl != null && !boxArtFailed -> effectiveBoxArtUrl
-        isRaCoversEnabled && raCoverUrl != null && !isRaPlaceholder && !raFailed && !isFailedCoverUrl(raCoverUrl) -> raCoverUrl
         isLibretroEnabled && resolvedBoxArtUrl != null && !boxArtFailed && !isFailedCoverUrl(resolvedBoxArtUrl) -> resolvedBoxArtUrl
+        isRaCoversEnabled && raCoverUrl != null && !isRaPlaceholder && !raFailed && !isFailedCoverUrl(raCoverUrl) -> raCoverUrl
         else -> null
     }
 

@@ -69,7 +69,7 @@ abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
         val pref = findPreference<Preference>(key) ?: return
         pref.isEnabled = false
         val lockNotice = getString(com.stormsaturn.emulator.R.string.video_setting_cannot_change_ingame)
-        val current = pref.summary?.toString()
+        val current = runCatching { pref.summary?.toString() }.getOrNull()
         val lockedText = when {
             current.isNullOrBlank() || current == "%s" -> lockNotice
             current.contains(lockNotice) -> current
@@ -343,7 +343,7 @@ abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
         showSettingsComposeDialog(context) { dismiss ->
             SettingsChoiceDialogContent(
                 title = preference.title?.toString() ?: "",
-                subtitle = preference.summary?.toString()?.takeIf { it != "%s" },
+                subtitle = runCatching { preference.summary?.toString() }.getOrNull()?.takeIf { it != "%s" },
                 icon = icon,
                 options = entries.toList(),
                 values = entryValues.toList(),
@@ -370,7 +370,7 @@ abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
         showSettingsComposeDialog(context) { dismiss ->
             SettingsEditTextDialogContent(
                 title = preference.title?.toString() ?: "",
-                subtitle = preference.summary?.toString()?.takeIf { it != "%s" },
+                subtitle = runCatching { preference.summary?.toString() }.getOrNull()?.takeIf { it != "%s" },
                 icon = icon,
                 currentText = preference.text ?: "",
                 isPassword = isPasswordPreference(preference),
@@ -394,7 +394,7 @@ abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
         showSettingsComposeDialog(context) { dismiss ->
             SettingsMultiChoiceDialogContent(
                 title = preference.title?.toString() ?: "",
-                subtitle = preference.summary?.toString()?.takeIf { it != "%s" },
+                subtitle = runCatching { preference.summary?.toString() }.getOrNull()?.takeIf { it != "%s" },
                 icon = icon,
                 options = entries.toList(),
                 values = entryValues.toList(),
@@ -416,7 +416,7 @@ abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
         showSettingsComposeDialog(context) { dismiss ->
             SettingsSeekBarDialogContent(
                 title = preference.title?.toString() ?: "",
-                subtitle = preference.summary?.toString()?.takeIf { it != "%s" },
+                subtitle = runCatching { preference.summary?.toString() }.getOrNull()?.takeIf { it != "%s" },
                 icon = icon,
                 currentValue = preference.value,
                 minValue = preference.min,

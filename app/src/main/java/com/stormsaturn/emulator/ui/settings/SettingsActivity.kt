@@ -43,7 +43,7 @@ class SettingsActivity :
     fun onPreferenceFocused(preference: androidx.preference.Preference) {
         focusedPreference.value = FocusedPref(
             title = preference.title?.toString() ?: "",
-            summary = preference.summary?.toString(),
+            summary = runCatching { preference.summary?.toString() }.getOrNull(),
             icon = preference.icon,
         )
     }

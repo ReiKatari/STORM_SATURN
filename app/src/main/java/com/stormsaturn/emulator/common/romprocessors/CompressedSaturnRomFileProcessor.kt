@@ -38,6 +38,11 @@ class CompressedSaturnRomFileProcessor(
             rawFileName.contains("M. RUS", ignoreCase = true) ||
             rawFileName.contains("M.RUS", ignoreCase = true) ||
             (rawFileName.contains("RUS", ignoreCase = true) && rawFileName.contains("[", ignoreCase = true))
+        val resolvedProductId = inspected?.productId?.ifBlank { extractProductIdFromText(rawFileName) }
+            ?: extractProductIdFromText(rawFileName)
+        val fallbackRegion = extractRegionFromText(rawFileName)
+        val resolvedRegionCode = inspected?.regionCode?.ifBlank { fallbackRegion.first } ?: fallbackRegion.first
+        val resolvedRegion = inspected?.region?.takeIf { it != SaturnRegion.AUTO } ?: fallbackRegion.second
 
         return Rom(
             name = inspected?.title?.ifBlank { baseTitle } ?: baseTitle,
@@ -47,9 +52,9 @@ class CompressedSaturnRomFileProcessor(
             parentTreeUri = parentUri,
             config = RomConfig.default(),
             retroAchievementsHash = inspected?.raHash.orEmpty(),
-            productId = inspected?.productId.orEmpty(),
-            regionCode = inspected?.regionCode.orEmpty(),
-            region = inspected?.region ?: SaturnRegion.AUTO,
+            productId = resolvedProductId,
+            regionCode = resolvedRegionCode,
+            region = resolvedRegion,
             format = kind.name,
             discNumber = inspected?.discNum ?: 1,
             discCount = inspected?.discTotal ?: 1,

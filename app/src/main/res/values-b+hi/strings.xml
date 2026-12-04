@@ -1543,7 +1543,7 @@
     <string name="saturn_orientation_auto">Auto</string>
     <string name="saturn_orientation_landscape">Landscape</string>
     <string name="saturn_orientation_portrait">Portrait</string>
-    <string name="saturn_overclock_desc_fmt">%1$s - Scales emulated dual SH-2 clock budget vs 28.6 MHz hardware.</string>
+    <string name="saturn_overclock_desc_fmt">%1$s - मूल 28.6 MHz हार्डवेयर के मुकाबले डुअल SH-2 क्लॉक बजट को स्केल करता है।</string>
     <string name="saturn_overscan_crop_summary">Trim top and bottom overscan lines (0-40)</string>
     <string name="saturn_overscan_crop_title">Overscan / Scanline Crop</string>
     <string name="saturn_pad_3d">3D Control Pad (Analog)</string>
@@ -1591,7 +1591,7 @@
     <string name="saturn_session_time_fmt">Session: %1$s</string>
     <string name="saturn_sh2_cache_summary">Accurate dual SH-2 cache timing (required by select titles)</string>
     <string name="saturn_sh2_cache_title">SH-2 Cache Emulation</string>
-    <string name="saturn_sh2_overclock_hardcore_locked">Locked at 100% while RetroAchievements Hardcore Mode is active</string>
+    <string name="saturn_sh2_overclock_hardcore_locked">RetroAchievements हार्डकोर मोड सक्रिय होने पर 100% पर लॉक</string>
     <string name="saturn_sh2_overclock_title">SH-2 CPU Clock Speed</string>
     <string name="saturn_shader_none">None (Disabled)</string>
     <string name="saturn_shader_preset_none">Off</string>
@@ -1934,7 +1934,7 @@
     <string name="storm_fast_cd_title">Fast CD-ROM Seek &amp; Read-Ahead</string>
     <string name="storm_import_restore_summary">Import JSON, restore folder backup, STORM FOLDER or .stormlayout</string>
     <string name="storm_import_restore_title">Import &amp; Restore Settings / Layouts</string>
-    <string name="storm_jit_cache_mb_summary">%1$d MB dynamic SH-2 translation cache</string>
+    <string name="storm_jit_cache_mb_summary">%1$d MB डायनामिक SH-2 ट्रांसलेशन कैश</string>
     <string name="storm_jit_cache_mb_title">STORM JIT Code Cache</string>
     <string name="storm_perf_auto">Auto (Adaptive)</string>
     <string name="storm_perf_balanced">Balanced</string>
@@ -1943,7 +1943,7 @@
     <string name="storm_perf_performance">Maximum Performance</string>
     <string name="storm_rbg_compute_summary">Accelerate VDP2 rotation background layers on GPU compute</string>
     <string name="storm_rbg_compute_title">RBG0 Compute Shader Acceleration</string>
-    <string name="storm_unified_core_summary">Unified STORM SATURN engine combining JIT compiler, hardware VDP1/VDP2 &amp; accurate timing</string>
+    <string name="storm_unified_core_summary">JIT कंपाइलर, हार्डवेयर VDP1/VDP2 और सटीक टाइमिंग के साथ एकीकृत STORM SATURN इंजन</string>
     <string name="storm_unified_core_title">STORM CORE</string>
     <string name="stormsaturn_fgs_channel_name">STORM SATURN Emulation</string>
     <string name="stormsaturn_fgs_paused">Sega Saturn Session Paused</string>

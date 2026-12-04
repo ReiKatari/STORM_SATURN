@@ -35,17 +35,21 @@ class RomIconProvider(private val context: Context, private val romFileProcessor
 
     private val sharedIconDir: File by lazy {
         val extRoot = runCatching { Environment.getExternalStorageDirectory() }.getOrNull()
-        val dir = if (extRoot != null) {
-            File(extRoot, "STORM SATURN/icons")
+        val externalDir = extRoot?.let { File(it, "STORM SATURN/icons") }
+        if (externalDir != null && isDirectoryWritable(externalDir)) {
+            externalDir
         } else {
-            File(context.filesDir, ICON_CACHE_DIR)
-        }
-        dir.apply {
-            if (!exists()) {
-                mkdirs()
-            }
+            File(context.filesDir, ICON_CACHE_DIR).apply { mkdirs() }
         }
     }
+
+    private fun isDirectoryWritable(dir: File): Boolean = runCatching {
+        if (!dir.exists() && !dir.mkdirs()) return@runCatching false
+        val probe = File(dir, ".write_probe_${System.nanoTime()}")
+        probe.writeText("1")
+        probe.delete()
+        true
+    }.getOrDefault(false)
 
     suspend fun getRomIcon(rom: Rom): Bitmap? = withContext(Dispatchers.IO) {
         val primaryKey = getPrimaryCacheKey(rom)

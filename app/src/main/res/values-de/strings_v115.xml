@@ -29,7 +29,7 @@
     <string name="saturn_fsr_desc_fsr1">Single-frame spatial EASU edge upscaling + RCAS sharpening on GPU SPIR-V.</string>
     <string name="saturn_fsr_desc_fsr3">Temporal frame-history upscaling + RCAS sharpening for cleaner motion detail.</string>
     <string name="saturn_fsr_desc_off">Native internal resolution without FidelityFX Super Resolution sharpening.</string>
-    <string name="saturn_overclock_desc_fmt">%1$s - Scales emulated dual SH-2 clock budget vs 28.6 MHz hardware.</string>
+    <string name="saturn_overclock_desc_fmt">%1$s - Skaliert das Taktbudget beider SH-2 gegenüber den nativen 28.6 MHz.</string>
     <string name="saturn_pause_sec_screen">SCREEN &amp; CONTROLS</string>
     <string name="saturn_pause_sec_states">SAVES &amp; TIME</string>
     <string name="saturn_pause_sec_system">SYSTEM</string>
@@ -75,11 +75,11 @@
     <string name="storm_exec_profile_title">Execution Profile</string>
     <string name="storm_fast_cd_summary">Reduce disc loading delays (disable if FMVs desync)</string>
     <string name="storm_fast_cd_title">Fast CD-ROM Seek &amp; Read-Ahead</string>
-    <string name="storm_jit_cache_mb_summary">%1$d MB dynamic SH-2 translation cache</string>
+    <string name="storm_jit_cache_mb_summary">%1$d MB dynamischer SH-2 Übersetzungs-Cache</string>
     <string name="storm_jit_cache_mb_title">STORM JIT Code Cache</string>
     <string name="storm_rbg_compute_summary">Accelerate VDP2 rotation background layers on GPU compute</string>
     <string name="storm_rbg_compute_title">RBG0 Compute Shader Acceleration</string>
-    <string name="storm_unified_core_summary">Unified STORM SATURN engine combining JIT compiler, hardware VDP1/VDP2 &amp; accurate timing</string>
+    <string name="storm_unified_core_summary">Vereinheitlichte STORM SATURN Engine mit JIT-Compiler, Hardware-VDP1/VDP2 und präzisem Timing</string>
     <string name="video_frame_gen_enable_confirm">Aktivieren</string>
     <string name="video_frame_gen_warning_message">Die optische Zwischenbildberechnung verdoppelt die Bildrate auf 120-Hz-Displays, fügt jedoch ca. ~16.7 ms Eingabeverzögerung hinzu.</string>
     <string name="video_frame_gen_warning_title">Frame Generation aktivieren?</string>

@@ -6,6 +6,7 @@ import androidx.documentfile.provider.DocumentFile
 import com.stormsaturn.emulator.domain.model.SaturnRegion
 import com.stormsaturn.emulator.domain.model.rom.Rom
 import java.io.File
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 data class SgwCatalogMatchResult(
@@ -612,30 +613,92 @@ object SgwGameUpdateChecker {
         return resolved
     }
 
+    /**
+     * Builds downloadable source choices for [item].
+     *
+     * Merged STORM GAMES WORLD entries carry both a catalog game file and the matching translation
+     * release pointing to the same translated Saturn image. Collapse those into a single choice so
+     * one tap on Download starts immediately (like STORM DS), while keeping multiple choices only
+     * when distinct non-identical downloads exist.
+     */
     fun buildDownloadChoices(item: SgwStoreItem): List<SgwDownloadSourceChoice> {
+        val cat = item.catalogGame?.takeIf { it.fileExists || it.hasFile }
+        val activeTranslations = item.translations
+            .filter { !it.isDeleted && (it.fileUrl.isNotBlank() || it.id > 0) }
+            .distinctBy { tr ->
+                val cleanVer = SgwVersionComparator.cleanVersionString(tr.version).ifEmpty {
+                    SgwVersionComparator.cleanVersionString(tr.gameVersion)
+                }
+                val authorKey = tr.author.trim().lowercase(Locale.ROOT)
+                "${authorKey}_${cleanVer}_${tr.fileSizeBytes}"
+            }
+        val tr = item.latestTranslation?.takeIf { it.fileUrl.isNotBlank() || it.id > 0 }
+            ?: activeTranslations.firstOrNull()
+
+        if (tr != null && cat != null) {
+            val catAlreadyRussian = cat.isStormTeam ||
+                !cat.translator.isNullOrBlank() ||
+                !cat.translationVersion.isNullOrBlank() ||
+                cat.textLangs.any { it.contains("RUS", ignoreCase = true) || it.contains("РУС", ignoreCase = true) } ||
+                cat.modNames.any { it.contains("RUS", ignoreCase = true) }
+            val sameByteSize = tr.fileSizeBytes > 0L && cat.fileSizeBytes > 0L &&
+                kotlin.math.abs(tr.fileSizeBytes - cat.fileSizeBytes) <= 4096L
+            val sameSizeLabel = tr.fileSize.isNotBlank() &&
+                tr.fileSize.equals(cat.size.orEmpty(), ignoreCase = true)
+            val missingSizeSameGame = activeTranslations.size <= 1 &&
+                (tr.fileSizeBytes <= 0L || cat.fileSizeBytes <= 0L) &&
+                (tr.gameId <= 0 || tr.gameId == cat.id)
+
+            if (catAlreadyRussian || sameByteSize || sameSizeLabel || missingSizeSameGame) {
+                val ver = SgwVersionComparator.cleanVersionString(tr.version).ifEmpty {
+                    SgwVersionComparator.cleanVersionString(tr.gameVersion)
+                        .ifEmpty { SgwVersionComparator.cleanVersionString(cat.version) }
+                }
+                return listOf(
+                    SgwDownloadSourceChoice(
+                        id = "tr_${tr.id}_cat_${cat.id}",
+                        label = buildString {
+                            append("STORM GAMES WORLD - ")
+                            append(
+                                when {
+                                    tr.author.isNotBlank() -> tr.author
+                                    tr.translationType.isNotBlank() -> tr.translationType
+                                    else -> item.platformName
+                                },
+                            )
+                            if (ver.isNotBlank()) append(" (").append(ver).append(")")
+                        },
+                        version = ver,
+                        sizeLabel = tr.fileSize.ifBlank { cat.size.orEmpty() },
+                        translationRelease = tr,
+                        isCatalogDownload = true,
+                    ),
+                )
+            }
+        }
+
         val list = mutableListOf<SgwDownloadSourceChoice>()
-        val tr = item.latestTranslation
-        if (tr != null && (tr.fileUrl.isNotBlank() || tr.id > 0)) {
-            val ver = SgwVersionComparator.cleanVersionString(tr.version).ifEmpty {
-                SgwVersionComparator.cleanVersionString(tr.gameVersion)
+        val sourceTranslations = if (activeTranslations.isNotEmpty()) activeTranslations else listOfNotNull(tr)
+        for (rel in sourceTranslations) {
+            val ver = SgwVersionComparator.cleanVersionString(rel.version).ifEmpty {
+                SgwVersionComparator.cleanVersionString(rel.gameVersion)
             }
             list.add(
                 SgwDownloadSourceChoice(
-                    id = "tr_${tr.id}",
+                    id = "tr_${rel.id}",
                     label = buildString {
                         append("STORM GAMES WORLD - ")
-                        append(if (tr.author.isNotBlank()) tr.author else if (tr.translationType.isNotBlank()) tr.translationType else "RUS")
+                        append(if (rel.author.isNotBlank()) rel.author else if (rel.translationType.isNotBlank()) rel.translationType else "RUS")
                         if (ver.isNotBlank()) append(" (").append(ver).append(")")
                     },
                     version = ver,
-                    sizeLabel = tr.fileSize,
-                    translationRelease = tr,
+                    sizeLabel = rel.fileSize,
+                    translationRelease = rel,
                     isCatalogDownload = false,
                 ),
             )
         }
-        val cat = item.catalogGame
-        if (cat != null && (cat.fileExists || cat.hasFile)) {
+        if (cat != null) {
             val ver = SgwVersionComparator.cleanVersionString(cat.version)
             list.add(
                 SgwDownloadSourceChoice(

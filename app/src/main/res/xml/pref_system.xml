@@ -16,7 +16,6 @@
         <ListPreference
             android:key="saturn_exec_profile"
             android:title="@string/storm_exec_profile_title"
-            android:summary="%s"
             app:iconSpaceReserved="false"
             android:entries="@array/storm_execution_profile_options"
             android:entryValues="@array/storm_execution_profile_values"
@@ -25,7 +24,6 @@
         <ListPreference
             android:key="storm_compiler_mode"
             android:title="@string/storm_compiler_mode_title"
-            android:summary="%s"
             app:iconSpaceReserved="false"
             android:entries="@array/storm_compiler_mode_options"
             android:entryValues="@array/storm_compiler_mode_values"
@@ -44,7 +42,6 @@
         <ListPreference
             android:key="performance_mode"
             android:title="@string/storm_perf_mode_title"
-            android:summary="%s"
             app:iconSpaceReserved="false"
             android:entries="@array/saturn_perf_mode_options"
             android:entryValues="@array/saturn_perf_mode_values"
@@ -53,7 +50,6 @@
         <ListPreference
             android:key="saturn_sh2_overclock"
             android:title="@string/saturn_sh2_overclock_title"
-            android:summary="%s"
             app:iconSpaceReserved="false"
             android:entries="@array/saturn_sh2_overclock_options"
             android:entryValues="@array/saturn_sh2_overclock_values"
@@ -95,7 +91,7 @@
         <ListPreference
             android:key="saturn_console_model"
             android:title="@string/saturn_console_model_title"
-            android:summary="%s"
+            app:useSimpleSummaryProvider="true"
             app:iconSpaceReserved="false"
             android:entries="@array/saturn_console_model_options"
             android:entryValues="@array/saturn_console_model_values"
@@ -111,7 +107,7 @@
         <ListPreference
             android:key="saturn_region"
             android:title="@string/saturn_region_title"
-            android:summary="%s"
+            app:useSimpleSummaryProvider="true"
             app:iconSpaceReserved="false"
             android:entries="@array/saturn_region_options"
             android:entryValues="@array/saturn_region_values"

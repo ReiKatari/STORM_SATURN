@@ -8,6 +8,7 @@ import android.util.Log
 import com.stormsaturn.emulator.StormSaturnApplication
 import com.stormsaturn.emulator.domain.model.SaturnRegion
 import com.stormsaturn.emulator.domain.model.rom.Rom
+import com.stormsaturn.emulator.sgw.SgwApiClient
 import com.stormsaturn.emulator.sgw.SgwSmartDns
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -25,6 +26,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -58,6 +60,73 @@ class BoxArtRepository @Inject constructor(
         private const val INDEX_RETRY_BACKOFF_MS = 10L * 60 * 1000
 
         private val PAREN_OR_BRACKET_REGEX = Regex("""[\(\[]([^\)\]]+)[\)\]]""")
+        private val SERIAL_REGEX = Regex(
+            """\b((?:MK|GS|T|HSS|610|810|G|P)-[A-Z0-9]{2,6}(?:-[A-Z0-9]{1,3})?)\b""",
+            RegexOption.IGNORE_CASE,
+        )
+        private val CRC8_REGEX = Regex("""\b([0-9A-Fa-f]{8})\b""")
+
+        /** Normalizes titles for cover matching across Libretro thumbnails and SGW catalog entries. */
+        fun normalizeTitle(raw: String): String {
+            val noDiacritics = Normalizer.normalize(raw, Normalizer.Form.NFD)
+                .replace(Regex("""\p{InCombiningDiacriticalMarks}+"""), "")
+            return noDiacritics
+                .lowercase(Locale.ROOT)
+                .replace("&", " and ")
+                .replace(Regex("""['’`.,:;!?/_-]+"""), " ")
+                .replace(Regex("""[^a-z0-9\s]"""), " ")
+                .replace(Regex("""\s+"""), " ")
+                .trim()
+        }
+
+        /** Extracts ordered lookup title candidates from custom name, filename, and internal ROM title. */
+        fun extractTitleCandidates(customName: String?, fileName: String, romName: String): List<String> {
+            return buildList {
+                fun addCleanedVariants(raw: String?) {
+                    if (raw.isNullOrBlank()) return
+                    add(raw)
+                    val noBrackets = raw.replace(PAREN_OR_BRACKET_REGEX, " ")
+                        .replace(Regex("""\s+"""), " ")
+                        .trim()
+                    if (noBrackets.isNotBlank()) add(noBrackets)
+                    val beforeDash = noBrackets
+                        .replace(Regex("""\s+(?:v|ver|version)?\s*\d+(?:\.\d+)*.*$""", RegexOption.IGNORE_CASE), "")
+                        .replace(Regex("""\s+(?:disc|cd)\s*\d+.*$""", RegexOption.IGNORE_CASE), "")
+                        .replace(Regex("""\s*[-\u2013\u2014]\s*(?:rus|eng|jap|jp|us|eu|mod|hack|rev|trans).*$""", RegexOption.IGNORE_CASE), "")
+                        .trim()
+                    if (beforeDash.length >= 2) add(beforeDash)
+                }
+                addCleanedVariants(customName)
+                addCleanedVariants(fileName.substringBeforeLast('.'))
+                addCleanedVariants(romName)
+            }.distinct()
+        }
+
+        /** Extracts compact Saturn serial code (e.g. T1507G) and 8-hex CRC from metadata/filenames. */
+        fun extractSaturnSerialAndCrc(vararg texts: String): Pair<String, String> {
+            var serial = ""
+            var crc = ""
+            for (text in texts) {
+                if (text.isBlank()) continue
+                if (serial.isEmpty()) {
+                    val m = SERIAL_REGEX.find(text)
+                    if (m != null) {
+                        serial = m.groupValues[1].replace("-", "").replace(" ", "").uppercase(Locale.ROOT)
+                    }
+                }
+                if (crc.isEmpty()) {
+                    for (m in CRC8_REGEX.findAll(text)) {
+                        val candidate = m.groupValues[1].uppercase(Locale.ROOT)
+                        if (candidate != "00000000") {
+                            crc = candidate
+                            if (candidate.any { it in 'A'..'F' }) break
+                        }
+                    }
+                }
+                if (serial.isNotEmpty() && crc.isNotEmpty()) break
+            }
+            return serial to crc
+        }
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -77,18 +146,7 @@ class BoxArtRepository @Inject constructor(
             return internal
         }
     private val matchesFile: File
-        get() {
-            val internal = File(cacheDir, "saturn_matches_v2.json")
-            if (!internal.isFile) {
-                runCatching {
-                    val legacy = File(StormSaturnApplication.resolveSaturnRootDir(context), "covers/boxart/saturn_matches_v2.json")
-                    if (legacy.isFile && legacy.length() > 0L) {
-                        legacy.copyTo(internal, overwrite = true)
-                    }
-                }
-            }
-            return internal
-        }
+        get() = File(cacheDir, "saturn_matches_v3.json")
     private val sgwWinnersFile: File
         get() {
             val internal = File(cacheDir, "sgw_cover_winners_v1.json")
@@ -107,6 +165,11 @@ class BoxArtRepository @Inject constructor(
     private val memoryCache = ConcurrentHashMap<String, String>()
     private val sgwWinners = ConcurrentHashMap<String, String>()
     private val sgwWinnersLock = Any()
+    private val sgwCatalogLoaded = AtomicBoolean(false)
+    private val sgwCatalogFetchAttempted = AtomicBoolean(false)
+    private val sgwCatalogBySerial = ConcurrentHashMap<String, String>()
+    private val sgwCatalogByCrc = ConcurrentHashMap<String, String>()
+    private val sgwCatalogByTitle = ConcurrentHashMap<String, String>()
     private val failedCoverUrls = Collections.synchronizedSet(HashSet<String>())
     private val indexLock = Any()
     @Volatile private var indexEntries: List<IndexEntry>? = null
@@ -160,6 +223,20 @@ class BoxArtRepository @Inject constructor(
         return base.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim()
     }
 
+    private fun isDirectoryWritable(dir: File): Boolean = runCatching {
+        if (!dir.exists() && !dir.mkdirs()) return@runCatching false
+        val probe = File(dir, ".write_probe_${System.nanoTime()}")
+        probe.writeText("1")
+        probe.delete()
+        true
+    }.getOrDefault(false)
+
+    private fun resolveWritableCoversDir(): File {
+        val primaryDir = File(StormSaturnApplication.resolveSaturnRootDir(context), "covers")
+        if (isDirectoryWritable(primaryDir)) return primaryDir
+        return File(context.filesDir, "custom_covers").apply { mkdirs() }
+    }
+
     fun getCustomCoverFile(rom: Rom): File? {
         val key = getSanitizedCoverKey(rom)
         val primaryDir = File(StormSaturnApplication.resolveSaturnRootDir(context), "covers")
@@ -211,8 +288,8 @@ class BoxArtRepository @Inject constructor(
             }
 
             val key = getSanitizedCoverKey(rom)
-            val primaryDir = File(StormSaturnApplication.resolveSaturnRootDir(context), "covers").apply { mkdirs() }
-            val targetFile = File(primaryDir, "$key.png")
+            val targetDir = resolveWritableCoversDir()
+            val targetFile = File(targetDir, "$key.png")
             FileOutputStream(targetFile).use { out ->
                 scaledBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
                 out.flush()
@@ -295,11 +372,17 @@ class BoxArtRepository @Inject constructor(
             return@withContext BoxArtLookupResult.Found(customUrl)
         }
 
-        val sgwFallback = findSgwWinnerForRom(rom)
+        val sgwFallback = findSgwWinnerForRom(rom) ?: findSgwCatalogCoverForRom(rom)
         val cached = memoryCache[key]
         if (cached != null) {
             return@withContext if (cached == NO_MATCH) {
-                sgwFallback?.let(BoxArtLookupResult::Found) ?: BoxArtLookupResult.NotFound
+                if (sgwFallback != null) {
+                    memoryCache[key] = sgwFallback
+                    schedulePersistMatches()
+                    BoxArtLookupResult.Found(sgwFallback)
+                } else {
+                    BoxArtLookupResult.NotFound
+                }
             } else {
                 BoxArtLookupResult.Found(encodeUrlSpaces(cached))
             }
@@ -309,7 +392,13 @@ class BoxArtRepository @Inject constructor(
             loadMatches()
             memoryCache[key]?.let {
                 return@withContext if (it == NO_MATCH) {
-                    sgwFallback?.let(BoxArtLookupResult::Found) ?: BoxArtLookupResult.NotFound
+                    if (sgwFallback != null) {
+                        memoryCache[key] = sgwFallback
+                        schedulePersistMatches()
+                        BoxArtLookupResult.Found(sgwFallback)
+                    } else {
+                        BoxArtLookupResult.NotFound
+                    }
                 } else {
                     BoxArtLookupResult.Found(encodeUrlSpaces(it))
                 }
@@ -321,24 +410,7 @@ class BoxArtRepository @Inject constructor(
             return@withContext sgwFallback?.let(BoxArtLookupResult::Found) ?: BoxArtLookupResult.IndexPending
         }
 
-        val candidates = buildList {
-            fun addCleanedVariants(raw: String?) {
-                if (raw.isNullOrBlank()) return
-                add(raw)
-                val noBrackets = raw.replace(PAREN_OR_BRACKET_REGEX, " ").trim()
-                if (noBrackets.isNotBlank()) add(noBrackets)
-                val beforeDash = noBrackets
-                    .replace(Regex("""\s+(?:v|ver|version)?\s*\d+(?:\.\d+)*.*$""", RegexOption.IGNORE_CASE), "")
-                    .replace(Regex("""\s+(?:disc|cd)\s*\d+.*$""", RegexOption.IGNORE_CASE), "")
-                    .replace(Regex("""\s*[-\u2013\u2014]\s*(?:rus|eng|jap|jp|us|eu|mod|hack|rev|trans).*$""", RegexOption.IGNORE_CASE), "")
-                    .trim()
-                if (beforeDash.length >= 2) add(beforeDash)
-            }
-            addCleanedVariants(rom.config.customName)
-            val fileBase = rom.fileName.substringBeforeLast('.')
-            addCleanedVariants(fileBase)
-            addCleanedVariants(rom.name)
-        }.distinct()
+        val candidates = extractTitleCandidates(rom.config.customName, rom.fileName, rom.name)
 
         val preferredRegions = extractRomPreferredRegions(rom)
         val match = findBestMatch(candidates, preferredRegions, entries)
@@ -438,11 +510,22 @@ class BoxArtRepository @Inject constructor(
         runCatching {
             val sanKey = fileName.substringBeforeLast('.').ifBlank { fileName }
                 .replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().ifBlank { "game" }
-            val primaryDir = File(StormSaturnApplication.resolveSaturnRootDir(context), "covers").apply { mkdirs() }
+            val primaryDir = File(StormSaturnApplication.resolveSaturnRootDir(context), "covers")
+            val fallbackDir = File(context.filesDir, "custom_covers")
             val existing = listOf("png", "jpg", "jpeg", "webp")
-                .map { File(primaryDir, "$sanKey.$it") }
+                .flatMap { ext -> listOf(File(primaryDir, "$sanKey.$ext"), File(fallbackDir, "$sanKey.$ext")) }
                 .firstOrNull { it.isFile && it.length() > 0 }
-            if (existing != null) return@withContext true
+            if (existing != null) {
+                val cacheBust = "file://${existing.absolutePath}?t=${existing.lastModified()}"
+                loadMatches()
+                val romKey = romUri.toString()
+                if (memoryCache[romKey] != cacheBust) {
+                    memoryCache[romKey] = cacheBust
+                    schedulePersistMatches()
+                    _coverUpdates.emit(romKey to cacheBust)
+                }
+                return@withContext true
+            }
 
             val encoded = encodeUrlSpaces(coverUrl)
             val ext = encoded.substringBefore('?').substringAfterLast('.', "webp")
@@ -453,7 +536,8 @@ class BoxArtRepository @Inject constructor(
                 if (!resp.isSuccessful) return@withContext false
                 val bytes = resp.body?.bytes() ?: return@withContext false
                 if (bytes.size < 256) return@withContext false
-                val targetFile = File(primaryDir, "$sanKey.$ext")
+                val writableDir = resolveWritableCoversDir()
+                val targetFile = File(writableDir, "$sanKey.$ext")
                 FileOutputStream(targetFile).use { it.write(bytes) }
                 val cacheBust = "file://${targetFile.absolutePath}?t=${targetFile.lastModified()}"
                 loadMatches()
@@ -464,6 +548,107 @@ class BoxArtRepository @Inject constructor(
                 true
             }
         }.getOrDefault(false)
+    }
+
+    private fun findSgwCatalogCoverForRom(rom: Rom): String? {
+        ensureSgwCatalogCoversLoaded()
+        val (serialFromText, crcFromText) = extractSaturnSerialAndCrc(
+            rom.productId,
+            rom.fileName,
+            rom.name,
+            rom.retroAchievementsHash,
+        )
+        val serial = rom.productId.replace("-", "").replace(" ", "").uppercase(Locale.ROOT).ifBlank { serialFromText }
+        if (serial.isNotEmpty()) {
+            sgwCatalogBySerial[serial]?.takeUnless(::isCoverUrlFailed)?.let { return it }
+        }
+        if (crcFromText.isNotEmpty()) {
+            sgwCatalogByCrc[crcFromText]?.takeUnless(::isCoverUrlFailed)?.let { return it }
+        }
+        val candidates = extractTitleCandidates(rom.config.customName, rom.fileName, rom.name)
+        for (candidate in candidates) {
+            val norm = normalize(candidate.substringBefore(" (").substringBefore(" [").ifBlank { candidate })
+            if (norm.isNotEmpty()) {
+                sgwCatalogByTitle[norm]?.takeUnless(::isCoverUrlFailed)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun ensureSgwCatalogCoversLoaded() {
+        if (sgwCatalogLoaded.get()) return
+        synchronized(sgwWinnersLock) {
+            if (sgwCatalogLoaded.get()) return
+            val cacheFiles = context.cacheDir.listFiles { _, name ->
+                name.startsWith("sgw_saturn_") && name.endsWith(".json")
+            }?.toList().orEmpty()
+            for (file in cacheFiles) {
+                runCatching { indexSgwCatalogJson(file.readText()) }
+            }
+            sgwCatalogLoaded.set(true)
+            if (cacheFiles.isEmpty() && sgwCatalogFetchAttempted.compareAndSet(false, true)) {
+                scope.launch {
+                    runCatching { SgwApiClient.fetchStoreCatalog(context, forceRefresh = false) }
+                        .onSuccess {
+                            sgwCatalogLoaded.set(false)
+                            ensureSgwCatalogCoversLoaded()
+                            _coverUpdates.emit("" to null)
+                        }
+                }
+            }
+        }
+    }
+
+    private fun indexSgwCatalogJson(raw: String) {
+        val trimmed = raw.trim()
+        val arr = when {
+            trimmed.startsWith("[") -> JSONArray(trimmed)
+            trimmed.startsWith("{") -> {
+                val root = JSONObject(trimmed)
+                root.optJSONArray("games")
+                    ?: root.optJSONArray("translations")
+                    ?: root.optJSONArray("translatedGames")
+                    ?: root.optJSONArray("data")
+                    ?: return
+            }
+            else -> return
+        }
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            indexSingleSgwObject(obj)
+            obj.optJSONObject("game")?.let { indexSingleSgwObject(it) }
+        }
+    }
+
+    private fun indexSingleSgwObject(obj: JSONObject) {
+        val rawCover = obj.optString("cover", "").trim()
+            .ifEmpty { obj.optString("coverUrl", "").trim() }
+        if (rawCover.isEmpty() || rawCover.equals("null", ignoreCase = true)) return
+        val resolved = encodeUrlSpaces(SgwApiClient.resolveAbsoluteUrl(rawCover))
+        val serial = obj.optString("serialId", "").replace("-", "").replace(" ", "").uppercase(Locale.ROOT)
+        if (serial.isNotEmpty() && serial != "-") {
+            sgwCatalogBySerial.putIfAbsent(serial, resolved)
+        }
+        val crc = obj.optString("crc", "").trim().uppercase(Locale.ROOT)
+        if (crc.length >= 6 && crc != "-") {
+            sgwCatalogByCrc.putIfAbsent(crc, resolved)
+        }
+        val titleFields = listOf(
+            obj.optString("title", ""),
+            obj.optString("correctTitle", ""),
+            obj.optString("correctTitle2", ""),
+            obj.optString("finalTitle", ""),
+        )
+        for (t in titleFields) {
+            if (t.isBlank() || t.equals("null", ignoreCase = true)) continue
+            val clean = normalize(t.substringBefore(" (").substringBefore(" [").ifBlank { t })
+            if (clean.isNotEmpty()) {
+                sgwCatalogByTitle.putIfAbsent(clean, resolved)
+            }
+            val (tSerial, tCrc) = extractSaturnSerialAndCrc(t)
+            if (tSerial.isNotEmpty()) sgwCatalogBySerial.putIfAbsent(tSerial, resolved)
+            if (tCrc.isNotEmpty()) sgwCatalogByCrc.putIfAbsent(tCrc, resolved)
+        }
     }
 
     fun getCachedSgwCoverWinner(entryKey: String): String? {
@@ -709,13 +894,14 @@ class BoxArtRepository @Inject constructor(
 
     private fun downloadIndex(): String? {
         return runCatching {
-            val ghLines = downloadGitHubTreeIndex(GITHUB_TREE_URL_SATURN, "GHBOX")
-            if (ghLines.size >= 100) {
-                return@runCatching ghLines.joinToString("\n")
-            }
+            // Query unthrottled Libretro HTTP index first so GitHub 60 req/hr API rate limits never block covers.
             val boxLines = downloadRepoIndex(BASE_URL_SATURN_BOXARTS, "BOX")
-            val snapLines = if (boxLines.size < 200) downloadRepoIndex(BASE_URL_SATURN_SNAPS, "SNAP") else emptyList()
-            val combined = ghLines + boxLines + snapLines
+            if (boxLines.size >= 200) {
+                return@runCatching boxLines.joinToString("\n")
+            }
+            val ghLines = if (boxLines.size < 100) downloadGitHubTreeIndex(GITHUB_TREE_URL_SATURN, "GHBOX") else emptyList()
+            val snapLines = if ((boxLines.size + ghLines.size) < 200) downloadRepoIndex(BASE_URL_SATURN_SNAPS, "SNAP") else emptyList()
+            val combined = boxLines + ghLines + snapLines
             if (combined.size < 50) return@runCatching null
             combined.joinToString("\n")
         }.getOrNull()
@@ -945,15 +1131,5 @@ class BoxArtRepository @Inject constructor(
         }
     }
 
-    private fun normalize(raw: String): String {
-        val noDiacritics = Normalizer.normalize(raw, Normalizer.Form.NFD)
-            .replace(Regex("""\p{InCombiningDiacriticalMarks}+"""), "")
-        return noDiacritics
-            .lowercase(Locale.ROOT)
-            .replace("&", " and ")
-            .replace(Regex("""['’`.,:;!?/_-]+"""), " ")
-            .replace(Regex("""[^a-z0-9\s]"""), " ")
-            .replace(Regex("""\s+"""), " ")
-            .trim()
-    }
+    private fun normalize(raw: String): String = normalizeTitle(raw)
 }

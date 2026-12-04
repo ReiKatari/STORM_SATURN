@@ -1,7 +1,6 @@
 package com.stormsaturn.emulator.sgw
 
 import android.text.format.Formatter
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -48,6 +47,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.AlertDialog
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.Icon
 import androidx.compose.material.LinearProgressIndicator
@@ -104,8 +104,6 @@ import com.stormsaturn.emulator.ui.common.UnifiedBackButton
 import com.stormsaturn.emulator.ui.common.WatermelonRowSeparator
 import com.stormsaturn.emulator.ui.common.bouncingClickable
 import com.stormsaturn.emulator.ui.common.rememberStormPillPalette
-import com.stormsaturn.emulator.ui.settings.dialogs.SettingsChoiceDialogContent
-import com.stormsaturn.emulator.ui.settings.dialogs.SettingsDialogScaffold
 import com.stormsaturn.emulator.ui.romlist.composables.SaturnBoxArtAspectRatio
 import com.stormsaturn.emulator.ui.theme.Manrope
 import com.stormsaturn.emulator.ui.theme.WatermelonMono
@@ -893,73 +891,152 @@ fun SgwStoreScreen(
         }
 
         if (showSortDialog) {
-            BackHandler { showSortDialog = false }
-            val sortOptions = SgwSortMode.entries.map { stringResource(it.labelRes) }
-            val sortValues = SgwSortMode.entries.map { it.name }
-            SettingsChoiceDialogContent(
-                title = stringResource(R.string.sgw_sort_dialog_title),
-                icon = Icons.Filled.Sort,
-                options = sortOptions,
-                values = sortValues,
-                selectedValue = sortMode.name,
-                onSelect = { chosen ->
-                    SgwSortMode.entries.firstOrNull { it.name == chosen }?.let { sortMode = it }
+            AlertDialog(
+                onDismissRequest = { showSortDialog = false },
+                backgroundColor = colors.surface,
+                contentColor = colors.text,
+                title = {
+                    Text(
+                        text = stringResource(R.string.sgw_sort_dialog_title),
+                        color = colors.text,
+                        fontFamily = Manrope,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                    )
                 },
-                onDismiss = { showSortDialog = false },
-            )
-        }
-
-        pendingChoicesDialog?.let { (item, choices, replacingRom) ->
-            BackHandler { pendingChoicesDialog = null }
-            SettingsDialogScaffold(
-                title = item.title,
-                icon = Icons.Filled.CloudDownload,
-                onDismiss = { pendingChoicesDialog = null },
-            ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                ) {
-                    choices.forEach { choice ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(colors.surface2)
-                                .border(1.dp, colors.line, RoundedCornerShape(12.dp))
-                                .clickable {
-                                    pendingChoicesDialog = null
-                                    onInstallOrUpdate(item, choice, replacingRom)
-                                }
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        SgwSortMode.entries.forEach { mode ->
+                            val selected = mode == sortMode
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (selected) colors.greenDim else Color.Transparent)
+                                    .clickable {
+                                        sortMode = mode
+                                        showSortDialog = false
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
                                 Text(
-                                    text = choice.label,
-                                    color = colors.text,
-                                    fontFamily = Manrope,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 14.sp,
-                                    softWrap = true,
+                                    text = stringResource(mode.labelRes),
+                                    color = if (selected) colors.green else colors.text,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize = 13.5.sp,
+                                    modifier = Modifier.weight(1f),
                                 )
-                                if (choice.sizeLabel.isNotBlank()) {
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        text = choice.sizeLabel,
-                                        color = colors.text3,
-                                        fontFamily = WatermelonMono,
-                                        fontSize = 11.sp,
+                                if (selected) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Check,
+                                        contentDescription = null,
+                                        tint = colors.green,
+                                        modifier = Modifier.size(16.dp),
                                     )
                                 }
                             }
                         }
                     }
-                }
-            }
+                },
+                confirmButton = {
+                    Box(
+                        modifier = Modifier
+                            .padding(end = 8.dp, bottom = 6.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(colors.surface2)
+                            .clickable { showSortDialog = false }
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.cancel),
+                            color = colors.text,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp,
+                        )
+                    }
+                },
+            )
+        }
+
+        pendingChoicesDialog?.let { (item, choices, replacingRom) ->
+            AlertDialog(
+                onDismissRequest = { pendingChoicesDialog = null },
+                backgroundColor = colors.surface,
+                contentColor = colors.text,
+                title = {
+                    Text(
+                        text = item.title,
+                        color = colors.text,
+                        fontFamily = Manrope,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                text = {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        choices.forEach { choice ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(colors.surface2)
+                                    .border(1.dp, colors.line, RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        pendingChoicesDialog = null
+                                        onInstallOrUpdate(item, choice, replacingRom)
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = choice.label,
+                                        color = colors.text,
+                                        fontFamily = Manrope,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.5.sp,
+                                        softWrap = true,
+                                    )
+                                    if (choice.sizeLabel.isNotBlank()) {
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            text = choice.sizeLabel,
+                                            color = colors.text3,
+                                            fontFamily = WatermelonMono,
+                                            fontSize = 11.sp,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    Box(
+                        modifier = Modifier
+                            .padding(end = 8.dp, bottom = 6.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(colors.surface2)
+                            .clickable { pendingChoicesDialog = null }
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.cancel),
+                            color = colors.text,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp,
+                        )
+                    }
+                },
+            )
         }
     }
 }

@@ -29,7 +29,7 @@
     <string name="saturn_fsr_desc_fsr1">Single-frame spatial EASU edge upscaling + RCAS sharpening on GPU SPIR-V.</string>
     <string name="saturn_fsr_desc_fsr3">Temporal frame-history upscaling + RCAS sharpening for cleaner motion detail.</string>
     <string name="saturn_fsr_desc_off">Native internal resolution without FidelityFX Super Resolution sharpening.</string>
-    <string name="saturn_overclock_desc_fmt">%1$s - Scales emulated dual SH-2 clock budget vs 28.6 MHz hardware.</string>
+    <string name="saturn_overclock_desc_fmt">%1$s - Dimensiona o clock duplo de SH-2 em relação aos 28.6 MHz originais.</string>
     <string name="saturn_pause_sec_screen">SCREEN &amp; CONTROLS</string>
     <string name="saturn_pause_sec_states">SAVES &amp; TIME</string>
     <string name="saturn_pause_sec_system">SYSTEM</string>
@@ -75,11 +75,11 @@
     <string name="storm_exec_profile_title">Execution Profile</string>
     <string name="storm_fast_cd_summary">Reduce disc loading delays (disable if FMVs desync)</string>
     <string name="storm_fast_cd_title">Fast CD-ROM Seek &amp; Read-Ahead</string>
-    <string name="storm_jit_cache_mb_summary">%1$d MB dynamic SH-2 translation cache</string>
+    <string name="storm_jit_cache_mb_summary">%1$d MB de cache dinâmico de tradução SH-2</string>
     <string name="storm_jit_cache_mb_title">STORM JIT Code Cache</string>
     <string name="storm_rbg_compute_summary">Accelerate VDP2 rotation background layers on GPU compute</string>
     <string name="storm_rbg_compute_title">RBG0 Compute Shader Acceleration</string>
-    <string name="storm_unified_core_summary">Unified STORM SATURN engine combining JIT compiler, hardware VDP1/VDP2 &amp; accurate timing</string>
+    <string name="storm_unified_core_summary">Motor unificado STORM SATURN com compilador JIT, VDP1/VDP2 por hardware e temporização precisa</string>
     <string name="video_frame_gen_enable_confirm">Ativar</string>
     <string name="video_frame_gen_warning_message">A interpolação óptica dobra a fluidez em telas de 120 Hz, mas adiciona cerca de ~16.7 ms de latência de entrada.</string>
     <string name="video_frame_gen_warning_title">Ativar geração de quadros?</string>

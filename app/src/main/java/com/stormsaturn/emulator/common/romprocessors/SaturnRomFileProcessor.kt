@@ -34,6 +34,11 @@ open class SaturnRomFileProcessor(
         val title = inspected?.title?.ifBlank { baseTitle } ?: baseTitle
         val maker = inspected?.maker?.ifBlank { "Sega" } ?: "Sega"
         val raHash = inspected?.raHash.orEmpty()
+        val resolvedProductId = inspected?.productId?.ifBlank { extractProductIdFromText(rawFileName) }
+            ?: extractProductIdFromText(rawFileName)
+        val fallbackRegion = extractRegionFromText(rawFileName)
+        val resolvedRegionCode = inspected?.regionCode?.ifBlank { fallbackRegion.first } ?: fallbackRegion.first
+        val resolvedRegion = inspected?.region?.takeIf { it != SaturnRegion.AUTO } ?: fallbackRegion.second
         val format = inspected?.format?.ifBlank { rawFileName.substringAfterLast('.', "").uppercase(Locale.US) }
             ?: rawFileName.substringAfterLast('.', "").uppercase(Locale.US)
         val isRus = rawFileName.contains("[RUS]", ignoreCase = true) ||
@@ -50,9 +55,9 @@ open class SaturnRomFileProcessor(
             parentTreeUri = parentUri,
             config = RomConfig.default(),
             retroAchievementsHash = raHash,
-            productId = inspected?.productId.orEmpty(),
-            regionCode = inspected?.regionCode.orEmpty(),
-            region = inspected?.region ?: SaturnRegion.AUTO,
+            productId = resolvedProductId,
+            regionCode = resolvedRegionCode,
+            region = resolvedRegion,
             format = format,
             discNumber = inspected?.discNum ?: 1,
             discCount = inspected?.discTotal ?: 1,
@@ -291,5 +296,34 @@ open class SaturnRomFileProcessor(
         return fileName.substringBeforeLast('.')
             .replace(Regex("\\s*\\(Disc\\s*\\d+[^)]*\\)", RegexOption.IGNORE_CASE), "")
             .trim()
+    }
+
+    companion object {
+        private val SATURN_PRODUCT_ID_REGEX = Regex(
+            """\b((?:MK|GS|T|HSS|610|810|G|P)-[A-Z0-9]{2,6}(?:-[A-Z0-9]{1,3})?)\b""",
+            RegexOption.IGNORE_CASE,
+        )
+        private val TAG_CONTENT_REGEX = Regex("""[\(\[]([^\)\]]+)[\)\]]""")
+
+        /** Extracts Sega Saturn serial/product code (e.g. T-1507G, MK-81305) from a filename or title. */
+        fun extractProductIdFromText(text: String): String {
+            return SATURN_PRODUCT_ID_REGEX.find(text)?.groupValues?.getOrNull(1)?.uppercase(Locale.US).orEmpty()
+        }
+
+        /** Extracts normalized region badge code and [SaturnRegion] from bracket/paren tags in a filename. */
+        fun extractRegionFromText(text: String): Pair<String, SaturnRegion> {
+            for (match in TAG_CONTENT_REGEX.findAll(text)) {
+                val content = match.groupValues[1]
+                for (rawPart in content.split(',', '/', ';', '+', '-', ' ')) {
+                    when (rawPart.trim().uppercase(Locale.US)) {
+                        "JP", "JPN", "JAPAN" -> return "JPN" to SaturnRegion.JAPAN
+                        "US", "USA", "AMERICA" -> return "USA" to SaturnRegion.NORTH_AMERICA
+                        "EU", "EUR", "EUROPE", "PAL", "UK" -> return "EUR" to SaturnRegion.EUROPE
+                        "KR", "KOR", "KOREA", "TW", "TAIWAN" -> return "KOR" to SaturnRegion.TAIWAN_KOREA
+                    }
+                }
+            }
+            return "" to SaturnRegion.AUTO
+        }
     }
 }

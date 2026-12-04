@@ -190,8 +190,11 @@ object SgwRomInstaller {
                 runCatching { QuickResumeStore.record(context, newRomUri.toString(), item.title.ifBlank { replacingRom.name }) }
                 runCatching { boxArtRepository?.migrateCover(replacingRom, newRomUri, finalWrittenName) }
             }
-            val sgwCover = item.coverUrl
+            val sgwCover = item.coverUrl?.takeIf { it.isNotBlank() }
+                ?: boxArtRepository?.resolveCoverForStoreEntry(item.title, item.rawTitle, item.regions)
             if (boxArtRepository != null && !sgwCover.isNullOrBlank()) {
+                boxArtRepository.recordSgwCoverWinner(item.key, sgwCover)
+                boxArtRepository.recordSgwCoverWinner(item.title, sgwCover)
                 runCatching { boxArtRepository.saveCoverFromUrl(newRomUri, finalWrittenName, sgwCover) }
             }
 

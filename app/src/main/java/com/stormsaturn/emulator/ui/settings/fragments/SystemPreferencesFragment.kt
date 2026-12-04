@@ -19,9 +19,64 @@ class SystemPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
     @Inject lateinit var settingsRepository: SettingsRepository
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+        context?.let { ctx ->
+            sanitizeSystemPreferenceTypes(PreferenceManager.getDefaultSharedPreferences(ctx))
+        }
         setPreferencesFromResource(R.xml.pref_system, rootKey)
         setupUnifiedCoreAndCompiler()
         updateHardcoreOverclockState()
+    }
+
+    private fun sanitizeSystemPreferenceTypes(prefs: android.content.SharedPreferences) {
+        val rawAll = prefs.all
+        val stringKeys = mapOf(
+            "saturn_exec_profile" to "auto",
+            "storm_compiler_mode" to "2",
+            "performance_mode" to "auto",
+            "saturn_sh2_overclock" to "100",
+            "saturn_console_model" to "auto",
+            "saturn_region" to "0",
+        )
+        val boolKeys = mapOf(
+            "saturn_threaded_vdp" to true,
+            "saturn_threaded_scsp" to true,
+            "saturn_rbg_compute" to true,
+            "saturn_fast_cd" to true,
+            "saturn_sh2_cache" to false,
+            "show_boot_screen" to true,
+        )
+        val editor = prefs.edit()
+        var dirty = false
+        for ((k, fallback) in stringKeys) {
+            if (rawAll.containsKey(k) && rawAll[k] !is String) {
+                val coerced = rawAll[k]?.toString()?.takeIf { it.isNotBlank() } ?: fallback
+                editor.putString(k, coerced)
+                dirty = true
+            }
+        }
+        val jitVal = rawAll["storm_jit_cache_mb"]
+        if (rawAll.containsKey("storm_jit_cache_mb") && jitVal !is Int) {
+            val coercedInt = when (jitVal) {
+                is Number -> jitVal.toInt()
+                is String -> jitVal.toIntOrNull() ?: 64
+                else -> 64
+            }.coerceIn(32, 256)
+            editor.putInt("storm_jit_cache_mb", coercedInt)
+            dirty = true
+        }
+        for ((k, fallback) in boolKeys) {
+            val v = rawAll[k]
+            if (rawAll.containsKey(k) && v !is Boolean) {
+                val coercedBool = when (v) {
+                    is String -> v.equals("true", ignoreCase = true) || v == "1"
+                    is Number -> v.toInt() != 0
+                    else -> fallback
+                }
+                editor.putBoolean(k, coercedBool)
+                dirty = true
+            }
+        }
+        if (dirty) editor.apply()
     }
 
     override fun onResume() {
@@ -105,9 +160,14 @@ class SystemPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
         }
     }
 
-    private fun updatePerfModeSummary(pref: ListPreference, value: String) {
+    private fun safeListEntry(pref: ListPreference, value: String): String {
+        val entries = pref.entries ?: return value
         val idx = pref.findIndexOfValue(value)
-        val entry = if (idx >= 0 && idx < pref.entries.size) pref.entries[idx].toString() else value
+        return if (idx >= 0 && idx < entries.size) entries[idx]?.toString() ?: value else value
+    }
+
+    private fun updatePerfModeSummary(pref: ListPreference, value: String) {
+        val entry = safeListEntry(pref, value)
         val descRes = when (value) {
             "battery" -> R.string.saturn_perf_desc_battery
             "balanced" -> R.string.saturn_perf_desc_balanced
@@ -119,8 +179,7 @@ class SystemPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
     }
 
     private fun updateExecProfileSummary(pref: ListPreference, value: String) {
-        val idx = pref.findIndexOfValue(value)
-        val entry = if (idx >= 0 && idx < pref.entries.size) pref.entries[idx].toString() else value
+        val entry = safeListEntry(pref, value)
         val descRes = when (value) {
             "hw_upscale" -> R.string.storm_exec_profile_desc_hw_upscale
             "max_accuracy" -> R.string.storm_exec_profile_desc_max_accuracy
@@ -132,8 +191,7 @@ class SystemPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
     }
 
     private fun updateCompilerModeSummary(pref: ListPreference, value: String) {
-        val idx = pref.findIndexOfValue(value)
-        val entry = if (idx >= 0 && idx < pref.entries.size) pref.entries[idx].toString() else value
+        val entry = safeListEntry(pref, value)
         val descRes = when (value) {
             "0" -> R.string.storm_compiler_mode_desc_safe
             "1" -> R.string.storm_compiler_mode_desc_balanced
@@ -156,8 +214,13 @@ class SystemPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
                 ocPref.summaryProvider = Preference.SummaryProvider<ListPreference> { lockedText }
             } else {
                 val updateOcSummary: (String) -> Unit = { v ->
-                    val idx = ocPref.findIndexOfValue(v)
-                    val entry = if (idx >= 0 && idx < ocPref.entries.size) ocPref.entries[idx].toString() else "$v%"
+                    val rawIdx = ocPref.findIndexOfValue(v)
+                    val entries = ocPref.entries
+                    val entry = if (entries != null && rawIdx >= 0 && rawIdx < entries.size) {
+                        entries[rawIdx]?.toString() ?: "$v%"
+                    } else {
+                        "$v%"
+                    }
                     val text = getString(R.string.saturn_overclock_desc_fmt, entry)
                     ocPref.summaryProvider = Preference.SummaryProvider<ListPreference> { text }
                 }

@@ -12,6 +12,7 @@ import com.stormsaturn.emulator.common.romprocessors.RomFileProcessorFactory
 import com.stormsaturn.emulator.common.uridelegates.UriHandler
 import com.stormsaturn.emulator.domain.model.RomScanningStatus
 import com.stormsaturn.emulator.domain.model.SaturnDiscFormats
+import com.stormsaturn.emulator.domain.model.SaturnRegion
 import com.stormsaturn.emulator.domain.model.rom.Rom
 import com.stormsaturn.emulator.domain.model.rom.RomDirectoryScanStatus
 import com.stormsaturn.emulator.domain.model.rom.config.RomConfig
@@ -43,6 +44,187 @@ class FileSystemRomsRepository(
 
     companion object {
         private const val ROM_DATA_FILE = "rom_data.json"
+        private val COMPANION_IMAGE_EXTENSIONS = setOf("iso", "bin", "img", "mdf")
+        private val DISC_SHEET_EXTENSIONS = setOf("cue", "ccd", "mds", "m3u")
+
+        /**
+         * Maps SAF `content://...externalstorage.../document/<docId>` URIs and `file://` storage
+         * paths onto a single normalized canonical key (`primary:relative/path` or `<vol>:relative/path`)
+         * so equivalent URIs never produce duplicate ROM entries in the library.
+         */
+        fun canonicalStorageKey(uriString: String): String {
+            val trimmed = uriString.trim()
+            if (trimmed.isEmpty()) return ""
+            val lower = trimmed.lowercase()
+            if (lower.startsWith("file://")) {
+                val rawPath = percentDecodeUtf8(trimmed.substring(7).substringBefore('?').substringBefore('#'))
+                return normalizeFilesystemPathKey(rawPath)
+            }
+            if (lower.startsWith("/")) {
+                return normalizeFilesystemPathKey(percentDecodeUtf8(trimmed.substringBefore('?').substringBefore('#')))
+            }
+            if (lower.contains("com.android.externalstorage.documents")) {
+                val docIdx = lower.indexOf("/document/")
+                val tail = if (docIdx >= 0) {
+                    trimmed.substring(docIdx + "/document/".length).substringBefore('?').substringBefore('#')
+                } else {
+                    val treeIdx = lower.indexOf("/tree/")
+                    if (treeIdx >= 0) trimmed.substring(treeIdx + "/tree/".length).substringBefore('?').substringBefore('#') else trimmed
+                }
+                val decoded = percentDecodeUtf8(tail).replace('\\', '/').trim().trimEnd('/')
+                val colonIdx = decoded.indexOf(':')
+                if (colonIdx > 0) {
+                    val vol = decoded.substring(0, colonIdx).lowercase()
+                    val rel = collapseSlashes(decoded.substring(colonIdx + 1)).trimStart('/').lowercase()
+                    return "$vol:$rel"
+                }
+                return collapseSlashes(decoded).lowercase()
+            }
+            return percentDecodeUtf8(trimmed).lowercase()
+        }
+
+        /**
+         * Collapses duplicate ROM entries sharing the same canonical storage key (or single-opened
+         * duplicates whose filename matches a scanned directory ROM), preserving playback stats,
+         * favorites, custom config, and RetroAchievements hashes.
+         */
+        fun deduplicateRoms(input: List<Rom>): List<Rom> {
+            if (input.size <= 1) return input
+            val byCanonical = LinkedHashMap<String, Rom>(input.size)
+            for (rom in input) {
+                val key = canonicalStorageKey(rom.uri.toString())
+                val existing = byCanonical[key]
+                byCanonical[key] = if (existing == null) rom else mergeDuplicateRoms(existing, rom)
+            }
+
+            val scannedByName = HashMap<String, String>()
+            for ((key, rom) in byCanonical) {
+                if (rom.parentTreeUri != null && rom.fileName.isNotBlank()) {
+                    scannedByName.putIfAbsent(rom.fileName.trim().lowercase(), key)
+                }
+            }
+
+            val keysToRemove = HashSet<String>()
+            for ((key, rom) in byCanonical) {
+                if (rom.parentTreeUri == null && rom.fileName.isNotBlank()) {
+                    val matchingKey = scannedByName[rom.fileName.trim().lowercase()]
+                    if (matchingKey != null && matchingKey != key) {
+                        val target = byCanonical[matchingKey]
+                        if (target != null && areSameRomIdentity(target, rom)) {
+                            byCanonical[matchingKey] = mergeDuplicateRoms(target, rom)
+                            keysToRemove.add(key)
+                        }
+                    }
+                }
+            }
+            for (k in keysToRemove) {
+                byCanonical.remove(k)
+            }
+            return byCanonical.values.toList()
+        }
+
+        private fun areSameRomIdentity(a: Rom, b: Rom): Boolean {
+            if (a.retroAchievementsHash.isNotBlank() && b.retroAchievementsHash.isNotBlank()) {
+                return a.retroAchievementsHash.equals(b.retroAchievementsHash, ignoreCase = true)
+            }
+            if (a.productId.isNotBlank() && b.productId.isNotBlank()) {
+                return a.productId.equals(b.productId, ignoreCase = true)
+            }
+            return a.fileName.equals(b.fileName, ignoreCase = true)
+        }
+
+        private fun mergeDuplicateRoms(a: Rom, b: Rom): Rom {
+            val winner = pickPreferredDuplicate(a, b)
+            val other = if (winner === a) b else a
+            val mergedLastPlayed = listOfNotNull(a.lastPlayed, b.lastPlayed).maxOrNull()
+            val mergedPlayTime = if (a.totalPlayTime >= b.totalPlayTime) a.totalPlayTime else b.totalPlayTime
+            val defaultCfg = RomConfig.default()
+            val mergedConfig = if (winner.config != defaultCfg) winner.config else other.config
+            return winner.copy(
+                lastPlayed = mergedLastPlayed,
+                totalPlayTime = mergedPlayTime,
+                isFavorite = a.isFavorite || b.isFavorite,
+                retroAchievementsHash = winner.retroAchievementsHash.ifBlank { other.retroAchievementsHash },
+                productId = winner.productId.ifBlank { other.productId },
+                regionCode = winner.regionCode.ifBlank { other.regionCode },
+                region = if (winner.region != SaturnRegion.AUTO) winner.region else other.region,
+                config = mergedConfig,
+                isTranslatedRus = a.isTranslatedRus || b.isTranslatedRus,
+            )
+        }
+
+        private fun pickPreferredDuplicate(a: Rom, b: Rom): Rom {
+            val aScore = (if (a.parentTreeUri != null) 8 else 0) +
+                (if (a.retroAchievementsHash.isNotBlank()) 4 else 0) +
+                (if (a.productId.isNotBlank()) 2 else 0) +
+                (if (a.uri.toString().startsWith("content://", ignoreCase = true)) 1 else 0)
+            val bScore = (if (b.parentTreeUri != null) 8 else 0) +
+                (if (b.retroAchievementsHash.isNotBlank()) 4 else 0) +
+                (if (b.productId.isNotBlank()) 2 else 0) +
+                (if (b.uri.toString().startsWith("content://", ignoreCase = true)) 1 else 0)
+            return if (bScore > aScore) b else a
+        }
+
+        private fun normalizeFilesystemPathKey(rawPath: String): String {
+            val clean = collapseSlashes(rawPath.replace('\\', '/')).trimEnd('/')
+            val lower = clean.lowercase()
+            return when {
+                lower.startsWith("/storage/emulated/0/") -> "primary:${lower.removePrefix("/storage/emulated/0/")}"
+                lower == "/storage/emulated/0" -> "primary:"
+                lower.startsWith("/sdcard/") -> "primary:${lower.removePrefix("/sdcard/")}"
+                lower == "/sdcard" -> "primary:"
+                lower.startsWith("/mnt/sdcard/") -> "primary:${lower.removePrefix("/mnt/sdcard/")}"
+                lower.startsWith("/storage/") -> {
+                    val rest = lower.removePrefix("/storage/")
+                    val slash = rest.indexOf('/')
+                    if (slash > 0) "${rest.substring(0, slash)}:${rest.substring(slash + 1)}" else "$rest:"
+                }
+                else -> lower
+            }
+        }
+
+        private fun collapseSlashes(path: String): String {
+            val sb = StringBuilder(path.length)
+            var prevSlash = false
+            for (ch in path) {
+                if (ch == '/') {
+                    if (!prevSlash) sb.append(ch)
+                    prevSlash = true
+                } else {
+                    sb.append(ch)
+                    prevSlash = false
+                }
+            }
+            return sb.toString()
+        }
+
+        private fun percentDecodeUtf8(raw: String): String {
+            if ('%' !in raw) return raw
+            val bytes = ArrayList<Byte>(raw.length)
+            var i = 0
+            val out = StringBuilder(raw.length)
+            while (i < raw.length) {
+                val ch = raw[i]
+                if (ch == '%' && i + 2 < raw.length) {
+                    val hex = raw.substring(i + 1, i + 3).toIntOrNull(16)
+                    if (hex != null) {
+                        bytes.add(hex.toByte())
+                        i += 3
+                        continue
+                    }
+                }
+                if (bytes.isNotEmpty()) {
+                    out.append(bytes.toByteArray().toString(Charsets.UTF_8))
+                    bytes.clear()
+                }
+                out.append(ch)
+                i++
+            }
+            if (bytes.isNotEmpty()) {
+                out.append(bytes.toByteArray().toString(Charsets.UTF_8))
+            }
+            return out.toString()
+        }
     }
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -78,8 +260,9 @@ class FileSystemRomsRepository(
                 ?.map { it.toModel() }
                 ?: emptyList()
         }.getOrDefault(emptyList())
+        val deduped = deduplicateRoms(loaded)
         roms.clear()
-        roms.addAll(loaded)
+        roms.addAll(deduped)
         romsState.value = roms.toList()
     }
 
@@ -103,12 +286,16 @@ class FileSystemRomsRepository(
 
     override suspend fun getRomAtPath(path: String): Rom? {
         loadRomData()
-        return roms.firstOrNull { it.uri.toString() == path || it.uri.path == path }
+        val key = canonicalStorageKey(path)
+        return roms.firstOrNull {
+            it.uri.toString() == path || it.uri.path == path || canonicalStorageKey(it.uri.toString()) == key
+        }
     }
 
     override suspend fun getRomAtUri(uri: Uri): Rom? {
         loadRomData()
-        return roms.firstOrNull { it.uri == uri }
+        val key = canonicalStorageKey(uri.toString())
+        return roms.firstOrNull { it.uri == uri || canonicalStorageKey(it.uri.toString()) == key }
     }
 
     override fun invalidateRoms() {
@@ -161,13 +348,17 @@ class FileSystemRomsRepository(
 
     override suspend fun addRomWithCustomPath(romUri: Uri): Rom? = withContext(Dispatchers.IO) {
         loadRomData()
-        roms.firstOrNull { it.uri == romUri }?.let { return@withContext it }
+        val targetKey = canonicalStorageKey(romUri.toString())
+        roms.firstOrNull { it.uri == romUri || canonicalStorageKey(it.uri.toString()) == targetKey }
+            ?.let { return@withContext it }
         val processor = romFileProcessorFactory.getRomFileProcessorForDocument(romUri) ?: return@withContext null
         val parsed = processor.getRomFromUri(romUri, null) ?: return@withContext null
-        roms.add(parsed)
+        val updated = deduplicateRoms(roms.toList() + parsed)
+        roms.clear()
+        roms.addAll(updated)
         romsState.value = roms.toList()
         saveRomData()
-        parsed
+        updated.firstOrNull { canonicalStorageKey(it.uri.toString()) == targetKey } ?: parsed
     }
 
     private suspend fun scanDirectories(directories: Array<Uri>) = scanMutex.withLock {
@@ -175,6 +366,12 @@ class FileSystemRomsRepository(
         scanningStatus.value = RomScanningStatus.SCANNING
         try {
             val existingByUri = roms.associateBy { it.uri.toString() }
+            val existingByCanonical = LinkedHashMap<String, Rom>()
+            for (existing in roms) {
+                val cKey = canonicalStorageKey(existing.uri.toString())
+                existingByCanonical[cKey] = existingByCanonical[cKey]?.let { mergeDuplicateRoms(it, existing) } ?: existing
+            }
+            val seenCanonicalKeys = HashSet<String>()
             val discovered = mutableListOf<Rom>()
             val statuses = mutableListOf<RomDirectoryScanStatus>()
 
@@ -189,14 +386,22 @@ class FileSystemRomsRepository(
                     continue
                 }
                 statuses.add(RomDirectoryScanStatus(dirUri, System.currentTimeMillis(), RomDirectoryScanStatus.ScanResult.UPDATED))
-                collectSaturnDiscs(treeDoc, dirUri, existingByUri, discovered)
+                collectSaturnDiscs(treeDoc, dirUri, existingByUri, existingByCanonical, seenCanonicalKeys, discovered)
             }
 
-            // Preserve any custom-opened single ROMs that aren't in a scan dir
-            val discoveredUris = discovered.map { it.uri.toString() }.toSet()
-            val singleOpened = roms.filter { it.parentTreeUri == null && it.uri.toString() !in discoveredUris }
+            // Preserve any custom-opened single ROMs that aren't in a scan dir and still exist
+            val singleOpened = roms.filter { rom ->
+                if (rom.parentTreeUri != null) return@filter false
+                if (canonicalStorageKey(rom.uri.toString()) in seenCanonicalKeys) return@filter false
+                if (rom.uri.scheme.equals("file", ignoreCase = true)) {
+                    val path = rom.uri.path
+                    if (path.isNullOrBlank() || !File(path).isFile) return@filter false
+                }
+                true
+            }
+            val finalRoms = deduplicateRoms(discovered + singleOpened)
             roms.clear()
-            roms.addAll(discovered + singleOpened)
+            roms.addAll(finalRoms)
             romsState.value = roms.toList()
             directoryScanStatuses.value = statuses
             saveRomData()
@@ -209,44 +414,54 @@ class FileSystemRomsRepository(
         dir: DocumentFile,
         rootTreeUri: Uri,
         existingByUri: Map<String, Rom>,
+        existingByCanonical: Map<String, Rom>,
+        seenCanonicalKeys: MutableSet<String>,
         out: MutableList<Rom>,
     ) {
         val children = dir.listFiles()
-        // Only hide an .iso if there is a .cue/.ccd/.mds sheet with the exact same base stem in the same folder.
+        // Hide companion binary/iso tracks when a .cue/.ccd/.mds/.m3u descriptor sheet with the same stem exists.
         val sheetStems = children.mapNotNull {
             val name = it.name ?: return@mapNotNull null
             val ext = name.substringAfterLast('.', "").lowercase()
-            if (ext in setOf("cue", "ccd", "mds")) name.substringBeforeLast('.').lowercase() else null
+            if (ext in DISC_SHEET_EXTENSIONS) name.substringBeforeLast('.').lowercase() else null
         }.toSet()
 
         for (child in children) {
             if (child.isDirectory) {
-                collectSaturnDiscs(child, rootTreeUri, existingByUri, out)
+                collectSaturnDiscs(child, rootTreeUri, existingByUri, existingByCanonical, seenCanonicalKeys, out)
                 continue
             }
             val name = child.name ?: continue
             val ext = name.substringAfterLast('.', "").lowercase()
             if (ext !in SaturnDiscFormats.ALL_SUPPORTED_EXTENSIONS) continue
-            if (ext == "iso" && name.substringBeforeLast('.').lowercase() in sheetStems) continue
+            if (ext in COMPANION_IMAGE_EXTENSIONS && name.substringBeforeLast('.').lowercase() in sheetStems) continue
 
-            val existing = existingByUri[child.uri.toString()]
+            val canonicalKey = canonicalStorageKey(child.uri.toString())
+            if (!seenCanonicalKeys.add(canonicalKey)) continue
+
+            val existing = existingByUri[child.uri.toString()] ?: existingByCanonical[canonicalKey]
             if (existing != null) {
-                if (existing.retroAchievementsHash.isBlank()) {
+                val baseExisting = if (existing.uri != child.uri || existing.parentTreeUri == null) {
+                    existing.copy(uri = child.uri, parentTreeUri = rootTreeUri)
+                } else {
+                    existing
+                }
+                if (baseExisting.retroAchievementsHash.isBlank() || baseExisting.productId.isBlank() || baseExisting.regionCode.isBlank()) {
                     val processor = romFileProcessorFactory.getRomFileProcessorForFileExtension(ext)
                     val refreshed = processor?.getRomFromUri(child.uri, rootTreeUri)
-                    if (refreshed != null && refreshed.retroAchievementsHash.isNotBlank()) {
+                    if (refreshed != null) {
                         out.add(
-                            existing.copy(
-                                retroAchievementsHash = refreshed.retroAchievementsHash,
-                                productId = existing.productId.ifBlank { refreshed.productId },
-                                regionCode = existing.regionCode.ifBlank { refreshed.regionCode },
-                                region = if (existing.region == com.stormsaturn.emulator.domain.model.SaturnRegion.AUTO) refreshed.region else existing.region,
+                            baseExisting.copy(
+                                retroAchievementsHash = baseExisting.retroAchievementsHash.ifBlank { refreshed.retroAchievementsHash },
+                                productId = baseExisting.productId.ifBlank { refreshed.productId },
+                                regionCode = baseExisting.regionCode.ifBlank { refreshed.regionCode },
+                                region = if (baseExisting.region == SaturnRegion.AUTO) refreshed.region else baseExisting.region,
                             )
                         )
                         continue
                     }
                 }
-                out.add(existing)
+                out.add(baseExisting)
                 continue
             }
             val processor = romFileProcessorFactory.getRomFileProcessorForFileExtension(ext) ?: continue
