@@ -2,6 +2,7 @@ package com.stormsaturn.emulator
 
 import com.stormsaturn.emulator.common.romprocessors.SaturnRomFileProcessor
 import com.stormsaturn.emulator.domain.model.SaturnRegion
+import com.stormsaturn.emulator.impl.AndroidRetroAchievementsRepository
 import com.stormsaturn.emulator.impl.FileSystemRomsRepository
 import com.stormsaturn.emulator.sgw.SgwCatalogGame
 import com.stormsaturn.emulator.sgw.SgwGameUpdateChecker
@@ -179,5 +180,27 @@ class StormSaturnRegressionFixesTest {
         val content = screenFile.readText(Charsets.UTF_8)
         assertFalse("SgwStoreScreen must not use SettingsDialogScaffold", content.contains("SettingsDialogScaffold"))
         assertTrue("SgwStoreScreen must use Material AlertDialog", content.contains("AlertDialog("))
+    }
+
+    @Test
+    fun `RA title fallback matches Albert Odyssey mod filename to Saturn RA game 14519`() {
+        val sampleGamesList = mapOf(
+            14519L to "Albert Odyssey: Legend of Eldean",
+            25898L to "Dungeon Master Nexus",
+            14520L to "Panzer Dragoon II Zwei",
+        )
+        val candidates = BoxArtRepository.extractTitleCandidates(
+            null,
+            "Albert Odyssey - Legend of Eldean (1996) [JP] [MOD - M. RUS] (1.0 - T-1507G - 7ED6FDEB) (1G+1M).chd",
+            "ALBERT ODYSSEY GAIDEN",
+        )
+        assertEquals(
+            14519L,
+            AndroidRetroAchievementsRepository.matchRaGameIdByTitles(candidates, sampleGamesList),
+        )
+        assertEquals(
+            null,
+            AndroidRetroAchievementsRepository.matchRaGameIdByTitles(listOf("Completely Unrelated Game"), sampleGamesList),
+        )
     }
 }

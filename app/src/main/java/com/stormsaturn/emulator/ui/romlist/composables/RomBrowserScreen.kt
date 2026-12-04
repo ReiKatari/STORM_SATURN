@@ -963,7 +963,7 @@ private fun GridContent(
                 key(displayNameMode) {
                     RomGridCard(
                         rom = entry.rom,
-                        coverUrl = coverByHash[entry.rom.retroAchievementsHash],
+                        coverUrl = coverByHash[entry.rom.retroAchievementsHash] ?: coverByHash[entry.rom.uri.toString()],
                         boxArtUrl = boxArtByUri[entry.rom.uri.toString()]?.takeIf { it.isNotEmpty() },
                         boxArtLoading = anyCoversEnabled && (boxArtByUri[entry.rom.uri.toString()] == null),
                         showAchievementBadge = isRaBadgesEnabled && isRaAuthenticated && ((entry.rom.retroAchievementsHash in confirmedAchievementHashes) || entry.rom.retroAchievementsHash.isNotBlank()),
@@ -1088,7 +1088,7 @@ private fun ListContent(
                         key(displayNameMode) {
                             RomListRow(
                                 rom = entry.rom,
-                                coverUrl = coverByHash[entry.rom.retroAchievementsHash],
+                                coverUrl = coverByHash[entry.rom.retroAchievementsHash] ?: coverByHash[entry.rom.uri.toString()],
                                 boxArtUrl = boxArtByUri[entry.rom.uri.toString()]?.takeIf { it.isNotEmpty() },
                                 boxArtLoading = anyCoversEnabled && (boxArtByUri[entry.rom.uri.toString()] == null),
                                 allowConfiguration = allowConfiguration,

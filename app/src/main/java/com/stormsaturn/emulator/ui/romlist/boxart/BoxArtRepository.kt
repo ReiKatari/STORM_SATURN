@@ -531,7 +531,7 @@ class BoxArtRepository @Inject constructor(
             val ext = encoded.substringBefore('?').substringAfterLast('.', "webp")
                 .lowercase(Locale.ROOT)
                 .takeIf { it in setOf("png", "jpg", "jpeg", "webp") } ?: "webp"
-            val req = Request.Builder().url(encoded).header("User-Agent", "STORM_SATURN/1.15.0").build()
+            val req = Request.Builder().url(encoded).header("User-Agent", "STORM_SATURN/1.15.1").build()
             httpClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@withContext false
                 val bytes = resp.body?.bytes() ?: return@withContext false
@@ -911,7 +911,7 @@ class BoxArtRepository @Inject constructor(
         return runCatching {
             val request = Request.Builder()
                 .url(treeApiUrl)
-                .header("User-Agent", "STORM_SATURN/1.15.0")
+                .header("User-Agent", "STORM_SATURN/1.15.1")
                 .header("Accept", "application/vnd.github+json")
                 .build()
             httpClient.newCall(request).execute().use { response ->
@@ -940,7 +940,7 @@ class BoxArtRepository @Inject constructor(
         return runCatching {
             val request = Request.Builder()
                 .url(baseUrl)
-                .header("User-Agent", "STORM_SATURN/1.15.0")
+                .header("User-Agent", "STORM_SATURN/1.15.1")
                 .build()
             httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@runCatching emptyList()

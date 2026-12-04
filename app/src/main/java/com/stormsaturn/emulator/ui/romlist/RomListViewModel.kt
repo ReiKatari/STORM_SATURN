@@ -28,6 +28,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
+import java.io.File
 import com.stormsaturn.emulator.common.DirectoryAccessValidator
 import com.stormsaturn.emulator.common.Permission
 import com.stormsaturn.emulator.common.UriPermissionManager
@@ -103,16 +104,19 @@ class RomListViewModel @Inject constructor(
     private val _isRaAuthenticated = MutableStateFlow(retroAchievementsRepository.isUserAuthenticatedSync())
     val isRaAuthenticated: StateFlow<Boolean> = _isRaAuthenticated.asStateFlow()
 
+    private val _raTitleFallbackCovers = MutableStateFlow<Map<String, String>>(emptyMap())
+    private val raTitleFallbackLock = Any()
+
     /**
-     * (rom.retroAchievementsHash -> RA badge URL) for every game whose RA data is cached locally.
-     * Returns an empty map when the user has disabled RA covers in settings - that way every ROM
-     * falls back to its embedded cartridge icon without further plumbing.
+     * (rom.retroAchievementsHash -> RA badge URL) for every game whose RA data is cached locally,
+     * supplemented by title-matched official RA badges for unhashed translations/mods.
      */
     val raCoverByHash: StateFlow<Map<String, String>> = combine(
         retroAchievementsRepository.observeRomCoverIcons(),
+        _raTitleFallbackCovers,
         settingsRepository.observeRaCoverEnabled(),
-    ) { covers, enabled ->
-        if (enabled) covers else emptyMap()
+    ) { covers, fallbackCovers, enabled ->
+        if (enabled) fallbackCovers + covers else emptyMap()
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     private val _hasSearchDirectories = SubjectSharedFlow<Boolean>()
@@ -148,6 +152,10 @@ class RomListViewModel @Inject constructor(
     init {
         QuickResumeStore.ensureQuickSavesLoaded(context)
         refreshAuthenticationState()
+
+        viewModelScope.launch(Dispatchers.IO) {
+            loadRaTitleFallbackCovers()
+        }
 
         viewModelScope.launch(Dispatchers.IO) {
             val cached = runCatching { boxArtRepository.getAllCachedMatches() }.getOrDefault(emptyMap())
@@ -381,29 +389,43 @@ class RomListViewModel @Inject constructor(
             return
         }
 
-        if (isRaEnabled && rom.retroAchievementsHash.isNotBlank()) {
+        if (isRaEnabled) {
             val raHash = rom.retroAchievementsHash
-            if (!raCoverByHash.value.containsKey(raHash)) {
+            val raLookupKey = raHash.ifBlank { rom.uri.toString() }
+            if (!raCoverByHash.value.containsKey(raLookupKey)) {
                 val shouldFetchRa: Boolean
                 synchronized(raCoverRequestsInFlight) {
-                    shouldFetchRa = !raCoverAttemptedHashes.contains(raHash) && raCoverRequestsInFlight.add(raHash)
+                    shouldFetchRa = !raCoverAttemptedHashes.contains(raLookupKey) && raCoverRequestsInFlight.add(raLookupKey)
                 }
                 if (shouldFetchRa) {
                     viewModelScope.launch(Dispatchers.IO) {
                         try {
-                            retroAchievementsRepository.getUserGameData(raHash, false)
+                            val exactGameData = if (raHash.isNotBlank()) {
+                                retroAchievementsRepository.getUserGameData(raHash, false).getOrNull()
+                            } else {
+                                null
+                            }
+                            if (exactGameData == null) {
+                                val candidates = com.stormsaturn.emulator.ui.romlist.boxart.BoxArtRepository
+                                    .extractTitleCandidates(rom.config.customName, rom.fileName, rom.name)
+                                val fallbackIcon = retroAchievementsRepository.resolveGameCoverIconByTitle(candidates)
+                                if (!fallbackIcon.isNullOrBlank()) {
+                                    _raTitleFallbackCovers.update { it + (raLookupKey to fallbackIcon) }
+                                    persistRaTitleFallbackCover(raLookupKey, fallbackIcon)
+                                }
+                            }
                             synchronized(raCoverRequestsInFlight) {
-                                raCoverAttemptedHashes.add(raHash)
+                                raCoverAttemptedHashes.add(raLookupKey)
                             }
                         } catch (e: kotlinx.coroutines.CancellationException) {
                             throw e
                         } catch (_: Throwable) {
                             synchronized(raCoverRequestsInFlight) {
-                                raCoverAttemptedHashes.add(raHash)
+                                raCoverAttemptedHashes.add(raLookupKey)
                             }
                         } finally {
                             synchronized(raCoverRequestsInFlight) {
-                                raCoverRequestsInFlight.remove(raHash)
+                                raCoverRequestsInFlight.remove(raLookupKey)
                             }
                         }
                     }
@@ -903,6 +925,52 @@ class RomListViewModel @Inject constructor(
         }
         val allMatching = romsWithParents.value.map { it.rom }.filter { matchesFilter(it, _filter.value) }
         return allMatching.randomOrNull()
+    }
+
+    private fun raTitleCoversFile(): File {
+        val dir = File(context.filesDir, "covers").apply { mkdirs() }
+        return File(dir, "ra_title_covers_v1.json")
+    }
+
+    private fun loadRaTitleFallbackCovers() {
+        val loaded = synchronized(raTitleFallbackLock) {
+            runCatching {
+                val f = raTitleCoversFile()
+                if (!f.isFile || f.length() < 2L) return@runCatching emptyMap()
+                val obj = org.json.JSONObject(f.readText(Charsets.UTF_8))
+                buildMap<String, String>(obj.length()) {
+                    val keys = obj.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        val v = obj.optString(k, "").trim()
+                        if (v.isNotEmpty()) put(k, v)
+                    }
+                }
+            }.getOrDefault(emptyMap())
+        }
+        if (loaded.isNotEmpty()) {
+            _raTitleFallbackCovers.value = loaded
+        }
+    }
+
+    private fun persistRaTitleFallbackCover(lookupKey: String, iconUrl: String) {
+        synchronized(raTitleFallbackLock) {
+            runCatching {
+                val f = raTitleCoversFile()
+                val obj = if (f.isFile && f.length() >= 2L) {
+                    runCatching { org.json.JSONObject(f.readText(Charsets.UTF_8)) }.getOrDefault(org.json.JSONObject())
+                } else {
+                    org.json.JSONObject()
+                }
+                obj.put(lookupKey, iconUrl)
+                val tmp = File(f.parentFile, "${f.name}.tmp")
+                tmp.writeText(obj.toString(), Charsets.UTF_8)
+                if (!tmp.renameTo(f)) {
+                    tmp.copyTo(f, overwrite = true)
+                    tmp.delete()
+                }
+            }
+        }
     }
 
     suspend fun getRomAtUri(uri: Uri): Rom? {

@@ -688,7 +688,7 @@ fun ContinuePlayingShelf(
                     }
                     QuickResumeBannerCard(
                         rom = topRom,
-                        coverUrl = coverByHash[topRom.retroAchievementsHash],
+                        coverUrl = coverByHash[topRom.retroAchievementsHash] ?: coverByHash[topRom.uri.toString()],
                         boxArtUrl = boxArtByUri[topRom.uri.toString()]?.takeIf { it.isNotEmpty() },
                         boxArtLoading = anyCoversEnabled && (boxArtByUri[topRom.uri.toString()] == null),
                         hasQuickSave = quickResumeHasSaveState,
@@ -709,7 +709,7 @@ fun ContinuePlayingShelf(
                         }
                         ContinuePlayingCard(
                             rom = rom,
-                            coverUrl = coverByHash[rom.retroAchievementsHash],
+                            coverUrl = coverByHash[rom.retroAchievementsHash] ?: coverByHash[rom.uri.toString()],
                             boxArtUrl = boxArtByUri[rom.uri.toString()]?.takeIf { it.isNotEmpty() },
                             boxArtLoading = anyCoversEnabled && (boxArtByUri[rom.uri.toString()] == null),
                             onClick = { onRomClicked(rom) },
@@ -1116,7 +1116,7 @@ fun ContinuePlayingLandscapeColumn(
                 }
                 QuickResumeBannerCard(
                     rom = topRom,
-                    coverUrl = coverByHash[topRom.retroAchievementsHash],
+                    coverUrl = coverByHash[topRom.retroAchievementsHash] ?: coverByHash[topRom.uri.toString()],
                     boxArtUrl = boxArtByUri[topRom.uri.toString()]?.takeIf { it.isNotEmpty() },
                     boxArtLoading = anyCoversEnabled && (boxArtByUri[topRom.uri.toString()] == null),
                     hasQuickSave = quickResumeHasSaveState,
@@ -1139,7 +1139,7 @@ fun ContinuePlayingLandscapeColumn(
                     }
                     ContinuePlayingLandscapeCard(
                         rom = rom,
-                        coverUrl = coverByHash[rom.retroAchievementsHash],
+                        coverUrl = coverByHash[rom.retroAchievementsHash] ?: coverByHash[rom.uri.toString()],
                         boxArtUrl = boxArtByUri[rom.uri.toString()]?.takeIf { it.isNotEmpty() },
                         boxArtLoading = anyCoversEnabled && (boxArtByUri[rom.uri.toString()] == null),
                         onClick = { onRomClicked(rom) },

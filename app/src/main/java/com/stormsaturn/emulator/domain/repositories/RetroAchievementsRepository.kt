@@ -46,6 +46,7 @@ interface RetroAchievementsRepository {
     suspend fun getCachedUserGameData(gameHash: String, forHardcoreMode: Boolean): Result<RAUserGameData?>
     suspend fun getUserGameData(gameHash: String, forHardcoreMode: Boolean): Result<RAUserGameData?>
     suspend fun refreshUserGameData(gameHash: String, forHardcoreMode: Boolean): Result<RAUserGameData?>
+    suspend fun resolveGameCoverIconByTitle(titleCandidates: List<String>): String? = null
     suspend fun getRuntimeUserAchievements(achievements: List<RAUserAchievement>): List<RARuntimeUserAchievement>
     suspend fun getRuntimeAchievementBuckets(): List<RASimpleRuntimeAchievementBucketEntry>
     suspend fun getRuntimeSubsetIds(): List<Long>

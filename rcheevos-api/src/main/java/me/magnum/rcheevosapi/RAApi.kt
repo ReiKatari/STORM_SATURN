@@ -17,6 +17,7 @@ import com.stormsaturn.emulator.common.suspendMapCatching
 import com.stormsaturn.emulator.common.suspendRunCatching
 import me.magnum.rcheevosapi.dto.AwardAchievementResponseDto
 import me.magnum.rcheevosapi.dto.GameAchievementSetsDto
+import me.magnum.rcheevosapi.dto.GamesListDto
 import me.magnum.rcheevosapi.dto.HashLibraryDto
 import me.magnum.rcheevosapi.dto.RALeaderboardInfoDto
 import me.magnum.rcheevosapi.dto.RASubmitLeaderboardEntryResponseDto
@@ -81,6 +82,7 @@ class RAApi(
 
         private const val REQUEST_LOGIN = "login2"
         private const val REQUEST_HASH_LIBRARY = "hashlibrary"
+        private const val REQUEST_GAMES_LIST = "gameslist"
         private const val REQUEST_ACHIEVEMENT_SETS = "achievementsets"
         private const val REQUEST_USER_UNLOCKED_ACHIEVEMENTS = "unlocks"
         private const val REQUEST_START_SESSION = "startsession"
@@ -133,6 +135,26 @@ class RAApi(
         ).map { library ->
             library.md5List.mapValues {
                 RAGameId(it.value)
+            }
+        }
+    }
+
+    suspend fun getGamesList(consoleId: Int = 39): Result<Map<Long, String>> {
+        return get<GamesListDto>(
+            mapOf(
+                PARAMETER_REQUEST to REQUEST_GAMES_LIST,
+                PARAMETER_COUNT to consoleId.toString(),
+            ),
+            clearTokenOnUnauthorized = false,
+        ).map { dto ->
+            buildMap(dto.response.size) {
+                for ((rawId, title) in dto.response) {
+                    val id = rawId.trim().toLongOrNull() ?: continue
+                    val cleanTitle = title.trim()
+                    if (id > 0L && cleanTitle.isNotEmpty()) {
+                        put(id, cleanTitle)
+                    }
+                }
             }
         }
     }

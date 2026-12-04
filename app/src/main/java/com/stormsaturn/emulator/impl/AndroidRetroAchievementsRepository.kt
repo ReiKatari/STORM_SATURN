@@ -23,11 +23,17 @@ import com.stormsaturn.emulator.impl.mappers.retroachievements.mapToModel
 import com.stormsaturn.emulator.utils.enumValueOfIgnoreCase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import me.magnum.rcheevosapi.*
 import me.magnum.rcheevosapi.exception.UserNotAuthenticatedException
 import me.magnum.rcheevosapi.model.*
+import org.json.JSONObject
+import java.io.File
 import java.net.URL
+import java.text.Normalizer
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
@@ -44,13 +50,93 @@ class AndroidRetroAchievementsRepository(
 ) : RetroAchievementsRepository {
 
     private val authenticationLeaseRegistry = RaAuthenticationMutationLeaseRegistry()
+    private val gamesListMutex = Mutex()
+    @Volatile
+    private var cachedSaturnGamesList: Map<Long, String>? = null
 
-    private companion object {
+    companion object {
         const val RA_HASH_LIBRARY_LAST_UPDATED = "ra_hash_library_last_updated"
         const val PENDING_ACHIEVEMENT_SUBMISSION_WORKER_NAME = "ra_pending_achievement_submission_worker"
         const val RA_UNOFFICIAL_ENABLED = "ra_unofficial_enabled"
         const val RA_TRACE_TAG = "RATrace"
         const val MAX_RA_AWARD_OFFSET_SECONDS = 14L * 24L * 60L * 60L
+        private const val SATURN_CONSOLE_ID = 39
+        private const val GAMES_LIST_CACHE_FILE = "ra_saturn_gameslist_v1.json"
+        private const val GAMES_LIST_TTL_MS = 7L * 24L * 60L * 60L * 1000L
+
+        internal fun normalizeRaTitle(raw: String): String {
+            val noDiacritics = Normalizer.normalize(raw, Normalizer.Form.NFD)
+                .replace(Regex("""\p{InCombiningDiacriticalMarks}+"""), "")
+            return noDiacritics
+                .lowercase(Locale.ROOT)
+                .replace("&", " and ")
+                .replace(Regex("""['’`.,:;!?/_-]+"""), " ")
+                .replace(Regex("""[^a-z0-9\s]"""), " ")
+                .replace(Regex("""\s+"""), " ")
+                .trim()
+        }
+
+        internal fun isPlaceholderRaIcon(iconUrl: String?): Boolean {
+            if (iconUrl.isNullOrBlank()) return true
+            return iconUrl.contains("/Images/000001") ||
+                iconUrl.contains("/Images/000000") ||
+                iconUrl.endsWith("000001.png") ||
+                iconUrl.endsWith("000000.png")
+        }
+
+        /**
+         * Matches ROM display/filename candidates against RetroAchievements console games list
+         * without inserting unhashed modded ROM checksums into [RAGameHashEntity].
+         */
+        fun matchRaGameIdByTitles(candidates: List<String>, gamesList: Map<Long, String>): Long? {
+            if (candidates.isEmpty() || gamesList.isEmpty()) return null
+            val byExactNormalized = HashMap<String, Long>(gamesList.size)
+            val entries = ArrayList<Triple<Long, String, Set<String>>>(gamesList.size)
+            for ((gameId, title) in gamesList) {
+                val baseTitle = title.substringBefore(" (").substringBefore(" ~").ifBlank { title }
+                val norm = normalizeRaTitle(baseTitle)
+                if (norm.isEmpty()) continue
+                byExactNormalized.putIfAbsent(norm, gameId)
+                val fullNorm = normalizeRaTitle(title)
+                if (fullNorm.isNotEmpty()) {
+                    byExactNormalized.putIfAbsent(fullNorm, gameId)
+                }
+                entries.add(Triple(gameId, norm, norm.split(' ').filter { it.isNotEmpty() }.toSet()))
+            }
+
+            // Pass 1: exact normalized title match across full cleaned candidates before fuzzy matching
+            val cleanedCandidates = candidates.mapNotNull { raw ->
+                val clean = normalizeRaTitle(raw.substringBefore(" (").substringBefore(" [").ifBlank { raw })
+                clean.takeIf { it.isNotEmpty() }
+            }.distinct()
+
+            for (clean in cleanedCandidates) {
+                byExactNormalized[clean]?.let { return it }
+            }
+
+            // Pass 2: high-confidence token similarity
+            var bestId: Long? = null
+            var bestScore = 0.0
+            for (clean in cleanedCandidates) {
+                val candTokens = clean.split(' ').filter { it.isNotEmpty() }.toSet()
+                if (candTokens.isEmpty()) continue
+                for ((gameId, _, entryTokens) in entries) {
+                    if (entryTokens.isEmpty()) continue
+                    val overlap = candTokens.intersect(entryTokens).size
+                    if (candTokens.size >= 2 && overlap < 2) continue
+                    if (candTokens.size == 1 && overlap == 0) continue
+                    val union = candTokens.size + entryTokens.size - overlap
+                    val jaccard = overlap.toDouble() / union.toDouble()
+                    val containment = overlap.toDouble() / candTokens.size.toDouble()
+                    val score = jaccard * 0.65 + containment * 0.35
+                    if (score >= 0.78 && score > bestScore) {
+                        bestScore = score
+                        bestId = gameId
+                    }
+                }
+            }
+            return bestId
+        }
     }
 
     override fun observeKnownAchievementHashes() = retroAchievementsDao.observeAllGameHashes()
@@ -167,6 +253,113 @@ class AndroidRetroAchievementsRepository(
 
     override suspend fun refreshUserGameData(gameHash: String, forHardcoreMode: Boolean): Result<RAUserGameData?> =
         getUserGameDataInternal(gameHash, forHardcoreMode, forceRefresh = true)
+
+    override suspend fun resolveGameCoverIconByTitle(titleCandidates: List<String>): String? = withContext(Dispatchers.IO) {
+        if (titleCandidates.isEmpty()) return@withContext null
+        val gamesList = getOrLoadSaturnGamesList()
+        val gameId = matchRaGameIdByTitles(titleCandidates, gamesList) ?: return@withContext null
+
+        val cachedGame = suspendRunCatching { retroAchievementsDao.getGame(gameId) }.getOrNull()
+        if (cachedGame != null && !isPlaceholderRaIcon(cachedGame.icon)) {
+            return@withContext cachedGame.icon
+        }
+
+        var officialHash = suspendRunCatching {
+            retroAchievementsDao.getAnyGameHashForGameId(gameId)
+        }.getOrNull()
+        if (officialHash.isNullOrBlank()) {
+            val hashMap = raApi.getGameHashList().onSuccess { gameHashes ->
+                retroAchievementsDao.updateGameHashLibrary(gameHashes.map { RAGameHashEntity(it.key, it.value.id) })
+                sharedPreferences.edit { putLong(RA_HASH_LIBRARY_LAST_UPDATED, Clock.System.now().toEpochMilliseconds()) }
+            }.getOrNull()
+            officialHash = suspendRunCatching {
+                retroAchievementsDao.getAnyGameHashForGameId(gameId)
+            }.getOrNull() ?: hashMap?.entries?.firstOrNull { it.value.id == gameId }?.key
+        }
+        if (officialHash.isNullOrBlank()) return@withContext null
+
+        val fetchedGame = raApi.getGameAchievementSets(officialHash).getOrNull() ?: return@withContext null
+        val iconUrl = fetchedGame.icon.toString()
+        if (isPlaceholderRaIcon(iconUrl)) return@withContext null
+
+        suspendRunCatching {
+            val currentMetadata = CurrentGameSetMetadata(RAGameId(gameId), retroAchievementsDao.getGameSetMetadata(gameId))
+            val sets = fetchedGame.sets.map { it.mapToEntity() }
+            val achievementEntities = fetchedGame.sets.flatMap { set -> set.achievements.map { it.mapToEntity() } }
+            val leaderboardEntities = fetchedGame.sets.flatMap { set -> set.leaderboards.map { it.mapToEntity() } }
+            val gameEntity = RAGameEntity(fetchedGame.id.id, fetchedGame.richPresencePatch, fetchedGame.title, iconUrl)
+            retroAchievementsDao.updateGameData(gameEntity, sets, achievementEntities, leaderboardEntities)
+            retroAchievementsDao.updateGameSetMetadata(currentMetadata.withNewAchievementSetUpdate())
+        }
+        iconUrl
+    }
+
+    private suspend fun getOrLoadSaturnGamesList(): Map<Long, String> {
+        cachedSaturnGamesList?.let { if (it.isNotEmpty()) return it }
+        return gamesListMutex.withLock {
+            cachedSaturnGamesList?.let { if (it.isNotEmpty()) return@withLock it }
+            val cacheFile = File(context.cacheDir, GAMES_LIST_CACHE_FILE)
+            val diskLoaded = runCatching {
+                if (cacheFile.isFile && cacheFile.length() > 2L &&
+                    (System.currentTimeMillis() - cacheFile.lastModified()) < GAMES_LIST_TTL_MS
+                ) {
+                    val json = JSONObject(cacheFile.readText(Charsets.UTF_8))
+                    buildMap<Long, String>(json.length()) {
+                        val keys = json.keys()
+                        while (keys.hasNext()) {
+                            val k = keys.next()
+                            val id = k.toLongOrNull() ?: continue
+                            val v = json.optString(k, "").trim()
+                            if (v.isNotEmpty()) put(id, v)
+                        }
+                    }
+                } else {
+                    emptyMap()
+                }
+            }.getOrDefault(emptyMap())
+            if (diskLoaded.isNotEmpty()) {
+                cachedSaturnGamesList = diskLoaded
+                return@withLock diskLoaded
+            }
+
+            val remote = raApi.getGamesList(SATURN_CONSOLE_ID).getOrDefault(emptyMap())
+            if (remote.isNotEmpty()) {
+                cachedSaturnGamesList = remote
+                runCatching {
+                    val obj = JSONObject()
+                    remote.forEach { (id, title) -> obj.put(id.toString(), title) }
+                    val tmp = File(context.cacheDir, "$GAMES_LIST_CACHE_FILE.tmp")
+                    tmp.writeText(obj.toString(), Charsets.UTF_8)
+                    if (!tmp.renameTo(cacheFile)) {
+                        tmp.copyTo(cacheFile, overwrite = true)
+                        tmp.delete()
+                    }
+                }
+                return@withLock remote
+            }
+
+            // Last-resort stale disk fallback when offline
+            val staleLoaded = runCatching {
+                if (!cacheFile.isFile) emptyMap()
+                else {
+                    val json = JSONObject(cacheFile.readText(Charsets.UTF_8))
+                    buildMap<Long, String>(json.length()) {
+                        val keys = json.keys()
+                        while (keys.hasNext()) {
+                            val k = keys.next()
+                            val id = k.toLongOrNull() ?: continue
+                            val v = json.optString(k, "").trim()
+                            if (v.isNotEmpty()) put(id, v)
+                        }
+                    }
+                }
+            }.getOrDefault(emptyMap())
+            if (staleLoaded.isNotEmpty()) {
+                cachedSaturnGamesList = staleLoaded
+            }
+            staleLoaded
+        }
+    }
 
     private suspend fun getUserGameDataInternal(
         gameHash: String,
