@@ -17,8 +17,10 @@
 
 namespace storm {
 bool android_audio_start(StormSaturnContext* ctx);
+bool android_audio_start_with_latency(StormSaturnContext* ctx, int latency_mode);
 void android_audio_stop();
 void android_audio_pause(bool paused);
+void android_audio_check_health();
 
 bool gles_init();
 void gles_set_program_cache_dir(const std::string& dir);
@@ -62,6 +64,12 @@ static int g_gl_surface_w = 0;
 static int g_gl_surface_h = 0;
 
 static std::mutex g_vk_frame_mu;
+static std::vector<uint32_t> g_vk_frame_staging;
+static const StormSaturnContext* g_vk_last_ctx = nullptr;
+static uint64_t g_vk_last_seq = 0;
+static int g_vk_last_fw = 0;
+static int g_vk_last_fh = 0;
+static float g_vk_last_aspect = 4.0f / 3.0f;
 
 static std::mutex g_gl_frame_mu;
 static std::vector<uint32_t> g_gl_frame_staging;
@@ -506,6 +514,13 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeAudioStart(JNIEnv*, jo
     return storm::android_audio_start(ctx) ? JNI_TRUE : JNI_FALSE;
 }
 
+JNIEXPORT jboolean JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeAudioStartWithLatency(JNIEnv*, jobject, jlong handle, jint latencyMode) {
+    auto* ctx = reinterpret_cast<StormSaturnContext*>(handle);
+    if (!ctx) return JNI_FALSE;
+    return storm::android_audio_start_with_latency(ctx, static_cast<int>(latencyMode)) ? JNI_TRUE : JNI_FALSE;
+}
+
 JNIEXPORT void JNICALL
 Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeAudioStop(JNIEnv*, jobject) {
     storm::android_audio_stop();
@@ -514,6 +529,11 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeAudioStop(JNIEnv*, job
 JNIEXPORT void JNICALL
 Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeAudioPause(JNIEnv*, jobject, jboolean paused) {
     storm::android_audio_pause(paused == JNI_TRUE);
+}
+
+JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeAudioCheckHealth(JNIEnv*, jobject) {
+    storm::android_audio_check_health();
 }
 
 JNIEXPORT jint JNICALL
@@ -991,27 +1011,47 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVkRender(JNIEnv*, jobj
         sh = g_vk_surface_h;
     }
 
-    const uint32_t* rgba = nullptr;
     int fw = 0, fh = 0;
     float fps = 59.826f, aspect = 4.0f / 3.0f;
-    if (storm_saturn_acquire_front_frame(ctx, &rgba, &fw, &fh, &fps, &aspect) != STORM_OK) {
-        return JNI_TRUE;
+    const uint64_t cur_seq = storm::pp_get_frame_seq();
+    const bool can_reuse = (g_vk_last_ctx == ctx) &&
+                           (g_vk_last_seq == cur_seq) &&
+                           !g_vk_frame_staging.empty() &&
+                           (g_vk_last_fw > 0 && g_vk_last_fh > 0);
+    if (can_reuse) {
+        fw = g_vk_last_fw;
+        fh = g_vk_last_fh;
+        aspect = g_vk_last_aspect;
+    } else {
+        // Release frame_mu immediately after memcpy so GPU fence/acquire/present never stalls emulation
+        if (!snapshot_frame_rgba(ctx, g_vk_frame_staging, fw, fh, fps, aspect)) {
+            return JNI_TRUE;
+        }
+        g_vk_last_ctx = ctx;
+        g_vk_last_seq = cur_seq;
+        g_vk_last_fw = fw;
+        g_vk_last_fh = fh;
+        g_vk_last_aspect = aspect;
     }
 
-    bool ok = true;
-    if (rgba && fw > 0 && fh > 0) {
-        int vx = 0, vy = 0, vw = sw, vh = sh;
-        compute_viewport(sw, sh, fw, fh, aspect, aspectMode, vx, vy, vw, vh);
-        bool linear = (filterMode != STORM_VIDEO_FILTER_NEAREST);
-        ok = storm::vk_render(rgba, fw, fh, vx, vy, vw, vh, linear);
+    if (fw <= 0 || fh <= 0 || g_vk_frame_staging.empty()) {
+        return JNI_TRUE;
     }
-    storm_saturn_release_front_frame(ctx);
-    return ok ? JNI_TRUE : JNI_FALSE;
+    int vx = 0, vy = 0, vw = sw, vh = sh;
+    compute_viewport(sw, sh, fw, fh, aspect, aspectMode, vx, vy, vw, vh);
+    bool linear = (filterMode != STORM_VIDEO_FILTER_NEAREST);
+    return storm::vk_render(g_vk_frame_staging.data(), fw, fh, vx, vy, vw, vh, linear) ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT void JNICALL
 Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVkDestroy(JNIEnv*, jobject) {
-    std::lock_guard<std::mutex> frame_lock(g_vk_frame_mu);
+    {
+        std::lock_guard<std::mutex> frame_lock(g_vk_frame_mu);
+        g_vk_last_ctx = nullptr;
+        g_vk_last_seq = 0;
+        g_vk_last_fw = 0;
+        g_vk_last_fh = 0;
+    }
     {
         std::lock_guard<std::mutex> lock(g_vk_surf_mu);
         g_vk_surface_w = 0;

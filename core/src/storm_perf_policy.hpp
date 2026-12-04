@@ -12,6 +12,8 @@
 #include <vector>
 
 #if defined(__ANDROID__) || defined(__linux__)
+#include <cctype>
+#include <cstring>
 #include <dlfcn.h>
 #include <sched.h>
 #include <sys/syscall.h>
@@ -19,6 +21,7 @@
 #endif
 #ifdef __ANDROID__
 #include <android/log.h>
+#include <sys/system_properties.h>
 #endif
 
 namespace storm {
@@ -36,6 +39,11 @@ public:
     }
 
     void update_mode(bool pin_big_cores, int64_t target_duration_ns = 16666667LL) {
+        if (initialized_fast_.load(std::memory_order_acquire) &&
+            big_core_active_ == pin_big_cores &&
+            target_ns_ == target_duration_ns) {
+            return;
+        }
         std::lock_guard<std::mutex> lock(mu_);
         ensure_adpf_loaded();
         pid_t tid = static_cast<pid_t>(syscall(SYS_gettid));
@@ -50,7 +58,7 @@ public:
                 int32_t tids[1] = { static_cast<int32_t>(tid) };
                 session_ = fn_createSession_(manager_, tids, 1, target_duration_ns);
             }
-            apply_big_core_affinity_locked(pin_big_cores);
+            apply_big_core_affinity_locked(pin_big_cores && (session_ == nullptr));
             big_core_active_ = pin_big_cores;
         } else if (big_core_active_ != pin_big_cores) {
             if (pin_big_cores && !session_ && manager_ && fn_createSession_) {
@@ -60,9 +68,10 @@ public:
                 fn_closeSession_(session_);
                 session_ = nullptr;
             }
-            apply_big_core_affinity_locked(pin_big_cores);
+            apply_big_core_affinity_locked(pin_big_cores && (session_ == nullptr));
             big_core_active_ = pin_big_cores;
         }
+        initialized_fast_.store(true, std::memory_order_release);
     }
 
     void report_work_duration(int64_t actual_ns) {
@@ -75,6 +84,7 @@ public:
 
     void shutdown() {
         std::lock_guard<std::mutex> lock(mu_);
+        initialized_fast_.store(false, std::memory_order_release);
         if (session_ && fn_closeSession_) {
             fn_closeSession_(session_);
             session_ = nullptr;
@@ -88,6 +98,32 @@ public:
     }
 
 private:
+    static bool is_mediatek_soc() {
+        static const bool mtk = []() {
+            const char* props[] = {
+                "ro.board.platform",
+                "ro.hardware",
+                "ro.soc.manufacturer",
+                "ro.mediatek.platform",
+            };
+            for (const char* prop : props) {
+                char buf[PROP_VALUE_MAX] = {};
+                if (__system_property_get(prop, buf) <= 0) continue;
+                for (char* p = buf; *p; ++p) {
+                    *p = static_cast<char>(std::tolower(static_cast<unsigned char>(*p)));
+                }
+                if (std::strstr(buf, "mt6") ||
+                    std::strstr(buf, "mt8") ||
+                    std::strstr(buf, "mediatek") ||
+                    std::strstr(buf, "dimensity") ||
+                    std::strstr(buf, "helio")) {
+                    return true;
+                }
+            }
+            return false;
+        }();
+        return mtk;
+    }
     using PFN_getManager = APerformanceHintManagerOpaque* (*)();
     using PFN_createSession = APerformanceHintSessionOpaque* (*)(APerformanceHintManagerOpaque*, const int32_t*, size_t, int64_t);
     using PFN_closeSession = void (*)(APerformanceHintSessionOpaque*);
@@ -134,7 +170,7 @@ private:
     }
 
     void apply_big_core_affinity_locked(bool pin_big) {
-        if (!pin_big) {
+        if (!pin_big || is_mediatek_soc()) {
             if (affinity_changed_ && has_baseline_) {
                 sched_setaffinity(0, sizeof(baseline_set_), &baseline_set_);
                 affinity_changed_ = false;
@@ -168,12 +204,21 @@ private:
                 ++big_count;
             }
         }
-        if (big_count > 0 && sched_setaffinity(0, sizeof(big_set), &big_set) == 0) {
+        // Never trap emu + child VDP/SCSP worker threads on 2-big-core clusters
+        if (big_count <= 2) {
+            if (affinity_changed_ && has_baseline_) {
+                sched_setaffinity(0, sizeof(baseline_set_), &baseline_set_);
+                affinity_changed_ = false;
+            }
+            return;
+        }
+        if (sched_setaffinity(0, sizeof(big_set), &big_set) == 0) {
             affinity_changed_ = true;
         }
     }
 
     std::mutex mu_;
+    std::atomic<bool> initialized_fast_{false};
     bool adpf_probed_ = false;
     PFN_getManager fn_getManager_ = nullptr;
     PFN_createSession fn_createSession_ = nullptr;

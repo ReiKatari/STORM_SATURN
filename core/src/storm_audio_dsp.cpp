@@ -110,7 +110,8 @@ void AudioDsp::push_source_frames(const int16_t* src_interleaved, int src_frames
     }
 
     const double safe_src_rate = (src_rate > 8000.0 && src_rate < 192000.0) ? src_rate : 44100.0;
-    const double dst_rate = 48000.0;
+    const int out_sr = output_sample_rate.load(std::memory_order_relaxed);
+    const double dst_rate = (out_sr > 8000 && out_sr < 192000) ? static_cast<double>(out_sr) : 48000.0;
     const float master = std::clamp(master_volume, 0.0f, 2.0f);
 
     if (out_ring.size() != kRingCapFrames * 2) {

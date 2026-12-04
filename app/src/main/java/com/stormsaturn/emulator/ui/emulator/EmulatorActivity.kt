@@ -165,6 +165,9 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
 
     private var activeRom: Rom? = null
     private var activeConfig: EmulatorConfiguration? = null
+    @Volatile private var activeSaveSession: com.stormsaturn.emulator.impl.SaturnSaveFileResolver.SaveSession? = null
+    @Volatile private var lastAudioLatencyMode: Int = 1
+    @Volatile private var audioStarted: Boolean = false
     private var lastDiscPath: String? = null
     private var sessionStartMs: Long = 0L
     private var translatorManager: GameTranslatorManager? = null
@@ -1103,10 +1106,16 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 if (handle == 0L) return@withContext -3
                 nativeHandle = handle
 
-                val saveDir = File(rootDir, "saves").apply { mkdirs() }
+                val saveSession = com.stormsaturn.emulator.impl.SaturnSaveFileResolver.prepareSession(
+                    context = this@EmulatorActivity,
+                    settingsRepository = settingsRepository,
+                    rom = rom,
+                    localDiscPath = discPath,
+                )
+                activeSaveSession = saveSession
                 NativeSaturnCore.nativeSyncBiosAliases(biosDir.absolutePath)
 
-                applyNativeConfiguration(handle, effectiveConfig, biosDir, saveDir)
+                applyNativeConfiguration(handle, effectiveConfig, biosDir, saveSession.nativeSaveDir)
 
                 NativeSaturnCore.nativeSetCompilerOptions(
                     handle = handle,
@@ -1123,9 +1132,8 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                     return@withContext loadRc
                 }
 
-                val bcrFile = SaturnBiosDirectoryResolver.resolveBackupRamFile(this@EmulatorActivity, rom)
-                if (bcrFile.isFile) {
-                    runCatching { NativeSaturnCore.nativeLoadBackupRam(handle, bcrFile.absolutePath) }
+                if (saveSession.nativeInternalSaveFile.isFile) {
+                    runCatching { NativeSaturnCore.nativeLoadBackupRam(handle, saveSession.nativeInternalSaveFile.absolutePath) }
                 }
 
                 // Configure RetroArch shader & post-process
@@ -1160,8 +1168,12 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                     gyroSensitivity = effectiveConfig.depth3dGyroSensitivity,
                 )
 
-                if (effectiveConfig.soundEnabled) {
-                    NativeSaturnCore.nativeAudioStart(handle)
+                val audioLatencyMode = toNativeAudioLatency(settingsRepository.getAudioLatency())
+                lastAudioLatencyMode = audioLatencyMode
+                audioStarted = if (effectiveConfig.soundEnabled) {
+                    NativeSaturnCore.nativeAudioStartWithLatency(handle, audioLatencyMode)
+                } else {
+                    false
                 }
 
                 discCountState = NativeSaturnCore.nativeDiscGetCount(handle).coerceAtLeast(1)
@@ -1495,8 +1507,8 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         val nowNs = System.nanoTime()
         val remainingNs = deadlineNs - nowNs
         if (remainingNs > 0L) {
-            if (remainingNs > 450_000L) {
-                LockSupport.parkNanos(remainingNs - 450_000L)
+            if (remainingNs > 100_000L) {
+                LockSupport.parkNanos(remainingNs - 100_000L)
             }
             while (running.get() && !activityPaused && !pendingVkDestroy.get() &&
                 System.nanoTime() < deadlineNs
@@ -1566,6 +1578,9 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
 
                     val now = System.currentTimeMillis()
                     if (now - lastHudUpdateMs >= 500L) {
+                        if (soundEnabledState && !viewModel.isPaused.value) {
+                            NativeSaturnCore.nativeAudioCheckHealth()
+                        }
                         val nowNs = System.nanoTime()
                         val elapsedNs = (nowNs - lastHudSampleNs).coerceAtLeast(1_000_000L)
                         val framesDone = emulatedFramesInWindow.getAndSet(0L)
@@ -1774,12 +1789,19 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             applyHudPosition()
             val h = nativeHandle
             if (h != 0L) {
+                val desiredLatency = toNativeAudioLatency(settingsRepository.getAudioLatency())
+                if (updated.soundEnabled && (!audioStarted || desiredLatency != lastAudioLatencyMode)) {
+                    lastAudioLatencyMode = desiredLatency
+                    audioStarted = withContext(Dispatchers.IO) {
+                        NativeSaturnCore.nativeAudioStartWithLatency(h, desiredLatency)
+                    }
+                }
                 applyFastForwardAndAudioState(h, viewModel.fastForwardActive.value)
                 val rootDir = StormSaturnApplication.resolveSaturnRootDir(this@EmulatorActivity)
                 val biosDir = withContext(Dispatchers.IO) {
                     SaturnBiosDirectoryResolver.resolveReadableBiosDir(this@EmulatorActivity, settingsRepository)
                 }
-                val saveDir = File(rootDir, "saves").apply { mkdirs() }
+                val saveDir = activeSaveSession?.nativeSaveDir ?: File(rootDir, "saves").apply { mkdirs() }
                 applyNativeConfiguration(h, updated, biosDir, saveDir)
                 NativeSaturnCore.nativeSetCompilerOptions(
                     handle = h,
@@ -1813,6 +1835,12 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 registerOrUnregisterGyro(updated.depth3dMode)
             }
         }
+    }
+
+    private fun toNativeAudioLatency(latency: AudioLatency?): Int = when (latency) {
+        AudioLatency.LOW -> 0
+        AudioLatency.HIGH -> 2
+        AudioLatency.MEDIUM, null -> 1
     }
 
     private fun toNativeFilterMode(filtering: VideoFiltering?): Int = when (filtering) {
@@ -2122,8 +2150,16 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         val h = nativeHandle
         val rom = activeRom
         if (h != 0L && rom != null) {
-            val bcrFile = SaturnBiosDirectoryResolver.resolveBackupRamFile(this, rom)
-            runCatching { NativeSaturnCore.nativeSaveBackupRam(h, bcrFile.absolutePath) }
+            val session = activeSaveSession
+            if (session != null) {
+                runCatching {
+                    NativeSaturnCore.nativeSaveBackupRam(h, session.nativeInternalSaveFile.absolutePath)
+                    com.stormsaturn.emulator.impl.SaturnSaveFileResolver.persistSession(this, session)
+                }
+            } else {
+                val bcrFile = SaturnBiosDirectoryResolver.resolveBackupRamFile(this, rom)
+                runCatching { NativeSaturnCore.nativeSaveBackupRam(h, bcrFile.absolutePath) }
+            }
         }
         getSystemService<InputManager>()?.unregisterInputDeviceListener(connectedControllerManager)
         connectedControllerManager.stopTrackingControllers()
@@ -2232,9 +2268,17 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         }
         val h = nativeHandle
         val rom = activeRom
+        val session = activeSaveSession
+        activeSaveSession = null
+        audioStarted = false
         nativeHandle = 0L
         if (h != 0L) {
-            if (rom != null) {
+            if (session != null) {
+                runCatching {
+                    NativeSaturnCore.nativeSaveBackupRam(h, session.nativeInternalSaveFile.absolutePath)
+                    com.stormsaturn.emulator.impl.SaturnSaveFileResolver.persistSession(this, session)
+                }
+            } else if (rom != null) {
                 val bcrFile = SaturnBiosDirectoryResolver.resolveBackupRamFile(this, rom)
                 runCatching { NativeSaturnCore.nativeSaveBackupRam(h, bcrFile.absolutePath) }
             }

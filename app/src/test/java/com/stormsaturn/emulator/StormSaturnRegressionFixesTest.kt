@@ -4,6 +4,7 @@ import com.stormsaturn.emulator.common.romprocessors.SaturnRomFileProcessor
 import com.stormsaturn.emulator.domain.model.SaturnRegion
 import com.stormsaturn.emulator.impl.AndroidRetroAchievementsRepository
 import com.stormsaturn.emulator.impl.FileSystemRomsRepository
+import com.stormsaturn.emulator.impl.SaturnSaveFileResolver
 import com.stormsaturn.emulator.sgw.SgwCatalogGame
 import com.stormsaturn.emulator.sgw.SgwGameUpdateChecker
 import com.stormsaturn.emulator.sgw.SgwStoreItem
@@ -202,5 +203,70 @@ class StormSaturnRegressionFixesTest {
             null,
             AndroidRetroAchievementsRepository.matchRaGameIdByTitles(listOf("Completely Unrelated Game"), sampleGamesList),
         )
+    }
+
+    private fun resolveCoreFile(relativePath: String): File {
+        val candidates = listOf(File(relativePath), File("../$relativePath"))
+        return candidates.firstOrNull { it.exists() }
+            ?: error("Could not locate $relativePath from ${File(".").absolutePath}")
+    }
+
+    @Test
+    fun `SaturnSaveFileResolver preserves exact RetroArch filenames before legacy underscored names`() {
+        val names = SaturnSaveFileResolver.buildCandidateFileNames(
+            "Albert Odyssey - Legend of Eldean (USA).chd",
+            "Albert Odyssey",
+        )
+        assertEquals("Albert Odyssey - Legend of Eldean (USA).srm", names[0])
+        assertEquals("Albert Odyssey - Legend of Eldean (USA).bkr", names[1])
+        assertTrue(names.indexOf("Albert Odyssey - Legend of Eldean (USA).srm") < names.indexOf("Albert_Odyssey_-_Legend_of_Eldean__USA_.bcr"))
+        assertFalse(SaturnSaveFileResolver.isPlausibleInternalSaveFile("Game.bcr", 524_288L))
+        assertTrue(SaturnSaveFileResolver.isPlausibleInternalSaveFile("Game.srm", 32_768L))
+        assertTrue(SaturnSaveFileResolver.isPlausibleInternalSaveFile("Game.bkr", 65_536L))
+    }
+
+    @Test
+    fun `SaturnSaveFileResolver discovers RetroArch saves in core subfolders and ignores 512KB cart bcr`() {
+        val tempRoot = kotlin.io.path.createTempDirectory("saturn_ra_saves").toFile()
+        try {
+            val beetleSubdir = File(tempRoot, "Beetle Saturn").apply { mkdirs() }
+            File(beetleSubdir, "Albert Odyssey (USA).bcr").writeBytes(ByteArray(524_288))
+            val expectedSrm = File(beetleSubdir, "Albert Odyssey (USA).srm").apply {
+                writeBytes(ByteArray(32_768) { 0x42 })
+            }
+            val found = SaturnSaveFileResolver.findExistingDirectSave(
+                listOf(tempRoot),
+                SaturnSaveFileResolver.buildCandidateFileNames("Albert Odyssey (USA).chd", "Albert Odyssey"),
+            )
+            assertNotNull(found)
+            assertEquals(expectedSrm.absolutePath, found!!.absolutePath)
+        } finally {
+            tempRoot.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `Native MTK audio, sprite rendering, 1x core routing, and Backup RAM invariants hold`() {
+        val oboe = resolveCoreFile("core/jni/storm_oboe_audio.cpp").readText(Charsets.UTF_8)
+        assertTrue(oboe.contains("setFormatConversionAllowed(true)"))
+        assertTrue(oboe.contains("oboe::Usage::Media"))
+        assertTrue(oboe.contains("setMMapEnabled(false)"))
+        assertTrue(oboe.contains("oboe::AudioApi::OpenSLES"))
+        assertTrue(oboe.contains("android_audio_check_health"))
+
+        val host = resolveCoreFile("core/src/storm_libretro_host.cpp").readText(Charsets.UTF_8)
+        assertTrue(host.contains("\"perspective_correction\""))
+        assertTrue(host.contains("\"beetle_saturn_cdimagecache\"] = \"disabled\""))
+        assertTrue(host.contains("\"beetle_saturn_save_method\"] = \"srm\""))
+        assertTrue(host.contains("is_saturn_bup_interleaved_64k"))
+
+        val compiler = resolveCoreFile("core/src/storm_compiler.cpp").readText(Charsets.UTF_8)
+        assertTrue(compiler.contains("need_hw_enhancements"))
+        val androidArmBlock = compiler.substringAfter("#if defined(__ANDROID__) && defined(__aarch64__)").substringBefore("#else")
+        assertTrue(androidArmBlock.contains("STORM_SATURN_CORE_BEETLE"))
+
+        val perf = resolveCoreFile("core/src/storm_perf_policy.hpp").readText(Charsets.UTF_8)
+        assertTrue(perf.contains("is_mediatek_soc"))
+        assertTrue(perf.contains("big_count <= 2"))
     }
 }

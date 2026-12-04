@@ -62,7 +62,7 @@ class AndroidEmulatorManager(
     @Volatile
     private var activeHandle: Long = 0L
     @Volatile
-    private var activeBcrFile: File? = null
+    private var activeSaveSession: com.stormsaturn.emulator.impl.SaturnSaveFileResolver.SaveSession? = null
 
     override suspend fun loadRom(rom: Rom, cheats: List<Cheat>): RomLaunchResult = mutex.withLock {
         withContext(Dispatchers.IO) {
@@ -77,10 +77,13 @@ class AndroidEmulatorManager(
                 ?: return@withContext RomLaunchResult.LaunchFailedRomNotFound
 
             val config = settingsRepository.getEmulatorConfiguration(rom.config)
-            val rootDir = StormSaturnApplication.resolveSaturnRootDir(context)
             val systemDir = SaturnBiosDirectoryResolver.resolveReadableBiosDir(context, settingsRepository)
-            val saveDir = File(rootDir, "saves").apply { mkdirs() }
-            val bcrFile = SaturnBiosDirectoryResolver.resolveBackupRamFile(context, rom)
+            val saveSession = com.stormsaturn.emulator.impl.SaturnSaveFileResolver.prepareSession(
+                context = context,
+                settingsRepository = settingsRepository,
+                rom = rom,
+                localDiscPath = discPath,
+            )
 
             val handle = NativeSaturnCore.nativeCreate()
             if (handle == 0L) {
@@ -113,7 +116,7 @@ class AndroidEmulatorManager(
                 rewindBufferMb = 32,
                 coresDir = context.applicationInfo.nativeLibraryDir,
                 systemDir = systemDir.absolutePath,
-                saveDir = saveDir.absolutePath,
+                saveDir = saveSession.nativeSaveDir.absolutePath,
             )
 
             val rc = NativeSaturnCore.nativeLoadGame(handle, discPath)
@@ -122,10 +125,10 @@ class AndroidEmulatorManager(
                 return@withContext RomLaunchResult.LaunchFailed(SaturnEmulator.LoadResult.ERROR_NATIVE_FAILED)
             }
 
-            if (bcrFile.isFile) {
-                runCatching { NativeSaturnCore.nativeLoadBackupRam(handle, bcrFile.absolutePath) }
+            if (saveSession.nativeInternalSaveFile.isFile) {
+                runCatching { NativeSaturnCore.nativeLoadBackupRam(handle, saveSession.nativeInternalSaveFile.absolutePath) }
             }
-            activeBcrFile = bcrFile
+            activeSaveSession = saveSession
             activeHandle = handle
             currentRom = rom
             SaturnRuntimeBridge.attachSession(handle, 0L, emptyList())
@@ -271,17 +274,20 @@ class AndroidEmulatorManager(
 
     override fun stopEmulator() {
         val h = activeHandle
-        val bcr = activeBcrFile
+        val session = activeSaveSession
         if (h != 0L) {
             runCatching { NativeSaturnCore.nativeAudioStop() }
-            if (bcr != null) {
-                runCatching { NativeSaturnCore.nativeSaveBackupRam(h, bcr.absolutePath) }
+            if (session != null) {
+                runCatching {
+                    NativeSaturnCore.nativeSaveBackupRam(h, session.nativeInternalSaveFile.absolutePath)
+                    com.stormsaturn.emulator.impl.SaturnSaveFileResolver.persistSession(context, session)
+                }
             }
             runCatching { NativeSaturnCore.nativeUnloadGame(h) }
             runCatching { NativeSaturnCore.nativeDestroy(h) }
             activeHandle = 0L
         }
-        activeBcrFile = null
+        activeSaveSession = null
         SaturnRuntimeBridge.detachSession()
     }
 

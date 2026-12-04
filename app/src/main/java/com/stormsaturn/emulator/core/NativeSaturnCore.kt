@@ -144,8 +144,10 @@ object NativeSaturnCore {
 
     // Audio (Oboe)
     external fun nativeAudioStart(handle: Long): Boolean
+    external fun nativeAudioStartWithLatency(handle: Long, latencyMode: Int): Boolean
     external fun nativeAudioStop()
     external fun nativeAudioPause(paused: Boolean)
+    external fun nativeAudioCheckHealth()
 
     // Save States & Backup RAM
     external fun nativeSaveStateFile(handle: Long, path: String): Int

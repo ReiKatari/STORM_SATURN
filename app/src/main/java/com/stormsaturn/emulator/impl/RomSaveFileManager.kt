@@ -32,26 +32,20 @@ class RomSaveFileManager @Inject constructor(
 
     fun hasSaveFile(rom: Rom): Boolean {
         return runCatching {
-            val baseName = rom.fileName.substringBeforeLast('.')
-            val extRoot = runCatching { android.os.Environment.getExternalStorageDirectory() }.getOrNull()
-            if (extRoot != null) {
-                val savesDir = File(extRoot, "STORM SATURN/saves")
-                if (File(savesDir, "$baseName.sav").exists() ||
-                    File(savesDir, "$baseName.srm").exists() ||
-                    File(savesDir, "$baseName.dsv").exists()) {
-                    return true
+            val candidateNames = SaturnSaveFileResolver.buildCandidateFileNames(rom.fileName, rom.name)
+            val roots = buildList {
+                val saveRootDir = runCatching { settingsRepository.getSaveFileDirectory(rom) }.getOrNull()
+                if (saveRootDir != null) {
+                    SaturnSaveFileResolver.resolveDirectDirectory(context, saveRootDir)?.let { add(it) }
                 }
-            }
-            val saveRootDir = runCatching { settingsRepository.getSaveFileDirectory(rom) }.getOrNull()
-            if (saveRootDir != null) {
-                val directFile = com.stormsaturn.emulator.utils.FileUtils.resolveDirectFileFromExternalStorageUri(saveRootDir)
-                if (directFile != null && directFile.isDirectory) {
-                    if (File(directFile, "$baseName.sav").exists() ||
-                        File(directFile, "$baseName.srm").exists() ||
-                        File(directFile, "$baseName.dsv").exists()) {
-                        return true
-                    }
+                val extRoot = runCatching { android.os.Environment.getExternalStorageDirectory() }.getOrNull()
+                if (extRoot != null) {
+                    add(File(extRoot, "STORM SATURN/saves"))
+                    add(File(extRoot, "RetroArch/saves"))
                 }
+            }.distinctBy { it.absolutePath }
+            if (SaturnSaveFileResolver.findExistingDirectSave(roots, candidateNames) != null) {
+                return true
             }
             findExistingSaveFile(rom) != null
         }.getOrDefault(false)
@@ -85,7 +79,7 @@ class RomSaveFileManager @Inject constructor(
 
     fun importSaveFile(rom: Rom, sourceUri: Uri) {
         require(isPlausibleSaveFile(sourceUri)) {
-            "Selected file is not a plausible DS save file"
+            "Selected file is not a plausible Saturn save file"
         }
 
         val targetUri = getOrCreateSaveFile(rom).uri
@@ -146,6 +140,26 @@ class RomSaveFileManager @Inject constructor(
 
     private fun findExistingSaveFile(rom: Rom): DocumentFile? {
         val rootDocument = getSaveRootDocument(rom)
+        val candidateNames = SaturnSaveFileResolver.buildCandidateFileNames(rom.fileName, rom.name)
+        val topChildren = rootDocument.listFiles()
+        for (name in candidateNames) {
+            topChildren.firstOrNull {
+                val n = it.name.orEmpty()
+                it.isFile && n.equals(name, ignoreCase = true) &&
+                    SaturnSaveFileResolver.isPlausibleInternalSaveFile(n, it.length())
+            }?.let { return it }
+        }
+        for (sub in SaturnSaveFileResolver.RETROARCH_SATURN_SUBDIRS) {
+            val subDoc = topChildren.firstOrNull { it.isDirectory && it.name.equals(sub, ignoreCase = true) } ?: continue
+            val subChildren = subDoc.listFiles()
+            for (name in candidateNames) {
+                subChildren.firstOrNull {
+                    val n = it.name.orEmpty()
+                    it.isFile && n.equals(name, ignoreCase = true) &&
+                        SaturnSaveFileResolver.isPlausibleInternalSaveFile(n, it.length())
+                }?.let { return it }
+            }
+        }
         val saveFileName = resolveSaveFileName(rom)
         return rootDocument.findFile(saveFileName) ?: rootDocument.findFile("$saveFileName.bin")
     }
@@ -182,10 +196,9 @@ class RomSaveFileManager @Inject constructor(
     }
 
     private fun resolveSaveFileName(rom: Rom): String {
-        val romFileName = uriHandler.getUriDocument(rom.uri)?.name
-            ?: throw IllegalStateException("Could not determine ROM file name: ${rom.uri}")
-        val saveExtension = if (settingsRepository.useSrmExtensionForSaveFiles()) "srm" else "sav"
-        return romFileName.replaceAfterLast('.', saveExtension, "$romFileName.$saveExtension")
+        val romFileName = uriHandler.getUriDocument(rom.uri)?.name ?: rom.fileName
+        val base = SaturnSaveFileResolver.extractExactBaseName(romFileName, rom.name)
+        return "$base.srm"
     }
 
     private fun getKnownLength(uri: Uri): Long? {

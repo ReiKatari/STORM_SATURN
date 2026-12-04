@@ -355,9 +355,16 @@ CoreFallbackPlan plan_core_fallback(const DiscPlanInput& input) {
         push_unique_core(plan.core_chain, STORM_SATURN_CORE_YABAUSE);
     } else {
 #if defined(__ANDROID__) && defined(__aarch64__)
-        // AUTO_HYBRID and default with real BIOS on Android ARM64: YabaSanshiro -> Beetle -> Ymir -> Yabause
-        push_unique_core(plan.core_chain, STORM_SATURN_CORE_YABASANSHIRO);
-        push_unique_core(plan.core_chain, STORM_SATURN_CORE_BEETLE);
+        // AUTO_HYBRID with real BIOS on Android ARM64:
+        // Use Beetle Saturn (AArch64 SH-2+SCSP+SCU JIT + accurate VDP1/VDP2 sprites) at 1x native;
+        // use YabaSanshiro (GLES3 HW upscale) when resolution > 1x or widescreen 16:9 is requested.
+        if (need_hw_enhancements) {
+            push_unique_core(plan.core_chain, STORM_SATURN_CORE_YABASANSHIRO);
+            push_unique_core(plan.core_chain, STORM_SATURN_CORE_BEETLE);
+        } else {
+            push_unique_core(plan.core_chain, STORM_SATURN_CORE_BEETLE);
+            push_unique_core(plan.core_chain, STORM_SATURN_CORE_YABASANSHIRO);
+        }
         push_unique_core(plan.core_chain, STORM_SATURN_CORE_EMIR);
         push_unique_core(plan.core_chain, STORM_SATURN_CORE_YABAUSE);
 #else

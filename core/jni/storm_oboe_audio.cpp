@@ -1,22 +1,81 @@
 #ifdef ANDROID
 
 #include <oboe/Oboe.h>
+#include <android/log.h>
+#include <sys/system_properties.h>
 #include "storm_saturn_core.h"
 #include "storm_internal.hpp"
 #include <algorithm>
 #include <atomic>
+#include <cctype>
+#include <chrono>
 #include <mutex>
+#include <string>
 #include <thread>
+#include <vector>
+
+#define LOGI_AUDIO(...) __android_log_print(ANDROID_LOG_INFO, "StormSaturnAudio", __VA_ARGS__)
+#define LOGW_AUDIO(...) __android_log_print(ANDROID_LOG_WARN, "StormSaturnAudio", __VA_ARGS__)
 
 namespace storm {
 
+namespace {
+
+std::string read_sys_prop(const char* name) {
+    char buf[PROP_VALUE_MAX] = {};
+    int len = __system_property_get(name, buf);
+    if (len <= 0) return {};
+    return std::string(buf, static_cast<size_t>(len));
+}
+
+bool contains_ci_audio(const std::string& haystack, const char* needle) {
+    if (!needle || !needle[0]) return false;
+    std::string h = haystack;
+    std::string n(needle);
+    for (char& c : h) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    for (char& c : n) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return h.find(n) != std::string::npos;
+}
+
+bool is_mediatek_device() {
+    static const bool mtk = []() {
+        const char* props[] = {
+            "ro.board.platform",
+            "ro.hardware",
+            "ro.soc.manufacturer",
+            "ro.mediatek.platform",
+        };
+        for (const char* prop : props) {
+            const std::string val = read_sys_prop(prop);
+            if (contains_ci_audio(val, "mt6") ||
+                contains_ci_audio(val, "mt8") ||
+                contains_ci_audio(val, "mediatek") ||
+                contains_ci_audio(val, "dimensity") ||
+                contains_ci_audio(val, "helio")) {
+                return true;
+            }
+        }
+        return false;
+    }();
+    return mtk;
+}
+
+int64_t steady_now_ms() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+} // namespace
+
 class OboeAudioEngine : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErrorCallback {
 public:
-    bool start(StormSaturnContext* ctx, int sample_rate = 48000) {
+    bool start(StormSaturnContext* ctx, int sample_rate = 48000, int latency_mode = 1) {
         std::lock_guard<std::mutex> lock(mu_);
         stop_locked();
         ctx_.store(ctx, std::memory_order_release);
-        sample_rate_ = sample_rate;
+        sample_rate_ = (sample_rate > 8000 && sample_rate < 192000) ? sample_rate : 48000;
+        latency_mode_ = std::clamp(latency_mode, 0, 2);
+        callback_count_.store(0, std::memory_order_relaxed);
         return open_and_start_locked();
     }
 
@@ -29,9 +88,47 @@ public:
         paused_.store(paused, std::memory_order_release);
     }
 
+    void check_health() {
+        if (stopping_.load(std::memory_order_acquire) ||
+            !running_.load(std::memory_order_acquire) ||
+            paused_.load(std::memory_order_acquire) ||
+            force_opensles_.load(std::memory_order_acquire)) {
+            return;
+        }
+        if (callback_count_.load(std::memory_order_relaxed) > 0) {
+            return;
+        }
+        const int64_t start_ms = started_at_ms_.load(std::memory_order_relaxed);
+        if (start_ms <= 0 || (steady_now_ms() - start_ms) < 450) {
+            return;
+        }
+
+        std::lock_guard<std::mutex> lock(mu_);
+        if (stopping_.load(std::memory_order_acquire) ||
+            !running_.load(std::memory_order_acquire) ||
+            paused_.load(std::memory_order_acquire) ||
+            force_opensles_.load(std::memory_order_acquire) ||
+            callback_count_.load(std::memory_order_relaxed) > 0 ||
+            !ctx_.load(std::memory_order_acquire)) {
+            return;
+        }
+        LOGW_AUDIO("AAudio delivered 0 callbacks in 450ms; falling back to OpenSL ES");
+        force_opensles_.store(true, std::memory_order_release);
+        if (stream_) {
+            stream_->requestStop();
+            stream_->close();
+            stream_.reset();
+        }
+        if (!open_and_start_locked()) {
+            running_.store(false, std::memory_order_release);
+        }
+    }
+
     oboe::DataCallbackResult onAudioReady(oboe::AudioStream* stream, void* audioData, int32_t numFrames) override {
-        (void)stream;
-        auto* dst = static_cast<int16_t*>(audioData);
+        callback_count_.fetch_add(1, std::memory_order_relaxed);
+        if (!audioData || numFrames <= 0) {
+            return oboe::DataCallbackResult::Continue;
+        }
         struct CallbackGuard {
             std::atomic<int>& cnt;
             explicit CallbackGuard(std::atomic<int>& c) : cnt(c) {
@@ -42,14 +139,34 @@ public:
             }
         } cb_guard(active_callbacks_);
 
-        if (stopping_.load(std::memory_order_acquire) ||
-            !running_.load(std::memory_order_acquire) ||
-            paused_.load(std::memory_order_acquire)) {
-            std::fill_n(dst, numFrames * 2, int16_t(0));
+        const bool is_float = stream && (stream->getFormat() == oboe::AudioFormat::Float);
+        const bool is_inactive = stopping_.load(std::memory_order_acquire) ||
+                                 !running_.load(std::memory_order_acquire) ||
+                                 paused_.load(std::memory_order_acquire);
+        StormSaturnContext* ctx = ctx_.load(std::memory_order_acquire);
+
+        if (is_float) {
+            auto* fdst = static_cast<float*>(audioData);
+            if (is_inactive || !ctx) {
+                std::fill_n(fdst, numFrames * 2, 0.0f);
+                return oboe::DataCallbackResult::Continue;
+            }
+            if (static_cast<int32_t>(float_scratch_.size()) < numFrames * 2) {
+                float_scratch_.resize(static_cast<size_t>(numFrames) * 2u);
+            }
+            const int got = ctx->audio.read_frames(float_scratch_.data(), numFrames);
+            constexpr float kScale = 1.0f / 32768.0f;
+            for (int i = 0; i < got * 2; ++i) {
+                fdst[i] = static_cast<float>(float_scratch_[static_cast<size_t>(i)]) * kScale;
+            }
+            if (got < numFrames) {
+                std::fill(fdst + got * 2, fdst + numFrames * 2, 0.0f);
+            }
             return oboe::DataCallbackResult::Continue;
         }
-        StormSaturnContext* ctx = ctx_.load(std::memory_order_acquire);
-        if (!ctx) {
+
+        auto* dst = static_cast<int16_t*>(audioData);
+        if (is_inactive || !ctx) {
             std::fill_n(dst, numFrames * 2, int16_t(0));
             return oboe::DataCallbackResult::Continue;
         }
@@ -62,7 +179,7 @@ public:
 
     void onErrorAfterClose(oboe::AudioStream* stream, oboe::Result error) override {
         (void)stream;
-        (void)error;
+        LOGW_AUDIO("Oboe stream error after close: %s", oboe::convertToText(error));
         std::lock_guard<std::mutex> lock(mu_);
         if (stopping_.load(std::memory_order_acquire) ||
             !running_.load(std::memory_order_acquire) ||
@@ -71,51 +188,120 @@ public:
         }
         stream_.reset();
         if (!open_and_start_locked()) {
-            running_.store(false, std::memory_order_release);
+            force_opensles_.store(true, std::memory_order_release);
+            if (!open_and_start_locked()) {
+                running_.store(false, std::memory_order_release);
+            }
         }
     }
 
 private:
-    bool open_and_start_locked() {
-        oboe::AudioStreamBuilder builder;
-        builder.setDirection(oboe::Direction::Output)
-               ->setPerformanceMode(oboe::PerformanceMode::LowLatency)
-               ->setSharingMode(oboe::SharingMode::Shared)
-               ->setFormat(oboe::AudioFormat::I16)
-               ->setChannelCount(oboe::ChannelCount::Stereo)
-               ->setSampleRate(sample_rate_)
-               ->setDataCallback(this)
-               ->setErrorCallback(this);
+    struct StreamAttempt {
+        oboe::AudioApi api;
+        oboe::PerformanceMode perf;
+        int32_t sample_rate;
+    };
 
-        oboe::Result res = builder.openStream(stream_);
-        if (res != oboe::Result::OK || !stream_) {
-            builder.setPerformanceMode(oboe::PerformanceMode::None);
-            res = builder.openStream(stream_);
-            if (res != oboe::Result::OK || !stream_) return false;
+    bool open_and_start_locked() {
+        const bool mtk = is_mediatek_device();
+        if (mtk) {
+            // MTK AAudio MMAP paths frequently output silence; prefer standard shared path
+            oboe::OboeExtensions::setMMapEnabled(false);
         }
-        const int32_t burst = stream_->getFramesPerBurst();
-        if (burst > 0) {
-            stream_->setBufferSizeInFrames(burst * 2);
+
+        oboe::PerformanceMode preferred_perf = oboe::PerformanceMode::None;
+        if (latency_mode_ == 0 && !mtk) {
+            preferred_perf = oboe::PerformanceMode::LowLatency;
+        } else if (latency_mode_ == 2) {
+            preferred_perf = oboe::PerformanceMode::PowerSaving;
         }
-        stopping_.store(false, std::memory_order_release);
-        paused_.store(false, std::memory_order_release);
-        running_.store(true, std::memory_order_release);
-        res = stream_->requestStart();
-        if (res != oboe::Result::OK) {
-            running_.store(false, std::memory_order_release);
-            stopping_.store(true, std::memory_order_release);
-            stream_->close();
-            stream_.reset();
-            return false;
+
+        std::vector<StreamAttempt> attempts;
+        if (!force_opensles_.load(std::memory_order_acquire)) {
+            attempts.push_back({ oboe::AudioApi::Unspecified, preferred_perf, sample_rate_ });
+            if (preferred_perf != oboe::PerformanceMode::None) {
+                attempts.push_back({ oboe::AudioApi::Unspecified, oboe::PerformanceMode::None, sample_rate_ });
+            }
         }
-        return true;
+        attempts.push_back({ oboe::AudioApi::OpenSLES, oboe::PerformanceMode::None, sample_rate_ });
+        attempts.push_back({ oboe::AudioApi::OpenSLES, oboe::PerformanceMode::None, oboe::kUnspecified });
+
+        for (const auto& att : attempts) {
+            oboe::AudioStreamBuilder builder;
+            builder.setDirection(oboe::Direction::Output)
+                   ->setAudioApi(att.api)
+                   ->setPerformanceMode(att.perf)
+                   ->setSharingMode(oboe::SharingMode::Shared)
+                   ->setFormat(oboe::AudioFormat::I16)
+                   ->setFormatConversionAllowed(true)
+                   ->setSampleRateConversionQuality(oboe::SampleRateConversionQuality::Medium)
+                   ->setChannelCount(oboe::ChannelCount::Stereo)
+                   ->setSampleRate(att.sample_rate)
+                   ->setUsage(oboe::Usage::Media)
+                   ->setContentType(oboe::ContentType::Music)
+                   ->setDataCallback(this)
+                   ->setErrorCallback(this);
+
+            oboe::Result res = builder.openStream(stream_);
+            if (res != oboe::Result::OK || !stream_) {
+                stream_.reset();
+                continue;
+            }
+
+            const int32_t req_buf = (latency_mode_ == 0) ? 512 : ((latency_mode_ == 2) ? 2048 : 1024);
+            const int32_t burst = std::max<int32_t>(1, stream_->getFramesPerBurst());
+            const int32_t target_buf = (burst > req_buf) ? (2 * burst) : req_buf;
+            const int32_t cap = stream_->getBufferCapacityInFrames();
+            if (cap > 0) {
+                stream_->setBufferSizeInFrames(std::min(cap, target_buf));
+            }
+
+            const int32_t actual_sr = stream_->getSampleRate();
+            if (StormSaturnContext* ctx = ctx_.load(std::memory_order_acquire)) {
+                ctx->audio.set_output_sample_rate(actual_sr > 0 ? actual_sr : 48000);
+            }
+            if (float_scratch_.size() < 4096u * 2u) {
+                float_scratch_.resize(4096u * 2u, 0);
+            }
+
+            stopping_.store(false, std::memory_order_release);
+            paused_.store(false, std::memory_order_release);
+            running_.store(true, std::memory_order_release);
+            callback_count_.store(0, std::memory_order_relaxed);
+            started_at_ms_.store(steady_now_ms(), std::memory_order_relaxed);
+
+            res = stream_->requestStart();
+            if (res != oboe::Result::OK) {
+                running_.store(false, std::memory_order_release);
+                stopping_.store(true, std::memory_order_release);
+                stream_->close();
+                stream_.reset();
+                continue;
+            }
+
+            LOGI_AUDIO("Started api=%s mmap=%d sr=%d fmt=%d burst=%d buf=%d/%d perf=%s mtk=%d latency=%d",
+                       oboe::convertToText(stream_->getAudioApi()),
+                       oboe::OboeExtensions::isMMapUsed(stream_.get()) ? 1 : 0,
+                       stream_->getSampleRate(),
+                       static_cast<int>(stream_->getFormat()),
+                       stream_->getFramesPerBurst(),
+                       stream_->getBufferSizeInFrames(),
+                       stream_->getBufferCapacityInFrames(),
+                       oboe::convertToText(stream_->getPerformanceMode()),
+                       mtk ? 1 : 0,
+                       latency_mode_);
+            return true;
+        }
+        LOGW_AUDIO("All Oboe audio stream attempts failed");
+        return false;
     }
 
     void stop_locked() {
         stopping_.store(true, std::memory_order_release);
         running_.store(false, std::memory_order_release);
+        started_at_ms_.store(0, std::memory_order_relaxed);
         if (stream_) {
-            stream_->stop();
+            stream_->requestStop();
             stream_->close();
             stream_.reset();
         }
@@ -129,17 +315,24 @@ private:
     std::shared_ptr<oboe::AudioStream> stream_;
     std::atomic<StormSaturnContext*> ctx_{nullptr};
     int sample_rate_ = 48000;
+    int latency_mode_ = 1;
+    std::atomic<bool> force_opensles_{false};
     std::atomic<bool> running_{false};
     std::atomic<bool> paused_{false};
     std::atomic<bool> stopping_{false};
     std::atomic<int> active_callbacks_{0};
+    std::atomic<uint64_t> callback_count_{0};
+    std::atomic<int64_t> started_at_ms_{0};
+    std::vector<int16_t> float_scratch_;
 };
 
 static OboeAudioEngine g_oboe;
 
-bool android_audio_start(StormSaturnContext* ctx) { return g_oboe.start(ctx, 48000); }
+bool android_audio_start(StormSaturnContext* ctx) { return g_oboe.start(ctx, 48000, 1); }
+bool android_audio_start_with_latency(StormSaturnContext* ctx, int latency_mode) { return g_oboe.start(ctx, 48000, latency_mode); }
 void android_audio_stop() { g_oboe.stop(); }
 void android_audio_pause(bool paused) { g_oboe.set_paused(paused); }
+void android_audio_check_health() { g_oboe.check_health(); }
 
 } // namespace storm
 

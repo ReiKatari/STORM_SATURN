@@ -711,7 +711,7 @@ static bool hw_gl_init(HwGlContext& ctx, const retro_hw_render_callback& cb, int
                          g_wgl_ext.bindBuffer && g_wgl_ext.bufferData &&
                          g_wgl_ext.mapBufferRange && g_wgl_ext.unmapBuffer);
 
-    if (!hw_gl_resize_fbo(ctx, std::max(704, init_w), std::max(576, init_h))) {
+    if (!hw_gl_resize_fbo(ctx, std::max(352, init_w), std::max(240, init_h))) {
         hw_gl_destroy(ctx);
         return false;
     }
@@ -910,7 +910,7 @@ static bool hw_gl_init(HwGlContext& ctx, const retro_hw_render_callback& cb, int
         ctx.pbo_supported = (req_major >= 3) && (!gl_ver || std::strstr(gl_ver, "OpenGL ES 2.") == nullptr);
     }
 
-    if (!hw_gl_resize_fbo(ctx, std::max(704, init_w), std::max(576, init_h))) {
+    if (!hw_gl_resize_fbo(ctx, std::max(352, init_w), std::max(240, init_h))) {
         hw_gl_destroy(ctx);
         return false;
     }
@@ -1004,7 +1004,6 @@ static void hw_gl_readback_rgba(HwGlContext& ctx, int w, int h, bool bottom_left
             const int prev = cur ^ 1;
 
             gl_bind_pack_buffer(ctx.pbo[cur]);
-            gl_pack_buffer_data(bytes);
             glReadPixels(0, 0, read_w, read_h, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
 
             if (ctx.pbo_primed) {
@@ -1187,7 +1186,12 @@ static void apply_config_to_core_vars(StormSaturnContext* ctx) {
     next_vars["beetle_saturn_deinterlacer"] = cfg.deinterlace ? "bob" : "weave";
     next_vars["beetle_saturn_mesh_transparency"] = cfg.transparent_mesh ? "enabled" : "disabled";
     next_vars["beetle_saturn_cpucache_emumode"] = beetle_cache_str;
+#ifdef ANDROID
+    next_vars["beetle_saturn_cdimagecache"] = "disabled";
+#else
     next_vars["beetle_saturn_cdimagecache"] = "enabled";
+#endif
+    next_vars["beetle_saturn_save_method"] = "srm";
     next_vars["beetle_saturn_sh2_jit"] = enable_jit ? "enabled" : "disabled";
     next_vars["beetle_saturn_jit_scsp"] = enable_jit ? "enabled" : "disabled";
     next_vars["beetle_saturn_jit_scu"] = enable_jit ? "enabled" : "disabled";
@@ -1197,10 +1201,11 @@ static void apply_config_to_core_vars(StormSaturnContext* ctx) {
 
     next_vars["yabasanshiro_force_hle_bios"] = force_hle ? "enabled" : "disabled";
     next_vars["yabasanshiro_system_language"] = "english";
-    next_vars["yabasanshiro_polygon_mode"] = "perspective_correction";
 #ifdef ANDROID
+    next_vars["yabasanshiro_polygon_mode"] = "perspective_correction";
     const bool allow_compute_rbg = false;
 #else
+    next_vars["yabasanshiro_polygon_mode"] = "perspective_correction";
     const bool allow_compute_rbg = comp.rbg_compute;
 #endif
     next_vars["yabasanshiro_rbg_use_compute_shader"] = allow_compute_rbg ? "enabled" : "disabled";
@@ -1273,7 +1278,7 @@ static void apply_config_to_core_vars(StormSaturnContext* ctx) {
         } else if (kl == "kronos_resolution_mode") {
             next_vars[k] = pick_best_advertised_value(vals, {res_mode_kronos, "original"}, nullptr);
         } else if (kl == "kronos_videocoretype") {
-            next_vars[k] = pick_best_advertised_value(vals, {comp.rbg_compute ? "opengl_compute" : "opengl", "opengl"}, nullptr);
+            next_vars[k] = pick_best_advertised_value(vals, {allow_compute_rbg ? "opengl_compute" : "opengl", "opengl"}, nullptr);
         } else if (kl == "kronos_use_beetle_saves") {
             next_vars[k] = pick_best_advertised_value(vals, {"enabled", "on"}, nullptr);
         } else if (kl.find("resolution") != std::string::npos) {
@@ -1318,7 +1323,13 @@ static void apply_config_to_core_vars(StormSaturnContext* ctx) {
         } else if (kl == "beetle_saturn_horizontal_blend") {
             next_vars[k] = pick_best_advertised_value(vals, {"disabled", "off"}, nullptr);
         } else if (kl == "beetle_saturn_cdimagecache") {
+#ifdef ANDROID
+            next_vars[k] = pick_best_advertised_value(vals, {"disabled", "off"}, nullptr);
+#else
             next_vars[k] = pick_best_advertised_value(vals, {"enabled", "on"}, nullptr);
+#endif
+        } else if (kl == "beetle_saturn_save_method") {
+            next_vars[k] = pick_best_advertised_value(vals, {"srm", "libretro"}, nullptr);
         } else if (kl == "ymir_threaded_deinterlacer") {
             next_vars[k] = pick_best_advertised_value(vals, {(eff_threaded_vdp && cfg.deinterlace) ? "enabled" : "disabled"}, nullptr);
         } else if (kl.find("deinterlace") != std::string::npos) {
@@ -1328,9 +1339,14 @@ static void apply_config_to_core_vars(StormSaturnContext* ctx) {
             next_vars[k] = pick_best_advertised_value(vals, {cfg.transparent_mesh ? "enabled" : "disabled",
                                                                   cfg.transparent_mesh ? "improved" : "original"}, nullptr);
         } else if (kl == "yabasanshiro_polygon_mode") {
+#ifdef ANDROID
+            // Mali/Adreno GLES3 drops VDP1 sprites when gpu_tesselation is forced; keep perspective_correction
+            next_vars[k] = pick_best_advertised_value(vals, {"perspective_correction", "cpu_tesselation"}, nullptr);
+#else
             next_vars[k] = pick_best_advertised_value(vals, {cfg.transparent_mesh ? "gpu_tesselation" : "perspective_correction"}, nullptr);
+#endif
         } else if (kl == "yabasanshiro_rbg_use_compute_shader") {
-            next_vars[k] = pick_best_advertised_value(vals, {comp.rbg_compute ? "enabled" : "disabled"}, nullptr);
+            next_vars[k] = pick_best_advertised_value(vals, {allow_compute_rbg ? "enabled" : "disabled"}, nullptr);
         } else if ((kl.find("sh2") != std::string::npos && kl.find("cache") != std::string::npos) || kl == "kronos_usecache") {
             next_vars[k] = pick_best_advertised_value(vals, {eff_sh2_cache ? "enabled" : "disabled"}, nullptr);
         } else if (kl.find("cpucache") != std::string::npos) {
@@ -3142,8 +3158,9 @@ STORM_SATURN_API int storm_saturn_read_audio(StormSaturnContext* ctx, int16_t* d
 }
 
 STORM_SATURN_API int storm_saturn_get_audio_sample_rate(const StormSaturnContext* ctx) {
-    (void)ctx;
-    return 48000;
+    if (!ctx) return 48000;
+    const int sr = ctx->audio.output_sample_rate.load(std::memory_order_relaxed);
+    return (sr > 8000 && sr < 192000) ? sr : 48000;
 }
 
 STORM_SATURN_API int storm_saturn_save_state_file(StormSaturnContext* ctx, const char* path) {
@@ -3181,6 +3198,20 @@ STORM_SATURN_API int storm_saturn_save_backup_ram(StormSaturnContext* ctx, const
     return storm::storm_write_file_bytes(path, ptr, sz) ? STORM_OK : STORM_ERR_GENERIC;
 }
 
+static bool is_saturn_bup_packed_32k(const std::vector<uint8_t>& buf) {
+    static constexpr char kHeader[] = "BackUpRam Format";
+    return buf.size() == 32768u && std::memcmp(buf.data(), kHeader, 16) == 0;
+}
+
+static bool is_saturn_bup_interleaved_64k(const std::vector<uint8_t>& buf) {
+    static constexpr char kHeader[] = "BackUpRam Format";
+    if (buf.size() != 65536u) return false;
+    for (size_t i = 0; i < 16u; ++i) {
+        if (buf[i * 2u + 1u] != static_cast<uint8_t>(kHeader[i])) return false;
+    }
+    return true;
+}
+
 STORM_SATURN_API int storm_saturn_load_backup_ram(StormSaturnContext* ctx, const char* path) {
     if (!ctx || !path || !path[0]) return STORM_ERR_INVALID_ARG;
     std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
@@ -3189,8 +3220,26 @@ STORM_SATURN_API int storm_saturn_load_backup_ram(StormSaturnContext* ctx, const
     size_t sz = ctx->api.retro_get_memory_size(RETRO_MEMORY_SAVE_RAM);
     if (!ptr || sz == 0) return STORM_ERR_GENERIC;
     std::vector<uint8_t> buf;
-    if (!storm::storm_read_file_bytes(path, buf)) return STORM_ERR_GENERIC;
-    std::memcpy(ptr, buf.data(), std::min(sz, buf.size()));
+    if (!storm::storm_read_file_bytes(path, buf) || buf.empty()) return STORM_ERR_GENERIC;
+    auto* dst = static_cast<uint8_t*>(ptr);
+    if (sz == 32768u) {
+        if (buf.size() == 524288u || buf.size() == 4194304u) {
+            return STORM_ERR_INVALID_ARG;
+        }
+        if (is_saturn_bup_interleaved_64k(buf)) {
+            for (size_t i = 0; i < 32768u; ++i) {
+                dst[i] = buf[i * 2u + 1u];
+            }
+            return STORM_OK;
+        }
+    } else if (sz == 65536u && is_saturn_bup_packed_32k(buf)) {
+        for (size_t i = 0; i < 32768u; ++i) {
+            dst[i * 2u] = 0xFFu;
+            dst[i * 2u + 1u] = buf[i];
+        }
+        return STORM_OK;
+    }
+    std::memcpy(dst, buf.data(), std::min(sz, buf.size()));
     return STORM_OK;
 }
 

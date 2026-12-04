@@ -78,11 +78,7 @@ class SaveFilesPreferencesFragment : BasePreferenceFragment(), PreferenceFragmen
             helper.bindPreferenceSummaryToValue(pref)
         }
 
-        val saturnRoot = com.stormsaturn.emulator.StormSaturnApplication.resolveSaturnRootDir(requireContext()).absolutePath
-        findPreference<androidx.preference.Preference>("saturn_backup_saves_info")?.summary =
-            getString(R.string.pref_saturn_backup_saves_summary_path, "$saturnRoot/saves")
-        findPreference<androidx.preference.Preference>("saturn_quicksaves_info")?.summary =
-            getString(R.string.pref_saturn_quicksaves_summary_path, "$saturnRoot/quicksaves")
+        updateSavePathSummaries()
 
         updateAutoLoadStateSummary()
     }
@@ -90,13 +86,26 @@ class SaveFilesPreferencesFragment : BasePreferenceFragment(), PreferenceFragmen
     override fun onResume() {
         super.onResume()
         syncSaveFileDirVisibility(saveNextToRomPref?.isChecked ?: false)
-        val saturnRoot = com.stormsaturn.emulator.StormSaturnApplication.resolveSaturnRootDir(requireContext()).absolutePath
-        findPreference<androidx.preference.Preference>("saturn_backup_saves_info")?.summary =
-            getString(R.string.pref_saturn_backup_saves_summary_path, "$saturnRoot/saves")
-        findPreference<androidx.preference.Preference>("saturn_quicksaves_info")?.summary =
-            getString(R.string.pref_saturn_quicksaves_summary_path, "$saturnRoot/quicksaves")
+        updateSavePathSummaries()
 
         updateAutoLoadStateSummary()
+    }
+
+    private fun updateSavePathSummaries() {
+        val ctx = context ?: return
+        val saturnRoot = com.stormsaturn.emulator.StormSaturnApplication.resolveSaturnRootDir(ctx).absolutePath
+        val customSaveUri = runCatching {
+            PreferenceManager.getDefaultSharedPreferences(ctx).getString("save_file_dir", null)
+        }.getOrNull()?.takeIf { it.isNotBlank() }?.let(Uri::parse)
+        val effectiveSavesPath = customSaveUri?.let { uri ->
+            com.stormsaturn.emulator.impl.SaturnSaveFileResolver.resolveDirectDirectory(ctx, uri)?.absolutePath
+                ?: uri.lastPathSegment
+                ?: uri.toString()
+        } ?: "$saturnRoot/saves"
+        findPreference<androidx.preference.Preference>("saturn_backup_saves_info")?.summary =
+            getString(R.string.pref_saturn_backup_saves_summary_path, effectiveSavesPath)
+        findPreference<androidx.preference.Preference>("saturn_quicksaves_info")?.summary =
+            getString(R.string.pref_saturn_quicksaves_summary_path, "$saturnRoot/quicksaves")
     }
 
     private fun syncSaveFileDirVisibility(saveNextToRom: Boolean) {

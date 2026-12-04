@@ -702,7 +702,7 @@ public:
         VkApplicationInfo app{};
         app.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
         app.pApplicationName = "STORM SATURN";
-        app.applicationVersion = VK_MAKE_VERSION(1, 15, 0);
+        app.applicationVersion = VK_MAKE_VERSION(1, 15, 2);
         app.pEngineName = "STORM SATURN Core";
         app.apiVersion = req_api;
 
@@ -2094,12 +2094,19 @@ private:
             }
         }
         const bool ff_active = (pp_get_fast_forward() > 1.05f);
-        std::vector<VkPresentModeKHR> ranked_pms;
-        if (mailbox_supported_) ranked_pms.push_back(VK_PRESENT_MODE_MAILBOX_KHR);
-        if (ff_active && immediate_supported_) ranked_pms.push_back(VK_PRESENT_MODE_IMMEDIATE_KHR);
-        else if (immediate_supported_) ranked_pms.push_back(VK_PRESENT_MODE_IMMEDIATE_KHR);
-        if (fifo_relaxed_supported) ranked_pms.push_back(VK_PRESENT_MODE_FIFO_RELAXED_KHR);
-        ranked_pms.push_back(VK_PRESENT_MODE_FIFO_KHR);
+        const std::vector<VkPresentModeKHR> ranked_pms = [&]() {
+            std::vector<VkPresentModeKHR> pms;
+            if (mailbox_supported_) pms.push_back(VK_PRESENT_MODE_MAILBOX_KHR);
+            if (ff_active && immediate_supported_) {
+                pms.push_back(VK_PRESENT_MODE_IMMEDIATE_KHR);
+            }
+            if (fifo_relaxed_supported) pms.push_back(VK_PRESENT_MODE_FIFO_RELAXED_KHR);
+            pms.push_back(VK_PRESENT_MODE_FIFO_KHR);
+            if (!ff_active && immediate_supported_) {
+                pms.push_back(VK_PRESENT_MODE_IMMEDIATE_KHR);
+            }
+            return pms;
+        }();
 
         if ((caps.supportedUsageFlags & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT) == 0) {
             LOGE("Vulkan surface does not support VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT");

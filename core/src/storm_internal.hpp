@@ -48,8 +48,14 @@ struct AudioDsp {
     std::atomic<uint32_t> ring_read{0};
     std::atomic<uint32_t> ring_write{0};
     std::atomic<uint32_t> ring_flush_seq{0};
+    std::atomic<int> output_sample_rate{48000};
     uint32_t consumer_flush_seq = 0;
 
+    void set_output_sample_rate(int rate) {
+        if (rate > 8000 && rate < 192000) {
+            output_sample_rate.store(rate, std::memory_order_relaxed);
+        }
+    }
     void reset();
     void flush_ring();
     void ensure_capacity(size_t max_frames);
