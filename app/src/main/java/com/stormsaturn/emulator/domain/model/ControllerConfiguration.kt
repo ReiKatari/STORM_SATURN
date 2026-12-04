@@ -38,6 +38,52 @@ class ControllerConfiguration(
             Input.TAKE_SCREENSHOT,
             Input.TOGGLE_HARDWARE_TURBO,
         )
+
+        fun applyUniqueAssignment(
+            configs: List<InputConfig>,
+            targetInput: Input,
+            assignment: InputConfig.Assignment,
+        ): List<InputConfig> {
+            val targetIndex = configs.indexOfFirst { it.input == targetInput }
+            if (targetIndex < 0) return configs
+            return configs.mapIndexed { idx, cfg ->
+                if (idx == targetIndex) {
+                    when (assignment) {
+                        InputConfig.Assignment.None -> cfg.copy(
+                            assignment = InputConfig.Assignment.None,
+                            altAssignment = InputConfig.Assignment.None,
+                        )
+                        else -> {
+                            var primary = cfg.assignment
+                            var secondary = cfg.altAssignment
+                            if (primary == InputConfig.Assignment.None || primary == assignment) {
+                                primary = assignment
+                            } else {
+                                secondary = assignment
+                            }
+                            cfg.copy(assignment = primary, altAssignment = secondary)
+                        }
+                    }
+                } else if (assignment !is InputConfig.Assignment.None) {
+                    val primaryMatches = cfg.assignment == assignment
+                    val altMatches = cfg.altAssignment == assignment
+                    when {
+                        primaryMatches && altMatches -> cfg.copy(
+                            assignment = InputConfig.Assignment.None,
+                            altAssignment = InputConfig.Assignment.None,
+                        )
+                        primaryMatches -> cfg.copy(
+                            assignment = cfg.altAssignment,
+                            altAssignment = InputConfig.Assignment.None,
+                        )
+                        altMatches -> cfg.copy(altAssignment = InputConfig.Assignment.None)
+                        else -> cfg
+                    }
+                } else {
+                    cfg
+                }
+            }
+        }
     }
 
     val inputMapper: List<InputConfig> = configurableInput.map { input ->
@@ -54,13 +100,33 @@ class ControllerConfiguration(
     }
 
     fun keyToInput(key: Int): Input? {
+        val matches = inputMapper.filter { config ->
+            val assignments = listOf(config.assignment, config.altAssignment)
+            assignments.any { (it as? InputConfig.Assignment.Key)?.keyCode == key }
+        }.map { it.input }
+        return matches.firstOrNull { it != Input.FAST_FORWARD } ?: matches.firstOrNull()
+    }
+
+    fun matchingAxisInputs(
+        axisValueProvider: (Int) -> Float,
+        threshold: Float = 0.5f,
+    ): Set<Input> {
+        val active = LinkedHashSet<Input>()
         for (config in inputMapper) {
             val assignments = listOf(config.assignment, config.altAssignment)
-            if (assignments.any { (it as? InputConfig.Assignment.Key)?.keyCode == key }) {
-                return config.input
+            val isTriggered = assignments.any { a ->
+                val ax = a as? InputConfig.Assignment.Axis ?: return@any false
+                val v = axisValueProvider(ax.axisCode)
+                when (ax.direction) {
+                    InputConfig.Assignment.Axis.Direction.POSITIVE -> v >= threshold
+                    InputConfig.Assignment.Axis.Direction.NEGATIVE -> v <= -threshold
+                }
+            }
+            if (isTriggered) {
+                active.add(config.input)
             }
         }
-        return null
+        return active
     }
 
     fun axisToInput(axis: Int, direction: InputConfig.Assignment.Axis.Direction): Input? {

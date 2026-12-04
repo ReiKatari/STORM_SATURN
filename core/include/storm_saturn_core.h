@@ -20,7 +20,7 @@ extern "C" {
   #define STORM_SATURN_API __attribute__((visibility("default")))
 #endif
 
-#define STORM_SATURN_VERSION_STRING "1.15.2"
+#define STORM_SATURN_VERSION_STRING "1.15.3"
 #define STORM_SATURN_CORE_VERSION STORM_SATURN_VERSION_STRING
 
 /* Sega Saturn Controller Buttons Bitmask */

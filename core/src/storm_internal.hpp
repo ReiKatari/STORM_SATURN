@@ -248,10 +248,16 @@ struct StormSaturnContext {
     unsigned pixel_format = RETRO_PIXEL_FORMAT_XRGB8888;
     bool frame_duped = false;
     bool suppress_video_frame = false;
-    bool suppress_audio_frame = false;
+    std::atomic<bool> suppress_audio_frame{false};
     std::string temp_generated_cue_path;
 
     storm::AudioDsp audio{};
+    std::mutex audio_producer_mu;
+    std::atomic<double> audio_sample_rate_atomic{44100.0};
+    std::atomic<float> audio_ff_mult_atomic{1.0f};
+    std::atomic<float> audio_master_vol_atomic{1.0f};
+    std::atomic<int> audio_interp_mode_atomic{2};
+    std::atomic<uint64_t> audio_batch_cb_count{0};
     double source_sample_rate = 44100.0;
     float fast_forward_mult = 1.0f;
     std::vector<int16_t> audio_batch_scratch;

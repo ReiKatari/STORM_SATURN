@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -318,8 +319,8 @@ fun SaturnPauseMenuOverlay(
     val panelMaxWidth = if (isLandscape) {
         when (gridColumns) {
             3 -> 480.dp
-            4 -> 560.dp
-            else -> 650.dp
+            4 -> 600.dp
+            else -> 720.dp
         }
     } else {
         460.dp
@@ -881,22 +882,22 @@ private fun PauseOptionTile(
     val iconColor = if (destructive) colors.red else colors.green
     val textColor = if (destructive) colors.red else colors.text
     val tileHeight = when {
-        isLandscape && compactHeight -> 60.dp
-        isLandscape -> 66.dp
-        compactHeight -> 62.dp
-        else -> 68.dp
+        isLandscape && compactHeight -> 68.dp
+        isLandscape -> 72.dp
+        compactHeight -> 68.dp
+        else -> 72.dp
     }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(tileHeight)
+            .heightIn(min = tileHeight)
             .clip(shape)
             .background(bg)
             .border(if (isFocused) 1.5.dp else 1.dp, border, shape)
             .let { if (focusRequester != null) it.focusRequester(focusRequester) else it }
             .bouncingClickable(interactionSource = interactionSource, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 5.dp),
+            .padding(horizontal = 5.dp, vertical = 5.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -908,17 +909,18 @@ private fun PauseOptionTile(
                 imageVector = icon,
                 contentDescription = null,
                 tint = iconColor,
-                modifier = Modifier.size(if (compactHeight) 20.dp else 22.dp),
+                modifier = Modifier.size(if (compactHeight) 19.dp else 21.dp),
             )
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(3.dp))
             Text(
                 text = label,
                 color = textColor,
                 fontFamily = Manrope,
-                fontSize = 11.sp,
-                lineHeight = 12.5.sp,
+                fontSize = 10.sp,
+                lineHeight = 11.5.sp,
                 fontWeight = if (isFocused) FontWeight.Bold else FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
+                softWrap = true,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth(),

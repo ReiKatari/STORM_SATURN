@@ -1694,4 +1694,6 @@
     <string name="ra_hardcore_enable_confirm_message">Hardcore mode enforces authentic challenge rules: Load State, Rewind, Cheats, and Slowdown are blocked. Enabling Hardcore mode during an active session will perform a hard reset.</string>
     <string name="ra_hardcore_enable_confirm">Enable Hardcore</string>
     <string name="ra_hardcore_enable_and_reset_confirm">Enable and Reset Game</string>
+    <string name="saturn_pad_mode_3d_banner">Controller: 3D Pad (only for games with 3D Pad support; switch back to 6B if unresponsive)</string>
+    <string name="saturn_pad_mode_6b_banner">Controller: Standard 6B</string>
 </resources>

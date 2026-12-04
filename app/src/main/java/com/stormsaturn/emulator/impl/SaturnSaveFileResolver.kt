@@ -31,6 +31,9 @@ object SaturnSaveFileResolver {
 
     const val MAX_INTERNAL_BCR_SIZE_BYTES = 65_536L
     private const val MIN_CART_BCR_SIZE_BYTES = 524_288L
+    const val INTERNAL_BUP_PACKED_SIZE_BYTES = 32_768
+    const val INTERNAL_BUP_INTERLEAVED_SIZE_BYTES = 65_536
+    private val BUP_HEADER_ASCII = "BackUpRam Format".toByteArray(Charsets.US_ASCII)
 
     data class SaveSession(
         val nativeSaveDir: File,
@@ -233,6 +236,76 @@ object SaturnSaveFileResolver {
             externalFileName = null,
             hasExistingSave = chosenFile.isFile,
         )
+    }
+
+    fun isPackedInternalBackupRam(bytes: ByteArray): Boolean {
+        if (bytes.size != INTERNAL_BUP_PACKED_SIZE_BYTES) return false
+        for (i in BUP_HEADER_ASCII.indices) {
+            if (bytes[i] != BUP_HEADER_ASCII[i]) return false
+        }
+        return true
+    }
+
+    fun isInterleavedInternalBackupRam(bytes: ByteArray): Boolean {
+        if (bytes.size < INTERNAL_BUP_INTERLEAVED_SIZE_BYTES) return false
+        for (i in BUP_HEADER_ASCII.indices) {
+            if (bytes[i * 2 + 1] != BUP_HEADER_ASCII[i]) return false
+        }
+        return true
+    }
+
+    fun toYabaSanshiroBackupRam64k(rawBytes: ByteArray): ByteArray? {
+        if (isPackedInternalBackupRam(rawBytes)) {
+            val out = ByteArray(INTERNAL_BUP_INTERLEAVED_SIZE_BYTES)
+            for (i in 0 until INTERNAL_BUP_PACKED_SIZE_BYTES) {
+                out[i * 2] = 0xFF.toByte()
+                out[i * 2 + 1] = rawBytes[i]
+            }
+            return out
+        }
+        if (isInterleavedInternalBackupRam(rawBytes)) {
+            return rawBytes.copyOfRange(0, INTERNAL_BUP_INTERLEAVED_SIZE_BYTES)
+        }
+        return null
+    }
+
+    fun fromYabaSanshiroBackupRamToPacked32k(rawBytes: ByteArray): ByteArray? {
+        if (!isInterleavedInternalBackupRam(rawBytes)) return null
+        val out = ByteArray(INTERNAL_BUP_PACKED_SIZE_BYTES)
+        for (i in 0 until INTERNAL_BUP_PACKED_SIZE_BYTES) {
+            out[i] = rawBytes[i * 2 + 1]
+        }
+        return out
+    }
+
+    fun stageYabaSanshiroBackupRam(session: SaveSession): File {
+        val yabaDir = File(session.nativeSaveDir, "yabasanshiro").apply { mkdirs() }
+        val target = File(yabaDir, "backup.bin")
+        val internalFile = session.nativeInternalSaveFile
+        if (internalFile.isFile && internalFile.length() in 1L..262_144L) {
+            val rawBytes = internalFile.readBytes()
+            val staged64k = toYabaSanshiroBackupRam64k(rawBytes)
+            if (staged64k != null) {
+                val tmp = File(yabaDir, ".backup.bin.tmp")
+                FileOutputStream(tmp, false).use { out ->
+                    out.write(staged64k)
+                    out.flush()
+                }
+                if (target.exists()) target.delete()
+                if (!tmp.renameTo(target)) {
+                    FileOutputStream(target, false).use { out ->
+                        out.write(staged64k)
+                        out.flush()
+                    }
+                    tmp.delete()
+                }
+                return target
+            }
+        }
+        if (target.exists()) {
+            target.delete()
+        }
+        return target
     }
 
     fun persistSession(context: Context, session: SaveSession) {

@@ -13,12 +13,12 @@ import java.nio.charset.StandardCharsets
 
 private const val MAX_LOGGED_RA_PARAMETER_VALUE_LENGTH = 200
 private val REDACTED_RA_PARAMETER_KEYS = setOf("m", "p", "t", "u", "v", "x")
-const val RETROACHIEVEMENTS_USER_AGENT = "STORM_SATURN/1.15.2 (Android) storm_saturn/1.15.2"
+const val RETROACHIEVEMENTS_USER_AGENT = "STORM_SATURN/1.15.3 (Android) storm_saturn/1.15.3"
 
 fun buildStormSaturnRaUserAgent(context: Context, coreEngine: SaturnCoreEngine? = null): String {
     val rawVersion = runCatching {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName
-    }.getOrNull().orEmpty().trim().removePrefix("v").removePrefix("V").ifBlank { "1.15.2" }
+    }.getOrNull().orEmpty().trim().removePrefix("v").removePrefix("V").ifBlank { "1.15.3" }
     val androidRel = android.os.Build.VERSION.RELEASE.orEmpty().trim().ifBlank { "10" }
     val activeCore = coreEngine ?: runCatching {
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)

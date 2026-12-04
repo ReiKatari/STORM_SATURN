@@ -233,6 +233,12 @@ class SharedPreferencesSettingsRepository(
                     }
                 }
             }
+            if (!preferences.getBoolean("saturn_pad_type_migrated_1153", false)) {
+                if (preferences.getString("saturn_pad_type_p1", "0") == SaturnPadType.CONTROL_PAD_3D.nativeId.toString()) {
+                    putString("saturn_pad_type_p1", SaturnPadType.STANDARD_6BTN.nativeId.toString())
+                }
+                putBoolean("saturn_pad_type_migrated_1153", true)
+            }
             if (!preferences.contains("input_touch_haptic_feedback_strength") && preferences.contains("touch_haptic_strength")) {
                 runCatching { preferences.getInt("touch_haptic_strength", 40) }.getOrNull()?.let {
                     putInt("input_touch_haptic_feedback_strength", it)

@@ -92,42 +92,10 @@ class InputSetupViewModel @Inject constructor(
     }
 
     private fun setInputAssignment(input: Input, assignment: InputConfig.Assignment) {
-        val inputIndex = _inputConfig.value.indexOfFirst { it.input == input }
-        if (inputIndex >= 0) {
+        if (_inputConfig.value.any { it.input == input }) {
             _inputConfig.update { config ->
-                config.toMutableList().apply {
-                    val current = this[inputIndex]
-                    var primary = current.assignment
-                    var secondary = current.altAssignment
-                    when (assignment) {
-                        InputConfig.Assignment.None -> {
-                            primary = InputConfig.Assignment.None
-                            secondary = InputConfig.Assignment.None
-                        }
-                        is InputConfig.Assignment.Key -> {
-                            if (primary == InputConfig.Assignment.None || primary == assignment) {
-                                primary = assignment
-                            } else {
-                                secondary = assignment
-                            }
-                        }
-                        is InputConfig.Assignment.Chord -> {
-                            if (primary == InputConfig.Assignment.None || primary == assignment) {
-                                primary = assignment
-                            } else {
-                                secondary = assignment
-                            }
-                        }
-                        is InputConfig.Assignment.Axis -> {
-                            if (primary == InputConfig.Assignment.None || primary == assignment) {
-                                primary = assignment
-                            } else {
-                                secondary = assignment
-                            }
-                        }
-                    }
-                    this[inputIndex] = current.copy(assignment = primary, altAssignment = secondary)
-                }.also { onConfigsChanged(it) }
+                ControllerConfiguration.applyUniqueAssignment(config, input, assignment)
+                    .also { onConfigsChanged(it) }
             }
         }
         _inputUnderAssignment.value = null

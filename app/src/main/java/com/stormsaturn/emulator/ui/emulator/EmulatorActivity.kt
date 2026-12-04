@@ -18,6 +18,7 @@ import android.hardware.SensorManager
 import android.opengl.GLSurfaceView
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
 import android.view.WindowManager
@@ -173,8 +174,11 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     private var translatorManager: GameTranslatorManager? = null
     private val connectedControllerManager = com.stormsaturn.emulator.ui.emulator.input.ConnectedControllerManager()
     @Volatile private var physicalKeyMask: Int = 0
+    @Volatile private var physicalAxisKeyMask: Int = 0
     @Volatile private var physicalAnalogX: Int = 0
     @Volatile private var physicalAnalogY: Int = 0
+    private var activeAxisInputs: Set<Input> = emptySet()
+    private var lastRewindAxisRepeatMs: Long = 0L
     private val fastForwardMode: FastForwardMode
         get() = FastForwardMode.fromPreferenceValue(
             PreferenceManager.getDefaultSharedPreferences(this).getString("input_fast_forward_mode", FastForwardMode.TOGGLE.prefValue),
@@ -447,7 +451,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             override fun onKeyMaskChanged(mask: Int) {
                 currentKeyMask = mask
                 val h = nativeHandle
-                if (h != 0L) NativeSaturnCore.nativeSetKeys(h, 0, mask or physicalKeyMask)
+                if (h != 0L) NativeSaturnCore.nativeSetKeys(h, 0, mask or physicalKeyMask or physicalAxisKeyMask)
             }
 
             override fun onAnalogChanged(lx: Int, ly: Int) {
@@ -758,18 +762,26 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                                 SaturnPadType.CONTROL_PAD_3D
                             }
                             padTypeP1State = nextPad
-                            settingsRepository.setSaturnPadTypeP1(nextPad)
                             val updatedCfg = activeConfig?.copy(padTypeP1 = nextPad)
                             if (updatedCfg != null) {
                                 activeConfig = updatedCfg
                             }
+                            showBanner(
+                                getString(
+                                    if (nextPad == SaturnPadType.CONTROL_PAD_3D) {
+                                        R.string.saturn_pad_mode_3d_banner
+                                    } else {
+                                        R.string.saturn_pad_mode_6b_banner
+                                    },
+                                ),
+                            )
                             val h = nativeHandle
                             if (h != 0L) {
                                 lifecycleScope.launch(Dispatchers.IO) {
                                     val cfgToApply = updatedCfg ?: viewModel.loadConfigForRom(rom).copy(padTypeP1 = nextPad)
                                     val rootDir = StormSaturnApplication.resolveSaturnRootDir(this@EmulatorActivity)
                                     val biosDir = SaturnBiosDirectoryResolver.resolveReadableBiosDir(this@EmulatorActivity, settingsRepository)
-                                    val saveDir = File(rootDir, "saves").apply { mkdirs() }
+                                    val saveDir = activeSaveSession?.nativeSaveDir ?: File(rootDir, "saves").apply { mkdirs() }
                                     applyNativeConfiguration(h, cfgToApply, biosDir, saveDir)
                                 }
                             }
@@ -1124,6 +1136,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                     sh2OverclockPct = effectiveConfig.sh2OverclockPct,
                 )
                 applyExtendedNativeCompilerAndConsole(handle, rom, effectiveConfig)
+                runCatching { com.stormsaturn.emulator.impl.SaturnSaveFileResolver.stageYabaSanshiroBackupRam(saveSession) }
 
                 val loadRc = NativeSaturnCore.nativeLoadGame(handle, discPath)
                 if (loadRc != 0) {
@@ -1952,13 +1965,18 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         }
     }
 
+    private fun activeControllerConfiguration(): com.stormsaturn.emulator.domain.model.ControllerConfiguration {
+        val globalCfg = settingsRepository.getControllerConfiguration()
+        return activeRom?.config?.getEffectiveControllerConfiguration(globalCfg) ?: globalCfg
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val code = event.keyCode
         val action = event.action
-        val ctrlCfg = settingsRepository.getControllerConfiguration()
+        val ctrlCfg = activeControllerConfiguration()
         val mapped = ctrlCfg.keyToInput(code) ?: when (code) {
             KeyEvent.KEYCODE_BUTTON_MODE, KeyEvent.KEYCODE_F1 -> Input.PAUSE
-            KeyEvent.KEYCODE_BUTTON_THUMBR, KeyEvent.KEYCODE_TAB -> Input.FAST_FORWARD
+            KeyEvent.KEYCODE_TAB -> Input.FAST_FORWARD
             else -> null
         }
         if (mapped != null) {
@@ -1967,7 +1985,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 if (pressed) physicalKeyMask = physicalKeyMask or mapped.nativeMask
                 else if (action == KeyEvent.ACTION_UP) physicalKeyMask = physicalKeyMask and mapped.nativeMask.inv()
                 val h = nativeHandle
-                if (h != 0L) NativeSaturnCore.nativeSetKeys(h, 0, currentKeyMask or physicalKeyMask)
+                if (h != 0L) NativeSaturnCore.nativeSetKeys(h, 0, currentKeyMask or physicalKeyMask or physicalAxisKeyMask)
                 return true
             } else if (!mapped.isSystemInput) {
                 if (pressed || action == KeyEvent.ACTION_UP) {
@@ -1980,14 +1998,56 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     }
 
     override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
-        if ((ev.source and InputDevice.SOURCE_JOYSTICK) != 0 && ev.action == MotionEvent.ACTION_MOVE) {
-            val lx = (ev.getAxisValue(MotionEvent.AXIS_X) * 127f).toInt().coerceIn(-127, 127)
-            val ly = (ev.getAxisValue(MotionEvent.AXIS_Y) * 127f).toInt().coerceIn(-127, 127)
-            val dead = 16
+        val isControllerSource = (ev.source and InputDevice.SOURCE_JOYSTICK) != 0 ||
+            (ev.source and InputDevice.SOURCE_GAMEPAD) != 0
+        if (isControllerSource && ev.action == MotionEvent.ACTION_MOVE) {
+            val lx = (ev.getAxisValue(MotionEvent.AXIS_X) * 32767f).toInt().coerceIn(-32767, 32767)
+            val ly = (ev.getAxisValue(MotionEvent.AXIS_Y) * 32767f).toInt().coerceIn(-32767, 32767)
+            val dead = 4096
             physicalAnalogX = if (kotlin.math.abs(lx) < dead) 0 else lx
             physicalAnalogY = if (kotlin.math.abs(ly) < dead) 0 else ly
+            val lTrigF = kotlin.math.max(ev.getAxisValue(MotionEvent.AXIS_LTRIGGER), ev.getAxisValue(MotionEvent.AXIS_BRAKE))
+            val rTrigF = kotlin.math.max(ev.getAxisValue(MotionEvent.AXIS_RTRIGGER), ev.getAxisValue(MotionEvent.AXIS_GAS))
+            val lTrig = (lTrigF.coerceIn(0f, 1f) * 32767f).toInt()
+            val rTrig = (rTrigF.coerceIn(0f, 1f) * 32767f).toInt()
             val h = nativeHandle
-            if (h != 0L) NativeSaturnCore.nativeSetAnalog(h, 0, physicalAnalogX, physicalAnalogY, 0, 0)
+            if (h != 0L) NativeSaturnCore.nativeSetAnalog(h, 0, physicalAnalogX, physicalAnalogY, lTrig, rTrig)
+
+            val ctrlCfg = activeControllerConfiguration()
+            val nowActive = ctrlCfg.matchingAxisInputs(axisValueProvider = { axis -> ev.getAxisValue(axis) })
+            var nextAxisKeyMask = 0
+            for (input in nowActive) {
+                if (input.isSystemInput && input.nativeMask != 0) {
+                    nextAxisKeyMask = nextAxisKeyMask or input.nativeMask
+                }
+            }
+            if (nextAxisKeyMask != physicalAxisKeyMask) {
+                physicalAxisKeyMask = nextAxisKeyMask
+                if (h != 0L) NativeSaturnCore.nativeSetKeys(h, 0, currentKeyMask or physicalKeyMask or physicalAxisKeyMask)
+            }
+
+            val newlyPressed = nowActive - activeAxisInputs
+            val newlyReleased = activeAxisInputs - nowActive
+            val nowMs = SystemClock.uptimeMillis()
+            for (input in newlyPressed) {
+                if (!input.isSystemInput) {
+                    if (input == Input.REWIND) {
+                        lastRewindAxisRepeatMs = nowMs
+                    }
+                    handlePhysicalFrontendInput(input, true, 0)
+                }
+            }
+            if (Input.REWIND in nowActive && Input.REWIND in activeAxisInputs && nowMs - lastRewindAxisRepeatMs >= 220L) {
+                lastRewindAxisRepeatMs = nowMs
+                performRewindStep()
+            }
+            for (input in newlyReleased) {
+                if (!input.isSystemInput) {
+                    handlePhysicalFrontendInput(input, false, 0)
+                }
+            }
+            activeAxisInputs = nowActive
+            return true
         }
         return super.dispatchGenericMotionEvent(ev)
     }

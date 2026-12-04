@@ -1,6 +1,11 @@
 package com.stormsaturn.emulator
 
+import android.view.KeyEvent
+import android.view.MotionEvent
 import com.stormsaturn.emulator.common.romprocessors.SaturnRomFileProcessor
+import com.stormsaturn.emulator.domain.model.ControllerConfiguration
+import com.stormsaturn.emulator.domain.model.Input
+import com.stormsaturn.emulator.domain.model.InputConfig
 import com.stormsaturn.emulator.domain.model.SaturnRegion
 import com.stormsaturn.emulator.impl.AndroidRetroAchievementsRepository
 import com.stormsaturn.emulator.impl.FileSystemRomsRepository
@@ -268,5 +273,148 @@ class StormSaturnRegressionFixesTest {
         val perf = resolveCoreFile("core/src/storm_perf_policy.hpp").readText(Charsets.UTF_8)
         assertTrue(perf.contains("is_mediatek_soc"))
         assertTrue(perf.contains("big_count <= 2"))
+        assertTrue(host.contains("active_ctx_or_global"))
+        assertTrue(host.contains("yabasanshiro_backup_ram_path"))
+    }
+
+    private fun buildPacked32kInternalBup(payloadByte: Byte = 0x5A.toByte()): ByteArray {
+        val buf = ByteArray(SaturnSaveFileResolver.INTERNAL_BUP_PACKED_SIZE_BYTES)
+        val header = "BackUpRam Format".toByteArray(Charsets.US_ASCII)
+        header.copyInto(buf, destinationOffset = 0)
+        buf[0x40] = payloadByte
+        buf[0x7FFF] = (payloadByte.toInt() xor 0x33).toByte()
+        return buf
+    }
+
+    @Test
+    fun `toYabaSanshiroBackupRam64k and fromYabaSanshiroBackupRamToPacked32k round-trip losslessly`() {
+        val packed32k = buildPacked32kInternalBup(0x6C)
+        val interleaved64k = SaturnSaveFileResolver.toYabaSanshiroBackupRam64k(packed32k)
+        assertNotNull(interleaved64k)
+        assertEquals(SaturnSaveFileResolver.INTERNAL_BUP_INTERLEAVED_SIZE_BYTES, interleaved64k!!.size)
+        assertEquals(0xFF.toByte(), interleaved64k[0])
+        assertEquals('B'.code.toByte(), interleaved64k[1])
+        assertEquals(0xFF.toByte(), interleaved64k[0x40 * 2])
+        assertEquals(0x6C.toByte(), interleaved64k[0x40 * 2 + 1])
+
+        // Extended backup.bin (> 64 KB) still unpacks the 32 KB internal BUP losslessly.
+        val extended512k = ByteArray(524_288)
+        interleaved64k.copyInto(extended512k, destinationOffset = 0)
+        val roundTrip = SaturnSaveFileResolver.fromYabaSanshiroBackupRamToPacked32k(extended512k)
+        assertNotNull(roundTrip)
+        assertTrue(packed32k.contentEquals(roundTrip!!))
+
+        // 512 KB cartridge RAM must be rejected as internal Backup RAM.
+        val cart512k = ByteArray(524_288) { 0x11 }
+        assertEquals(null, SaturnSaveFileResolver.toYabaSanshiroBackupRam64k(cart512k))
+    }
+
+    @Test
+    fun `stageYabaSanshiroBackupRam writes backup bin when save exists and clears stale file otherwise`() {
+        val tempRoot = kotlin.io.path.createTempDirectory("yaba_stage_test").toFile()
+        try {
+            val packed32k = buildPacked32kInternalBup(0x3E)
+            val srmFile = File(tempRoot, "Albert Odyssey (USA).srm").apply { writeBytes(packed32k) }
+            val sessionWithSave = SaturnSaveFileResolver.SaveSession(
+                nativeSaveDir = tempRoot,
+                nativeInternalSaveFile = srmFile,
+                externalDirectFile = null,
+                externalTreeUri = null,
+                externalFileName = null,
+                hasExistingSave = true,
+            )
+
+            val staged = SaturnSaveFileResolver.stageYabaSanshiroBackupRam(sessionWithSave)
+            assertTrue(staged.isFile)
+            assertEquals(File(tempRoot, "yabasanshiro/backup.bin").absolutePath, staged.absolutePath)
+            assertEquals(SaturnSaveFileResolver.INTERNAL_BUP_INTERLEAVED_SIZE_BYTES.toLong(), staged.length())
+            val unpacked = SaturnSaveFileResolver.fromYabaSanshiroBackupRamToPacked32k(staged.readBytes())
+            assertNotNull(unpacked)
+            assertTrue(packed32k.contentEquals(unpacked!!))
+
+            val missingSrmSession = SaturnSaveFileResolver.SaveSession(
+                nativeSaveDir = tempRoot,
+                nativeInternalSaveFile = File(tempRoot, "New Game (USA).srm"),
+                externalDirectFile = null,
+                externalTreeUri = null,
+                externalFileName = null,
+                hasExistingSave = false,
+            )
+            val cleared = SaturnSaveFileResolver.stageYabaSanshiroBackupRam(missingSrmSession)
+            assertFalse(cleared.exists())
+        } finally {
+            tempRoot.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `ControllerConfiguration deduplicates conflicting R3 binding and prefers explicit Quick Save`() {
+        val base = listOf(
+            InputConfig(
+                Input.FAST_FORWARD,
+                InputConfig.Assignment.Key(null, KeyEvent.KEYCODE_BUTTON_THUMBR),
+            ),
+            InputConfig(Input.QUICK_SAVE, InputConfig.Assignment.None),
+        )
+        val initialCfg = ControllerConfiguration(base)
+        assertEquals(Input.FAST_FORWARD, initialCfg.keyToInput(KeyEvent.KEYCODE_BUTTON_THUMBR))
+
+        val reboundList = ControllerConfiguration.applyUniqueAssignment(
+            configs = initialCfg.inputMapper,
+            targetInput = Input.QUICK_SAVE,
+            assignment = InputConfig.Assignment.Key(null, KeyEvent.KEYCODE_BUTTON_THUMBR),
+        )
+        val reboundCfg = ControllerConfiguration(reboundList)
+        assertEquals(Input.QUICK_SAVE, reboundCfg.keyToInput(KeyEvent.KEYCODE_BUTTON_THUMBR))
+        assertTrue(reboundCfg.getInputAssignments(Input.FAST_FORWARD).isNullOrEmpty())
+
+        // Legacy config where both FAST_FORWARD and QUICK_SAVE have R3 must still prefer QUICK_SAVE.
+        val legacyColliding = ControllerConfiguration(
+            listOf(
+                InputConfig(Input.FAST_FORWARD, InputConfig.Assignment.Key(null, KeyEvent.KEYCODE_BUTTON_THUMBR)),
+                InputConfig(Input.QUICK_SAVE, InputConfig.Assignment.Key(null, KeyEvent.KEYCODE_BUTTON_THUMBR)),
+            ),
+        )
+        assertEquals(Input.QUICK_SAVE, legacyColliding.keyToInput(KeyEvent.KEYCODE_BUTTON_THUMBR))
+    }
+
+    @Test
+    fun `ControllerConfiguration matchingAxisInputs triggers Rewind on right stick deflection`() {
+        val cfg = ControllerConfiguration(
+            listOf(
+                InputConfig(
+                    Input.REWIND,
+                    InputConfig.Assignment.Axis(null, MotionEvent.AXIS_Z, InputConfig.Assignment.Axis.Direction.POSITIVE),
+                ),
+            ),
+        )
+        val neutral = cfg.matchingAxisInputs(axisValueProvider = { 0f })
+        assertTrue(neutral.isEmpty())
+
+        val rightStickRight = cfg.matchingAxisInputs(
+            axisValueProvider = { axis -> if (axis == MotionEvent.AXIS_Z) 0.9f else 0f },
+        )
+        assertTrue(Input.REWIND in rightStickRight)
+
+        val rightStickLeft = cfg.matchingAxisInputs(
+            axisValueProvider = { axis -> if (axis == MotionEvent.AXIS_Z) -0.9f else 0f },
+        )
+        assertFalse(Input.REWIND in rightStickLeft)
+    }
+
+    @Test
+    fun `Saturn A-B button mapping, full analog scale, and pause tile wrapping invariants hold`() {
+        val host = resolveCoreFile("core/src/storm_libretro_host.cpp").readText(Charsets.UTF_8)
+        assertTrue(host.contains("if (m & STORM_SATURN_KEY_A)     bits |= (1 << RETRO_DEVICE_ID_JOYPAD_B);"))
+        assertTrue(host.contains("if (m & STORM_SATURN_KEY_B)     bits |= (1 << RETRO_DEVICE_ID_JOYPAD_A);"))
+        assertTrue(host.contains("yaba_cz_order"))
+
+        val pauseOverlay = resolveAppFile("src/main/java/com/stormsaturn/emulator/ui/emulator/ui/SaturnPauseMenuOverlay.kt").readText(Charsets.UTF_8)
+        assertTrue(pauseOverlay.contains("else -> 720.dp"))
+        assertTrue(pauseOverlay.contains(".heightIn(min = tileHeight)"))
+
+        val activity = resolveAppFile("src/main/java/com/stormsaturn/emulator/ui/emulator/EmulatorActivity.kt").readText(Charsets.UTF_8)
+        assertTrue(activity.contains("* 32767f"))
+        assertTrue(activity.contains("matchingAxisInputs"))
     }
 }

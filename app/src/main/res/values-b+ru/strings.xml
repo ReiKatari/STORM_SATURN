@@ -1706,4 +1706,6 @@
     <string name="freedreno_name_tu_debug" translatable="false">TU_DEBUG</string>
     <string name="freedreno_name_fd_mesa_debug" translatable="false">FD_MESA_DEBUG</string>
     <string name="freedreno_name_ir3_shader_debug" translatable="false">IR3_SHADER_DEBUG</string>
+    <string name="saturn_pad_mode_3d_banner">Контроллер: 3D Pad (работает только в играх с поддержкой 3D; иначе переключите на 6B)</string>
+    <string name="saturn_pad_mode_6b_banner">Контроллер: стандартный 6B</string>
 </resources>
