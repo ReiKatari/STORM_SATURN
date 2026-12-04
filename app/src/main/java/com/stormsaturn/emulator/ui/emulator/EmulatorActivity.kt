@@ -1073,10 +1073,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 SaturnBiosDirectoryResolver.resolveReadableBiosDir(this@EmulatorActivity, settingsRepository)
             }
             var effectiveEngine = config.coreEngine
-            val needsRealBios = effectiveEngine == SaturnCoreEngine.UNIFIED ||
-                effectiveEngine == SaturnCoreEngine.EMIR ||
-                effectiveEngine == SaturnCoreEngine.BEETLE ||
-                !config.hleBiosFallback
+            val needsRealBios = !config.hleBiosFallback
             if (needsRealBios && !StormSaturnToolsDownloader.hasMainSaturnBios(biosDir)) {
                 bootStatusText = getString(R.string.saturn_bios_downloading_fmt, 0)
                 val dlRes = StormSaturnToolsDownloader.downloadAndInstall(this@EmulatorActivity, biosDir) { prog ->

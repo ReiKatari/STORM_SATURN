@@ -702,7 +702,7 @@ public:
         VkApplicationInfo app{};
         app.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
         app.pApplicationName = "STORM SATURN";
-        app.applicationVersion = VK_MAKE_VERSION(1, 15, 2);
+        app.applicationVersion = VK_MAKE_VERSION(2, 0, 0);
         app.pEngineName = "STORM SATURN Core";
         app.apiVersion = req_api;
 

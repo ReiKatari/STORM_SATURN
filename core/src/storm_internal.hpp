@@ -213,6 +213,7 @@ struct HwGlContext {
 
 // RetroAchievements Runtime & Hardcore helpers
 struct StormRaState;
+struct YmirRuntime;
 StormRaState* ra_create();
 void ra_destroy(StormRaState* st);
 void ra_do_frame(StormRaState* st, StormSaturnContext* ctx);
@@ -298,6 +299,10 @@ struct StormSaturnContext {
     std::vector<uint8_t> rewind_scratch;
     storm::MemSearchSession mem_search{};
     std::vector<storm::CheatEntry> cheats;
+
+    storm::YmirRuntime* ymir_rt = nullptr;
+    bool hle_bios_active = false;
+    bool wx_jit_capable = false;
 };
 
 #endif // STORM_SATURN_INTERNAL_HPP

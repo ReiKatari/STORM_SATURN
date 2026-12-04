@@ -1,0 +1,1363 @@
+#include "storm_saturn_core.h"
+#include "storm_compiler.h"
+#include "storm_internal.hpp"
+#include "storm_perf_policy.hpp"
+#include "storm_hle_bios.hpp"
+#include "storm_sh2_jit_a64.hpp"
+#include "storm_vdp_hw_renderer.hpp"
+#include "../jni/storm_postprocess.hpp"
+
+#include <ymir/db/game_db.hpp>
+#include <ymir/hw/cart/cart.hpp>
+#include <ymir/hw/smpc/peripheral/peripheral_state_common.hpp>
+#include <ymir/media/loader/loader.hpp>
+#include <ymir/savestate/savestate.hpp>
+#include <ymir/sys/saturn.hpp>
+#include <ymir/util/callback.hpp>
+
+#include <zstd.h>
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cctype>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <mutex>
+#include <string>
+#include <type_traits>
+#include <vector>
+
+namespace storm {
+
+#ifdef ANDROID
+bool vk_configure_driver(int mode, const std::string& driver_path,
+                         const std::string& hook_dir, const std::string& tmp_dir);
+#endif
+
+struct YmirRuntime {
+    std::unique_ptr<ymir::Saturn> saturn;
+    storm::jit::Sh2JitEngine msh2_jit;
+    storm::jit::Sh2JitEngine ssh2_jit;
+    storm::vdp::StormHybridVDPRenderer* vdp_hw = nullptr; // owned by saturn->VDP
+    std::vector<int16_t> audio_chunk;
+    std::vector<uint8_t> cart_backup_bytes;
+    uint32_t frame_counter = 0;
+};
+
+namespace {
+
+std::array<std::atomic<uint32_t>, 2> g_live_keys{};
+std::array<std::atomic<uint64_t>, 2> g_live_analog{};
+
+inline uint64_t pack_analog(int16_t lx, int16_t ly, uint16_t lt, uint16_t rt) {
+    return (static_cast<uint64_t>(static_cast<uint16_t>(lx))) |
+           (static_cast<uint64_t>(static_cast<uint16_t>(ly)) << 16u) |
+           (static_cast<uint64_t>(lt) << 32u) |
+           (static_cast<uint64_t>(rt) << 48u);
+}
+
+inline void unpack_analog(uint64_t packed, int16_t& lx, int16_t& ly, uint16_t& lt, uint16_t& rt) {
+    lx = static_cast<int16_t>(static_cast<uint16_t>(packed & 0xFFFFu));
+    ly = static_cast<int16_t>(static_cast<uint16_t>((packed >> 16u) & 0xFFFFu));
+    lt = static_cast<uint16_t>((packed >> 32u) & 0xFFFFu);
+    rt = static_cast<uint16_t>((packed >> 48u) & 0xFFFFu);
+}
+
+// Compile-time checks proving all Ymir SaveState sub-structs (except SCU/SMPC vectors) are POD
+static_assert(std::is_trivially_copyable_v<ymir::savestate::SchedulerSaveState>);
+static_assert(std::is_trivially_copyable_v<ymir::savestate::SystemSaveState>);
+static_assert(std::is_trivially_copyable_v<ymir::savestate::SH2SaveState>);
+static_assert(std::is_trivially_copyable_v<ymir::savestate::VDPSaveState>);
+static_assert(std::is_trivially_copyable_v<ymir::savestate::SCSPSaveState>);
+static_assert(std::is_trivially_copyable_v<ymir::savestate::CDInterfaceSaveState>);
+static_assert(std::is_trivially_copyable_v<ymir::savestate::CDBlockSaveState>);
+static_assert(std::is_trivially_copyable_v<ymir::savestate::SH1SaveState>);
+static_assert(std::is_trivially_copyable_v<ymir::savestate::YGRSaveState>);
+static_assert(std::is_trivially_copyable_v<ymir::savestate::CDDriveSaveState>);
+
+template <typename T>
+inline void append_pod(std::vector<uint8_t>& out, const T& val) {
+    static_assert(std::is_trivially_copyable_v<T>);
+    const auto* p = reinterpret_cast<const uint8_t*>(&val);
+    out.insert(out.end(), p, p + sizeof(T));
+}
+
+inline void append_vec(std::vector<uint8_t>& out, const std::vector<uint8_t>& v) {
+    const uint32_t sz = static_cast<uint32_t>(v.size());
+    append_pod(out, sz);
+    if (sz > 0) out.insert(out.end(), v.begin(), v.end());
+}
+
+template <typename T>
+inline bool read_pod(const uint8_t* src, size_t len, size_t& pos, T& val) {
+    static_assert(std::is_trivially_copyable_v<T>);
+    if (pos + sizeof(T) > len) return false;
+    std::memcpy(&val, src + pos, sizeof(T));
+    pos += sizeof(T);
+    return true;
+}
+
+inline bool read_vec(const uint8_t* src, size_t len, size_t& pos, std::vector<uint8_t>& v, size_t max_sz) {
+    uint32_t sz = 0;
+    if (!read_pod(src, len, pos, sz) || sz > max_sz || pos + sz > len) return false;
+    v.resize(sz);
+    if (sz > 0) {
+        std::memcpy(v.data(), src + pos, sz);
+        pos += sz;
+    }
+    return true;
+}
+
+constexpr uint32_t kStormStateMagic = 0x32524D59u; // "YMR2"
+constexpr uint32_t kStormStateVersion = 200u;
+
+bool serialize_saturn_state(const ymir::Saturn& s, std::vector<uint8_t>& out_zstd) {
+    auto state = std::make_unique<ymir::savestate::SaveState>();
+    s.SaveState(*state);
+
+    std::vector<uint8_t> raw;
+    raw.reserve(3500u * 1024u);
+
+    append_pod(raw, kStormStateMagic);
+    append_pod(raw, kStormStateVersion);
+    append_pod(raw, state->scheduler);
+    append_pod(raw, state->system);
+    append_pod(raw, state->msh2);
+    append_pod(raw, state->ssh2);
+    append_pod(raw, state->vdp);
+    append_pod(raw, state->scsp);
+    append_pod(raw, state->cdif);
+    append_pod(raw, state->discHash);
+    append_pod(raw, state->msh2SpilloverCycles);
+    append_pod(raw, state->ssh2SpilloverCycles);
+    append_pod(raw, state->sh1SpilloverCycles);
+    append_pod(raw, state->sh1FracCycles);
+
+    const uint8_t lle = state->cdblockLLE ? 1u : 0u;
+    append_pod(raw, lle);
+    if (state->cdblockLLE) {
+        append_pod(raw, state->sh1);
+        append_pod(raw, state->ygr);
+        append_pod(raw, state->cddrive);
+        append_pod(raw, state->cdblockDRAM);
+    } else {
+        append_pod(raw, state->cdblock);
+    }
+
+    // SCU fields + vector
+    append_pod(raw, state->scu.dma);
+    append_pod(raw, state->scu.dsp);
+    append_pod(raw, state->scu.cartType);
+    append_pod(raw, state->scu.intrMask);
+    append_pod(raw, state->scu.intrStatus);
+    append_pod(raw, state->scu.abusIntrsPendingAck);
+    append_pod(raw, state->scu.pendingIntrLevel);
+    append_pod(raw, state->scu.pendingIntrIndex);
+    append_pod(raw, state->scu.timer0Counter);
+    append_pod(raw, state->scu.timer0Compare);
+    append_pod(raw, state->scu.timer1Reload);
+    append_pod(raw, state->scu.timer1Mode);
+    append_pod(raw, state->scu.timerEnable);
+    append_pod(raw, state->scu.wramSizeSelect);
+    append_vec(raw, state->scu.cartData);
+
+    // SMPC fields + intback report vector
+    append_pod(raw, state->smpc.IREG);
+    append_pod(raw, state->smpc.OREG);
+    append_pod(raw, state->smpc.COMREG);
+    append_pod(raw, state->smpc.SR);
+    append_pod(raw, state->smpc.SF);
+    append_pod(raw, state->smpc.PDR1);
+    append_pod(raw, state->smpc.PDR2);
+    append_pod(raw, state->smpc.DDR1);
+    append_pod(raw, state->smpc.DDR2);
+    append_pod(raw, state->smpc.IOSEL);
+    append_pod(raw, state->smpc.EXLE);
+    append_pod(raw, state->smpc.intback.getPeripheralData);
+    append_pod(raw, state->smpc.intback.optimize);
+    append_pod(raw, state->smpc.intback.port1mode);
+    append_pod(raw, state->smpc.intback.port2mode);
+    append_pod(raw, state->smpc.intback.reportOffset);
+    append_pod(raw, state->smpc.intback.inProgress);
+    append_vec(raw, state->smpc.intback.report);
+    append_pod(raw, state->smpc.busValue);
+    append_pod(raw, state->smpc.resetDisable);
+    append_pod(raw, state->smpc.commandEventState);
+    append_pod(raw, state->smpc.rtcTimestamp);
+    append_pod(raw, state->smpc.rtcSysClockCount);
+
+    const uint64_t raw_size_u64 = raw.size();
+    const size_t max_z = ZSTD_compressBound(raw.size());
+    out_zstd.resize(sizeof(uint64_t) + max_z);
+    std::memcpy(out_zstd.data(), &raw_size_u64, sizeof(uint64_t));
+    const size_t csz = ZSTD_compress(out_zstd.data() + sizeof(uint64_t), max_z, raw.data(), raw.size(), 3);
+    if (ZSTD_isError(csz)) return false;
+    out_zstd.resize(sizeof(uint64_t) + csz);
+    return true;
+}
+
+bool deserialize_saturn_state(ymir::Saturn& s, const uint8_t* src, size_t len) {
+    if (!src || len < sizeof(uint64_t) + 8u) return false;
+    uint64_t raw_size_u64 = 0;
+    std::memcpy(&raw_size_u64, src, sizeof(uint64_t));
+    if (raw_size_u64 == 0 || raw_size_u64 > 64u * 1024u * 1024u) return false;
+
+    std::vector<uint8_t> raw(static_cast<size_t>(raw_size_u64));
+    const size_t dsz = ZSTD_decompress(raw.data(), raw.size(), src + sizeof(uint64_t), len - sizeof(uint64_t));
+    if (ZSTD_isError(dsz) || dsz != raw.size()) return false;
+
+    size_t pos = 0;
+    uint32_t magic = 0, ver = 0;
+    if (!read_pod(raw.data(), dsz, pos, magic) || !read_pod(raw.data(), dsz, pos, ver)) return false;
+    if (magic != kStormStateMagic || ver != kStormStateVersion) return false;
+
+    auto state = std::make_unique<ymir::savestate::SaveState>();
+    if (!read_pod(raw.data(), dsz, pos, state->scheduler) ||
+        !read_pod(raw.data(), dsz, pos, state->system) ||
+        !read_pod(raw.data(), dsz, pos, state->msh2) ||
+        !read_pod(raw.data(), dsz, pos, state->ssh2) ||
+        !read_pod(raw.data(), dsz, pos, state->vdp) ||
+        !read_pod(raw.data(), dsz, pos, state->scsp) ||
+        !read_pod(raw.data(), dsz, pos, state->cdif) ||
+        !read_pod(raw.data(), dsz, pos, state->discHash) ||
+        !read_pod(raw.data(), dsz, pos, state->msh2SpilloverCycles) ||
+        !read_pod(raw.data(), dsz, pos, state->ssh2SpilloverCycles) ||
+        !read_pod(raw.data(), dsz, pos, state->sh1SpilloverCycles) ||
+        !read_pod(raw.data(), dsz, pos, state->sh1FracCycles)) {
+        return false;
+    }
+
+    uint8_t lle = 0;
+    if (!read_pod(raw.data(), dsz, pos, lle)) return false;
+    state->cdblockLLE = (lle != 0);
+    if (state->cdblockLLE) {
+        if (!read_pod(raw.data(), dsz, pos, state->sh1) ||
+            !read_pod(raw.data(), dsz, pos, state->ygr) ||
+            !read_pod(raw.data(), dsz, pos, state->cddrive) ||
+            !read_pod(raw.data(), dsz, pos, state->cdblockDRAM)) {
+            return false;
+        }
+    } else {
+        if (!read_pod(raw.data(), dsz, pos, state->cdblock)) return false;
+    }
+
+    if (!read_pod(raw.data(), dsz, pos, state->scu.dma) ||
+        !read_pod(raw.data(), dsz, pos, state->scu.dsp) ||
+        !read_pod(raw.data(), dsz, pos, state->scu.cartType) ||
+        !read_pod(raw.data(), dsz, pos, state->scu.intrMask) ||
+        !read_pod(raw.data(), dsz, pos, state->scu.intrStatus) ||
+        !read_pod(raw.data(), dsz, pos, state->scu.abusIntrsPendingAck) ||
+        !read_pod(raw.data(), dsz, pos, state->scu.pendingIntrLevel) ||
+        !read_pod(raw.data(), dsz, pos, state->scu.pendingIntrIndex) ||
+        !read_pod(raw.data(), dsz, pos, state->scu.timer0Counter) ||
+        !read_pod(raw.data(), dsz, pos, state->scu.timer0Compare) ||
+        !read_pod(raw.data(), dsz, pos, state->scu.timer1Reload) ||
+        !read_pod(raw.data(), dsz, pos, state->scu.timer1Mode) ||
+        !read_pod(raw.data(), dsz, pos, state->scu.timerEnable) ||
+        !read_pod(raw.data(), dsz, pos, state->scu.wramSizeSelect) ||
+        !read_vec(raw.data(), dsz, pos, state->scu.cartData, 16u * 1024u * 1024u)) {
+        return false;
+    }
+
+    if (!read_pod(raw.data(), dsz, pos, state->smpc.IREG) ||
+        !read_pod(raw.data(), dsz, pos, state->smpc.OREG) ||
+        !read_pod(raw.data(), dsz, pos, state->smpc.COMREG) ||
+        !read_pod(raw.data(), dsz, pos, state->smpc.SR) ||
+        !read_pod(raw.data(), dsz, pos, state->smpc.SF) ||
+        !read_pod(raw.data(), dsz, pos, state->smpc.PDR1) ||
+        !read_pod(raw.data(), dsz, pos, state->smpc.PDR2) ||
+        !read_pod(raw.data(), dsz, pos, state->smpc.DDR1) ||
+        !read_pod(raw.data(), dsz, pos, state->smpc.DDR2) ||
+        !read_pod(raw.data(), dsz, pos, state->smpc.IOSEL) ||
+        !read_pod(raw.data(), dsz, pos, state->smpc.EXLE) ||
+        !read_pod(raw.data(), dsz, pos, state->smpc.intback.getPeripheralData) ||
+        !read_pod(raw.data(), dsz, pos, state->smpc.intback.optimize) ||
+        !read_pod(raw.data(), dsz, pos, state->smpc.intback.port1mode) ||
+        !read_pod(raw.data(), dsz, pos, state->smpc.intback.port2mode) ||
+        !read_pod(raw.data(), dsz, pos, state->smpc.intback.reportOffset) ||
+        !read_pod(raw.data(), dsz, pos, state->smpc.intback.inProgress) ||
+        !read_vec(raw.data(), dsz, pos, state->smpc.intback.report, 65536u) ||
+        !read_pod(raw.data(), dsz, pos, state->smpc.busValue) ||
+        !read_pod(raw.data(), dsz, pos, state->smpc.resetDisable) ||
+        !read_pod(raw.data(), dsz, pos, state->smpc.commandEventState) ||
+        !read_pod(raw.data(), dsz, pos, state->smpc.rtcTimestamp) ||
+        !read_pod(raw.data(), dsz, pos, state->smpc.rtcSysClockCount)) {
+        return false;
+    }
+
+    return s.LoadState(*state, true);
+}
+
+ymir::peripheral::Button translate_saturn_buttons(uint32_t mask) {
+    using B = ymir::peripheral::Button;
+    uint16_t pressed = 0u;
+    if (mask & STORM_SATURN_KEY_RIGHT) pressed |= static_cast<uint16_t>(B::Right);
+    if (mask & STORM_SATURN_KEY_LEFT)  pressed |= static_cast<uint16_t>(B::Left);
+    if (mask & STORM_SATURN_KEY_DOWN)  pressed |= static_cast<uint16_t>(B::Down);
+    if (mask & STORM_SATURN_KEY_UP)    pressed |= static_cast<uint16_t>(B::Up);
+    if (mask & STORM_SATURN_KEY_START) pressed |= static_cast<uint16_t>(B::Start);
+    if (mask & STORM_SATURN_KEY_A)     pressed |= static_cast<uint16_t>(B::A);
+    if (mask & STORM_SATURN_KEY_B)     pressed |= static_cast<uint16_t>(B::B);
+    if (mask & STORM_SATURN_KEY_C)     pressed |= static_cast<uint16_t>(B::C);
+    if (mask & STORM_SATURN_KEY_X)     pressed |= static_cast<uint16_t>(B::X);
+    if (mask & STORM_SATURN_KEY_Y)     pressed |= static_cast<uint16_t>(B::Y);
+    if (mask & STORM_SATURN_KEY_Z)     pressed |= static_cast<uint16_t>(B::Z);
+    if (mask & STORM_SATURN_KEY_L)     pressed |= static_cast<uint16_t>(B::L);
+    if (mask & STORM_SATURN_KEY_R)     pressed |= static_cast<uint16_t>(B::R);
+    return static_cast<B>(static_cast<uint16_t>(B::All) & static_cast<uint16_t>(~pressed));
+}
+
+uint8_t axis_s16_to_u8(int16_t v) {
+    const int scaled = static_cast<int>(v) + 32768;
+    return static_cast<uint8_t>(std::clamp(scaled >> 8, 0, 255));
+}
+
+bool is_interleaved_64k_bup(const std::vector<uint8_t>& buf) {
+    if (buf.size() < 65536u) return false;
+    static const char kMagic[] = "BackUpRam Format";
+    for (size_t i = 0; i < 16u; ++i) {
+        if (buf[i * 2u + 1u] != static_cast<uint8_t>(kMagic[i])) return false;
+    }
+    return true;
+}
+
+void write_bus_bytes(ymir::Saturn& s, uint32_t addr, const uint8_t* src, size_t len) {
+    for (size_t i = 0; i < len; ++i) {
+        s.mainBus.Poke<uint8_t>((addr + static_cast<uint32_t>(i)) & 0x07FFFFFFu, src[i]);
+    }
+}
+
+void apply_cheats_to_saturn(StormSaturnContext* ctx) {
+    if (!ctx || !ctx->ymir_rt || !ctx->ymir_rt->saturn || ctx->hardcore_mode) return;
+    auto& s = *ctx->ymir_rt->saturn;
+    for (const auto& entry : ctx->cheats) {
+        if (!entry.enabled) continue;
+        for (const auto& ln : entry.lines) {
+            if (ln.addr == 0) continue;
+            const uint32_t a = ln.addr & 0x07FFFFFFu;
+            if (ln.val_bytes == 1) {
+                s.mainBus.Poke<uint8_t>(a, static_cast<uint8_t>(ln.val & 0xFFu));
+            } else if (ln.val_bytes == 4) {
+                s.mainBus.Poke<uint32_t>(a, ln.val);
+            } else {
+                s.mainBus.Poke<uint16_t>(a, static_cast<uint16_t>(ln.val & 0xFFFFu));
+            }
+        }
+    }
+}
+
+bool get_region_snapshot_ymir(const StormSaturnContext* ctx, int region, std::vector<uint8_t>& out) {
+    out.clear();
+    if (!ctx || !ctx->ymir_rt || !ctx->ymir_rt->saturn || !ctx->game_loaded) return false;
+    const auto& s = *ctx->ymir_rt->saturn;
+    if (region == STORM_MEM_WORK_RAM_HIGH) {
+        out.assign(s.mem.WRAMHigh.begin(), s.mem.WRAMHigh.end());
+        return true;
+    }
+    if (region == STORM_MEM_WORK_RAM_LOW) {
+        out.assign(s.mem.WRAMLow.begin(), s.mem.WRAMLow.end());
+        return true;
+    }
+    if (region == STORM_MEM_ALL_WORK_RAM) {
+        out.reserve(s.mem.WRAMLow.size() + s.mem.WRAMHigh.size());
+        out.insert(out.end(), s.mem.WRAMLow.begin(), s.mem.WRAMLow.end());
+        out.insert(out.end(), s.mem.WRAMHigh.begin(), s.mem.WRAMHigh.end());
+        return true;
+    }
+    if (region == STORM_MEM_BACKUP_RAM) {
+        out = const_cast<ymir::sys::SystemMemory&>(s.mem).GetInternalBackupRAM().ReadAll();
+        return !out.empty();
+    }
+    return false;
+}
+
+static void on_pad_report(ymir::peripheral::PeripheralReport& rep, void* user) {
+    const int port = static_cast<int>(reinterpret_cast<intptr_t>(user));
+    const uint32_t mask = g_live_keys[port].load(std::memory_order_relaxed);
+    const auto btns = translate_saturn_buttons(mask);
+    if (rep.type == ymir::peripheral::PeripheralType::AnalogPad) {
+        int16_t lx = 0, ly = 0;
+        uint16_t lt = 0, rt = 0;
+        unpack_analog(g_live_analog[port].load(std::memory_order_relaxed), lx, ly, lt, rt);
+        rep.report.analogPad.buttons = btns;
+        rep.report.analogPad.analog = true;
+        rep.report.analogPad.x = axis_s16_to_u8(lx);
+        rep.report.analogPad.y = axis_s16_to_u8(ly);
+        rep.report.analogPad.l = static_cast<uint8_t>(std::clamp<int>(lt >> 8u, 0, 255));
+        rep.report.analogPad.r = static_cast<uint8_t>(std::clamp<int>(rt >> 8u, 0, 255));
+    } else if (rep.type == ymir::peripheral::PeripheralType::ControlPad) {
+        rep.report.controlPad.buttons = btns;
+    }
+}
+
+void configure_controllers(StormSaturnContext* ctx) {
+    if (!ctx || !ctx->ymir_rt || !ctx->ymir_rt->saturn) return;
+    auto& s = *ctx->ymir_rt->saturn;
+
+    auto attach_port = [&](int port, int pad_type, ymir::peripheral::PeripheralPort& pport) {
+        if (pad_type == STORM_SATURN_PAD_ANALOG_3D) {
+            pport.ConnectAnalogPad();
+        } else {
+            pport.ConnectControlPad();
+        }
+        pport.SetPeripheralReportCallback(
+            ymir::peripheral::CBPeripheralReport(reinterpret_cast<void*>(static_cast<intptr_t>(port)), &on_pad_report));
+    };
+
+    attach_port(0, ctx->cfg.pad_type_p1, s.SMPC.GetPeripheralPort1());
+    attach_port(1, ctx->cfg.pad_type_p2, s.SMPC.GetPeripheralPort2());
+}
+
+void install_vdp_and_sync_cfg(StormSaturnContext* ctx) {
+    if (!ctx || !ctx->ymir_rt || !ctx->ymir_rt->saturn) return;
+    auto& rt = *ctx->ymir_rt;
+    auto& s = *rt.saturn;
+
+    if (!rt.vdp_hw) {
+        auto out_cb = [ctx](const uint32_t* rgba, int w, int h, float aspect) {
+            if (!ctx || !rgba || w <= 0 || h <= 0) return;
+            if (!ctx->suppress_video_frame) {
+                std::lock_guard<std::mutex> lock(ctx->frame_mu);
+                const size_t cnt = static_cast<size_t>(w) * static_cast<size_t>(h);
+                ctx->frame_rgba.resize(cnt);
+                std::memcpy(ctx->frame_rgba.data(), rgba, cnt * sizeof(uint32_t));
+                ctx->frame_front_rgba = ctx->frame_rgba;
+                ctx->frame_w = w;
+                ctx->frame_h = h;
+                ctx->front_w = w;
+                ctx->front_h = h;
+                ctx->frame_aspect = aspect;
+                ctx->front_aspect = aspect;
+                pp_bump_frame_seq();
+            }
+        };
+        auto custom = std::make_unique<storm::vdp::StormHybridVDPRenderer>(
+            s.VDP.StormGetState(), s.VDP.vdp2DebugRenderOptions, s.VDP.vdp2AccessPatternsConfig, out_cb);
+        rt.vdp_hw = custom.get();
+        s.VDP.StormInstallCustomRenderer(std::move(custom));
+    }
+
+    const auto ccfg = get_compiler_state(ctx);
+    storm::vdp::HwRendererConfig hcfg{};
+    hcfg.resolution_scale = std::clamp(ctx->cfg.resolution_scale, 1, 8);
+    hcfg.widescreen_16_9 = (ctx->cfg.widescreen_16_9 != 0);
+    hcfg.transparent_mesh = (ctx->cfg.transparent_mesh != 0);
+    hcfg.deinterlace = (ctx->cfg.deinterlace != 0);
+    hcfg.threaded_vdp = (ctx->cfg.threaded_vdp != 0 && ccfg.threaded_vdp != 0);
+    rt.vdp_hw->set_hw_config(hcfg);
+
+    s.EnableSH2CacheEmulation(ctx->cfg.sh2_cache_emulation != 0);
+    s.SetSH2ClockFactor(::Ratio::FromPercentage(
+        static_cast<uint32_t>(std::clamp(ctx->sh2_overclock_pct, 50, 300))));
+
+    uint8_t cd_factor = 2u;
+    if (ccfg.fast_cd >= 2) cd_factor = 8u;
+    else if (ccfg.fast_cd == 1) cd_factor = 4u;
+    s.configuration.cdblock.readSpeedFactor = cd_factor;
+
+    const bool jit_on = ctx->storm_compiler_enabled && (ccfg.compiler_mode != STORM_COMPILER_SAFE_INTERPRETER);
+    rt.msh2_jit.set_enabled(jit_on);
+    rt.ssh2_jit.set_enabled(jit_on);
+}
+
+bool load_real_bios_if_available(StormSaturnContext* ctx, ymir::Saturn& s) {
+    if (!ctx || !ctx->cfg.system_dir[0]) return false;
+    std::vector<std::string> candidates;
+    const std::string disc_reg = storm_to_lower(ctx->disc_info.region);
+    if (ctx->cfg.region == STORM_SATURN_REGION_JP || (ctx->cfg.region == STORM_SATURN_REGION_AUTO && disc_reg.find("japan") != std::string::npos)) {
+        candidates.push_back(storm_join_path(ctx->cfg.system_dir, "sega_101.bin"));
+        candidates.push_back(storm_join_path(ctx->cfg.system_dir, "saturn_bios.bin"));
+        candidates.push_back(storm_join_path(ctx->cfg.system_dir, "mpr-17933.bin"));
+    } else {
+        candidates.push_back(storm_join_path(ctx->cfg.system_dir, "mpr-17933.bin"));
+        candidates.push_back(storm_join_path(ctx->cfg.system_dir, "saturn_bios.bin"));
+        candidates.push_back(storm_join_path(ctx->cfg.system_dir, "sega_101.bin"));
+    }
+    for (const auto& p : candidates) {
+        std::vector<uint8_t> bytes;
+        if (storm_read_file_bytes(p.c_str(), bytes) && bytes.size() == ymir::sys::kIPLSize) {
+            std::array<uint8_t, ymir::sys::kIPLSize> ipl{};
+            std::memcpy(ipl.data(), bytes.data(), ymir::sys::kIPLSize);
+            s.LoadIPL(ipl);
+            return true;
+        }
+    }
+    return false;
+}
+
+void insert_auto_or_selected_cartridge(StormSaturnContext* ctx, ymir::Saturn& s, const ymir::db::GameInfo* gi) {
+    int cart_mode = ctx->cfg.cartridge;
+    if (cart_mode == STORM_SATURN_CART_AUTO && gi != nullptr) {
+        switch (gi->GetCartridge()) {
+        case ymir::db::Cartridge::DRAM32Mbit:
+        case ymir::db::Cartridge::DRAM48Mbit:
+            cart_mode = STORM_SATURN_CART_EXT_RAM_4MB;
+            break;
+        case ymir::db::Cartridge::DRAM8Mbit:
+            cart_mode = STORM_SATURN_CART_EXT_RAM_1MB;
+            break;
+        case ymir::db::Cartridge::BackupRAM:
+            cart_mode = STORM_SATURN_CART_BACKUP_RAM;
+            break;
+        case ymir::db::Cartridge::ROM_KOF95:
+            cart_mode = STORM_SATURN_CART_ROM_KOF95;
+            break;
+        case ymir::db::Cartridge::ROM_Ultraman:
+            cart_mode = STORM_SATURN_CART_ROM_ULTRAMAN;
+            break;
+        default:
+            cart_mode = STORM_SATURN_CART_EXT_RAM_4MB; // safe default or None
+            break;
+        }
+    }
+    switch (cart_mode) {
+    case STORM_SATURN_CART_NONE:
+        s.RemoveCartridge();
+        break;
+    case STORM_SATURN_CART_EXT_RAM_1MB:
+        s.InsertCartridge<ymir::cart::DRAM8MbitCartridge>();
+        break;
+    case STORM_SATURN_CART_EXT_RAM_4MB:
+        s.InsertCartridge<ymir::cart::DRAM32MbitCartridge>();
+        break;
+    case STORM_SATURN_CART_BACKUP_RAM: {
+        ymir::bup::BackupMemory ext;
+        if (ctx->cfg.save_dir[0]) {
+            std::error_code ec;
+            const std::string cpath = storm_join_path(ctx->cfg.save_dir, "storm_ext_bup_32m.bcr");
+            ext.CreateFrom(std::filesystem::u8path(cpath), false, ec, ymir::bup::BackupMemorySize::_32Mbit);
+        } else {
+            ext.CreateInMemory(ymir::bup::BackupMemorySize::_32Mbit);
+        }
+        s.InsertCartridge<ymir::cart::BackupMemoryCartridge>(std::move(ext));
+        break;
+    }
+    case STORM_SATURN_CART_ROM_KOF95:
+    case STORM_SATURN_CART_ROM_ULTRAMAN: {
+        const char* fn = (cart_mode == STORM_SATURN_CART_ROM_KOF95) ? "mpr-18811-mx.ic1" : "mpr-19367-mx.ic1";
+        std::vector<uint8_t> rom;
+        if (ctx->cfg.system_dir[0] && storm_read_file_bytes(storm_join_path(ctx->cfg.system_dir, fn).c_str(), rom) && rom.size() >= 2u * 1024u * 1024u) {
+            auto* rcart = s.InsertCartridge<ymir::cart::ROMCartridge>();
+            rcart->LoadROM(std::span<const uint8_t, ymir::cart::kROMCartSize>(rom.data(), ymir::cart::kROMCartSize));
+        } else {
+            s.InsertCartridge<ymir::cart::DRAM32MbitCartridge>();
+        }
+        break;
+    }
+    default:
+        s.RemoveCartridge();
+        break;
+    }
+}
+
+} // namespace
+
+StormRaState* ra_state_from_ctx(const StormSaturnContext* ctx) {
+    return ctx ? ctx->ra : nullptr;
+}
+
+std::recursive_mutex& core_mutex_from_ctx(const StormSaturnContext* ctx) {
+    return const_cast<StormSaturnContext*>(ctx)->core_mu;
+}
+
+bool is_hardcore_from_ctx(const StormSaturnContext* ctx) {
+    return ctx ? ctx->hardcore_mode : false;
+}
+
+uint32_t ra_peek_core_memory(const StormSaturnContext* ctx, uint32_t address, uint8_t* buffer, uint32_t num_bytes) {
+    if (!ctx || !buffer || num_bytes == 0 || !ctx->ymir_rt || !ctx->ymir_rt->saturn || !ctx->game_loaded) {
+        return 0u;
+    }
+    const auto& s = *ctx->ymir_rt->saturn;
+    uint32_t copied = 0u;
+    if (address >= 0x06000000u && address < 0x06100000u) {
+        const uint32_t off = address - 0x06000000u;
+        copied = std::min<uint32_t>(num_bytes, static_cast<uint32_t>(s.mem.WRAMHigh.size()) - off);
+        std::memcpy(buffer, s.mem.WRAMHigh.data() + off, copied);
+    } else if (address >= 0x00200000u && address < 0x00300000u) {
+        const uint32_t off = address - 0x00200000u;
+        copied = std::min<uint32_t>(num_bytes, static_cast<uint32_t>(s.mem.WRAMLow.size()) - off);
+        std::memcpy(buffer, s.mem.WRAMLow.data() + off, copied);
+    } else if (address < 0x100000u) {
+        copied = std::min<uint32_t>(num_bytes, static_cast<uint32_t>(s.mem.WRAMLow.size()) - address);
+        std::memcpy(buffer, s.mem.WRAMLow.data() + address, copied);
+    }
+    return copied;
+}
+
+} // namespace storm
+
+extern "C" {
+
+STORM_SATURN_API const char* storm_saturn_version(void) {
+    return STORM_SATURN_VERSION_STRING;
+}
+
+STORM_SATURN_API StormSaturnContext* storm_saturn_create(void) {
+    auto* ctx = new StormSaturnContext();
+    storm_saturn_get_default_config(&ctx->cfg);
+    ctx->core_name = "STORM CORE (Ymir C++20)";
+    ctx->core_version = STORM_SATURN_VERSION_STRING;
+    ctx->wx_jit_capable = storm::storm_jit_probe_wx_executable();
+    ctx->ra = storm::ra_create();
+    ctx->ymir_rt = new storm::YmirRuntime();
+    return ctx;
+}
+
+STORM_SATURN_API void storm_saturn_destroy(StormSaturnContext* ctx) {
+    if (!ctx) return;
+    storm_saturn_unload_game(ctx);
+    {
+        std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
+        if (ctx->ra) {
+            storm::ra_destroy(ctx->ra);
+            ctx->ra = nullptr;
+        }
+        delete ctx->ymir_rt;
+        ctx->ymir_rt = nullptr;
+    }
+    storm::erase_compiler_state(ctx);
+    delete ctx;
+}
+
+STORM_SATURN_API void storm_saturn_reset(StormSaturnContext* ctx) {
+    if (!ctx) return;
+    std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
+    if (ctx->ymir_rt && ctx->ymir_rt->saturn) {
+        ctx->ymir_rt->msh2_jit.flush_all();
+        ctx->ymir_rt->ssh2_jit.flush_all();
+        ctx->ymir_rt->saturn->Reset(true);
+        if (ctx->hle_bios_active) {
+            storm::hle::boot_disc_hle(*ctx->ymir_rt->saturn);
+        }
+    }
+    ctx->rewind.reset();
+    storm_saturn_ra_reset(ctx);
+}
+
+STORM_SATURN_API void storm_saturn_get_default_config(StormSaturnConfig* out_cfg) {
+    if (!out_cfg) return;
+    std::memset(out_cfg, 0, sizeof(*out_cfg));
+    out_cfg->core_id = STORM_SATURN_CORE_UNIFIED;
+    out_cfg->resolution_scale = 2;
+    out_cfg->region = STORM_SATURN_REGION_AUTO;
+    out_cfg->cartridge = STORM_SATURN_CART_AUTO;
+    out_cfg->pad_type_p1 = STORM_SATURN_PAD_STANDARD_6BTN;
+    out_cfg->pad_type_p2 = STORM_SATURN_PAD_STANDARD_6BTN;
+    out_cfg->hle_bios_fallback = 1;
+    out_cfg->deinterlace = 1;
+    out_cfg->transparent_mesh = 1;
+    out_cfg->sh2_cache_emulation = 0;
+    out_cfg->threaded_vdp = 1;
+    out_cfg->overscan_crop = 1;
+    out_cfg->first_scanline = 8;
+    out_cfg->last_scanline = 231;
+    out_cfg->widescreen_16_9 = 0;
+    out_cfg->frame_skip = 0;
+    out_cfg->video_filter = STORM_VIDEO_FILTER_FSR1;
+    out_cfg->depth_3d_mode = STORM_3D_MODE_OFF;
+    out_cfg->depth_3d_strength = 50;
+    out_cfg->master_volume = 1.0f;
+    out_cfg->audio_interp_mode = 2;
+    out_cfg->rewind_enabled = 1;
+    out_cfg->rewind_buffer_mb = 64;
+    out_cfg->rewind_interval = 30;
+}
+
+STORM_SATURN_API int storm_saturn_set_config(StormSaturnContext* ctx, const StormSaturnConfig* cfg) {
+    if (!ctx || !cfg) return STORM_ERR_INVALID_ARG;
+    std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
+
+    const bool pad_changed = (ctx->cfg.pad_type_p1 != cfg->pad_type_p1 || ctx->cfg.pad_type_p2 != cfg->pad_type_p2);
+    ctx->cfg = *cfg;
+    ctx->cfg.core_id = STORM_SATURN_CORE_UNIFIED;
+    ctx->cfg.resolution_scale = std::clamp(ctx->cfg.resolution_scale, 1, 8);
+    ctx->cfg.master_volume = std::clamp(ctx->cfg.master_volume, 0.0f, 2.0f);
+    ctx->cfg.audio_interp_mode = std::clamp(ctx->cfg.audio_interp_mode, 0, 2);
+
+    ctx->audio_master_vol_atomic.store(ctx->cfg.master_volume, std::memory_order_relaxed);
+    ctx->audio_interp_mode_atomic.store(ctx->cfg.audio_interp_mode, std::memory_order_relaxed);
+    ctx->rewind.configure(ctx->cfg.rewind_enabled != 0 && !ctx->hardcore_mode,
+                          ctx->cfg.rewind_buffer_mb, ctx->cfg.rewind_interval);
+
+    if (ctx->ymir_rt && ctx->ymir_rt->saturn) {
+        storm::install_vdp_and_sync_cfg(ctx);
+        if (pad_changed) {
+            storm::configure_controllers(ctx);
+        }
+    }
+    return STORM_OK;
+}
+
+STORM_SATURN_API int storm_saturn_set_compiler_options(StormSaturnContext* ctx, int storm_compiler_enabled, int perf_mode, int sh2_overclock_pct) {
+    if (!ctx) return STORM_ERR_INVALID_ARG;
+    std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
+    ctx->storm_compiler_enabled = (storm_compiler_enabled != 0);
+    ctx->perf_mode = std::clamp(perf_mode, 0, 3);
+    ctx->sh2_overclock_pct = std::clamp(sh2_overclock_pct, 50, 300);
+
+    auto ccfg = storm::get_compiler_state(ctx);
+    ccfg.storm_compiler_enabled = ctx->storm_compiler_enabled;
+    ccfg.sh2_overclock_pct = ctx->sh2_overclock_pct;
+    storm::set_compiler_state(ctx, ccfg);
+    storm::install_vdp_and_sync_cfg(ctx);
+    return STORM_OK;
+}
+
+STORM_SATURN_API int storm_saturn_set_console_model(StormSaturnContext* ctx, int32_t console_model) {
+    if (!ctx) return STORM_ERR_INVALID_ARG;
+    std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
+    auto ccfg = storm::get_compiler_state(ctx);
+    ccfg.console_model = console_model;
+    storm::set_compiler_state(ctx, ccfg);
+    return STORM_OK;
+}
+
+STORM_SATURN_API int storm_saturn_set_compiler_config(
+    StormSaturnContext* ctx, int32_t compiler_mode, int32_t cache_mb, int32_t sh2_overclock_pct,
+    int32_t threaded_vdp, int32_t threaded_scsp, int32_t rbg_compute, int32_t fast_cd, int32_t exec_profile) {
+    if (!ctx) return STORM_ERR_INVALID_ARG;
+    std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
+    ctx->sh2_overclock_pct = std::clamp(sh2_overclock_pct, 50, 300);
+    auto ccfg = storm::get_compiler_state(ctx);
+    ccfg.compiler_mode = compiler_mode;
+    ccfg.cache_mb = std::clamp(cache_mb, 8, 64);
+    ccfg.sh2_overclock_pct = ctx->sh2_overclock_pct;
+    ccfg.threaded_vdp = threaded_vdp;
+    ccfg.threaded_scsp = threaded_scsp;
+    ccfg.rbg_compute = rbg_compute;
+    ccfg.fast_cd = fast_cd;
+    ccfg.exec_profile = exec_profile;
+    storm::set_compiler_state(ctx, ccfg);
+    storm::storm_jit_set_cache_budget_mb(ccfg.cache_mb);
+    storm::install_vdp_and_sync_cfg(ctx);
+    return STORM_OK;
+}
+
+STORM_SATURN_API int storm_saturn_get_compiler_telemetry(StormSaturnContext* ctx, char* out_buf, int32_t out_cap) {
+    if (!ctx || !out_buf || out_cap <= 0) return STORM_ERR_INVALID_ARG;
+    std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
+    const auto st = (ctx->ymir_rt) ? ctx->ymir_rt->msh2_jit.stats() : storm::jit::Sh2JitStats{};
+    std::snprintf(out_buf, static_cast<size_t>(out_cap),
+                  "STORM CORE (Ymir C++20) | SH2-A64 JIT:%s (%llu blks, %llu ops) | Scale:%dx | OC:%d%% | BIOS:%s",
+                  st.active ? "ON" : "SW",
+                  static_cast<unsigned long long>(st.blocks_compiled),
+                  static_cast<unsigned long long>(st.insns_translated),
+                  ctx->cfg.resolution_scale,
+                  ctx->sh2_overclock_pct,
+                  ctx->hle_bios_active ? "HLE" : "ROM");
+    return STORM_OK;
+}
+
+STORM_SATURN_API int storm_saturn_vk_configure_driver(int32_t mode, const char* driver_path, const char* hook_dir, const char* tmp_dir) {
+#ifdef ANDROID
+    return storm::vk_configure_driver(mode, driver_path ? driver_path : "",
+                                      hook_dir ? hook_dir : "", tmp_dir ? tmp_dir : "")
+               ? STORM_OK
+               : STORM_ERR_GENERIC;
+#else
+    (void)mode; (void)driver_path; (void)hook_dir; (void)tmp_dir;
+    return STORM_OK;
+#endif
+}
+
+STORM_SATURN_API int storm_saturn_is_core_available(const char* cores_dir, int core_id) {
+    (void)cores_dir;
+    (void)core_id;
+    return 1; // Built-in unified Ymir C++20 STORM CORE is always available
+}
+
+STORM_SATURN_API int storm_saturn_get_core_info(const char* cores_dir, int core_id,
+                                                 char* out_name, int name_cap,
+                                                 char* out_version, int ver_cap,
+                                                 int* out_hw_render) {
+    (void)cores_dir;
+    (void)core_id;
+    if (out_name && name_cap > 0) std::snprintf(out_name, static_cast<size_t>(name_cap), "STORM CORE (Ymir C++20)");
+    if (out_version && ver_cap > 0) std::snprintf(out_version, static_cast<size_t>(ver_cap), "%s", STORM_SATURN_VERSION_STRING);
+    if (out_hw_render) *out_hw_render = 1;
+    return STORM_OK;
+}
+
+STORM_SATURN_API int storm_saturn_load_game(StormSaturnContext* ctx, const char* disc_path) {
+    if (!ctx || !disc_path || !disc_path[0] || !ctx->ymir_rt) return STORM_ERR_INVALID_ARG;
+    std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
+
+    storm_saturn_unload_game(ctx);
+
+    if (ctx->cfg.system_dir[0]) {
+        storm_saturn_sync_bios_aliases(ctx->cfg.system_dir);
+    }
+
+    ctx->disc_playlist.clear();
+    ctx->disc_index = 0;
+    const std::string ext = storm::storm_ext_lower(disc_path);
+    std::string active_disc = disc_path;
+    if (ext == ".m3u") {
+        ctx->disc_playlist = storm::parse_m3u_playlist(disc_path);
+        if (ctx->disc_playlist.empty()) return STORM_ERR_ROM_LOAD;
+        active_disc = ctx->disc_playlist[0];
+    } else {
+        ctx->disc_playlist.push_back(disc_path);
+    }
+
+    storm_saturn_inspect_disc(active_disc.c_str(), &ctx->disc_info);
+    ctx->disc_info.active_core_id = STORM_SATURN_CORE_UNIFIED;
+    std::snprintf(ctx->disc_info.active_core_name, sizeof(ctx->disc_info.active_core_name), "STORM CORE (Ymir C++20)");
+    std::snprintf(ctx->disc_info.active_core_version, sizeof(ctx->disc_info.active_core_version), "%s", STORM_SATURN_VERSION_STRING);
+
+    auto sat = std::make_unique<ymir::Saturn>();
+    auto& s = *sat;
+
+    // Install HLE IPL or real BIOS
+    const bool has_real_bios = storm::load_real_bios_if_available(ctx, s);
+    ctx->hle_bios_active = !has_real_bios;
+    if (ctx->hle_bios_active) {
+        if (!ctx->cfg.hle_bios_fallback) {
+            return STORM_ERR_BIOS_MISSING;
+        }
+        storm::hle::install_hle_ipl(s);
+    }
+
+    // Load disc via Ymir media loader
+    ymir::media::Disc disc{};
+    auto msg_cb = ymir::media::CbLoaderMessage{};
+    const std::filesystem::path fspath = std::filesystem::u8path(active_disc);
+    if (!ymir::media::LoadDisc(fspath, disc, false, msg_cb)) {
+        return STORM_ERR_ROM_LOAD;
+    }
+
+    s.LoadDisc(std::move(disc));
+    const auto& hdr = s.GetCDInterface().GetDiscHeader();
+    const auto* game_info = ymir::db::GetGameInfo(hdr.productNumber, s.GetDiscHash());
+
+    if (ctx->cfg.region != STORM_SATURN_REGION_AUTO) {
+        static const uint8_t kAreaMap[] = {0x4u, 0x1u, 0x4u, 0xCu, 0x2u, 0x6u};
+        const int idx = std::clamp(ctx->cfg.region, 0, 5);
+        s.SMPC.SetAreaCode(kAreaMap[idx]);
+    } else {
+        s.AutodetectRegion();
+    }
+
+    storm::insert_auto_or_selected_cartridge(ctx, s, game_info);
+
+    if (game_info) {
+        using F = ymir::db::GameInfo::Flags;
+        if ((static_cast<uint64_t>(game_info->flags) & static_cast<uint64_t>(F::ForceSH2Cache)) != 0) {
+            ctx->cfg.sh2_cache_emulation = 1;
+        }
+        s.VDP.SetStallVDP1OnVRAMWrites((static_cast<uint64_t>(game_info->flags) & static_cast<uint64_t>(F::StallVDP1OnVRAMWrites)) != 0);
+        s.VDP.SetSlowVDP1((static_cast<uint64_t>(game_info->flags) & static_cast<uint64_t>(F::SlowVDP1)) != 0);
+        s.VDP.SetSkipEmptyVDP1CommandTable((static_cast<uint64_t>(game_info->flags) & static_cast<uint64_t>(F::SkipEmptyVDP1Table)) != 0);
+        s.VDP.vdp2AccessPatternsConfig.relaxedBitmapCPAccessChecks =
+            (static_cast<uint64_t>(game_info->flags) & static_cast<uint64_t>(F::RelaxedVDP2BitmapCPAccessChecks)) != 0;
+    }
+
+    // Hook SCSP audio directly to STORM AudioDsp -> Oboe
+    ctx->source_sample_rate = 44100.0;
+    ctx->audio_sample_rate_atomic.store(44100.0, std::memory_order_relaxed);
+    ctx->ymir_rt->audio_chunk.reserve(1024u * 2u);
+    auto scsp_cb = [](int16_t left, int16_t right, void* user) {
+        auto* c = static_cast<StormSaturnContext*>(user);
+        if (!c || !c->ymir_rt || c->suppress_audio_frame.load(std::memory_order_relaxed)) return;
+        auto& buf = c->ymir_rt->audio_chunk;
+        buf.push_back(left);
+        buf.push_back(right);
+        if (buf.size() >= 128u * 2u) {
+            c->audio.push_source_frames(buf.data(), static_cast<int>(buf.size() / 2u),
+                                        44100.0,
+                                        c->audio_master_vol_atomic.load(std::memory_order_relaxed),
+                                        c->audio_interp_mode_atomic.load(std::memory_order_relaxed),
+                                        c->audio_ff_mult_atomic.load(std::memory_order_relaxed));
+            buf.clear();
+        }
+    };
+    s.SCSP.SetSampleCallback(::util::OptionalCallback<void(int16_t, int16_t)>(ctx, scsp_cb));
+
+    ctx->ymir_rt->saturn = std::move(sat);
+    storm::configure_controllers(ctx);
+    storm::install_vdp_and_sync_cfg(ctx);
+
+    // Initialize Native ARM64 SH-2 JIT + HLE BIOS hooks on both SH-2s
+    const auto ccfg = storm::get_compiler_state(ctx);
+    const size_t jit_mb = std::clamp<size_t>(static_cast<size_t>(ccfg.cache_mb / 4), 8u, 32u);
+    ctx->ymir_rt->msh2_jit.init(s, jit_mb);
+    ctx->ymir_rt->ssh2_jit.init(s, 8u);
+
+    auto make_hooks = [&](storm::jit::Sh2JitEngine* jit, bool hle) {
+        ymir::sh2::SH2::StormHooks h{};
+        if (hle) {
+            h.hleUser = ctx->ymir_rt->saturn.get();
+            h.hleHook = [](void* u, ymir::sh2::SH2& cpu, uint32_t pc) -> bool {
+                return storm::hle::intercept_hle_pc(*static_cast<ymir::Saturn*>(u), cpu, pc);
+            };
+        }
+        h.jitUser = jit;
+        h.jitRun = [](void* u, ymir::sh2::SH2& cpu, uint64_t rem) -> uint64_t {
+            return static_cast<storm::jit::Sh2JitEngine*>(u)->run(cpu, rem);
+        };
+        h.jitFlush = [](void* u) {
+            static_cast<storm::jit::Sh2JitEngine*>(u)->flush_all();
+        };
+        return h;
+    };
+    s.masterSH2.SetStormHooks(make_hooks(&ctx->ymir_rt->msh2_jit, ctx->hle_bios_active));
+    s.slaveSH2.SetStormHooks(make_hooks(&ctx->ymir_rt->ssh2_jit, ctx->hle_bios_active));
+
+    s.Reset(true);
+    if (ctx->hle_bios_active) {
+        storm::hle::boot_disc_hle(s);
+    }
+
+    ctx->game_loaded = true;
+    ctx->loaded_disc_path = active_disc;
+    ctx->rewind.configure(ctx->cfg.rewind_enabled != 0 && !ctx->hardcore_mode,
+                          ctx->cfg.rewind_buffer_mb, ctx->cfg.rewind_interval);
+    storm_saturn_ra_reset(ctx);
+    return STORM_OK;
+}
+
+STORM_SATURN_API void storm_saturn_unload_game(StormSaturnContext* ctx) {
+    if (!ctx) return;
+    std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
+    if (ctx->ymir_rt) {
+        ctx->ymir_rt->msh2_jit.shutdown();
+        ctx->ymir_rt->ssh2_jit.shutdown();
+        ctx->ymir_rt->vdp_hw = nullptr;
+        if (ctx->ymir_rt->saturn) {
+            ctx->ymir_rt->saturn->EjectDisc();
+            ctx->ymir_rt->saturn.reset();
+        }
+        ctx->ymir_rt->audio_chunk.clear();
+    }
+    ctx->game_loaded = false;
+    ctx->loaded_disc_path.clear();
+    ctx->rewind.reset();
+    ctx->audio.reset();
+}
+
+STORM_SATURN_API int storm_saturn_get_disc_info(const StormSaturnContext* ctx, StormSaturnDiscInfo* out_info) {
+    if (!ctx || !out_info) return STORM_ERR_INVALID_ARG;
+    std::lock_guard<std::recursive_mutex> lock(const_cast<StormSaturnContext*>(ctx)->core_mu);
+    *out_info = ctx->disc_info;
+    return STORM_OK;
+}
+
+STORM_SATURN_API int storm_saturn_disc_get_count(const StormSaturnContext* ctx) {
+    if (!ctx) return 0;
+    std::lock_guard<std::recursive_mutex> lock(const_cast<StormSaturnContext*>(ctx)->core_mu);
+    return std::max<int>(1, static_cast<int>(ctx->disc_playlist.size()));
+}
+
+STORM_SATURN_API int storm_saturn_disc_get_index(const StormSaturnContext* ctx) {
+    if (!ctx) return 0;
+    std::lock_guard<std::recursive_mutex> lock(const_cast<StormSaturnContext*>(ctx)->core_mu);
+    return ctx->disc_index;
+}
+
+STORM_SATURN_API int storm_saturn_disc_swap(StormSaturnContext* ctx, int new_index) {
+    if (!ctx || !ctx->ymir_rt || !ctx->ymir_rt->saturn || !ctx->game_loaded) return STORM_ERR_INVALID_ARG;
+    std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
+    if (new_index < 0 || new_index >= static_cast<int>(ctx->disc_playlist.size())) return STORM_ERR_INVALID_ARG;
+
+    ymir::media::Disc disc{};
+    auto msg_cb = ymir::media::CbLoaderMessage{};
+    const std::string& target = ctx->disc_playlist[new_index];
+    if (!ymir::media::LoadDisc(std::filesystem::u8path(target), disc, false, msg_cb)) {
+        return STORM_ERR_ROM_LOAD;
+    }
+
+    auto& s = *ctx->ymir_rt->saturn;
+    s.OpenTray();
+    s.LoadDisc(std::move(disc));
+    s.CloseTray();
+    ctx->disc_index = new_index;
+    ctx->loaded_disc_path = target;
+    storm_saturn_inspect_disc(target.c_str(), &ctx->disc_info);
+    return STORM_OK;
+}
+
+STORM_SATURN_API void storm_saturn_set_keys(StormSaturnContext* ctx, int port, uint32_t mask) {
+    if (!ctx || port < 0 || port > 1) return;
+    storm::g_live_keys[port].store(mask, std::memory_order_relaxed);
+    ctx->pad_mask[port] = mask;
+}
+
+STORM_SATURN_API void storm_saturn_set_analog(StormSaturnContext* ctx, int port,
+                                              int16_t lx, int16_t ly, uint16_t l_trig, uint16_t r_trig) {
+    if (!ctx || port < 0 || port > 1) return;
+    storm::g_live_analog[port].store(storm::pack_analog(lx, ly, l_trig, r_trig), std::memory_order_relaxed);
+    ctx->analog_lx[port] = lx;
+    ctx->analog_ly[port] = ly;
+    ctx->analog_ltrig[port] = l_trig;
+    ctx->analog_rtrig[port] = r_trig;
+}
+
+STORM_SATURN_API int storm_saturn_run_frames(StormSaturnContext* ctx, int count, int skip_intermediate_video) {
+    if (!ctx || count <= 0 || !ctx->ymir_rt || !ctx->ymir_rt->saturn || !ctx->game_loaded) return STORM_ERR_ROM_LOAD;
+    std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
+
+    auto& s = *ctx->ymir_rt->saturn;
+    for (int i = 0; i < count; ++i) {
+        const bool is_last = (i + 1 == count);
+        ctx->suppress_video_frame = (skip_intermediate_video != 0 && !is_last);
+        storm::apply_cheats_to_saturn(ctx);
+        s.RunFrame();
+        // Flush tail stereo audio samples for the frame
+        auto& buf = ctx->ymir_rt->audio_chunk;
+        if (!buf.empty() && !ctx->suppress_audio_frame.load(std::memory_order_relaxed)) {
+            ctx->audio.push_source_frames(buf.data(), static_cast<int>(buf.size() / 2u),
+                                          44100.0,
+                                          ctx->audio_master_vol_atomic.load(std::memory_order_relaxed),
+                                          ctx->audio_interp_mode_atomic.load(std::memory_order_relaxed),
+                                          ctx->audio_ff_mult_atomic.load(std::memory_order_relaxed));
+            buf.clear();
+        }
+        if (ctx->ra) {
+            storm::ra_do_frame(ctx->ra, ctx);
+        }
+        if (ctx->rewind.enabled() && !ctx->hardcore_mode && ctx->rewind.should_capture_frame()) {
+            std::vector<uint8_t> zst;
+            if (storm::serialize_saturn_state(s, zst)) {
+                ctx->rewind.push_state(zst);
+            }
+        }
+    }
+    ctx->suppress_video_frame = false;
+    return STORM_OK;
+}
+
+STORM_SATURN_API int storm_saturn_run_frame(StormSaturnContext* ctx) {
+    return storm_saturn_run_frames(ctx, 1, 0);
+}
+
+STORM_SATURN_API void storm_saturn_set_fast_forward(StormSaturnContext* ctx, float mult) {
+    if (!ctx) return;
+    ctx->fast_forward_mult = std::clamp(mult, 1.0f, 8.0f);
+    ctx->audio_ff_mult_atomic.store(ctx->fast_forward_mult, std::memory_order_relaxed);
+}
+
+STORM_SATURN_API int storm_saturn_get_video_info(const StormSaturnContext* ctx, int* out_w, int* out_h, float* out_fps, float* out_aspect) {
+    if (!ctx) return STORM_ERR_INVALID_ARG;
+    std::lock_guard<std::mutex> lock(const_cast<StormSaturnContext*>(ctx)->frame_mu);
+    if (out_w) *out_w = ctx->front_w;
+    if (out_h) *out_h = ctx->front_h;
+    if (out_fps) *out_fps = ctx->front_fps;
+    if (out_aspect) *out_aspect = ctx->front_aspect;
+    return STORM_OK;
+}
+
+STORM_SATURN_API int storm_saturn_copy_frame(StormSaturnContext* ctx, uint32_t* dst, int dst_stride_px, int pixel_format) {
+    if (!ctx || !dst) return STORM_ERR_INVALID_ARG;
+    std::lock_guard<std::mutex> lock(const_cast<StormSaturnContext*>(ctx)->frame_mu);
+    if (ctx->front_w <= 0 || ctx->front_h <= 0 || ctx->frame_front_rgba.empty()) return STORM_ERR_GENERIC;
+    const int stride = (dst_stride_px > 0) ? dst_stride_px : ctx->front_w;
+    for (int y = 0; y < ctx->front_h; ++y) {
+        const uint32_t* srow = &ctx->frame_front_rgba[static_cast<size_t>(y) * ctx->front_w];
+        uint32_t* drow = dst + static_cast<size_t>(y) * stride;
+        if (pixel_format == STORM_PIXEL_FORMAT_BGRA8888) {
+            for (int x = 0; x < ctx->front_w; ++x) {
+                const uint32_t p = srow[x];
+                drow[x] = (p & 0xFF00FF00u) | ((p & 0x00FF0000u) >> 16u) | ((p & 0x000000FFu) << 16u);
+            }
+        } else {
+            std::memcpy(drow, srow, static_cast<size_t>(ctx->front_w) * sizeof(uint32_t));
+        }
+    }
+    return STORM_OK;
+}
+
+STORM_SATURN_API int storm_saturn_get_raw_frame_rgba(const StormSaturnContext* ctx, const uint32_t** out_ptr, int* out_w, int* out_h) {
+    if (!ctx || !out_ptr) return STORM_ERR_INVALID_ARG;
+    std::lock_guard<std::mutex> lock(const_cast<StormSaturnContext*>(ctx)->frame_mu);
+    *out_ptr = ctx->frame_front_rgba.empty() ? nullptr : ctx->frame_front_rgba.data();
+    if (out_w) *out_w = ctx->front_w;
+    if (out_h) *out_h = ctx->front_h;
+    return *out_ptr ? STORM_OK : STORM_ERR_GENERIC;
+}
+
+STORM_SATURN_API int storm_saturn_acquire_front_frame(StormSaturnContext* ctx, const uint32_t** out_rgba, int* out_w, int* out_h, float* out_fps, float* out_aspect) {
+    if (!ctx || !out_rgba) return STORM_ERR_INVALID_ARG;
+    const_cast<StormSaturnContext*>(ctx)->frame_mu.lock();
+    if (ctx->frame_front_rgba.empty()) {
+        const_cast<StormSaturnContext*>(ctx)->frame_mu.unlock();
+        return STORM_ERR_GENERIC;
+    }
+    *out_rgba = ctx->frame_front_rgba.data();
+    if (out_w) *out_w = ctx->front_w;
+    if (out_h) *out_h = ctx->front_h;
+    if (out_fps) *out_fps = ctx->front_fps;
+    if (out_aspect) *out_aspect = ctx->front_aspect;
+    return STORM_OK;
+}
+
+STORM_SATURN_API void storm_saturn_release_front_frame(StormSaturnContext* ctx) {
+    if (ctx) ctx->frame_mu.unlock();
+}
+
+STORM_SATURN_API int storm_saturn_read_audio(StormSaturnContext* ctx, int16_t* dst_interleaved, int max_frames) {
+    if (!ctx || !dst_interleaved || max_frames <= 0) return 0;
+    return ctx->audio.read_frames(dst_interleaved, max_frames);
+}
+
+STORM_SATURN_API int storm_saturn_get_audio_sample_rate(const StormSaturnContext* ctx) {
+    (void)ctx;
+    return 44100;
+}
+
+STORM_SATURN_API int storm_saturn_save_state_file(StormSaturnContext* ctx, const char* path) {
+    if (!ctx || !path || !path[0] || !ctx->ymir_rt || !ctx->ymir_rt->saturn || !ctx->game_loaded) return STORM_ERR_INVALID_ARG;
+    std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
+    std::vector<uint8_t> zst;
+    if (!storm::serialize_saturn_state(*ctx->ymir_rt->saturn, zst)) return STORM_ERR_GENERIC;
+    return storm::storm_write_file_bytes(path, zst.data(), zst.size()) ? STORM_OK : STORM_ERR_GENERIC;
+}
+
+STORM_SATURN_API int storm_saturn_load_state_file(StormSaturnContext* ctx, const char* path) {
+    if (!ctx || !path || !path[0] || !ctx->ymir_rt || !ctx->ymir_rt->saturn || !ctx->game_loaded) return STORM_ERR_INVALID_ARG;
+    std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
+    std::vector<uint8_t> zst;
+    if (!storm::storm_read_file_bytes(path, zst)) return STORM_ERR_GENERIC;
+    const bool ok = storm::deserialize_saturn_state(*ctx->ymir_rt->saturn, zst.data(), zst.size());
+    if (ok) {
+        ctx->ymir_rt->msh2_jit.flush_all();
+        ctx->ymir_rt->ssh2_jit.flush_all();
+    }
+    return ok ? STORM_OK : STORM_ERR_GENERIC;
+}
+
+STORM_SATURN_API int storm_saturn_save_backup_ram(StormSaturnContext* ctx, const char* path) {
+    if (!ctx || !path || !path[0] || !ctx->ymir_rt || !ctx->ymir_rt->saturn || !ctx->game_loaded) return STORM_ERR_INVALID_ARG;
+    std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
+    const std::vector<uint8_t> packed = ctx->ymir_rt->saturn->mem.GetInternalBackupRAM().ReadAll();
+    if (packed.empty()) return STORM_ERR_GENERIC;
+
+    // Preserve interleaved 64 KB layout only if targeting legacy backup.bin path
+    if (storm::storm_to_lower(path).find("backup.bin") != std::string::npos && packed.size() == 32768u) {
+        std::vector<uint8_t> inter(65536u);
+        for (size_t i = 0; i < 32768u; ++i) {
+            inter[i * 2u] = 0xFFu;
+            inter[i * 2u + 1u] = packed[i];
+        }
+        return storm::storm_write_file_bytes(path, inter.data(), inter.size()) ? STORM_OK : STORM_ERR_GENERIC;
+    }
+    return storm::storm_write_file_bytes(path, packed.data(), packed.size()) ? STORM_OK : STORM_ERR_GENERIC;
+}
+
+STORM_SATURN_API int storm_saturn_load_backup_ram(StormSaturnContext* ctx, const char* path) {
+    if (!ctx || !path || !path[0] || !ctx->ymir_rt || !ctx->ymir_rt->saturn || !ctx->game_loaded) return STORM_ERR_INVALID_ARG;
+    std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
+    std::vector<uint8_t> buf;
+    if (!storm::storm_read_file_bytes(path, buf) || buf.empty()) return STORM_ERR_GENERIC;
+
+    if (buf.size() == 524288u || buf.size() == 4194304u) return STORM_ERR_INVALID_ARG;
+
+    auto& bup = ctx->ymir_rt->saturn->mem.GetInternalBackupRAM();
+    std::error_code ec;
+    ymir::bup::BackupMemory loaded;
+    if (loaded.LoadFrom(std::filesystem::u8path(path), true, ec) == ymir::bup::BackupMemoryImageLoadResult::Success) {
+        if (bup.CopyFrom(loaded)) {
+            return STORM_OK;
+        }
+    }
+
+    // Fallback raw byte import (handles non-standard 32K or 64K files)
+    if (storm::is_interleaved_64k_bup(buf)) {
+        for (size_t i = 0; i < 32768u; ++i) {
+            bup.WriteByte(static_cast<uint32_t>(i * 2u), buf[i * 2u + 1u]);
+        }
+        return STORM_OK;
+    }
+    const size_t n = std::min<size_t>(buf.size(), 32768u);
+    for (size_t i = 0; i < n; ++i) {
+        bup.WriteByte(static_cast<uint32_t>(i * 2u), buf[i]);
+    }
+    return STORM_OK;
+}
+
+STORM_SATURN_API int storm_saturn_rewind_step(StormSaturnContext* ctx) {
+    if (!ctx || !ctx->ymir_rt || !ctx->ymir_rt->saturn || !ctx->game_loaded) return STORM_ERR_INVALID_ARG;
+    std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
+    if (ctx->hardcore_mode) return STORM_ERR_HARDCORE_BLOCKED;
+
+    std::vector<uint8_t> zst;
+    if (!ctx->rewind.pop_state(zst)) return STORM_ERR_GENERIC;
+    const bool ok = storm::deserialize_saturn_state(*ctx->ymir_rt->saturn, zst.data(), zst.size());
+    if (ok) {
+        ctx->ymir_rt->msh2_jit.flush_all();
+        ctx->ymir_rt->ssh2_jit.flush_all();
+    }
+    return ok ? STORM_OK : STORM_ERR_GENERIC;
+}
+
+STORM_SATURN_API int storm_saturn_rewind_available_frames(const StormSaturnContext* ctx) {
+    if (!ctx) return 0;
+    return ctx->rewind.enabled() ? ctx->rewind.available_frames() : 0;
+}
+
+STORM_SATURN_API void storm_saturn_cheats_clear(StormSaturnContext* ctx) {
+    if (!ctx) return;
+    std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
+    ctx->cheats.clear();
+}
+
+STORM_SATURN_API int storm_saturn_cheat_add(StormSaturnContext* ctx, const char* name, const char* code, int enabled) {
+    if (!ctx || !code) return STORM_ERR_INVALID_ARG;
+    std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
+    if (ctx->hardcore_mode) return STORM_ERR_HARDCORE_BLOCKED;
+    storm::CheatEntry entry;
+    entry.name = name ? name : "";
+    entry.raw_code = code;
+    entry.enabled = (enabled != 0);
+    entry.lines = storm::parse_and_normalize_cheat_lines(code);
+    ctx->cheats.push_back(std::move(entry));
+    return STORM_OK;
+}
+
+STORM_SATURN_API size_t storm_saturn_read_memory(const StormSaturnContext* ctx, int region, uint32_t addr, uint8_t* dst, size_t len) {
+    if (!ctx || !dst || len == 0 || !ctx->ymir_rt || !ctx->ymir_rt->saturn || !ctx->game_loaded) return 0;
+    std::lock_guard<std::recursive_mutex> lock(const_cast<StormSaturnContext*>(ctx)->core_mu);
+    const auto& s = *ctx->ymir_rt->saturn;
+
+    if (region == STORM_MEM_WORK_RAM_HIGH) {
+        if (addr >= s.mem.WRAMHigh.size()) return 0;
+        const size_t n = std::min<size_t>(len, s.mem.WRAMHigh.size() - addr);
+        std::memcpy(dst, s.mem.WRAMHigh.data() + addr, n);
+        return n;
+    }
+    if (region == STORM_MEM_WORK_RAM_LOW) {
+        if (addr >= s.mem.WRAMLow.size()) return 0;
+        const size_t n = std::min<size_t>(len, s.mem.WRAMLow.size() - addr);
+        std::memcpy(dst, s.mem.WRAMLow.data() + addr, n);
+        return n;
+    }
+    if (region == STORM_MEM_ALL_WORK_RAM) {
+        size_t copied = 0;
+        if (addr < s.mem.WRAMLow.size()) {
+            const size_t p1 = std::min<size_t>(len, s.mem.WRAMLow.size() - addr);
+            std::memcpy(dst, s.mem.WRAMLow.data() + addr, p1);
+            copied += p1;
+            if (copied < len) {
+                const size_t p2 = std::min<size_t>(len - copied, s.mem.WRAMHigh.size());
+                std::memcpy(dst + copied, s.mem.WRAMHigh.data(), p2);
+                copied += p2;
+            }
+            return copied;
+        }
+        const uint32_t off = addr - static_cast<uint32_t>(s.mem.WRAMLow.size());
+        if (off >= s.mem.WRAMHigh.size()) return 0;
+        const size_t p2 = std::min<size_t>(len, s.mem.WRAMHigh.size() - off);
+        std::memcpy(dst, s.mem.WRAMHigh.data() + off, p2);
+        return p2;
+    }
+    if (region == STORM_MEM_BACKUP_RAM) {
+        const auto all = const_cast<ymir::sys::SystemMemory&>(s.mem).GetInternalBackupRAM().ReadAll();
+        if (addr >= all.size()) return 0;
+        const size_t n = std::min<size_t>(len, all.size() - addr);
+        std::memcpy(dst, all.data() + addr, n);
+        return n;
+    }
+    return 0;
+}
+
+STORM_SATURN_API int storm_saturn_write_memory(StormSaturnContext* ctx, int region, uint32_t addr, const uint8_t* src, size_t len) {
+    if (!ctx || !src || len == 0 || !ctx->ymir_rt || !ctx->ymir_rt->saturn || !ctx->game_loaded) return STORM_ERR_INVALID_ARG;
+    std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
+    if (ctx->hardcore_mode) return STORM_ERR_HARDCORE_BLOCKED;
+    auto& s = *ctx->ymir_rt->saturn;
+
+    if (region == STORM_MEM_WORK_RAM_HIGH) {
+        if (addr >= s.mem.WRAMHigh.size()) return STORM_ERR_INVALID_ARG;
+        const size_t n = std::min<size_t>(len, s.mem.WRAMHigh.size() - addr);
+        storm::write_bus_bytes(s, 0x06000000u + addr, src, n);
+        return STORM_OK;
+    }
+    if (region == STORM_MEM_WORK_RAM_LOW) {
+        if (addr >= s.mem.WRAMLow.size()) return STORM_ERR_INVALID_ARG;
+        const size_t n = std::min<size_t>(len, s.mem.WRAMLow.size() - addr);
+        storm::write_bus_bytes(s, 0x00200000u + addr, src, n);
+        return STORM_OK;
+    }
+    if (region == STORM_MEM_ALL_WORK_RAM) {
+        if (addr < s.mem.WRAMLow.size()) {
+            const size_t p1 = std::min<size_t>(len, s.mem.WRAMLow.size() - addr);
+            storm::write_bus_bytes(s, 0x00200000u + addr, src, p1);
+            if (p1 < len) {
+                const size_t p2 = std::min<size_t>(len - p1, s.mem.WRAMHigh.size());
+                storm::write_bus_bytes(s, 0x06000000u, src + p1, p2);
+            }
+            return STORM_OK;
+        }
+        const uint32_t off = addr - static_cast<uint32_t>(s.mem.WRAMLow.size());
+        if (off >= s.mem.WRAMHigh.size()) return STORM_ERR_INVALID_ARG;
+        const size_t p2 = std::min<size_t>(len, s.mem.WRAMHigh.size() - off);
+        storm::write_bus_bytes(s, 0x06000000u + off, src, p2);
+        return STORM_OK;
+    }
+    if (region == STORM_MEM_BACKUP_RAM) {
+        auto& bup = s.mem.GetInternalBackupRAM();
+        const size_t n = std::min<size_t>(len, bup.Size() - std::min<size_t>(addr, bup.Size()));
+        for (size_t i = 0; i < n; ++i) {
+            bup.WriteByte(static_cast<uint32_t>((addr + i) * 2u), src[i]);
+        }
+        return STORM_OK;
+    }
+    return STORM_ERR_INVALID_ARG;
+}
+
+STORM_SATURN_API int storm_saturn_mem_search_reset(StormSaturnContext* ctx, int region, int value_size_bytes) {
+    if (!ctx) return STORM_ERR_INVALID_ARG;
+    std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
+    std::vector<uint8_t> snap;
+    if (!storm::get_region_snapshot_ymir(ctx, region, snap)) return STORM_ERR_ROM_LOAD;
+    ctx->mem_search.reset(region, value_size_bytes, snap.data(), snap.size());
+    return ctx->mem_search.count();
+}
+
+STORM_SATURN_API int storm_saturn_mem_search_filter(StormSaturnContext* ctx, int cmp_op, uint32_t target_value) {
+    if (!ctx) return STORM_ERR_INVALID_ARG;
+    std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
+    std::vector<uint8_t> snap;
+    if (!storm::get_region_snapshot_ymir(ctx, ctx->mem_search.region(), snap)) return 0;
+    return ctx->mem_search.filter(cmp_op, target_value, snap.data(), snap.size());
+}
+
+STORM_SATURN_API int storm_saturn_mem_search_get_results(const StormSaturnContext* ctx, uint32_t* out_addrs, uint32_t* out_vals, int max_count) {
+    if (!ctx || !out_addrs || !out_vals || max_count <= 0) return 0;
+    std::lock_guard<std::recursive_mutex> lock(const_cast<StormSaturnContext*>(ctx)->core_mu);
+    std::vector<uint8_t> snap;
+    storm::get_region_snapshot_ymir(ctx, ctx->mem_search.region(), snap);
+    return ctx->mem_search.get_results(out_addrs, out_vals, max_count, snap.data(), snap.size());
+}
+
+STORM_SATURN_API int storm_saturn_get_loaded_ra_hash(const StormSaturnContext* ctx, char* out_hash_33) {
+    if (!ctx || !out_hash_33) return STORM_ERR_INVALID_ARG;
+    std::lock_guard<std::recursive_mutex> lock(const_cast<StormSaturnContext*>(ctx)->core_mu);
+    std::snprintf(out_hash_33, 33, "%s", ctx->disc_info.ra_hash);
+    return ctx->disc_info.ra_hash[0] ? STORM_OK : STORM_ERR_ROM_LOAD;
+}
+
+STORM_SATURN_API int storm_saturn_set_hardcore_mode(StormSaturnContext* ctx, int enabled) {
+    if (!ctx) return STORM_ERR_INVALID_ARG;
+    std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
+    const bool new_hc = (enabled != 0);
+    if (ctx->hardcore_mode == new_hc) return STORM_OK;
+    ctx->hardcore_mode = new_hc;
+    if (new_hc) {
+        ctx->cheats.clear();
+        ctx->rewind.configure(false, ctx->cfg.rewind_buffer_mb, ctx->cfg.rewind_interval);
+    } else {
+        ctx->rewind.configure(ctx->cfg.rewind_enabled != 0, ctx->cfg.rewind_buffer_mb, ctx->cfg.rewind_interval);
+    }
+    storm_saturn_ra_reset(ctx);
+    return STORM_OK;
+}
+
+STORM_SATURN_API int storm_saturn_get_hardcore_mode(const StormSaturnContext* ctx) {
+    return (ctx && ctx->hardcore_mode) ? 1 : 0;
+}
+
+} // extern "C"

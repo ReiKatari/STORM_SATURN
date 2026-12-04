@@ -42,6 +42,11 @@ set(WITH_SYSTEM_ZSTD OFF CACHE BOOL "" FORCE)
 add_subdirectory(third_party/libchdr EXCLUDE_FROM_ALL)
 
 # ------------------------------------------------------------------------------
+# 2b. Ymir v0.4.1 static library (native C++20 STORM CORE engine)
+# ------------------------------------------------------------------------------
+include(cmake/ymir_core_android.cmake)
+
+# ------------------------------------------------------------------------------
 # 3. rcheevos 12.5.0 static library (RC_CONSOLE_SATURN = 39, RC_DISABLE_LUA)
 # ------------------------------------------------------------------------------
 file(GLOB_RECURSE RCHEEVOS_SRC
@@ -77,7 +82,10 @@ endif()
 set(STORM_SATURN_SRC
     src/storm_chd_reader.cpp
     src/storm_compiler.cpp
-    src/storm_libretro_host.cpp
+    src/storm_hle_bios.cpp
+    src/storm_sh2_jit_a64.cpp
+    src/storm_vdp_hw_renderer.cpp
+    src/storm_ymir_core.cpp
     src/storm_ra_runtime.cpp
     src/storm_rewind.cpp
     src/storm_mem_search.cpp
@@ -106,7 +114,7 @@ target_include_directories(stormsaturn
         "${CMAKE_CURRENT_SOURCE_DIR}/third_party/zstd/lib"
         "${CMAKE_CURRENT_SOURCE_DIR}/third_party/librashader"
 )
-target_link_libraries(stormsaturn PRIVATE chdr-static rcheevos zstd)
+target_link_libraries(stormsaturn PRIVATE ymir-core chdr-static rcheevos zstd)
 
 if(ANDROID)
     target_link_libraries(stormsaturn PRIVATE oboe GLESv3 EGL android log z dl)

@@ -251,7 +251,7 @@ class StormSaturnRegressionFixesTest {
     }
 
     @Test
-    fun `Native MTK audio, sprite rendering, 1x core routing, and Backup RAM invariants hold`() {
+    fun `Native MTK audio, HW VDP rendering, SH2 JIT, and Backup RAM invariants hold`() {
         val oboe = resolveCoreFile("core/jni/storm_oboe_audio.cpp").readText(Charsets.UTF_8)
         assertTrue(oboe.contains("setFormatConversionAllowed(true)"))
         assertTrue(oboe.contains("oboe::Usage::Media"))
@@ -259,22 +259,16 @@ class StormSaturnRegressionFixesTest {
         assertTrue(oboe.contains("oboe::AudioApi::OpenSLES"))
         assertTrue(oboe.contains("android_audio_check_health"))
 
-        val host = resolveCoreFile("core/src/storm_libretro_host.cpp").readText(Charsets.UTF_8)
-        assertTrue(host.contains("\"perspective_correction\""))
-        assertTrue(host.contains("\"beetle_saturn_cdimagecache\"] = \"disabled\""))
-        assertTrue(host.contains("\"beetle_saturn_save_method\"] = \"srm\""))
-        assertTrue(host.contains("is_saturn_bup_interleaved_64k"))
-
-        val compiler = resolveCoreFile("core/src/storm_compiler.cpp").readText(Charsets.UTF_8)
-        assertTrue(compiler.contains("need_hw_enhancements"))
-        val androidArmBlock = compiler.substringAfter("#if defined(__ANDROID__) && defined(__aarch64__)").substringBefore("#else")
-        assertTrue(androidArmBlock.contains("STORM_SATURN_CORE_BEETLE"))
+        val ymirCore = resolveCoreFile("core/src/storm_ymir_core.cpp").readText(Charsets.UTF_8)
+        assertTrue(ymirCore.contains("is_interleaved_64k_bup"))
+        assertTrue(ymirCore.contains("STORM_MEM_BACKUP_RAM"))
+        assertTrue(ymirCore.contains("hcfg.widescreen_16_9 = (ctx->cfg.widescreen_16_9 != 0)"))
+        assertTrue(ymirCore.contains("rt.msh2_jit.set_enabled(jit_on)"))
+        assertTrue(ymirCore.contains("ctx->hle_bios_active = !has_real_bios"))
 
         val perf = resolveCoreFile("core/src/storm_perf_policy.hpp").readText(Charsets.UTF_8)
         assertTrue(perf.contains("is_mediatek_soc"))
         assertTrue(perf.contains("big_count <= 2"))
-        assertTrue(host.contains("active_ctx_or_global"))
-        assertTrue(host.contains("yabasanshiro_backup_ram_path"))
     }
 
     private fun buildPacked32kInternalBup(payloadByte: Byte = 0x5A.toByte()): ByteArray {
@@ -404,10 +398,10 @@ class StormSaturnRegressionFixesTest {
 
     @Test
     fun `Saturn A-B button mapping, full analog scale, and pause tile wrapping invariants hold`() {
-        val host = resolveCoreFile("core/src/storm_libretro_host.cpp").readText(Charsets.UTF_8)
-        assertTrue(host.contains("if (m & STORM_SATURN_KEY_A)     bits |= (1 << RETRO_DEVICE_ID_JOYPAD_B);"))
-        assertTrue(host.contains("if (m & STORM_SATURN_KEY_B)     bits |= (1 << RETRO_DEVICE_ID_JOYPAD_A);"))
-        assertTrue(host.contains("yaba_cz_order"))
+        val coreSrc = resolveCoreFile("core/src/storm_ymir_core.cpp").readText(Charsets.UTF_8)
+        assertTrue(coreSrc.contains("if (mask & STORM_SATURN_KEY_A)     pressed |= static_cast<uint16_t>(B::A);"))
+        assertTrue(coreSrc.contains("if (mask & STORM_SATURN_KEY_B)     pressed |= static_cast<uint16_t>(B::B);"))
+        assertTrue(coreSrc.contains("if (mask & STORM_SATURN_KEY_C)     pressed |= static_cast<uint16_t>(B::C);"))
 
         val pauseOverlay = resolveAppFile("src/main/java/com/stormsaturn/emulator/ui/emulator/ui/SaturnPauseMenuOverlay.kt").readText(Charsets.UTF_8)
         assertTrue(pauseOverlay.contains("else -> 720.dp"))
@@ -416,5 +410,33 @@ class StormSaturnRegressionFixesTest {
         val activity = resolveAppFile("src/main/java/com/stormsaturn/emulator/ui/emulator/EmulatorActivity.kt").readText(Charsets.UTF_8)
         assertTrue(activity.contains("* 32767f"))
         assertTrue(activity.contains("matchingAxisInputs"))
+    }
+
+    @Test
+    fun `STORM CORE 2_0_0 unifies into single libstormsaturn_so with HLE BIOS, A64 SH2 JIT, and HW VDP renderer`() {
+        for (engine in com.stormsaturn.emulator.domain.model.SaturnCoreEngine.entries) {
+            assertEquals("libstormsaturn.so", engine.soFileName)
+            assertEquals("2.0.0", engine.version)
+            assertTrue(engine.displayName.contains("STORM CORE"))
+        }
+
+        val header = resolveCoreFile("core/include/storm_saturn_core.h").readText(Charsets.UTF_8)
+        assertTrue(header.contains("#define STORM_SATURN_VERSION_STRING \"2.0.0\""))
+
+        val cmake = resolveCoreFile("core/CMakeLists.txt").readText(Charsets.UTF_8)
+        assertTrue(cmake.contains("ymir_core_android.cmake"))
+        assertTrue(cmake.contains("storm_ymir_core.cpp"))
+        assertTrue(cmake.contains("storm_sh2_jit_a64.cpp"))
+        assertTrue(cmake.contains("storm_vdp_hw_renderer.cpp"))
+        assertTrue(cmake.contains("storm_hle_bios.cpp"))
+
+        val jniLibsDir = resolveAppFile("src/main/jniLibs/arm64-v8a")
+        val legacyCores = jniLibsDir.listFiles { _, name ->
+            name.contains("libretro", ignoreCase = true) ||
+                name.contains("ymir", ignoreCase = true) ||
+                name.contains("mednafen", ignoreCase = true) ||
+                name.contains("yaba", ignoreCase = true)
+        }?.toList().orEmpty()
+        assertTrue("No external libretro .so cores may remain: $legacyCores", legacyCores.isEmpty())
     }
 }
