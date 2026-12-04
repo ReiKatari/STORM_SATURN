@@ -122,7 +122,9 @@ class AboutPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             showSettingsComposeDialog(ctx) { dismiss ->
                 SettingsConfirmDialogContent(
                     title = getString(R.string.about_credits_libraries_title),
-                    message = "- STORM CORE\n" +
+                    message = "- Ymir (StrikerX3) & Emir (warmenhoven)\n" +
+                        "- Beetle Saturn (Mednafen) & Kronos (FCare)\n" +
+                        "- YabaSanshiro (devmiyax) & Yabause (Libretro)\n" +
                         "- Khronos Vulkan, OpenGL ES, SPIR-V & PanVK\n" +
                         "- Mesa Freedreno / Turnip, malisx2 PanVK & libadrenotools (bylaws)\n" +
                         "- librashader (SnowflakePowered) & Libretro Slang Shaders\n" +

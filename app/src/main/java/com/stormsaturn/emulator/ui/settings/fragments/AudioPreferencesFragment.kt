@@ -2,6 +2,7 @@ package com.stormsaturn.emulator.ui.settings.fragments
 
 import android.os.Bundle
 import androidx.preference.ListPreference
+import androidx.preference.Preference
 import androidx.preference.SeekBarPreference
 import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.ui.settings.PreferenceFragmentTitleProvider
@@ -43,6 +44,7 @@ class AudioPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
 
     private fun updateListSummary(pref: ListPreference, value: String?) {
         val idx = value?.let { pref.findIndexOfValue(it) } ?: -1
-        pref.summary = if (idx >= 0) pref.entries?.getOrNull(idx) else pref.value
+        val text = (if (idx >= 0) pref.entries?.getOrNull(idx) else pref.value)?.toString() ?: ""
+        pref.summaryProvider = Preference.SummaryProvider<ListPreference> { text }
     }
 }

@@ -114,8 +114,8 @@ class SystemPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
             "performance" -> R.string.saturn_perf_desc_performance
             else -> R.string.saturn_perf_desc_auto
         }
-        pref.summaryProvider = null
-        pref.summary = "$entry\n${getString(descRes)}"
+        val text = "$entry\n${getString(descRes)}"
+        pref.summaryProvider = Preference.SummaryProvider<ListPreference> { text }
     }
 
     private fun updateExecProfileSummary(pref: ListPreference, value: String) {
@@ -127,8 +127,8 @@ class SystemPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
             "ymir_threaded" -> R.string.storm_exec_profile_desc_ymir_threaded
             else -> R.string.storm_exec_profile_desc_auto_hybrid
         }
-        pref.summaryProvider = null
-        pref.summary = "$entry\n${getString(descRes)}"
+        val text = "$entry\n${getString(descRes)}"
+        pref.summaryProvider = Preference.SummaryProvider<ListPreference> { text }
     }
 
     private fun updateCompilerModeSummary(pref: ListPreference, value: String) {
@@ -140,8 +140,8 @@ class SystemPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
             "3" -> R.string.storm_compiler_mode_desc_extreme
             else -> R.string.storm_compiler_mode_desc_turbo
         }
-        pref.summaryProvider = null
-        pref.summary = "$entry\n${getString(descRes)}"
+        val text = "$entry\n${getString(descRes)}"
+        pref.summaryProvider = Preference.SummaryProvider<ListPreference> { text }
     }
 
     private fun updateHardcoreOverclockState() {
@@ -152,14 +152,14 @@ class SystemPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
         findPreference<ListPreference>("saturn_sh2_overclock")?.let { ocPref ->
             ocPref.isEnabled = !hardcore
             if (hardcore) {
-                ocPref.summaryProvider = null
-                ocPref.summary = getString(R.string.saturn_sh2_overclock_hardcore_locked)
+                val lockedText = getString(R.string.saturn_sh2_overclock_hardcore_locked)
+                ocPref.summaryProvider = Preference.SummaryProvider<ListPreference> { lockedText }
             } else {
                 val updateOcSummary: (String) -> Unit = { v ->
                     val idx = ocPref.findIndexOfValue(v)
                     val entry = if (idx >= 0 && idx < ocPref.entries.size) ocPref.entries[idx].toString() else "$v%"
-                    ocPref.summaryProvider = null
-                    ocPref.summary = getString(R.string.saturn_overclock_desc_fmt, entry)
+                    val text = getString(R.string.saturn_overclock_desc_fmt, entry)
+                    ocPref.summaryProvider = Preference.SummaryProvider<ListPreference> { text }
                 }
                 updateOcSummary(ocPref.value ?: "100")
                 ocPref.setOnPreferenceChangeListener { _, nv ->

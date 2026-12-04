@@ -1218,7 +1218,7 @@
     <string name="about_github_summary">Репозиторий проекта на GitHub (ReiKatari/STORM_SATURN)</string>
     <string name="button_color_theme">Цвет экранных кнопок</string>
     <string-array name="button_color_theme_options">
-        <item>STORM CYBER NEON (Циан и тёмный)</item>
+        <item>STORM CYBER NEON (ЦИАН И ТЁМНЫЙ)</item>
         <item>Sega Saturn Model 2 JP (Белый и цветные кнопки)</item>
         <item>Sega Saturn Model 1 (Классический серый)</item>
         <item>Sega Saturn US/EU (Чёрный обсидиан)</item>
@@ -1236,16 +1236,16 @@
         <item>Astro City Arcade (Аркадный лайм)</item>
         <item>Классический белый (Чистый белый)</item>
         <item>Классический серый (Матовый серый)</item>
-        <item>STORM ГОТИЧЕСКИЙ РУБИН (Алый и карбон)</item>
-        <item>STORM ПОЛУНОЧНЫЙ АМЕТИСТ (Тёмно-фиолетовый)</item>
-        <item>STORM КОРОЛЕВСКОЕ ЗОЛОТО (Золото и обсидиан)</item>
-        <item>STORM МАТРИЦА (Неоновый зелёный)</item>
-        <item>STORM АРКАДА РЕТРО (4 цвета)</item>
-        <item>STORM СПЕКТР АВРОРЫ (Пастельный)</item>
-        <item>STORM КИБЕРПАНК 2077 (Неоновый)</item>
-        <item>STORM ЛЕДЯНОЙ ГЛЕТЧЕР (Голубой градиент)</item>
-        <item>STORM ЦВЕТУЩАЯ САКУРА (Нежно-розовый)</item>
-        <item>STORM СОЛНЕЧНЫЙ СИНТЕЗ (Оранжевый спектр)</item>
+        <item>STORM ГОТИЧЕСКИЙ РУБИН (АЛЫЙ И КАРБОН)</item>
+        <item>STORM ПОЛУНОЧНЫЙ АМЕТИСТ (ТЁМНО-ФИОЛЕТОВЫЙ)</item>
+        <item>STORM КОРОЛЕВСКОЕ ЗОЛОТО (ЗОЛОТО И ОБСИДИАН)</item>
+        <item>STORM МАТРИЦА (НЕОНОВЫЙ ЗЕЛЁНЫЙ)</item>
+        <item>STORM АРКАДА РЕТРО (4 ЦВЕТА)</item>
+        <item>STORM СПЕКТР АВРОРЫ (ПАСТЕЛЬНЫЙ)</item>
+        <item>STORM КИБЕРПАНК 2077 (НЕОНОВЫЙ)</item>
+        <item>STORM ЛЕДЯНОЙ ГЛЕТЧЕР (ГОЛУБОЙ ГРАДИЕНТ)</item>
+        <item>STORM ЦВЕТУЩАЯ САКУРА (НЕЖНО-РОЗОВЫЙ)</item>
+        <item>STORM СОЛНЕЧНЫЙ СИНТЕЗ (ОРАНЖЕВЫЙ СПЕКТР)</item>
         <item>Галактическая туманность (Фиолет и пурпур)</item>
         <item>Virtua Fighter (Карбон и красный)</item>
         <item>Daytona USA Racing (Гоночный синий)</item>
@@ -1667,20 +1667,20 @@
     <string name="rom_search_dir_saf_fallback_hint">Не удалось получить доступ к каталогу, выберите снова</string>
     <string name="about_app_description">Высокопроизводительный эмулятор Sega Saturn для Android на базе Единого ядра STORM (с совместимостью Beetle Saturn, YabaSanshiro и Yabause), с шейдерами RetroArch .slangp через librashader, RetroAchievements 12.5.0 и интерфейсом STORM UI.</string>
     <string name="about_app_summary">Единое ядро STORM, Beetle Saturn, YabaSanshiro, Yabause, librashader и лицензии</string>
-    <string name="about_fork_info_title">Архитектура: Единое ядро STORM + Multi-Pipeline + STORM UI</string>
-    <string name="about_fork_info_summary">STORM SATURN объединяет единую многоконвейерную архитектуру STORM с шейдерами RetroArch .slangp через librashader, RetroAchievements 12.5.0, драйверами Vulkan и интерфейсом STORM UI.</string>
-    <string name="about_credits_azahar_title">Единое ядро STORM</string>
-    <string name="about_credits_azahar_summary">Современное C++20 многоконвейерное ядро эмуляции Sega Saturn</string>
+    <string name="about_fork_info_title">Архитектура: Мультиядерный движок Saturn + UI WatermelonDS</string>
+    <string name="about_fork_info_summary">Создано на базе ядер Ymir, Emir, Beetle Saturn, Kronos, YabaSanshiro и Yabause с интерфейсом WatermelonDS, librashader, rcheevos 12.5.0, libadrenotools и Jetpack Compose.</string>
+    <string name="about_credits_azahar_title">Ymir &amp; Emir</string>
+    <string name="about_credits_azahar_summary">Точные C++20 ядра эмуляции Sega Saturn (StrikerX3, warmenhoven)</string>
     <string name="about_credits_citra_mmj_title">Эмулятор Beetle Saturn (Mednafen)</string>
     <string name="about_credits_citra_mmj_summary">Команда Mednafen и Libretro - эталонная эмуляция Sega Saturn и поддержка RetroAchievements</string>
     <string name="about_credits_borked3ds_title">YabaSanshiro</string>
     <string name="about_credits_borked3ds_summary">devmiyax - аппаратно-ускоренный рендерер Sega Saturn GLES3 и оптимизации скорости</string>
     <string name="about_credits_azaharplus_title">Yabause и Libretro</string>
     <string name="about_credits_azaharplus_summary">Классический открытый эмулятор Sega Saturn, HLE BIOS и основа Libretro API</string>
-    <string name="about_credits_watermelonds_title">Интерфейс STORM UI (Android Jetpack Compose)</string>
-    <string name="about_credits_watermelonds_summary">Архитектура интерфейса Jetpack Compose, темы, 3D-скины консоли, OCR-переводчик и сенсорное управление</string>
+    <string name="about_credits_watermelonds_title">WatermelonDS (SapphireRhodonite)</string>
+    <string name="about_credits_watermelonds_summary">Архитектура Android UI, темы, скины консоли и редактор оверлеев (SapphireRhodonite, RafaelVCA)</string>
     <string name="about_credits_libraries_title">Библиотеки с открытым исходным кодом</string>
-    <string name="about_credits_libraries_summary">librashader (шейдеры RetroArch), rcheevos 12.5.0, Oboe, libchdr, Zstd, Adrenotools, Jetpack Compose, ML Kit</string>
+    <string name="about_credits_libraries_summary">Ymir, Emir, Beetle Saturn, Kronos, YabaSanshiro, Yabause, librashader, rcheevos 12.5.0, Oboe, libchdr, Zstd, libadrenotools, Jetpack Compose, ML Kit</string>
     <string name="credits_drivers_vulkan">Vulkan, Mesa Turnip, PanVK и libadrenotools</string>
     <string name="about_credits_drivers_vulkan_title">Vulkan, Mesa Turnip, PanVK и libadrenotools</string>
     <string name="about_credits_drivers_vulkan_summary">Khronos Group (Vulkan, OpenGL ES, SPIR-V), Mesa Freedreno / Turnip, malisx2 PanVK и bylaws (загрузчик драйверов libadrenotools)</string>

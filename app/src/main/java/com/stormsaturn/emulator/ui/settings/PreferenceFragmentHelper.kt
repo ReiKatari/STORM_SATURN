@@ -59,18 +59,17 @@ class PreferenceFragmentHelper(
         private val sBindPreferenceSummaryToValueListener = Preference.OnPreferenceChangeListener { preference, value ->
             when (preference) {
                 is ListPreference -> {
-                    if (preference.summaryProvider == null) {
-                        val chosenValue = (value as? String) ?: preference.value
-                        val index = chosenValue
-                            ?.let { preference.findIndexOfValue(it) }
-                            ?: -1
+                    val chosenValue = (value as? String) ?: preference.value
+                    val index = chosenValue
+                        ?.let { preference.findIndexOfValue(it) }
+                        ?: -1
 
-                        val summary = if (index >= 0)
-                            preference.entries?.getOrNull(index) ?: preference.context.getString(R.string.not_set)
-                        else
-                            preference.context.getString(R.string.not_set)
-                        preference.setSummary(summary.toString().replace("%", "%%"))
-                    }
+                    val summary = if (index >= 0)
+                        preference.entries?.getOrNull(index) ?: preference.context.getString(R.string.not_set)
+                    else
+                        preference.context.getString(R.string.not_set)
+                    val safeText = summary.toString()
+                    preference.summaryProvider = Preference.SummaryProvider<ListPreference> { safeText }
                 }
                 is StoragePickerPreference -> {
                     if (value == null || value !is Set<*> || value.isEmpty())

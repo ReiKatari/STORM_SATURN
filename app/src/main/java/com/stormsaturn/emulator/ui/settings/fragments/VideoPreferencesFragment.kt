@@ -161,15 +161,7 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
 
         internalResPref?.apply {
             setOnPreferenceChangeListener { pref, newValue ->
-                val listPref = pref as ListPreference
-                val index = listPref.findIndexOfValue(newValue as? String)
-                val entry = if (index >= 0 && index < listPref.entries.size) listPref.entries[index] else (newValue?.toString() ?: "")
-                val mult = (newValue as? String)?.toIntOrNull() ?: 1
-                listPref.summary = if (mult >= 8) {
-                    getString(R.string.v780_internal_resolution_warning_summary, entry)
-                } else {
-                    entry
-                }
+                updateInternalResolutionSummary(pref as ListPreference, newValue as? String)
                 true
             }
             updateInternalResolutionSummary(this)
@@ -486,8 +478,8 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             "2" -> R.string.saturn_fsr_desc_fsr3
             else -> R.string.saturn_fsr_desc_off
         }
-        pref.summaryProvider = null
-        pref.summary = "$entry\n${getString(descRes)}"
+        val text = "$entry\n${getString(descRes)}"
+        pref.summaryProvider = Preference.SummaryProvider<ListPreference> { text }
     }
 
     private fun updateFsrVisibility(modeVal: String?, rendererValue: String? = findPreference<ListPreference>("video_renderer")?.value) {
@@ -957,15 +949,17 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         Toast.makeText(requireContext(), R.string.v780_video_reset_enhancements_success, Toast.LENGTH_SHORT).show()
     }
 
-    private fun updateInternalResolutionSummary(pref: ListPreference) {
-        val entry = pref.entry ?: pref.value ?: ""
-        val mult = pref.value?.toIntOrNull() ?: 1
-        pref.summaryProvider = null
-        pref.summary = if (mult >= 8) {
+    private fun updateInternalResolutionSummary(pref: ListPreference, overrideValue: String? = null) {
+        val v = overrideValue ?: pref.value ?: "1"
+        val idx = pref.findIndexOfValue(v)
+        val entry = if (idx >= 0 && idx < pref.entries.size) pref.entries[idx].toString() else v
+        val mult = v.toIntOrNull() ?: 1
+        val text = if (mult >= 8) {
             getString(R.string.v780_internal_resolution_warning_summary, entry)
         } else {
             entry
         }
+        pref.summaryProvider = Preference.SummaryProvider<ListPreference> { text }
     }
 
     private fun updateGpuApiInfo() {

@@ -51,6 +51,7 @@ class RomsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
     ) { uri ->
         if (uri != null) {
             val ctx = context ?: return@registerForActivityResult
+            uriPermissionManager.persistDirectoryPermissions(uri, com.stormsaturn.emulator.common.Permission.READ_WRITE)
             val prefs = PreferenceManager.getDefaultSharedPreferences(ctx)
             val dirs = (prefs.getStringSet("rom_search_dirs", emptySet()) ?: emptySet()).toMutableSet()
             dirs.add(uri.toString())

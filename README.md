@@ -133,18 +133,18 @@ powershell -ExecutionPolicy Bypass -File .\windows\Build_Installer.ps1
 
 Проект **STORM SATURN** создан благодаря труду разработчиков и сообществ следующих открытых проектов:
 
-- **STORM Saturn Core & Standalone C++20 Engine** - высокоточный конвейер эмуляции `SH-2` / `VDP1` / `VDP2` / `SCSP` с поддержкой Direct3D 12, Vulkan и профилей STORM Threaded.
+- **[Ymir](https://github.com/ymir-emu/Ymir)** (**StrikerX3**) и **[Emir](https://github.com/warmenhoven/Emir)** - точная C++20 эмуляция `SH-2` / `VDP1` / `VDP2` / `SCSP` с поддержкой Direct3D 12, Vulkan и многопоточности.
 - **[Beetle Saturn / Mednafen](https://github.com/libretro/beetle-saturn-libretro)** (**Mednafen Team** и **Libretro**) - проверенное временем точное ядро Sega Saturn (`1.32.1`).
 - **[Kronos](https://github.com/FCare/Kronos)** (**FCare**) - расширенное ядро (`2.7.0`) с аппаратным рендерингом и поддержкой аркадной системы Sega ST-V.
 - **[YabaSanshiro](https://github.com/devmiyax/yabause)** (**devmiyax**) - быстрое аппаратно-ускоренное ядро Sega Saturn (`3.4.2`) для мобильных и настольных систем.
 - **[Yabause](https://github.com/libretro/yabause)** - классическое открытое ядро эмуляции Sega Saturn (`0.9.15`).
 - **[Libretro & RetroArch](https://github.com/libretro)** - коллекция шейдеров Slang, база метаданных `core-info` и архив обложек `Sega - Saturn`.
-- **[WatermelonDS](https://github.com/SapphireRhodonite/WatermelonDS)** и **[melonDS Android](https://github.com/rafaelvcaetano/melonDS-android)** (**SapphireRhodonite**, **RafaelVCA**) - архитектурная основа визуального интерфейса STORM, системы скинов и редактора оверлеев.
+- **[WatermelonDS](https://github.com/SapphireRhodonite/WatermelonDS)** и **[melonDS Android](https://github.com/rafaelvcaetano/melonDS-android)** (**SapphireRhodonite**, **RafaelVCA**) - архитектурная основа визуального интерфейса, системы скинов и редактора оверлеев.
 - **[RetroAchievements & rcheevos 12.5.0](https://github.com/RetroAchievements/rcheevos)** - официальная библиотека достижений, таблиц рекордов и Rich Presence (`RC_CONSOLE_SATURN`).
 - **[librashader](https://github.com/SnowflakePowered/librashader)** (**SnowflakePowered**) - кроссплатформенный движок постобработки RetroArch `.slangp` шейдеров для Vulkan и OpenGL ES.
 - **[libchdr](https://github.com/rtissera/libchdr)** (**rtissera**) - декодирование сжатых дисковых образов `.chd` и точный подсчет контрольных сумм для RetroAchievements.
-- **[libadrenotools](https://github.com/bylaws/libadrenotools)** (**bylaws**), **Mesa Turnip** (**Kimchi**, **Mr. Purple**, **Weab-Chan**, **Whitebelyash**, **Vauzi**), **PanVK / `malisx2`** (**bmdhacks**) и **[STORM_DRIVER](https://github.com/ReiKatari/STORM_DRIVER)** - загрузка и база пользовательских графических драйверов Vulkan на Android.
-- **Аудио, сжатие, UI и утилиты**: **Google Oboe** (низколатентный звук на Android), **Facebook Zstandard (`zstd`)**, **Avalonia UI** и **SkiaSharp** (настольный интерфейс Windows x64), **Jetpack Compose**, **Dagger Hilt**, **Room**, **Coil**, **OkHttp**, **Retrofit**, **Google ML Kit** (экранный OCR-перевод), **Apache Commons Compress**, **junrar**, **XZ for Java**, а также портал **[STORM GAMES WORLD](https://stormgamesworld.ru/)** за единую базу игр (`platformId = 246`) и русских локализаций.
+- **[libadrenotools](https://github.com/bylaws/libadrenotools)** (**bylaws**), **Mesa Turnip** (**Kimchi**, **Mr. Purple**, **Weab-Chan**, **Whitebelyash**, **Vauzi**) и **PanVK / `malisx2`** (**bmdhacks**) - загрузка и поддержка пользовательских графических драйверов Vulkan на Android.
+- **Аудио, сжатие, UI и утилиты**: **Google Oboe** (низколатентный звук на Android), **Facebook Zstandard (`zstd`)**, **Avalonia UI** и **SkiaSharp** (настольный интерфейс Windows x64), **Jetpack Compose**, **Dagger Hilt**, **Room**, **Coil**, **OkHttp**, **Retrofit**, **Google ML Kit** (экранный OCR-перевод), **Apache Commons Compress**, **junrar** и **XZ for Java**.
 
 ---
 

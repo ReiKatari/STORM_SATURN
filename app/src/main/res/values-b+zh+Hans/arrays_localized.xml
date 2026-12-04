@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string-array name="button_color_theme_options">
-        <item>STORM CYBER NEON (Cyan and Dark)</item>
+        <item>STORM CYBER NEON (CYAN AND DARK)</item>
         <item>Sega Saturn Model 2 JP (White and Multicolor)</item>
         <item>Sega Saturn Model 1 Gray (Metallic Grey and Blue)</item>
         <item>Sega Saturn US/EU (Obsidian Black)</item>
         <item>Sega Saturn Skeleton (Smoked Translucent)</item>
         <item>V-Saturn Victor (Teal and Slate)</item>
+        <item>V-Saturn RG-JX1 (Graphite, Purple &amp; Teal)</item>
+        <item>V-Saturn RG-JX2 (Pearl Silver &amp; Cobalt)</item>
         <item>Hi-Saturn Hitachi (Gold and Charcoal)</item>
         <item>Sakura Taisen Edition (Cherry Rose)</item>
         <item>NiGHTS into dreams (Violet Dream)</item>
@@ -17,16 +19,16 @@
         <item>Astro City Arcade (Candy Lime)</item>
         <item>Classic White (Pure White)</item>
         <item>Classic Grey (Slate Grey)</item>
-        <item>STORM GOTHIC CRIMSON (Ruby Red and Carbon)</item>
-        <item>STORM MIDNIGHT AMETHYST (Deep Purple)</item>
-        <item>STORM ROYAL GOLD (Gold and Obsidian)</item>
-        <item>STORM MATRIX EMERALD (Neon Green)</item>
-        <item>STORM ARCADE RETRO (4-Color Arcade)</item>
-        <item>STORM AURORA SPECTRUM (Pastel Spectrum)</item>
-        <item>STORM CYBERPUNK 2077 (Neon Multi-Color)</item>
-        <item>STORM FROST GLACIER (Ice Gradient)</item>
-        <item>STORM SAKURA BLOSSOM (Cherry Blossom)</item>
-        <item>STORM SOLAR FUSION (Solar Spectrum)</item>
+        <item>STORM GOTHIC CRIMSON (RUBY RED AND CARBON)</item>
+        <item>STORM MIDNIGHT AMETHYST (DEEP PURPLE)</item>
+        <item>STORM ROYAL GOLD (GOLD AND OBSIDIAN)</item>
+        <item>STORM MATRIX EMERALD (NEON GREEN)</item>
+        <item>STORM ARCADE RETRO (4-COLOR ARCADE)</item>
+        <item>STORM AURORA SPECTRUM (PASTEL SPECTRUM)</item>
+        <item>STORM CYBERPUNK 2077 (NEON MULTI-COLOR)</item>
+        <item>STORM FROST GLACIER (ICE GRADIENT)</item>
+        <item>STORM SAKURA BLOSSOM (CHERRY BLOSSOM)</item>
+        <item>STORM SOLAR FUSION (SOLAR SPECTRUM)</item>
         <item>Galaxy Nebula (Deep Violet and Magenta)</item>
         <item>Virtua Fighter Carbon (Carbon and Red)</item>
         <item>Daytona USA Racing (Cobalt and Red)</item>

@@ -135,6 +135,7 @@ class InputPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             if (value == "slot2_analog" || value.isNullOrBlank()) {
                 value = "touch_aim"
             }
+            summaryProvider = ListPreference.SimpleSummaryProvider.getInstance()
         }
 
         findPreference<Preference>("input_gamepad_tester")?.setOnPreferenceClickListener {

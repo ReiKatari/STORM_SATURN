@@ -65,13 +65,13 @@
     <string name="saturn_boxart_download_summary">Fetch official Sega Saturn covers from Libretro Thumbnails</string>
     <string name="saturn_clear_rom_cache_summary">Rebuild disc index and IP.BIN metadata cache</string>
     <string name="saturn_about_github_summary">https://github.com/ReiKatari/STORM_SATURN</string>
-    <string name="saturn_credits_ymir_title">STORM CORE</string>
-    <string name="saturn_credits_ymir_summary">统一 C++20 世嘉土星模拟引擎（SH-2、VDP1/VDP2 与 SCSP）</string>
-    <string name="saturn_credits_beetle_title">STORM CORE 高精度管线</string>
+    <string name="saturn_credits_ymir_title">Ymir &amp; Emir</string>
+    <string name="saturn_credits_ymir_summary">高精度 C++20 世嘉土星模拟核心（StrikerX3, warmenhoven）</string>
+    <string name="saturn_credits_beetle_title">Beetle Saturn (Mednafen)</string>
     <string name="saturn_credits_beetle_summary">Reference-grade Sega Saturn emulation &amp; RetroAchievements support</string>
-    <string name="saturn_credits_yabasanshiro_title">STORM CORE 硬件 3D 管线</string>
+    <string name="saturn_credits_yabasanshiro_title">YabaSanshiro (devmiyax)</string>
     <string name="saturn_credits_yabasanshiro_summary">Hardware-accelerated Sega Saturn GLES renderer by devmiyax</string>
-    <string name="saturn_credits_yabause_title">STORM CORE 经典 HLE 管线</string>
+    <string name="saturn_credits_yabause_title">Yabause &amp; Libretro</string>
     <string name="saturn_credits_yabause_summary">Classic open-source Sega Saturn emulator &amp; HLE foundation</string>
     <string name="saturn_credits_libraries_summary">librashader, rcheevos 12.5.0, Oboe, libchdr, Zstd, Adrenotools, Jetpack Compose</string>
     <string name="saturn_renderer_software">Software</string>
@@ -499,4 +499,11 @@
     <string name="retroarch_shader_import_btn">导入</string>
     <string name="retroarch_shader_imported_fmt">已导入着色器: %1$d</string>
     <string name="retroarch_shader_params_btn">参数</string>
+
+    <string name="shader_preview_original">原图</string>
+    <string name="shader_preview_preview">预览</string>
+    <string name="shader_preview_split">对比</string>
+    <string name="shader_preview_after">之后</string>
+    <string name="shader_preview_before">之前</string>
+    <string name="shader_cat_custom">自定义</string>
 </resources>

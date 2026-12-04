@@ -65,13 +65,13 @@
     <string name="saturn_boxart_download_summary">Fetch official Sega Saturn covers from Libretro Thumbnails</string>
     <string name="saturn_clear_rom_cache_summary">Rebuild disc index and IP.BIN metadata cache</string>
     <string name="saturn_about_github_summary">https://github.com/ReiKatari/STORM_SATURN</string>
-    <string name="saturn_credits_ymir_title">STORM CORE</string>
-    <string name="saturn_credits_ymir_summary">SH-2、VDP1/VDP2、SCSP 対応の統合 C++20 セガサターンエミュレーションエンジン</string>
-    <string name="saturn_credits_beetle_title">STORM CORE 高精度パイプライン</string>
+    <string name="saturn_credits_ymir_title">Ymir &amp; Emir</string>
+    <string name="saturn_credits_ymir_summary">高精度 C++20 セガサターンエミュレーションコア (StrikerX3, warmenhoven)</string>
+    <string name="saturn_credits_beetle_title">Beetle Saturn (Mednafen)</string>
     <string name="saturn_credits_beetle_summary">Reference-grade Sega Saturn emulation &amp; RetroAchievements support</string>
-    <string name="saturn_credits_yabasanshiro_title">STORM CORE HW 3D パイプライン</string>
+    <string name="saturn_credits_yabasanshiro_title">YabaSanshiro (devmiyax)</string>
     <string name="saturn_credits_yabasanshiro_summary">Hardware-accelerated Sega Saturn GLES renderer by devmiyax</string>
-    <string name="saturn_credits_yabause_title">STORM CORE クラシック HLE パイプライン</string>
+    <string name="saturn_credits_yabause_title">Yabause &amp; Libretro</string>
     <string name="saturn_credits_yabause_summary">Classic open-source Sega Saturn emulator &amp; HLE foundation</string>
     <string name="saturn_credits_libraries_summary">librashader, rcheevos 12.5.0, Oboe, libchdr, Zstd, Adrenotools, Jetpack Compose</string>
     <string name="saturn_renderer_software">Software</string>
@@ -499,4 +499,11 @@
     <string name="retroarch_shader_import_btn">読込</string>
     <string name="retroarch_shader_imported_fmt">読込完了: %1$d個</string>
     <string name="retroarch_shader_params_btn">パラメータ</string>
+
+    <string name="shader_preview_original">オリジナル</string>
+    <string name="shader_preview_preview">プレビュー</string>
+    <string name="shader_preview_split">分割</string>
+    <string name="shader_preview_after">適用後</string>
+    <string name="shader_preview_before">適用前</string>
+    <string name="shader_cat_custom">カスタム</string>
 </resources>

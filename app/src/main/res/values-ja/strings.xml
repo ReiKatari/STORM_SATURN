@@ -1421,12 +1421,14 @@
         <item>右に合わせる</item>
     </string-array>
     <string-array name="button_color_theme_options">
-        <item>STORM CYBER NEON (Cyan and Dark)</item>
+        <item>STORM CYBER NEON (CYAN AND DARK)</item>
         <item>Sega Saturn Model 2 JP (White and Multicolor)</item>
         <item>Sega Saturn Model 1 Gray (Metallic Grey and Blue)</item>
         <item>Sega Saturn US/EU (Obsidian Black)</item>
         <item>Sega Saturn Skeleton (Smoked Translucent)</item>
         <item>V-Saturn Victor (Teal and Slate)</item>
+        <item>V-Saturn RG-JX1 (Graphite, Purple &amp; Teal)</item>
+        <item>V-Saturn RG-JX2 (Pearl Silver &amp; Cobalt)</item>
         <item>Hi-Saturn Hitachi (Gold and Charcoal)</item>
         <item>Sakura Taisen Edition (Cherry Rose)</item>
         <item>NiGHTS into dreams (Violet Dream)</item>
@@ -1437,16 +1439,16 @@
         <item>Astro City Arcade (Candy Lime)</item>
         <item>Classic White (Pure White)</item>
         <item>Classic Grey (Slate Grey)</item>
-        <item>STORM GOTHIC CRIMSON (Ruby Red and Carbon)</item>
-        <item>STORM MIDNIGHT AMETHYST (Deep Purple)</item>
-        <item>STORM ROYAL GOLD (Gold and Obsidian)</item>
-        <item>STORM MATRIX EMERALD (Neon Green)</item>
-        <item>STORM ARCADE RETRO (4-Color Arcade)</item>
-        <item>STORM AURORA SPECTRUM (Pastel Spectrum)</item>
-        <item>STORM CYBERPUNK 2077 (Neon Multi-Color)</item>
-        <item>STORM FROST GLACIER (Ice Gradient)</item>
-        <item>STORM SAKURA BLOSSOM (Cherry Blossom)</item>
-        <item>STORM SOLAR FUSION (Solar Spectrum)</item>
+        <item>STORM GOTHIC CRIMSON (RUBY RED AND CARBON)</item>
+        <item>STORM MIDNIGHT AMETHYST (DEEP PURPLE)</item>
+        <item>STORM ROYAL GOLD (GOLD AND OBSIDIAN)</item>
+        <item>STORM MATRIX EMERALD (NEON GREEN)</item>
+        <item>STORM ARCADE RETRO (4-COLOR ARCADE)</item>
+        <item>STORM AURORA SPECTRUM (PASTEL SPECTRUM)</item>
+        <item>STORM CYBERPUNK 2077 (NEON MULTI-COLOR)</item>
+        <item>STORM FROST GLACIER (ICE GRADIENT)</item>
+        <item>STORM SAKURA BLOSSOM (CHERRY BLOSSOM)</item>
+        <item>STORM SOLAR FUSION (SOLAR SPECTRUM)</item>
         <item>Galaxy Nebula (Deep Violet and Magenta)</item>
         <item>Virtua Fighter Carbon (Carbon and Red)</item>
         <item>Daytona USA Racing (Cobalt and Red)</item>
@@ -1463,6 +1465,8 @@
         <item>saturn_black_useu</item>
         <item>saturn_skeleton</item>
         <item>v_saturn_teal</item>
+        <item>vsaturn_rg_jx1</item>
+        <item>vsaturn_rg_jx2</item>
         <item>hi_saturn_gold</item>
         <item>sakura_taisen</item>
         <item>nights_violet</item>
@@ -1648,20 +1652,20 @@
     <string name="rom_search_dir_saf_fallback_hint">ディレクトリにアクセスできませんでした。もう一度選択してください</string>
     <string name="about_app_description">High-performance Sega Saturn emulator for Android powered by STORM UNIFIED CORE (with Beetle Saturn, YabaSanshiro and Yabause compatibility), RetroArch .slangp shaders via librashader, RetroAchievements 12.5.0 and STORM UI.</string>
     <string name="about_app_summary">STORM UNIFIED CORE, Beetle Saturn, YabaSanshiro, Yabause, librashader and licenses</string>
-    <string name="about_fork_info_title">Architecture: STORM UNIFIED CORE + Multi-Pipeline Engine + STORM UI</string>
-    <string name="about_fork_info_summary">STORM SATURN combines the STORM UNIFIED CORE multi-pipeline architecture with librashader RetroArch .slangp shaders, RetroAchievements 12.5.0, Adrenotools Vulkan drivers and Jetpack Compose STORM UI.</string>
-    <string name="about_credits_azahar_title">STORM UNIFIED CORE</string>
-    <string name="about_credits_azahar_summary">Modern C++20 multi-pipeline Sega Saturn emulation core</string>
+    <string name="about_fork_info_title">構成：マルチコアサターンエンジン + WatermelonDS UI</string>
+    <string name="about_fork_info_summary">Ymir、Emir、Beetle Saturn、Kronos、YabaSanshiro、Yabause コアと WatermelonDS UI、librashader、rcheevos 12.5.0、libadrenotools、Jetpack Compose を統合。</string>
+    <string name="about_credits_azahar_title">Ymir &amp; Emir</string>
+    <string name="about_credits_azahar_summary">高精度 C++20 セガサターンエミュレーションコア (StrikerX3, warmenhoven)</string>
     <string name="about_credits_citra_mmj_title">Beetle Saturn (Mednafen)</string>
     <string name="about_credits_citra_mmj_summary">Mednafen and Libretro team - reference-grade Sega Saturn emulation and RetroAchievements support</string>
     <string name="about_credits_borked3ds_title">YabaSanshiro</string>
     <string name="about_credits_borked3ds_summary">devmiyax - hardware-accelerated Sega Saturn GLES3 renderer and speed optimizations</string>
     <string name="about_credits_azaharplus_title">Yabause &amp; Libretro</string>
     <string name="about_credits_azaharplus_summary">Classic open-source Sega Saturn emulator, HLE BIOS fallback and Libretro API foundation</string>
-    <string name="about_credits_watermelonds_title">STORM UI (Android Jetpack Compose)</string>
-    <string name="about_credits_watermelonds_summary">Jetpack Compose material architecture, themes, 3D console skins, Live OCR translator and touch controls</string>
+    <string name="about_credits_watermelonds_title">WatermelonDS (SapphireRhodonite)</string>
+    <string name="about_credits_watermelonds_summary">Android UI 設計・テーマ・スキン・オーバーレイ編集 (SapphireRhodonite, RafaelVCA)</string>
     <string name="about_credits_libraries_title">Open source libraries and tools</string>
-    <string name="about_credits_libraries_summary">librashader (RetroArch Slang shaders), rcheevos 12.5.0, Oboe, libchdr, Zstd, Adrenotools, Jetpack Compose, ML Kit</string>
+    <string name="about_credits_libraries_summary">Ymir, Emir, Beetle Saturn, Kronos, YabaSanshiro, Yabause, librashader, rcheevos 12.5.0, Oboe, libchdr, Zstd, libadrenotools, Jetpack Compose, ML Kit</string>
     <string name="freedreno_settings">Freedreno 設定</string>
     <string name="freedreno_summary">Turnip/Freedreno の詳細オプション。空欄にするとドライバーのデフォルトを使用します。変更の反映にはアプリの再起動が必要です。未対応のオプションはドライバー側で無視される場合があります。</string>
     <string name="freedreno_default">ドライバーのデフォルト</string>

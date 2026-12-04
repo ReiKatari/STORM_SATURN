@@ -2,13 +2,17 @@
 // Licensed under the Mozilla Public License, Version 2.0 (MPL-2.0).
 
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using SkiaSharp;
 using Storm.AuroraFluid.Kit.Controls;
 using Storm.AuroraFluid.Kit.Icons;
 using Storm.AuroraFluid.Kit.Services;
@@ -504,48 +508,258 @@ public sealed class SettingsView : Grid
 
         sp.Children.Add(MakeCheck(LocalizationService.T("ChkFrameGen"), s.FrameGeneration, v => { s.FrameGeneration = v; SaveNow(); }));
 
-        // RetroArch Shaders (.glsl / .glslp / .slang / .slangp / .zip) + Pass Filter/Scale + Pack Downloads
+        // RetroArch Shaders (.glsl / .glslp / .slang / .slangp / .zip) + Category Pills + Live SkiaSharp Before/After Preview + Apply/Cancel
         sp.Children.Add(SectionTitle(LocalizationService.T("SecSlangTitle")));
         var shaderFiles = RetroArchSkslShaderEngine.DiscoverAllShaders();
-        var slangCombo = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
-        slangCombo.Items.Add(LocalizationService.T("SlangNone"));
-        int slangIdx = 0;
-        for (int i = 0; i < shaderFiles.Count; i++)
+        var catalogMeta = LoadShaderCatalogMeta();
+
+        string draftShaderPath = s.SlangpShaderPath;
+        string draftFilter = string.IsNullOrWhiteSpace(s.ShaderPassFilter) ? "default" : s.ShaderPassFilter;
+        int draftScale = Math.Clamp(s.ShaderPassScale, 0, 5);
+        string selectedCat = "ALL";
+        int previewMode = 0; // 0=Split, 1=After, 2=Before
+        double splitFrac = 0.5;
+        bool isDraggingSplit = false;
+
+        var previewImage = new Image
         {
-            string f = shaderFiles[i];
-            string label = Path.GetFileName(f);
-            if (f.StartsWith(SaturnPaths.RetroArchPackDirectory, StringComparison.OrdinalIgnoreCase))
+            Height = 180,
+            Stretch = Stretch.Fill,
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        var origPill = new Border
+        {
+            Padding = new Thickness(7, 3),
+            CornerRadius = new CornerRadius(6),
+            Background = new SolidColorBrush(Color.FromArgb(170, 0, 0, 0)),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(8),
+            Child = new TextBlock { Text = LocalizationService.T("ShaderPreviewOriginal"), FontSize = 10, FontWeight = FontWeight.Bold, Foreground = Brushes.White }
+        };
+        var prevPill = new Border
+        {
+            Padding = new Thickness(7, 3),
+            CornerRadius = new CornerRadius(6),
+            Background = new SolidColorBrush(Color.FromArgb(170, 0, 0, 0)),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(8),
+            Child = new TextBlock { Text = LocalizationService.T("ShaderPreviewPreview"), FontSize = 10, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.Accent }
+        };
+        var previewViewport = new Grid
+        {
+            Height = 180,
+            ClipToBounds = true,
+            Background = Brushes.Black,
+            Cursor = new Cursor(StandardCursorType.SizeWestEast)
+        };
+        previewViewport.Children.Add(previewImage);
+        previewViewport.Children.Add(origPill);
+        previewViewport.Children.Add(prevPill);
+
+        void RefreshShaderPreview()
+        {
+            origPill.IsVisible = previewMode == 0;
+            prevPill.IsVisible = previewMode == 0;
+            previewImage.Source = RenderShaderPreviewBitmap(480, 180, draftShaderPath, draftFilter, draftScale, splitFrac, previewMode);
+        }
+
+        previewViewport.PointerPressed += (_, e) =>
+        {
+            if (previewMode != 0) return;
+            isDraggingSplit = true;
+            double w = Math.Max(1.0, previewViewport.Bounds.Width);
+            splitFrac = Math.Clamp(e.GetPosition(previewViewport).X / w, 0.02, 0.98);
+            RefreshShaderPreview();
+        };
+        previewViewport.PointerMoved += (_, e) =>
+        {
+            if (!isDraggingSplit || previewMode != 0) return;
+            double w = Math.Max(1.0, previewViewport.Bounds.Width);
+            splitFrac = Math.Clamp(e.GetPosition(previewViewport).X / w, 0.02, 0.98);
+            RefreshShaderPreview();
+        };
+        previewViewport.PointerReleased += (_, _) => isDraggingSplit = false;
+
+        var modeTabRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right };
+        var modeBtns = new List<(int Mode, Border Box, TextBlock Txt)>();
+        void UpdateModeTabs()
+        {
+            foreach (var (m, box, txt) in modeBtns)
             {
-                string rel = Path.GetRelativePath(SaturnPaths.RetroArchPackDirectory, f).Replace('\\', '/');
-                label = $"[Pack] {rel}";
-            }
-            else if (f.StartsWith(SaturnPaths.CustomShadersDirectory, StringComparison.OrdinalIgnoreCase))
-            {
-                label = $"[Custom] {label}";
-            }
-            slangCombo.Items.Add(label);
-            if (string.Equals(f, s.SlangpShaderPath, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(Path.GetFileName(f), Path.GetFileName(s.SlangpShaderPath), StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(s.SlangpShaderPath) && slangIdx == 0)
-            {
-                slangIdx = i + 1;
+                bool active = m == previewMode;
+                box.Background = active ? new SolidColorBrush(Color.FromArgb(55, 0, 229, 255)) : StormThemeBrushes.RowSurface;
+                box.BorderBrush = active ? StormThemeBrushes.Accent : StormThemeBrushes.SubtleBorder;
+                txt.Foreground = active ? StormThemeBrushes.Accent : StormThemeBrushes.SecondaryText;
             }
         }
-        slangCombo.SelectedIndex = slangIdx;
+        foreach (var (m, locKey) in new[] { (0, "ShaderPreviewSplit"), (1, "ShaderPreviewAfter"), (2, "ShaderPreviewBefore") })
+        {
+            var tb = new TextBlock { Text = LocalizationService.T(locKey), FontSize = 10.5, FontWeight = FontWeight.SemiBold };
+            var box = new Border
+            {
+                Padding = new Thickness(9, 4),
+                CornerRadius = new CornerRadius(8),
+                BorderThickness = new Thickness(1),
+                Cursor = new Cursor(StandardCursorType.Hand),
+                Child = tb
+            };
+            int capturedM = m;
+            box.PointerPressed += (_, _) =>
+            {
+                previewMode = capturedM;
+                UpdateModeTabs();
+                RefreshShaderPreview();
+            };
+            modeBtns.Add((m, box, tb));
+            modeTabRow.Children.Add(box);
+        }
+        UpdateModeTabs();
+
+        var previewCard = new Border
+        {
+            Padding = new Thickness(10),
+            CornerRadius = new CornerRadius(12),
+            Background = StormThemeBrushes.RowSurface,
+            BorderBrush = StormThemeBrushes.SubtleBorder,
+            BorderThickness = new Thickness(1),
+            Child = new StackPanel
+            {
+                Spacing = 8,
+                Children =
+                {
+                    new Grid
+                    {
+                        ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+                        Children =
+                        {
+                            new TextBlock { Text = LocalizationService.T("ShaderPreviewPreview"), FontSize = 11.5, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.SecondaryText, VerticalAlignment = VerticalAlignment.Center },
+                        }
+                    },
+                    new Border
+                    {
+                        CornerRadius = new CornerRadius(8),
+                        ClipToBounds = true,
+                        BorderBrush = StormThemeBrushes.SubtleBorder,
+                        BorderThickness = new Thickness(1),
+                        Child = previewViewport
+                    }
+                }
+            }
+        };
+        if (previewCard.Child is StackPanel pcStack && pcStack.Children[0] is Grid pcHeader)
+        {
+            pcHeader.Children.Add(modeTabRow);
+            Grid.SetColumn(modeTabRow, 1);
+        }
+        sp.Children.Add(previewCard);
+
+        // Category filter pills
+        var catPillsWrap = new WrapPanel { Orientation = Orientation.Horizontal, ItemSpacing = 6, LineSpacing = 6 };
+        var catBtns = new List<(string Cat, Border Box, TextBlock Txt)>();
+        var slangCombo = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+        var visibleShaderFiles = new List<string>();
+        bool suppressCombo = false;
+
+        void RebuildFilteredCombo()
+        {
+            suppressCombo = true;
+            slangCombo.Items.Clear();
+            visibleShaderFiles.Clear();
+            slangCombo.Items.Add(LocalizationService.T("SlangNone"));
+            int selIdx = 0;
+
+            foreach (string f in shaderFiles)
+            {
+                string fileName = Path.GetFileName(f);
+                string? relPack = f.StartsWith(SaturnPaths.RetroArchPackDirectory, StringComparison.OrdinalIgnoreCase)
+                    ? Path.GetRelativePath(SaturnPaths.RetroArchPackDirectory, f).Replace('\\', '/')
+                    : null;
+                bool hasMeta = (relPack != null && catalogMeta.TryGetValue(relPack, out var meta))
+                    || catalogMeta.TryGetValue(fileName, out meta);
+
+                bool catOk = selectedCat switch
+                {
+                    "ALL" => true,
+                    "featured" => hasMeta && meta.Featured,
+                    "custom" => !hasMeta,
+                    _ => (hasMeta && string.Equals(meta.Group, selectedCat, StringComparison.OrdinalIgnoreCase))
+                         || f.Replace('\\', '/').Contains($"/{selectedCat}/", StringComparison.OrdinalIgnoreCase)
+                };
+                if (!catOk) continue;
+
+                visibleShaderFiles.Add(f);
+                string label = fileName;
+                if (relPack != null) label = $"[Pack] {relPack}";
+                else if (f.StartsWith(SaturnPaths.CustomShadersDirectory, StringComparison.OrdinalIgnoreCase)) label = $"[Custom] {fileName}";
+                slangCombo.Items.Add(label);
+
+                if (!string.IsNullOrWhiteSpace(draftShaderPath) &&
+                    (string.Equals(f, draftShaderPath, StringComparison.OrdinalIgnoreCase)
+                     || (selIdx == 0 && string.Equals(fileName, Path.GetFileName(draftShaderPath), StringComparison.OrdinalIgnoreCase))))
+                {
+                    selIdx = visibleShaderFiles.Count;
+                }
+            }
+            slangCombo.SelectedIndex = selIdx;
+            suppressCombo = false;
+        }
+
+        void UpdateCatPills()
+        {
+            foreach (var (cat, box, txt) in catBtns)
+            {
+                bool active = cat == selectedCat;
+                box.Background = active ? new SolidColorBrush(Color.FromArgb(55, 0, 229, 255)) : StormThemeBrushes.RowSurface;
+                box.BorderBrush = active ? StormThemeBrushes.Accent : StormThemeBrushes.SubtleBorder;
+                txt.Foreground = active ? StormThemeBrushes.Accent : StormThemeBrushes.SecondaryText;
+            }
+        }
+
+        var catDefs = new (string Key, string LocKey)[]
+        {
+            ("ALL", "ShaderCatAll"),
+            ("featured", "ShaderCatFeatured"),
+            ("handheld", "ShaderCatHandheld"),
+            ("crt", "ShaderCatCrt"),
+            ("pixel", "ShaderCatPixel"),
+            ("upscale_aa", "ShaderCatUpscaleAa"),
+            ("analog_fx", "ShaderCatAnalogFx"),
+            ("custom", "ShaderCatCustom")
+        };
+        foreach (var (catKey, locKey) in catDefs)
+        {
+            var tb = new TextBlock { Text = LocalizationService.T(locKey), FontSize = 11, FontWeight = FontWeight.SemiBold };
+            var box = new Border
+            {
+                Padding = new Thickness(10, 5),
+                CornerRadius = new CornerRadius(12),
+                BorderThickness = new Thickness(1),
+                Cursor = new Cursor(StandardCursorType.Hand),
+                Child = tb
+            };
+            string capturedCat = catKey;
+            box.PointerPressed += (_, _) =>
+            {
+                selectedCat = capturedCat;
+                UpdateCatPills();
+                RebuildFilteredCombo();
+            };
+            catBtns.Add((catKey, box, tb));
+            catPillsWrap.Children.Add(box);
+        }
+        UpdateCatPills();
+        RebuildFilteredCombo();
+        RefreshShaderPreview();
+        sp.Children.Add(catPillsWrap);
 
         AuroraNeonCheckBox? libCheck = null;
         slangCombo.SelectionChanged += (_, _) =>
         {
-            if (slangCombo.SelectedIndex < 0) return;
-            s.SlangpShaderPath = slangCombo.SelectedIndex == 0 ? string.Empty : shaderFiles[slangCombo.SelectedIndex - 1];
-            var activeProf = s.GetOverlayProfileForPlatform(s.GetActiveConsolePlatform(StormSaturnUiState.Instance.SelectedGame?.PlatformKind));
-            activeProf.RetroArchShaderPath = s.SlangpShaderPath;
-            if (!string.IsNullOrWhiteSpace(s.SlangpShaderPath))
-            {
-                s.EnableLibrashader = true;
-                if (libCheck != null) libCheck.IsChecked = true;
-            }
-            RetroArchSkslShaderEngine.InvalidateCache();
-            SaveNow();
+            if (suppressCombo || slangCombo.SelectedIndex < 0) return;
+            draftShaderPath = slangCombo.SelectedIndex == 0 ? string.Empty : visibleShaderFiles[slangCombo.SelectedIndex - 1];
+            RefreshShaderPreview();
         };
         sp.Children.Add(slangCombo);
 
@@ -557,8 +771,8 @@ public sealed class SettingsView : Grid
         sp.Children.Add(libCheck);
 
         string[] filterValues = ["default", "nearest", "linear"];
-        int filterIdx = Math.Max(0, Array.IndexOf(filterValues, (s.ShaderPassFilter ?? "default").ToLowerInvariant()));
-        sp.Children.Add(LabelRow(LocalizationService.T("LblShaderPassFilter"), MakeEnumCombo(
+        int filterIdx = Math.Max(0, Array.IndexOf(filterValues, draftFilter.ToLowerInvariant()));
+        var filterCombo = MakeEnumCombo(
             [
                 LocalizationService.T("ShaderFilterDefault"),
                 LocalizationService.T("ShaderFilterNearest"),
@@ -567,18 +781,64 @@ public sealed class SettingsView : Grid
             filterIdx,
             v =>
             {
-                s.ShaderPassFilter = filterValues[Math.Clamp(v, 0, filterValues.Length - 1)];
-                SaveNow();
-            })));
+                draftFilter = filterValues[Math.Clamp(v, 0, filterValues.Length - 1)];
+                RefreshShaderPreview();
+            });
+        sp.Children.Add(LabelRow(LocalizationService.T("LblShaderPassFilter"), filterCombo));
 
-        sp.Children.Add(LabelRow(LocalizationService.T("LblShaderPassScale"), MakeEnumCombo(
+        var scaleCombo = MakeEnumCombo(
             [LocalizationService.T("ShaderScaleDefault"), "1x", "2x", "3x", "4x", "5x"],
-            Math.Clamp(s.ShaderPassScale, 0, 5),
+            draftScale,
             v =>
             {
-                s.ShaderPassScale = Math.Clamp(v, 0, 5);
-                SaveNow();
-            })));
+                draftScale = Math.Clamp(v, 0, 5);
+                RefreshShaderPreview();
+            });
+        sp.Children.Add(LabelRow(LocalizationService.T("LblShaderPassScale"), scaleCombo));
+
+        // Explicit Apply / Cancel row for Shader selection
+        var shaderApplyRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var cancelShaderBtn = new AuroraVolumetricButton
+        {
+            Height = 32,
+            Padding = new Thickness(14, 0),
+            Content = new TextBlock { Text = LocalizationService.T("ActionCancel"), FontSize = 11.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }
+        };
+        cancelShaderBtn.Click += (_, _) =>
+        {
+            draftShaderPath = s.SlangpShaderPath;
+            draftFilter = string.IsNullOrWhiteSpace(s.ShaderPassFilter) ? "default" : s.ShaderPassFilter;
+            draftScale = Math.Clamp(s.ShaderPassScale, 0, 5);
+            filterCombo.SelectedIndex = Math.Max(0, Array.IndexOf(filterValues, draftFilter.ToLowerInvariant()));
+            scaleCombo.SelectedIndex = draftScale;
+            RebuildFilteredCombo();
+            RefreshShaderPreview();
+        };
+        var applyShaderBtn = new AuroraVolumetricButton
+        {
+            Height = 32,
+            Padding = new Thickness(16, 0),
+            IsHero = true,
+            Content = new TextBlock { Text = LocalizationService.T("ActionApply"), FontSize = 11.5, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center }
+        };
+        applyShaderBtn.Click += (_, _) =>
+        {
+            s.SlangpShaderPath = draftShaderPath;
+            s.ShaderPassFilter = draftFilter;
+            s.ShaderPassScale = draftScale;
+            var activeProf = s.GetOverlayProfileForPlatform(s.GetActiveConsolePlatform(StormSaturnUiState.Instance.SelectedGame?.PlatformKind));
+            activeProf.RetroArchShaderPath = s.SlangpShaderPath;
+            if (!string.IsNullOrWhiteSpace(s.SlangpShaderPath))
+            {
+                s.EnableLibrashader = true;
+                if (libCheck != null) libCheck.IsChecked = true;
+            }
+            RetroArchSkslShaderEngine.InvalidateCache();
+            SaveNow();
+        };
+        shaderApplyRow.Children.Add(cancelShaderBtn);
+        shaderApplyRow.Children.Add(applyShaderBtn);
+        sp.Children.Add(shaderApplyRow);
 
         var shaderStatusLbl = new TextBlock
         {
@@ -1224,5 +1484,247 @@ public sealed class SettingsView : Grid
         }
         catch { }
         return "N/A";
+    }
+
+    private sealed record ShaderCatalogMetaEntry(string Group, bool Featured);
+
+    private static Dictionary<string, ShaderCatalogMetaEntry> LoadShaderCatalogMeta()
+    {
+        var map = new Dictionary<string, ShaderCatalogMetaEntry>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            string[] candidates =
+            [
+                Path.Combine(AppContext.BaseDirectory, "shaders", "shaders_catalog.json"),
+                Path.Combine(AppContext.BaseDirectory, "assets", "shaders", "shaders_catalog.json"),
+                @"F:\STORM SATURN\windows\assets\shaders\shaders_catalog.json"
+            ];
+            string? path = candidates.FirstOrDefault(File.Exists);
+            if (path == null) return map;
+
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            if (doc.RootElement.ValueKind != JsonValueKind.Array) return map;
+            foreach (var el in doc.RootElement.EnumerateArray())
+            {
+                string grp = el.TryGetProperty("group", out var gp) ? (gp.GetString() ?? "pixel")
+                    : (el.TryGetProperty("category", out var cp) ? (cp.GetString() ?? "pixel") : "pixel");
+                bool feat = el.TryGetProperty("featured", out var fp) && fp.ValueKind == JsonValueKind.True;
+                var entry = new ShaderCatalogMetaEntry(grp, feat);
+                foreach (string prop in new[] { "slangpFallback", "presetPath" })
+                {
+                    if (el.TryGetProperty(prop, out var pp))
+                    {
+                        string? rel = pp.GetString();
+                        if (!string.IsNullOrWhiteSpace(rel))
+                        {
+                            map[rel] = entry;
+                            map[Path.GetFileName(rel)] = entry;
+                        }
+                    }
+                }
+            }
+        }
+        catch { }
+        return map;
+    }
+
+    private static WriteableBitmap RenderShaderPreviewBitmap(
+        int w,
+        int h,
+        string? shaderPath,
+        string filterMode,
+        int scaleMode,
+        double splitFrac,
+        int previewMode)
+    {
+        const int baseW = 320;
+        const int baseH = 180;
+        using var baseBmp = new SKBitmap(baseW, baseH, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using (var bc = new SKCanvas(baseBmp))
+        {
+            // Sky gradient + VDP2 perspective checkered floor
+            using var p = new SKPaint { IsAntialias = false };
+            for (int y = 0; y < baseH; y++)
+            {
+                if (y < baseH * 58 / 100)
+                {
+                    float t = y / (float)baseH;
+                    p.Color = new SKColor((byte)(10 + t * 36), (byte)(14 + t * 48), (byte)(42 + t * 95));
+                    bc.DrawLine(0, y, baseW, y, p);
+                }
+                else
+                {
+                    float fy = (y - baseH * 0.58f) / (baseH * 0.42f);
+                    for (int x = 0; x < baseW; x += 4)
+                    {
+                        float u = (x - baseW * 0.5f) / (0.28f + fy * 1.6f);
+                        float v = 6f / (fy + 0.14f);
+                        bool chk = (((int)Math.Floor(u / 18f) + (int)Math.Floor(v)) & 1) == 0;
+                        p.Color = chk ? new SKColor(24, 152, 224) : new SKColor(12, 34, 78);
+                        bc.DrawRect(x, y, 4, 1, p);
+                    }
+                }
+            }
+            p.IsAntialias = true;
+            p.Color = new SKColor(0, 229, 255);
+            bc.DrawCircle(baseW * 0.68f, baseH * 0.34f, 26f, p);
+            p.Color = new SKColor(18, 60, 128);
+            bc.DrawCircle(baseW * 0.66f, baseH * 0.32f, 21f, p);
+            p.Style = SKPaintStyle.Stroke;
+            p.StrokeWidth = 3.5f;
+            p.Color = new SKColor(255, 210, 63);
+            bc.Save();
+            bc.RotateDegrees(-18f, baseW * 0.68f, baseH * 0.34f);
+            bc.DrawOval(new SKRect(baseW * 0.68f - 44f, baseH * 0.34f - 10f, baseW * 0.68f + 44f, baseH * 0.34f + 10f), p);
+            bc.Restore();
+
+            p.Style = SKPaintStyle.Fill;
+            p.IsAntialias = false;
+            for (int py = 0; py < 32; py += 2)
+            {
+                for (int px = 0; px < 32; px += 2)
+                {
+                    if (((px + py) / 2) % 2 == 0)
+                    {
+                        p.Color = new SKColor(255, 64, 129);
+                        bc.DrawRect(34 + px, 56 + py, 2, 2, p);
+                    }
+                }
+            }
+            using var tf = SKTypeface.FromFamilyName("Consolas", SKFontStyleWeight.Bold, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright);
+            using var font = new SKFont(tf, 14f);
+            p.Color = SKColors.White;
+            bc.DrawText("SATURN 32-BIT", 14f, 22f, SKTextAlign.Left, font, p);
+            p.Color = new SKColor(0, 255, 170);
+            font.Size = 11f;
+            bc.DrawText("60 FPS  VDP1+VDP2", 14f, 38f, SKTextAlign.Left, font, p);
+        }
+
+        using var baseImg = SKImage.FromBitmap(baseBmp);
+        using var procBmp = new SKBitmap(w, h, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using (var pc = new SKCanvas(procBmp))
+        {
+            pc.Clear(SKColors.Black);
+            bool rendered = !string.IsNullOrWhiteSpace(shaderPath)
+                && RetroArchSkslShaderEngine.TryRenderPreset(pc, null, baseImg, baseW, baseH, w, h, SKRect.Create(0, 0, w, h), 1, shaderPath, filterMode, scaleMode);
+            if (!rendered)
+            {
+                var samp = string.Equals(filterMode, "linear", StringComparison.OrdinalIgnoreCase)
+                    ? new SKSamplingOptions(SKFilterMode.Linear)
+                    : new SKSamplingOptions(SKFilterMode.Nearest);
+                pc.DrawImage(baseImg, SKRect.Create(0, 0, w, h), samp);
+                ApplyProceduralShaderOverlay(pc, procBmp, w, h, shaderPath, filterMode, scaleMode);
+            }
+        }
+        using var procImg = SKImage.FromBitmap(procBmp);
+
+        var wb = new WriteableBitmap(new PixelSize(w, h), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
+        using var locked = wb.Lock();
+        var info = new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using var surf = SKSurface.Create(info, locked.Address, locked.RowBytes);
+        var canvas = surf.Canvas;
+        canvas.Clear(SKColors.Black);
+
+        var nearestSamp = new SKSamplingOptions(SKFilterMode.Nearest);
+        var fullDst = SKRect.Create(0, 0, w, h);
+
+        if (previewMode == 2)
+        {
+            canvas.DrawImage(baseImg, fullDst, nearestSamp);
+        }
+        else if (previewMode == 1)
+        {
+            canvas.DrawImage(procImg, fullDst, nearestSamp);
+        }
+        else
+        {
+            float splitX = (float)Math.Clamp(w * splitFrac, 2.0, w - 2.0);
+            canvas.Save();
+            canvas.ClipRect(new SKRect(0, 0, splitX, h));
+            canvas.DrawImage(baseImg, fullDst, nearestSamp);
+            canvas.Restore();
+
+            canvas.Save();
+            canvas.ClipRect(new SKRect(splitX, 0, w, h));
+            canvas.DrawImage(procImg, fullDst, nearestSamp);
+            canvas.Restore();
+
+            using var linePaint = new SKPaint { Color = new SKColor(0, 229, 255), StrokeWidth = 2.5f, IsAntialias = true };
+            canvas.DrawLine(splitX, 0, splitX, h, linePaint);
+            using var handleFill = new SKPaint { Color = new SKColor(0, 229, 255), IsAntialias = true };
+            using var handleRing = new SKPaint { Color = SKColors.White, Style = SKPaintStyle.Stroke, StrokeWidth = 2f, IsAntialias = true };
+            canvas.DrawCircle(splitX, h * 0.5f, 10f, handleFill);
+            canvas.DrawCircle(splitX, h * 0.5f, 10f, handleRing);
+        }
+
+        return wb;
+    }
+
+    private static void ApplyProceduralShaderOverlay(SKCanvas pc, SKBitmap bmp, int w, int h, string? shaderPath, string filterMode, int scaleMode)
+    {
+        string key = (shaderPath ?? string.Empty).ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(key)) return;
+
+        bool isCrt = key.Contains("crt") || key.Contains("scanline") || key.Contains("geom") || key.Contains("lottes") || key.Contains("easymode") || key.Contains("aperture");
+        bool isLcd = key.Contains("lcd") || key.Contains("dot") || key.Contains("handheld") || key.Contains("dmg") || key.Contains("olive");
+        bool isNtsc = key.Contains("ntsc") || key.Contains("vhs") || key.Contains("composite");
+        bool isGray = key.Contains("gray") || key.Contains("pocket");
+        bool isVibrant = key.Contains("vibrant") || key.Contains("hd") || key.Contains("fsr") || key.Contains("sharp");
+
+        if (isGray)
+        {
+            using var gp = new SKPaint
+            {
+                ColorFilter = SKColorFilter.CreateColorMatrix(
+                [
+                    0.299f, 0.587f, 0.114f, 0, 0,
+                    0.299f, 0.587f, 0.114f, 0, 0,
+                    0.299f, 0.587f, 0.114f, 0, 0,
+                    0,      0,      0,      1, 0
+                ])
+            };
+            using var copy = bmp.Copy();
+            using var snap = SKImage.FromBitmap(copy);
+            pc.DrawImage(snap, 0, 0, gp);
+        }
+        else if (isVibrant)
+        {
+            float c = scaleMode >= 2 ? 1.18f : 1.12f;
+            float t = (1f - c) * 0.5f;
+            using var vp = new SKPaint
+            {
+                ColorFilter = SKColorFilter.CreateColorMatrix(
+                [
+                    c, 0, 0, 0, t,
+                    0, c, 0, 0, t,
+                    0, 0, c, 0, t,
+                    0, 0, 0, 1, 0
+                ])
+            };
+            using var copy = bmp.Copy();
+            using var snap = SKImage.FromBitmap(copy);
+            pc.DrawImage(snap, 0, 0, vp);
+        }
+
+        if (isCrt)
+        {
+            using var scan = new SKPaint { Color = new SKColor(0, 0, 0, 95), StrokeWidth = 1f };
+            for (int y = 0; y < h; y += 3) pc.DrawLine(0, y, w, y, scan);
+            using var vig = new SKPaint { Color = new SKColor(0, 0, 0, 55), Style = SKPaintStyle.Stroke, StrokeWidth = 14f };
+            pc.DrawRect(2, 2, w - 4, h - 4, vig);
+        }
+        else if (isLcd)
+        {
+            using var grid = new SKPaint { Color = new SKColor(0, 0, 0, 68), StrokeWidth = 1f };
+            for (int y = 0; y < h; y += 3) pc.DrawLine(0, y, w, y, grid);
+            for (int x = 0; x < w; x += 3) pc.DrawLine(x, 0, x, h, grid);
+        }
+        else if (isNtsc)
+        {
+            using var bleed = new SKPaint { Color = new SKColor(255, 110, 40, 28) };
+            pc.DrawRect(0, 0, w, h, bleed);
+            using var scan = new SKPaint { Color = new SKColor(0, 0, 0, 55), StrokeWidth = 1f };
+            for (int y = 1; y < h; y += 2) pc.DrawLine(0, y, w, y, scan);
+        }
     }
 }

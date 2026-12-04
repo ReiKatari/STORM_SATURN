@@ -42,7 +42,6 @@ Full source code is published at:
 | Google ML Kit (On-Device OCR) | Google APIs Terms | https://developers.google.com/ml-kit |
 | Apache Commons Compress / XZ for Java | Apache-2.0 / Public Domain | https://commons.apache.org/proper/commons-compress/ |
 | junrar | UnRAR License (Freeware) | https://github.com/junrar/junrar |
-| STORM_DRIVER (Adreno / Turnip / PanVK Driver Catalog) | Open-Source / Upstream Driver Licenses | https://github.com/ReiKatari/STORM_DRIVER |
 
 ---
 

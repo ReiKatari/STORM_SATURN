@@ -70,11 +70,16 @@ abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
         pref.isEnabled = false
         val lockNotice = getString(com.stormsaturn.emulator.R.string.video_setting_cannot_change_ingame)
         val current = pref.summary?.toString()
-        pref.summaryProvider = null
-        pref.summary = when {
+        val lockedText = when {
             current.isNullOrBlank() || current == "%s" -> lockNotice
             current.contains(lockNotice) -> current
             else -> "$current ($lockNotice)"
+        }
+        if (pref is ListPreference) {
+            pref.summaryProvider = Preference.SummaryProvider<ListPreference> { lockedText }
+        } else {
+            pref.summaryProvider = null
+            pref.summary = lockedText
         }
     }
 

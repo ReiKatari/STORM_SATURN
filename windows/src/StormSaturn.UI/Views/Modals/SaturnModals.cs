@@ -598,6 +598,7 @@ public sealed class StormUpdateModal : AuroraGlassCard
     private readonly StackPanel _bodyHost;
     private readonly Action? _onRetry;
     private CancellationTokenSource? _cts;
+    private bool _movedToBackground;
     private bool _isDownloading;
     private string _selectedMirrorKey = "storm";
 
@@ -612,7 +613,25 @@ public sealed class StormUpdateModal : AuroraGlassCard
         SpotlightEnabled = true;
         _bodyHost = new StackPanel { Spacing = 12 };
         Content = _bodyHost;
+        DetachedFromVisualTree += (_, _) => { if (!_movedToBackground) CancelInFlightDownload(); };
         RenderState(mode, result);
+    }
+
+    public void CancelInFlightDownload()
+    {
+        try
+        {
+            _cts?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    public void MoveToBackground()
+    {
+        _movedToBackground = true;
+        CloseRequested?.Invoke();
     }
 
     public void UpdateState(UpdateModalMode mode, StormUpdateCheckResult? result = null)
@@ -633,7 +652,11 @@ public sealed class StormUpdateModal : AuroraGlassCard
 
     public void RequestSafeClose()
     {
-        if (_isDownloading) { _cts?.Cancel(); return; }
+        if (_isDownloading)
+        {
+            MoveToBackground();
+            return;
+        }
         CloseRequested?.Invoke();
     }
 
@@ -745,7 +768,7 @@ public sealed class StormUpdateModal : AuroraGlassCard
             dlBtn.Content = new TextBlock { Text = LocalizationService.T("UpdateDownload"), FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
             var hideBgBtn = new AuroraVolumetricButton { Height = 36, Padding = new Thickness(14, 0), IsVisible = false };
             hideBgBtn.Content = new TextBlock { Text = LocalizationService.T("UpdateBgHideBtn"), FontSize = 11.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-            hideBgBtn.Click += (_, _) => CloseRequested?.Invoke();
+            hideBgBtn.Click += (_, _) => MoveToBackground();
 
             dlBtn.Click += async (_, _) =>
             {

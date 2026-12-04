@@ -65,13 +65,13 @@
     <string name="saturn_boxart_download_summary">Fetch official Sega Saturn covers from Libretro Thumbnails</string>
     <string name="saturn_clear_rom_cache_summary">Rebuild disc index and IP.BIN metadata cache</string>
     <string name="saturn_about_github_summary">https://github.com/ReiKatari/STORM_SATURN</string>
-    <string name="saturn_credits_ymir_title">STORM CORE</string>
-    <string name="saturn_credits_ymir_summary">Moteur unifié C++20 d\'émulation Saturn pour SH-2, VDP1/VDP2 et SCSP</string>
-    <string name="saturn_credits_beetle_title">STORM CORE Pipeline Précision</string>
+    <string name="saturn_credits_ymir_title">Ymir &amp; Emir</string>
+    <string name="saturn_credits_ymir_summary">Cœurs C++20 haute précision pour Sega Saturn (StrikerX3, warmenhoven)</string>
+    <string name="saturn_credits_beetle_title">Beetle Saturn (Mednafen)</string>
     <string name="saturn_credits_beetle_summary">Reference-grade Sega Saturn emulation &amp; RetroAchievements support</string>
-    <string name="saturn_credits_yabasanshiro_title">STORM CORE Pipeline 3D Matériel</string>
+    <string name="saturn_credits_yabasanshiro_title">YabaSanshiro (devmiyax)</string>
     <string name="saturn_credits_yabasanshiro_summary">Hardware-accelerated Sega Saturn GLES renderer by devmiyax</string>
-    <string name="saturn_credits_yabause_title">STORM CORE Pipeline HLE Classique</string>
+    <string name="saturn_credits_yabause_title">Yabause &amp; Libretro</string>
     <string name="saturn_credits_yabause_summary">Classic open-source Sega Saturn emulator &amp; HLE foundation</string>
     <string name="saturn_credits_libraries_summary">librashader, rcheevos 12.5.0, Oboe, libchdr, Zstd, Adrenotools, Jetpack Compose</string>
     <string name="saturn_renderer_software">Software</string>
@@ -499,4 +499,11 @@
     <string name="retroarch_shader_import_btn">Importer</string>
     <string name="retroarch_shader_imported_fmt">Shaders importes: %1$d</string>
     <string name="retroarch_shader_params_btn">Parametres</string>
+
+    <string name="shader_preview_original">Original</string>
+    <string name="shader_preview_preview">Aperçu</string>
+    <string name="shader_preview_split">Partagé</string>
+    <string name="shader_preview_after">Après</string>
+    <string name="shader_preview_before">Avant</string>
+    <string name="shader_cat_custom">Perso</string>
 </resources>
