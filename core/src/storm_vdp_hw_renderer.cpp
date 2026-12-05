@@ -81,11 +81,14 @@ StormHybridVDPRenderer::StormHybridVDPRenderer(
 }
 
 void StormHybridVDPRenderer::set_hw_config(const HwRendererConfig& cfg) {
+    std::lock_guard<std::mutex> lock(cmds_mu_);
     cfg_ = cfg;
     if (sw_) {
-        sw_->EnableThreadedVDP1(cfg_.threaded_vdp);
-        sw_->EnableThreadedVDP2(cfg_.threaded_vdp);
-        sw_->EnableThreadedDeinterlacer(cfg_.threaded_vdp);
+        const bool hw_upscale = (cfg_.resolution_scale > 1 || cfg_.widescreen_16_9);
+        // Run VDP2 synchronously when compositing upscaled VDP1+VDP2 frames to avoid cross-thread races
+        sw_->EnableThreadedVDP1(cfg_.threaded_vdp && !hw_upscale);
+        sw_->EnableThreadedVDP2(cfg_.threaded_vdp && !hw_upscale);
+        sw_->EnableThreadedDeinterlacer(cfg_.threaded_vdp && !hw_upscale);
         ymir::vdp::config::Enhancements enh = m_enhancements;
         enh.transparentMeshes = cfg_.transparent_mesh;
         enh.deinterlace = cfg_.deinterlace;
@@ -104,18 +107,21 @@ void StormHybridVDPRenderer::UpdateEnhancements() {
 }
 
 void StormHybridVDPRenderer::Reset(bool hard) {
-    draw_cmds_.clear();
-    display_cmds_.clear();
-    local_x_ = 0;
-    local_y_ = 0;
-    sys_x0_ = 0;
-    sys_y0_ = 0;
-    sys_x1_ = 511;
-    sys_y1_ = 255;
-    usr_x0_ = 0;
-    usr_y0_ = 0;
-    usr_x1_ = 511;
-    usr_y1_ = 255;
+    {
+        std::lock_guard<std::mutex> lock(cmds_mu_);
+        draw_cmds_.clear();
+        display_cmds_.clear();
+        local_x_ = 0;
+        local_y_ = 0;
+        sys_x0_ = 0;
+        sys_y0_ = 0;
+        sys_x1_ = 511;
+        sys_y1_ = 255;
+        usr_x0_ = 0;
+        usr_y0_ = 0;
+        usr_x1_ = 511;
+        usr_y1_ = 255;
+    }
     if (sw_) {
         sw_->Callbacks = Callbacks;
         sw_->Reset(hard);
@@ -134,6 +140,7 @@ void StormHybridVDPRenderer::VDP1BeginFrame() {
         sw_->Callbacks = Callbacks;
         sw_->VDP1BeginFrame();
     }
+    std::lock_guard<std::mutex> lock(cmds_mu_);
     if (cfg_.resolution_scale > 1 || cfg_.widescreen_16_9) {
         draw_cmds_.clear();
         draw_cmds_.reserve(256);
@@ -145,6 +152,7 @@ void StormHybridVDPRenderer::VDP1SwapFramebuffer() {
         sw_->Callbacks = Callbacks;
         sw_->VDP1SwapFramebuffer();
     }
+    std::lock_guard<std::mutex> lock(cmds_mu_);
     if (cfg_.resolution_scale > 1 || cfg_.widescreen_16_9) {
         display_cmds_.swap(draw_cmds_);
     } else if (!display_cmds_.empty()) {
@@ -168,6 +176,7 @@ void StormHybridVDPRenderer::VDP2EndFrame() {
 
 void StormHybridVDPRenderer::VDP1ExecuteCommand(uint32 cmdAddress, ymir::vdp::VDP1Command::Control control) {
     if (cfg_.resolution_scale > 1 || cfg_.widescreen_16_9) {
+        std::lock_guard<std::mutex> lock(cmds_mu_);
         const auto read_cmd16 = [&](uint32_t off) -> uint16_t {
             return state_.mem1.ReadVRAM<uint16_t>(cmdAddress + off);
         };
@@ -349,9 +358,15 @@ void StormHybridVDPRenderer::composite_hw_frame(const uint32_t* base_xrgb, int b
         }
     }
 
+    std::vector<RecordedVdp1Cmd> cmds_snapshot;
+    {
+        std::lock_guard<std::mutex> lock(cmds_mu_);
+        cmds_snapshot = display_cmds_;
+    }
+
     // Step 2: Native High-Res VDP1 Polygon / Distorted Sprite / Scaled Sprite / Line Pass
-    if (!display_cmds_.empty()) {
-        const auto& fbram = state_.mem1.FBRAM[state_.fbIndex.display];
+    if (!cmds_snapshot.empty()) {
+        const auto fbram = state_.mem1.FBRAM[state_.fbIndex.display];
         const bool is_hires = (base_w >= 640);
         const int fb_stride = is_hires ? 1024 : 512;
 
@@ -487,7 +502,7 @@ void StormHybridVDPRenderer::composite_hw_frame(const uint32_t* base_xrgb, int b
             }
         };
 
-        for (const auto& cmd : display_cmds_) {
+        for (const auto& cmd : cmds_snapshot) {
             int cx0 = std::clamp(static_cast<int>(std::floor(map_x(static_cast<float>(cmd.sys_x0)))), 0, out_w - 1);
             int cy0 = std::clamp(static_cast<int>(std::floor(map_y(static_cast<float>(cmd.sys_y0)))), 0, out_h - 1);
             int cx1 = std::clamp(static_cast<int>(std::ceil(map_x(static_cast<float>(cmd.sys_x1)))), 0, out_w - 1);

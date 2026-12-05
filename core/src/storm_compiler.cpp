@@ -140,17 +140,14 @@ void* storm_jit_exec_mem_alloc(size_t size, unsigned* out_mode, void** out_rw) {
         mode = RETRO_EXEC_MEM_MODE_RWX;
     } else {
         ptr = mmap(nullptr, aligned, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-        if (ptr == MAP_FAILED || ptr == nullptr) {
-            ptr = nullptr;
-        } else if (mprotect(ptr, aligned, PROT_READ | PROT_WRITE | PROT_EXEC) == 0) {
+        if (ptr != MAP_FAILED && ptr != nullptr &&
+            mprotect(ptr, aligned, PROT_READ | PROT_WRITE | PROT_EXEC) == 0) {
             rw_ptr = ptr;
             mode = RETRO_EXEC_MEM_MODE_RWX;
-        } else if (mprotect(ptr, aligned, PROT_READ | PROT_EXEC) == 0) {
-            mprotect(ptr, aligned, PROT_READ | PROT_WRITE);
-            rw_ptr = ptr;
-            mode = RETRO_EXEC_MEM_MODE_WX_TOGGLE;
         } else {
-            munmap(ptr, aligned);
+            if (ptr != MAP_FAILED && ptr != nullptr) {
+                munmap(ptr, aligned);
+            }
             ptr = nullptr;
         }
     }
@@ -257,11 +254,26 @@ bool storm_jit_probe_wx_executable() {
 
     unsigned mode = RETRO_EXEC_MEM_MODE_UNAVAILABLE;
     void* rw = nullptr;
-    void* rx = storm_jit_exec_mem_alloc(get_page_size(), &mode, &rw);
-    bool ok = (rx != nullptr && mode != RETRO_EXEC_MEM_MODE_UNAVAILABLE);
+    const size_t ps = get_page_size();
+    void* rx = storm_jit_exec_mem_alloc(ps, &mode, &rw);
+    bool ok = (rx != nullptr && rw != nullptr &&
+               mode != RETRO_EXEC_MEM_MODE_UNAVAILABLE &&
+               mode != RETRO_EXEC_MEM_MODE_WX_TOGGLE);
+#if defined(__aarch64__)
+    if (ok) {
+        auto* code = static_cast<uint32_t*>(rw);
+        code[0] = 0x52800540u; // MOV W0, #42
+        code[1] = 0xD65F03C0u; // RET
+        storm_jit_clear_icache(rw, 8);
+        if (rx != rw) {
+            storm_jit_clear_icache(rx, 8);
+        }
+        using ProbeFn = int (*)();
+        ok = (reinterpret_cast<ProbeFn>(rx)() == 42);
+    }
+#endif
     if (rx) {
-        storm_jit_clear_icache(rx, get_page_size());
-        storm_jit_exec_mem_free(rx, get_page_size());
+        storm_jit_exec_mem_free(rx, ps);
     }
     cached.store(ok ? 1 : 0, std::memory_order_release);
     return ok;

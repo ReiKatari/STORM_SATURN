@@ -506,4 +506,15 @@
     <string name="shader_preview_after">Después</string>
     <string name="shader_preview_before">Antes</string>
     <string name="shader_cat_custom">Personalizado</string>
+    <string name="saturn_screen_geometry_title">Tamano y posicion de pantalla</string>
+    <string name="saturn_fill_fullscreen_title">Llenar pantalla completa</string>
+    <string name="saturn_fill_fullscreen_summary">Expandir el area de video a toda la pantalla antes del zoom</string>
+    <string name="saturn_screen_zoom_title">Zoom de pantalla (%)</string>
+    <string name="saturn_screen_width_title">Ancho de pantalla (%)</string>
+    <string name="saturn_screen_height_title">Alto de pantalla (%)</string>
+    <string name="saturn_screen_offset_x_title">Desplazamiento horizontal (%)</string>
+    <string name="saturn_screen_offset_y_title">Desplazamiento vertical (%)</string>
+    <string name="saturn_screen_geometry_reset">Restablecer tamano y posicion</string>
+    <string name="input_keep_hotkeys_on_gamepad_title">Mantener teclas rapidas con mando</string>
+    <string name="input_keep_hotkeys_on_gamepad_summary">Mantener visibles pausa y teclas rapidas al ocultar controles tactiles con mando</string>
 </resources>

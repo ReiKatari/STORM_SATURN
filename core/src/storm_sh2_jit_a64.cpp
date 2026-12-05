@@ -292,6 +292,16 @@ public:
         emit(0x1A800000u | ((wm & 31u) << 16u) | ((static_cast<uint32_t>(c) & 15u) << 12u) | ((wn & 31u) << 5u) | (wd & 31u));
     }
 
+    size_t emit_cbz_w(uint32_t wt) {
+        const size_t idx = pos_;
+        emit(0x34000000u | (wt & 31u));
+        return idx;
+    }
+    size_t emit_cbnz_w(uint32_t wt) {
+        const size_t idx = pos_;
+        emit(0x35000000u | (wt & 31u));
+        return idx;
+    }
     size_t emit_cbz_x(uint32_t xt) {
         const size_t idx = pos_;
         emit(0xB4000000u | (xt & 31u));
@@ -301,6 +311,14 @@ public:
         const size_t idx = pos_;
         emit(0x14000000u);
         return idx;
+    }
+    void patch_cbz_w(size_t idx, uint32_t wt, size_t target_idx) {
+        const int32_t off = static_cast<int32_t>(target_idx) - static_cast<int32_t>(idx);
+        patch(idx, 0x34000000u | ((static_cast<uint32_t>(off) & 0x7FFFFu) << 5u) | (wt & 31u));
+    }
+    void patch_cbnz_w(size_t idx, uint32_t wt, size_t target_idx) {
+        const int32_t off = static_cast<int32_t>(target_idx) - static_cast<int32_t>(idx);
+        patch(idx, 0x35000000u | ((static_cast<uint32_t>(off) & 0x7FFFFu) << 5u) | (wt & 31u));
     }
     void patch_cbz_x(size_t idx, uint32_t xt, size_t target_idx) {
         const int32_t off = static_cast<int32_t>(target_idx) - static_cast<int32_t>(idx);
@@ -340,6 +358,14 @@ public:
     // size: 1, 2, 4; sign_ext: bool
     void emit_mem_read(uint32_t addr_reg, uint32_t dst_sh_reg, int size_bytes, bool sign_ext) {
         if (addr_reg != 0) mov_w(0, addr_reg);
+        // Only cached [0x00000000..0x07FFFFFF] (top5 == 0) or uncached [0x20000000..0x27FFFFFF] (top5 == 4) may hit fast_r;
+        // on-chip registers (0xFFFFFE00..0xFFFFFFFF) and cache array regions must route to slow path.
+        ubfx_w(4, 0, 27, 5);
+        const size_t br_top0 = emit_cbz_w(4);
+        sub_w_imm(4, 4, 4u);
+        const size_t br_top_bad = emit_cbnz_w(4);
+        patch_cbz_w(br_top0, 4, count());
+
         // W1 = (addr & 0x07FFFFFF) >> 12
         ubfx_x(1, 0, 12, 15);
         ldr_x_off(2, kRegs, offsetof(Sh2JitRegs, fast_r));
@@ -366,7 +392,9 @@ public:
         const size_t br_done = emit_b();
 
         // Slow path: call helper_read*(sh2_ptr, addr)
-        patch_cbz_x(br_slow, 2, count());
+        const size_t slow_idx = count();
+        patch_cbnz_w(br_top_bad, 4, slow_idx);
+        patch_cbz_x(br_slow, 2, slow_idx);
         mov_w(1, 0); // arg1 = addr
         ldr_x_off(0, kRegs, offsetof(Sh2JitRegs, sh2_ptr));
         const uint32_t h_off = (size_bytes == 1) ? offsetof(Sh2JitRegs, helper_read8)
@@ -383,6 +411,13 @@ public:
 
     // FastMem + C slow-path write (addr in W0, val in W1)
     void emit_mem_write(int size_bytes) {
+        // Guard: only cached [0x00000000..0x07FFFFFF] or uncached [0x20000000..0x27FFFFFF] may hit fast_w
+        ubfx_w(4, 0, 27, 5);
+        const size_t br_top0 = emit_cbz_w(4);
+        sub_w_imm(4, 4, 4u);
+        const size_t br_top_bad = emit_cbnz_w(4);
+        patch_cbz_w(br_top0, 4, count());
+
         ubfx_x(2, 0, 12, 15);
         ldr_x_off(3, kRegs, offsetof(Sh2JitRegs, fast_w));
         ldr_x_idx_lsl3(3, 3, 2); // X3 = fast_w[page]
@@ -403,7 +438,9 @@ public:
         }
         const size_t br_done = emit_b();
 
-        patch_cbz_x(br_slow, 3, count());
+        const size_t slow_idx = count();
+        patch_cbnz_w(br_top_bad, 4, slow_idx);
+        patch_cbz_x(br_slow, 3, slow_idx);
         mov_w(2, 1); // arg2 = val
         mov_w(1, 0); // arg1 = addr
         ldr_x_off(0, kRegs, offsetof(Sh2JitRegs, sh2_ptr));
@@ -477,14 +514,32 @@ void Sh2JitEngine::init(ymir::Saturn& saturn, size_t cache_mb) {
     unsigned mode = RETRO_EXEC_MEM_MODE_UNAVAILABLE;
     void* rw = nullptr;
     void* rx = storm_jit_exec_mem_alloc(req_bytes, &mode, &rw);
-    if (rx && rw) {
-        exec_base_ = rx;
-        rw_base_ = rw;
-        cache_bytes_ = req_bytes;
-        write_offset_ = 0;
-        dual_wx_ = (mode == RETRO_EXEC_MEM_MODE_DUAL_MAP);
-        available_ = true;
+    if (rx && rw && mode != RETRO_EXEC_MEM_MODE_UNAVAILABLE && mode != RETRO_EXEC_MEM_MODE_WX_TOGGLE) {
+        auto* probe_rw = static_cast<uint32_t*>(rw);
+        probe_rw[0] = 0x52800540u; // MOV W0, #42
+        probe_rw[1] = 0xD65F03C0u; // RET
+#if defined(__clang__) || defined(__GNUC__)
+        __builtin___clear_cache(static_cast<char*>(rw), static_cast<char*>(rw) + 8);
+        if (rx != rw) {
+            __builtin___clear_cache(static_cast<char*>(rx), static_cast<char*>(rx) + 8);
+        }
+#endif
+        using ProbeFn = int (*)();
+        if (reinterpret_cast<ProbeFn>(rx)() == 42) {
+            exec_base_ = rx;
+            rw_base_ = rw;
+            cache_bytes_ = req_bytes;
+            write_offset_ = 0;
+            dual_wx_ = (mode == RETRO_EXEC_MEM_MODE_DUAL_MAP);
+            available_ = true;
+        } else {
+            storm_jit_exec_mem_free(rx, req_bytes);
+            available_ = false;
+        }
     } else {
+        if (rx) {
+            storm_jit_exec_mem_free(rx, req_bytes);
+        }
         available_ = false;
     }
 #else
@@ -1078,17 +1133,13 @@ static bool emit_single_sh2_insn(A64Emitter& a, uint16_t op, uint32_t cur_pc,
         }
         return false;
     }
-    case 0x9: { // MOV.W @(disp8, PC), Rn (fast constant-fold if target in FastMem + tracked)
+    case 0x9: { // MOV.W @(disp8, PC), Rn (only constant-fold ROM literals; WRAM literals load live)
         const uint32_t lit = (cur_pc + 4u) + i8 * 2u;
-        const uint8_t* ptr = resolve_ptr(rctx, lit);
+        const uint8_t* ptr = ((lit & 0x07FFFFFFu) < 0x00200000u) ? resolve_ptr(rctx, lit) : nullptr;
         if (ptr) {
             const int32_t val = static_cast<int16_t>(read_be16(ptr));
             a.mov_imm32(0, static_cast<uint32_t>(val));
             a.store_r(0, n);
-            if ((lit & 0x07FFFFFFu) >= 0x00200000u) {
-                out_lit_addr = lit;
-                out_lit_len = 2u;
-            }
         } else {
             a.mov_imm32(0, lit);
             a.emit_mem_read(0, n, 2, true);
@@ -1172,17 +1223,13 @@ static bool emit_single_sh2_insn(A64Emitter& a, uint16_t op, uint32_t cur_pc,
         }
         return false;
     }
-    case 0xD: { // MOV.L @(disp8, PC), Rn
+    case 0xD: { // MOV.L @(disp8, PC), Rn (only constant-fold ROM literals; WRAM literals load live)
         const uint32_t lit = ((cur_pc + 4u) & ~3u) + i8 * 4u;
-        const uint8_t* ptr = resolve_ptr(rctx, lit);
+        const uint8_t* ptr = ((lit & 0x07FFFFFFu) < 0x00200000u) ? resolve_ptr(rctx, lit) : nullptr;
         if (ptr) {
             const uint32_t val = read_be32(ptr);
             a.mov_imm32(0, val);
             a.store_r(0, n);
-            if ((lit & 0x07FFFFFFu) >= 0x00200000u) {
-                out_lit_addr = lit;
-                out_lit_len = 4u;
-            }
         } else {
             a.mov_imm32(0, lit);
             a.emit_mem_read(0, n, 4, false);
@@ -1403,11 +1450,12 @@ uint64_t Sh2JitEngine::run(ymir::sh2::SH2& sh2, uint64_t max_cycles) {
         if (area != 0u && area != 1u) {
             break;
         }
+        const uint32_t start_pc = pc & 0x27FFFFFFu;
 
-        const size_t slot_idx = (masked_pc >> 1u) & (kL1Slots - 1u);
+        const size_t slot_idx = (start_pc >> 1u) & (kL1Slots - 1u);
         Sh2CompiledBlock& blk = l1_cache_[slot_idx];
 
-        bool hit = (blk.fn != nullptr && blk.start_pc == masked_pc && blk.host_code != nullptr);
+        bool hit = (blk.fn != nullptr && blk.start_pc == start_pc && blk.host_code != nullptr);
         if (hit) {
             if (hash_bytes(blk.host_code, blk.byte_len) != blk.code_hash) {
                 hit = false;
@@ -1420,7 +1468,7 @@ uint64_t Sh2JitEngine::run(ymir::sh2::SH2& sh2, uint64_t max_cycles) {
         }
 
         if (!hit) {
-            if (!compile_block(masked_pc, blk)) {
+            if (!compile_block(start_pc, blk)) {
                 ++stats_.fallbacks;
                 break;
             }
@@ -1428,13 +1476,12 @@ uint64_t Sh2JitEngine::run(ymir::sh2::SH2& sh2, uint64_t max_cycles) {
 
         const uint64_t res = blk.fn(&regs);
         const uint32_t block_cycles = static_cast<uint32_t>(res & 0xFFFFFFFFu);
-        const uint32_t next_masked_pc = static_cast<uint32_t>(res >> 32u);
-        // Preserve upper area bits if inside uncached mirror 0x20000000..
-        regs.pc = (pc & 0xF8000000u) | (next_masked_pc & 0x07FFFFFFu);
+        regs.pc = static_cast<uint32_t>(res >> 32u);
         total_cycles += block_cycles;
         ++stats_.blocks_executed;
 
-        // If SR modified or external interrupt became pending, let scheduler/SH2 check interrupts
+        // Sync SR before StormCanRunJit so SR changes inside JIT are visible immediately
+        probe.SR().u32 = regs.sr;
         if (!sh2.StormCanRunJit()) {
             break;
         }

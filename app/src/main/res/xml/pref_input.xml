@@ -42,6 +42,13 @@
             app:iconSpaceReserved="false"
             android:defaultValue="true" />
 
+        <SwitchPreference
+            android:key="input_keep_hotkeys_on_gamepad"
+            android:title="@string/input_keep_hotkeys_on_gamepad_title"
+            android:summary="@string/input_keep_hotkeys_on_gamepad_summary"
+            app:iconSpaceReserved="false"
+            android:defaultValue="true" />
+
         <ListPreference
             android:key="input_fast_forward_mode"
             android:title="@string/input_fast_forward_mode_title"

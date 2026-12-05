@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.VideogameAsset
 import androidx.compose.runtime.*
@@ -77,6 +78,13 @@ fun SaturnScreenLayoutOverlay(
     currentDepth3dStrength: Int? = null,
     onDepth3dModeSelected: ((SaturnDepth3dMode) -> Unit)? = null,
     onDepth3dStrengthChanged: ((Int) -> Unit)? = null,
+    currentFillFullscreen: Boolean? = null,
+    currentZoomPercent: Int? = null,
+    currentWidthPercent: Int? = null,
+    currentHeightPercent: Int? = null,
+    currentOffsetXPercent: Int? = null,
+    currentOffsetYPercent: Int? = null,
+    onScreenGeometryChanged: ((fillFullscreen: Boolean, zoom: Int, width: Int, height: Int, offsetX: Int, offsetY: Int) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val colors = watermelon
@@ -85,6 +93,49 @@ fun SaturnScreenLayoutOverlay(
     var selectedOrientation by remember(currentOrientationLock) { mutableStateOf(currentOrientationLock) }
     var selectedLayoutId by remember(activeLayoutId) { mutableStateOf(activeLayoutId) }
     var screenViewLocked by remember { mutableStateOf(prefs.getBoolean("video_screen_view_locked", false)) }
+    var fillFullscreen by remember(currentFillFullscreen) {
+        mutableStateOf(currentFillFullscreen ?: prefs.getBoolean("video_fill_fullscreen", false))
+    }
+    var zoomPercent by remember(currentZoomPercent) {
+        mutableIntStateOf((currentZoomPercent ?: prefs.getInt("video_screen_zoom_percent", 100)).coerceIn(50, 150))
+    }
+    var widthPercent by remember(currentWidthPercent) {
+        mutableIntStateOf((currentWidthPercent ?: prefs.getInt("video_screen_width_percent", 100)).coerceIn(70, 130))
+    }
+    var heightPercent by remember(currentHeightPercent) {
+        mutableIntStateOf((currentHeightPercent ?: prefs.getInt("video_screen_height_percent", 100)).coerceIn(70, 130))
+    }
+    var offsetXPercent by remember(currentOffsetXPercent) {
+        mutableIntStateOf((currentOffsetXPercent ?: prefs.getInt("video_screen_offset_x_percent", 0)).coerceIn(-25, 25))
+    }
+    var offsetYPercent by remember(currentOffsetYPercent) {
+        mutableIntStateOf((currentOffsetYPercent ?: prefs.getInt("video_screen_offset_y_percent", 0)).coerceIn(-25, 25))
+    }
+
+    fun emitGeometry(
+        fill: Boolean = fillFullscreen,
+        zoom: Int = zoomPercent,
+        w: Int = widthPercent,
+        h: Int = heightPercent,
+        ox: Int = offsetXPercent,
+        oy: Int = offsetYPercent,
+    ) {
+        fillFullscreen = fill
+        zoomPercent = zoom
+        widthPercent = w
+        heightPercent = h
+        offsetXPercent = ox
+        offsetYPercent = oy
+        prefs.edit()
+            .putBoolean("video_fill_fullscreen", fill)
+            .putInt("video_screen_zoom_percent", zoom)
+            .putInt("video_screen_width_percent", w)
+            .putInt("video_screen_height_percent", h)
+            .putInt("video_screen_offset_x_percent", ox)
+            .putInt("video_screen_offset_y_percent", oy)
+            .apply()
+        onScreenGeometryChanged?.invoke(fill, zoom, w, h, ox, oy)
+    }
     var selectedDepthMode by remember(currentDepth3dMode) {
         mutableStateOf(
             currentDepth3dMode ?: SaturnDepth3dMode.fromNativeId(
@@ -283,6 +334,58 @@ fun SaturnScreenLayoutOverlay(
                                 onAspectRatioSelected(ratio)
                             }
                         }
+                    }
+
+                    // 1.5 Screen Zoom, Size & Fullscreen Scaling Section
+                    OverlaySectionLabel(stringResource(R.string.saturn_screen_geometry_title))
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OverlayChoiceRow(
+                            label = stringResource(R.string.saturn_fill_fullscreen_title),
+                            selected = fillFullscreen,
+                        ) {
+                            emitGeometry(fill = !fillFullscreen)
+                        }
+                        GeometrySliderRow(
+                            label = stringResource(R.string.saturn_screen_zoom_title),
+                            value = zoomPercent,
+                            valueRange = 50f..150f,
+                            valueText = "$zoomPercent%",
+                            onValueChange = { emitGeometry(zoom = it) },
+                        )
+                        GeometrySliderRow(
+                            label = stringResource(R.string.saturn_screen_width_title),
+                            value = widthPercent,
+                            valueRange = 70f..130f,
+                            valueText = "$widthPercent%",
+                            onValueChange = { emitGeometry(w = it) },
+                        )
+                        GeometrySliderRow(
+                            label = stringResource(R.string.saturn_screen_height_title),
+                            value = heightPercent,
+                            valueRange = 70f..130f,
+                            valueText = "$heightPercent%",
+                            onValueChange = { emitGeometry(h = it) },
+                        )
+                        GeometrySliderRow(
+                            label = stringResource(R.string.saturn_screen_offset_x_title),
+                            value = offsetXPercent,
+                            valueRange = -25f..25f,
+                            valueText = if (offsetXPercent > 0) "+$offsetXPercent%" else "$offsetXPercent%",
+                            onValueChange = { emitGeometry(ox = it) },
+                        )
+                        GeometrySliderRow(
+                            label = stringResource(R.string.saturn_screen_offset_y_title),
+                            value = offsetYPercent,
+                            valueRange = -25f..25f,
+                            valueText = if (offsetYPercent > 0) "+$offsetYPercent%" else "$offsetYPercent%",
+                            onValueChange = { emitGeometry(oy = it) },
+                        )
+                        OverlayActionButton(
+                            icon = Icons.Filled.Refresh,
+                            label = stringResource(R.string.saturn_screen_geometry_reset),
+                            accent = colors.text2,
+                            onClick = { emitGeometry(fill = false, zoom = 100, w = 100, h = 100, ox = 0, oy = 0) },
+                        )
                     }
 
                     // 2. Orientation Lock Section
@@ -591,6 +694,57 @@ private fun OverlayActionButton(
             fontWeight = FontWeight.SemiBold,
             color = colors.text,
             softWrap = true,
+        )
+    }
+}
+
+@Composable
+private fun GeometrySliderRow(
+    label: String,
+    value: Int,
+    valueRange: ClosedFloatingPointRange<Float>,
+    valueText: String,
+    onValueChange: (Int) -> Unit,
+) {
+    val colors = watermelon
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(colors.surface2)
+            .border(1.dp, colors.line, RoundedCornerShape(14.dp))
+            .padding(horizontal = 14.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = label,
+            fontFamily = SpaceGrotesk,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Medium,
+            color = colors.text,
+            modifier = Modifier.widthIn(min = 104.dp, max = 148.dp),
+            softWrap = true,
+        )
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { raw ->
+                onValueChange(raw.toInt().coerceIn(valueRange.start.toInt(), valueRange.endInclusive.toInt()))
+            },
+            valueRange = valueRange,
+            colors = SliderDefaults.colors(
+                thumbColor = colors.green,
+                activeTrackColor = colors.green,
+                inactiveTrackColor = colors.line,
+            ),
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = valueText,
+            fontFamily = WatermelonMono,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = colors.green,
         )
     }
 }

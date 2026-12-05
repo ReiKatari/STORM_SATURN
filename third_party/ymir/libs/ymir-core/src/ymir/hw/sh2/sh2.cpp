@@ -566,6 +566,30 @@ void SH2::PurgeCache() {
     }
 }
 
+uint8 SH2::StormBusRead8(uint32 addr) {
+    return MemReadByte<false>(addr);
+}
+
+uint16 SH2::StormBusRead16(uint32 addr) {
+    return MemReadWord<false>(addr);
+}
+
+uint32 SH2::StormBusRead32(uint32 addr) {
+    return MemReadLong<false>(addr);
+}
+
+void SH2::StormBusWrite8(uint32 addr, uint8 val) {
+    MemWriteByte<false, false>(addr, val);
+}
+
+void SH2::StormBusWrite16(uint32 addr, uint16 val) {
+    MemWriteWord<false, false>(addr, val);
+}
+
+void SH2::StormBusWrite32(uint32 addr, uint32 val) {
+    MemWriteLong<false, false>(addr, val);
+}
+
 uint64 SH2::StormInterpreterStep() {
     return InterpretNext<false, false>();
 }

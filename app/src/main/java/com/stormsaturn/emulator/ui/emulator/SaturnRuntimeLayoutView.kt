@@ -69,6 +69,7 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
     private var controllersConnected: Boolean = false
     private var disableAllTouch: Boolean = false
     private var hideTouchOnGamepad: Boolean = true
+    private var keepHotkeysOnGamepad: Boolean = true
     private var isSoftInputVisible: Boolean = true
     private var areExtraButtonsVisible: Boolean = false
     private var analogPadActive: Boolean = false
@@ -94,6 +95,7 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
         controllersConnected: Boolean = this.controllersConnected,
         disableAllTouch: Boolean = this.disableAllTouch,
         hideTouchOnGamepad: Boolean = this.hideTouchOnGamepad,
+        keepHotkeysOnGamepad: Boolean = this.keepHotkeysOnGamepad,
     ) {
         this.softInputBehaviour = softInputBehaviour
         this.inputAlpha = inputAlpha.coerceIn(0.10f, 1.0f)
@@ -101,6 +103,7 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
         this.controllersConnected = controllersConnected
         this.disableAllTouch = disableAllTouch
         this.hideTouchOnGamepad = hideTouchOnGamepad
+        this.keepHotkeysOnGamepad = keepHotkeysOnGamepad
         applyAlphaAndVisibility()
     }
 
@@ -199,8 +202,11 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
     }
 
     private fun applyAlphaAndVisibility() {
-        val hideAllControls = disableAllTouch || softInputBehaviour == SoftInputBehaviour.ALWAYS_INVISIBLE || (hideTouchOnGamepad && controllersConnected)
-        val hideGameplayButtons = hideAllControls || when (softInputBehaviour) {
+        val hideGameplayByGamepad = hideTouchOnGamepad && controllersConnected
+        val hideAllControls = disableAllTouch ||
+            softInputBehaviour == SoftInputBehaviour.ALWAYS_INVISIBLE ||
+            (hideGameplayByGamepad && !keepHotkeysOnGamepad)
+        val hideGameplayButtons = hideAllControls || hideGameplayByGamepad || when (softInputBehaviour) {
             SoftInputBehaviour.HIDE_SYSTEM_BUTTONS_WHEN_CONTROLLERS_CONNECTED,
             SoftInputBehaviour.HIDE_ALL_BUTTONS_ASSIGNED_TO_CONNECTED_CONTROLLERS -> controllersConnected
             else -> false
@@ -229,7 +235,9 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
                 comp == LayoutComponent.DPAD -> !analogPadActive && isSoftInputVisible && !hideGameplayButtons
                 isGameplayCore -> isSoftInputVisible && !hideGameplayButtons
                 isUtilityCore -> !hideAllControls
-                else -> areExtraButtonsVisible && isSoftInputVisible &&
+                else -> !hideAllControls &&
+                    areExtraButtonsVisible &&
+                    (isSoftInputVisible || (hideGameplayByGamepad && keepHotkeysOnGamepad)) &&
                     softInputBehaviour != SoftInputBehaviour.ALWAYS_INVISIBLE
             }
             cv.view.isVisible = shouldShow

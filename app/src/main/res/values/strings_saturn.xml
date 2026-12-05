@@ -586,4 +586,15 @@
     <string name="shader_preview_after">After</string>
     <string name="shader_preview_before">Before</string>
     <string name="shader_cat_custom">Custom</string>
+    <string name="saturn_screen_geometry_title">Screen Size &amp; Position</string>
+    <string name="saturn_fill_fullscreen_title">Fill Fullscreen</string>
+    <string name="saturn_fill_fullscreen_summary">Expand video canvas to full display bounds before applying zoom and stretch</string>
+    <string name="saturn_screen_zoom_title">Screen Zoom (%)</string>
+    <string name="saturn_screen_width_title">Screen Width (%)</string>
+    <string name="saturn_screen_height_title">Screen Height (%)</string>
+    <string name="saturn_screen_offset_x_title">Horizontal Offset (%)</string>
+    <string name="saturn_screen_offset_y_title">Vertical Offset (%)</string>
+    <string name="saturn_screen_geometry_reset">Reset Screen Size &amp; Position</string>
+    <string name="input_keep_hotkeys_on_gamepad_title">Keep hotkey buttons visible on gamepad</string>
+    <string name="input_keep_hotkeys_on_gamepad_summary">When hiding touch controls for an external gamepad, keep pause and hotkey buttons visible</string>
 </resources>

@@ -106,6 +106,18 @@ interface SettingsRepository {
     fun setSaturnAspectRatio(aspectRatio: SaturnAspectRatio)
     fun getOverscanCrop(): Int
     fun setOverscanCrop(lines: Int)
+    fun getScreenZoomPercent(): Int
+    fun setScreenZoomPercent(percent: Int)
+    fun getScreenWidthPercent(): Int
+    fun setScreenWidthPercent(percent: Int)
+    fun getScreenHeightPercent(): Int
+    fun setScreenHeightPercent(percent: Int)
+    fun getScreenOffsetXPercent(): Int
+    fun setScreenOffsetXPercent(percent: Int)
+    fun getScreenOffsetYPercent(): Int
+    fun setScreenOffsetYPercent(percent: Int)
+    fun isFillFullscreenEnabled(): Boolean
+    fun setFillFullscreenEnabled(enabled: Boolean)
     fun getSaturnShaderPreset(): String?
     fun setSaturnShaderPreset(preset: String?)
     fun getFsrMode(): Int

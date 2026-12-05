@@ -506,4 +506,15 @@
     <string name="shader_preview_after">之后</string>
     <string name="shader_preview_before">之前</string>
     <string name="shader_cat_custom">自定义</string>
+    <string name="saturn_screen_geometry_title">画面大小与位置</string>
+    <string name="saturn_fill_fullscreen_title">铺满全屏</string>
+    <string name="saturn_fill_fullscreen_summary">在应用缩放与拉伸前先将画面扩展至整个屏幕</string>
+    <string name="saturn_screen_zoom_title">画面缩放 (%)</string>
+    <string name="saturn_screen_width_title">画面宽度 (%)</string>
+    <string name="saturn_screen_height_title">画面高度 (%)</string>
+    <string name="saturn_screen_offset_x_title">水平偏移 (%)</string>
+    <string name="saturn_screen_offset_y_title">垂直偏移 (%)</string>
+    <string name="saturn_screen_geometry_reset">重置大小与位置</string>
+    <string name="input_keep_hotkeys_on_gamepad_title">连接手柄时保留快捷键</string>
+    <string name="input_keep_hotkeys_on_gamepad_summary">连接手柄自动隐藏触控按键时仍保留暂停与快捷键按钮</string>
 </resources>

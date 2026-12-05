@@ -548,4 +548,15 @@
     <string name="shader_preview_after">После</string>
     <string name="shader_preview_before">До</string>
     <string name="shader_cat_custom">Свои</string>
+    <string name="saturn_screen_geometry_title">Размер и позиция экрана</string>
+    <string name="saturn_fill_fullscreen_title">Растянуть на весь экран</string>
+    <string name="saturn_fill_fullscreen_summary">Расширить область видео до границ дисплея до применения масштаба</string>
+    <string name="saturn_screen_zoom_title">Масштаб экрана (%)</string>
+    <string name="saturn_screen_width_title">Ширина экрана (%)</string>
+    <string name="saturn_screen_height_title">Высота экрана (%)</string>
+    <string name="saturn_screen_offset_x_title">Смещение по горизонтали (%)</string>
+    <string name="saturn_screen_offset_y_title">Смещение по вертикали (%)</string>
+    <string name="saturn_screen_geometry_reset">Сбросить размер и позицию</string>
+    <string name="input_keep_hotkeys_on_gamepad_title">Оставлять горячие клавиши при геймпаде</string>
+    <string name="input_keep_hotkeys_on_gamepad_summary">При автоскрытии сенсорного геймпада оставлять кнопки паузы и быстрых действий</string>
 </resources>

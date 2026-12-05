@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <vector>
 
 namespace storm::vdp {
@@ -114,6 +115,7 @@ private:
     int16_t sys_x0_ = 0, sys_y0_ = 0, sys_x1_ = 511, sys_y1_ = 255;
     int16_t usr_x0_ = 0, usr_y0_ = 0, usr_x1_ = 511, usr_y1_ = 255;
 
+    mutable std::mutex cmds_mu_;
     std::vector<RecordedVdp1Cmd> draw_cmds_;
     std::vector<RecordedVdp1Cmd> display_cmds_;
 

@@ -467,7 +467,8 @@ bool load_real_bios_if_available(StormSaturnContext* ctx, ymir::Saturn& s) {
     if (!ctx || !ctx->cfg.system_dir[0]) return false;
     std::vector<std::string> candidates;
     const std::string disc_reg = storm_to_lower(ctx->disc_info.region);
-    if (ctx->cfg.region == STORM_SATURN_REGION_JP || (ctx->cfg.region == STORM_SATURN_REGION_AUTO && disc_reg.find("japan") != std::string::npos)) {
+    const bool is_jp_disc = (disc_reg == "j" || disc_reg.find("japan") != std::string::npos);
+    if (ctx->cfg.region == STORM_SATURN_REGION_JP || (ctx->cfg.region == STORM_SATURN_REGION_AUTO && is_jp_disc)) {
         candidates.push_back(storm_join_path(ctx->cfg.system_dir, "sega_101.bin"));
         candidates.push_back(storm_join_path(ctx->cfg.system_dir, "saturn_bios.bin"));
         candidates.push_back(storm_join_path(ctx->cfg.system_dir, "mpr-17933.bin"));

@@ -334,6 +334,12 @@ class SharedPreferencesSettingsRepository(
             widescreen169 = romConfig.widescreen169 ?: isWidescreen169Enabled(),
             aspectRatio = romConfig.aspectRatio ?: getSaturnAspectRatio(),
             overscanCrop = romConfig.overscanCrop ?: getOverscanCrop(),
+            screenZoomPercent = getScreenZoomPercent(),
+            screenWidthPercent = getScreenWidthPercent(),
+            screenHeightPercent = getScreenHeightPercent(),
+            screenOffsetXPercent = getScreenOffsetXPercent(),
+            screenOffsetYPercent = getScreenOffsetYPercent(),
+            fillFullscreen = isFillFullscreenEnabled(),
             fsrMode = getFsrMode(),
             fsrQualityMode = getFsrQualityMode(),
             fsrSharpness = getFsrSharpness(),
@@ -598,6 +604,48 @@ class SharedPreferencesSettingsRepository(
 
     override fun setOverscanCrop(lines: Int) {
         preferences.edit { putInt("saturn_overscan_crop", lines.coerceIn(0, 40)) }
+    }
+
+    override fun getScreenZoomPercent(): Int =
+        preferences.getInt("video_screen_zoom_percent", 100).coerceIn(50, 150)
+
+    override fun setScreenZoomPercent(percent: Int) {
+        preferences.edit { putInt("video_screen_zoom_percent", percent.coerceIn(50, 150)) }
+    }
+
+    override fun getScreenWidthPercent(): Int =
+        preferences.getInt("video_screen_width_percent", 100).coerceIn(70, 130)
+
+    override fun setScreenWidthPercent(percent: Int) {
+        preferences.edit { putInt("video_screen_width_percent", percent.coerceIn(70, 130)) }
+    }
+
+    override fun getScreenHeightPercent(): Int =
+        preferences.getInt("video_screen_height_percent", 100).coerceIn(70, 130)
+
+    override fun setScreenHeightPercent(percent: Int) {
+        preferences.edit { putInt("video_screen_height_percent", percent.coerceIn(70, 130)) }
+    }
+
+    override fun getScreenOffsetXPercent(): Int =
+        preferences.getInt("video_screen_offset_x_percent", 0).coerceIn(-25, 25)
+
+    override fun setScreenOffsetXPercent(percent: Int) {
+        preferences.edit { putInt("video_screen_offset_x_percent", percent.coerceIn(-25, 25)) }
+    }
+
+    override fun getScreenOffsetYPercent(): Int =
+        preferences.getInt("video_screen_offset_y_percent", 0).coerceIn(-25, 25)
+
+    override fun setScreenOffsetYPercent(percent: Int) {
+        preferences.edit { putInt("video_screen_offset_y_percent", percent.coerceIn(-25, 25)) }
+    }
+
+    override fun isFillFullscreenEnabled(): Boolean =
+        preferences.getBoolean("video_fill_fullscreen", false)
+
+    override fun setFillFullscreenEnabled(enabled: Boolean) {
+        preferences.edit { putBoolean("video_fill_fullscreen", enabled) }
     }
 
     override fun getSaturnShaderPreset(): String? =

@@ -506,4 +506,15 @@
     <string name="shader_preview_after">Nachher</string>
     <string name="shader_preview_before">Vorher</string>
     <string name="shader_cat_custom">Eigene</string>
+    <string name="saturn_screen_geometry_title">Bildgroesse &amp; Position</string>
+    <string name="saturn_fill_fullscreen_title">Vollbild fuellen</string>
+    <string name="saturn_fill_fullscreen_summary">Videobereich vor Zoom und Streckung auf den gesamten Bildschirm ausdehnen</string>
+    <string name="saturn_screen_zoom_title">Bildzoom (%)</string>
+    <string name="saturn_screen_width_title">Bildbreite (%)</string>
+    <string name="saturn_screen_height_title">Bildhoehe (%)</string>
+    <string name="saturn_screen_offset_x_title">Horizontaler Versatz (%)</string>
+    <string name="saturn_screen_offset_y_title">Vertikaler Versatz (%)</string>
+    <string name="saturn_screen_geometry_reset">Groesse &amp; Position zuruecksetzen</string>
+    <string name="input_keep_hotkeys_on_gamepad_title">Hotkey-Tasten mit Gamepad behalten</string>
+    <string name="input_keep_hotkeys_on_gamepad_summary">Beim Ausblenden der Touch-Steuerung Pausen- und Hotkey-Tasten sichtbar lassen</string>
 </resources>

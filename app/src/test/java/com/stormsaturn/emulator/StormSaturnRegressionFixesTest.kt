@@ -413,15 +413,15 @@ class StormSaturnRegressionFixesTest {
     }
 
     @Test
-    fun `STORM CORE 2_0_0 unifies into single libstormsaturn_so with HLE BIOS, A64 SH2 JIT, and HW VDP renderer`() {
+    fun `STORM CORE 2_0_1 unifies into single libstormsaturn_so with HLE BIOS, A64 SH2 JIT, and HW VDP renderer`() {
         for (engine in com.stormsaturn.emulator.domain.model.SaturnCoreEngine.entries) {
             assertEquals("libstormsaturn.so", engine.soFileName)
-            assertEquals("2.0.0", engine.version)
+            assertEquals("2.0.1", engine.version)
             assertTrue(engine.displayName.contains("STORM CORE"))
         }
 
         val header = resolveCoreFile("core/include/storm_saturn_core.h").readText(Charsets.UTF_8)
-        assertTrue(header.contains("#define STORM_SATURN_VERSION_STRING \"2.0.0\""))
+        assertTrue(header.contains("#define STORM_SATURN_VERSION_STRING \"2.0.1\""))
 
         val cmake = resolveCoreFile("core/CMakeLists.txt").readText(Charsets.UTF_8)
         assertTrue(cmake.contains("ymir_core_android.cmake"))
@@ -438,5 +438,57 @@ class StormSaturnRegressionFixesTest {
                 name.contains("yaba", ignoreCase = true)
         }?.toList().orEmpty()
         assertTrue("No external libretro .so cores may remain: $legacyCores", legacyCores.isEmpty())
+    }
+
+    @Test
+    fun `SH2 JIT W^X safety, Ymir StormBusRead routing, HLE ISO boot filtering, and VDP mutex hold`() {
+        val compilerSrc = resolveCoreFile("core/src/storm_compiler.cpp").readText(Charsets.UTF_8)
+        assertFalse("WX_TOGGLE fallback must not be returned without RX verification", compilerSrc.contains("mode = RETRO_EXEC_MEM_MODE_WX_TOGGLE;"))
+        assertTrue("WX probe must execute real machine code self-test", compilerSrc.contains("0x52800540u"))
+
+        val jitSrc = resolveCoreFile("core/src/storm_sh2_jit_a64.cpp").readText(Charsets.UTF_8)
+        assertTrue("JIT fastmem must guard upper address bits before fast_r/fast_w lookup", jitSrc.contains("ubfx_w(4, 0, 27, 5)"))
+        assertTrue("JIT run loop must sync SR before StormCanRunJit", jitSrc.contains("probe.SR().u32 = regs.sr;"))
+
+        val sh2Cpp = resolveCoreFile("third_party/ymir/libs/ymir-core/src/ymir/hw/sh2/sh2.cpp").readText(Charsets.UTF_8)
+        assertTrue(sh2Cpp.contains("MemReadLong<false>(addr)"))
+        assertTrue(sh2Cpp.contains("MemWriteLong<false, false>(addr, val)"))
+
+        val hleSrc = resolveCoreFile("core/src/storm_hle_bios.cpp").readText(Charsets.UTF_8)
+        assertTrue("HLE boot loader must skip metadata TXT files like ABS.TXT", hleSrc.contains("\".TXT\""))
+
+        val vdpSrc = resolveCoreFile("core/src/storm_vdp_hw_renderer.cpp").readText(Charsets.UTF_8)
+        assertTrue("VDP HW renderer must guard draw_cmds_/display_cmds_ with cmds_mu_", vdpSrc.contains("std::lock_guard<std::mutex> lock(cmds_mu_);"))
+    }
+
+    @Test
+    fun `screen zoom scaling and keepHotkeysOnGamepad wiring are intact`() {
+        val cfg = com.stormsaturn.emulator.domain.model.EmulatorConfiguration(
+            rendererConfiguration = com.stormsaturn.emulator.domain.model.RendererConfiguration(
+                renderer = com.stormsaturn.emulator.domain.model.VideoRenderer.VULKAN,
+                videoFiltering = com.stormsaturn.emulator.domain.model.VideoFiltering.LINEAR,
+                threadedRendering = true,
+                vulkanPipelineProfile = com.stormsaturn.emulator.domain.model.VulkanPipelineProfile.FASTPATH,
+                internalResolutionScaling = 2,
+                retroArchShader = com.stormsaturn.emulator.domain.model.RetroArchShaderConfiguration(
+                    presetPath = null,
+                    sourceResolution = com.stormsaturn.emulator.domain.model.RetroArchShaderSourceResolution.VULKAN_IR,
+                    passCount = 0,
+                    sourceBytes = 0L,
+                    parameterOverrides = emptyMap(),
+                    clearHistory = false,
+                ),
+            ),
+        )
+        assertEquals(100, cfg.screenZoomPercent)
+        assertEquals(100, cfg.screenWidthPercent)
+        assertEquals(100, cfg.screenHeightPercent)
+        assertEquals(0, cfg.screenOffsetXPercent)
+        assertEquals(0, cfg.screenOffsetYPercent)
+        assertFalse(cfg.fillFullscreen)
+
+        val runtimeLayout = resolveAppFile("src/main/java/com/stormsaturn/emulator/ui/emulator/SaturnRuntimeLayoutView.kt").readText(Charsets.UTF_8)
+        assertTrue(runtimeLayout.contains("keepHotkeysOnGamepad"))
+        assertTrue(runtimeLayout.contains("hideGameplayByGamepad"))
     }
 }

@@ -506,4 +506,15 @@
     <string name="shader_preview_after">適用後</string>
     <string name="shader_preview_before">適用前</string>
     <string name="shader_cat_custom">カスタム</string>
+    <string name="saturn_screen_geometry_title">画面サイズと位置</string>
+    <string name="saturn_fill_fullscreen_title">全画面に拡大</string>
+    <string name="saturn_fill_fullscreen_summary">ズームや伸縮の前に映像領域を画面全体へ広げます</string>
+    <string name="saturn_screen_zoom_title">画面ズーム (%)</string>
+    <string name="saturn_screen_width_title">画面幅 (%)</string>
+    <string name="saturn_screen_height_title">画面高さ (%)</string>
+    <string name="saturn_screen_offset_x_title">水平オフセット (%)</string>
+    <string name="saturn_screen_offset_y_title">垂直オフセット (%)</string>
+    <string name="saturn_screen_geometry_reset">サイズと位置をリセット</string>
+    <string name="input_keep_hotkeys_on_gamepad_title">ゲームパッド接続時もホットキーを表示</string>
+    <string name="input_keep_hotkeys_on_gamepad_summary">ゲームパッド接続でタッチ操作を隠す際もポーズとホットキーボタンを残します</string>
 </resources>

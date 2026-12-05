@@ -168,8 +168,9 @@ bool load_iso_first_boot_file(ymir::Saturn& s, uint32_t load_addr, uint32_t expe
     const uint32_t root_sectors = std::min<uint32_t>((root_size + 2047u) / 2048u, 16u);
     uint32_t boot_lba = 0;
     uint32_t boot_size = 0;
+    int best_score = -10000;
 
-    for (uint32_t sec = 0; sec < root_sectors && boot_lba == 0; ++sec) {
+    for (uint32_t sec = 0; sec < root_sectors; ++sec) {
         std::array<uint8_t, 2048> dir{};
         if (!cdif.ReadSectorUserData(150u + root_lba + sec, dir)) break;
         size_t pos = 0;
@@ -180,12 +181,40 @@ bool load_iso_first_boot_file(ymir::Saturn& s, uint32_t load_addr, uint32_t expe
             const uint8_t flags = dir[pos + 25];
             const uint8_t name_len = dir[pos + 32];
             const bool is_dir = (flags & 0x02u) != 0;
-            if (!is_dir && name_len > 0) {
+            if (!is_dir && name_len > 0 && pos + 33u + name_len <= pos + rec_len) {
                 const uint8_t first_ch = dir[pos + 33];
                 if (first_ch != 0 && first_ch != 1) {
-                    boot_lba = read_u32_le(&dir[pos + 2]);
-                    boot_size = read_u32_le(&dir[pos + 10]);
-                    break;
+                    std::string uname;
+                    uname.reserve(name_len);
+                    for (uint8_t ni = 0; ni < name_len; ++ni) {
+                        const char ch = static_cast<char>(std::toupper(static_cast<unsigned char>(dir[pos + 33u + ni])));
+                        if (ch == ';') break;
+                        uname.push_back(ch);
+                    }
+                    const uint32_t cand_lba = read_u32_le(&dir[pos + 2]);
+                    const uint32_t cand_size = read_u32_le(&dir[pos + 10]);
+                    if (cand_lba > 0 && cand_size > 0) {
+                        const bool is_txt = (uname.size() >= 4u && uname.compare(uname.size() - 4u, 4u, ".TXT") == 0);
+                        const bool is_ip_bin = (uname == "IP.BIN" || uname == "SYS_AREA.BIN");
+                        if (!is_txt && !is_ip_bin) {
+                            int score = 0;
+                            if (expected_size >= 256u && cand_size == expected_size) score += 100;
+                            if (uname == "0" || uname == "0.BIN" || uname == "1ST_READ.BIN" ||
+                                uname == "BOOT.BIN" || uname == "MAIN.BIN" || uname == "START.BIN") {
+                                score += 80;
+                            } else if ((uname.size() >= 4u && uname.compare(uname.size() - 4u, 4u, ".BIN") == 0) ||
+                                       (uname.size() >= 4u && uname.compare(uname.size() - 4u, 4u, ".PRG") == 0)) {
+                                score += 40;
+                            }
+                            if (!uname.empty() && uname[0] == '0') score += 20;
+                            if (cand_size >= 256u) score += 10;
+                            if (score > best_score || (score == best_score && cand_lba < boot_lba)) {
+                                best_score = score;
+                                boot_lba = cand_lba;
+                                boot_size = cand_size;
+                            }
+                        }
+                    }
                 }
             }
             pos += rec_len;

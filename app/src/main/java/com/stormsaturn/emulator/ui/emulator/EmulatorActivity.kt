@@ -331,22 +331,48 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             when (key) {
                 "console_skin_enabled",
                 com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ENABLED,
-                com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ID -> {
+                com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ID,
+                "video_fill_fullscreen",
+                "video_screen_zoom_percent",
+                "video_screen_width_percent",
+                "video_screen_height_percent",
+                "video_screen_offset_x_percent",
+                "video_screen_offset_y_percent" -> {
                     runOnUiThread {
                         uiLayoutProvider.notifyConsoleSkinChanged()
-                        activeConfig?.let { computeViewportRect(it) }
+                        val updated = (activeConfig)?.copy(
+                            fillFullscreen = settingsRepository.isFillFullscreenEnabled(),
+                            screenZoomPercent = settingsRepository.getScreenZoomPercent(),
+                            screenWidthPercent = settingsRepository.getScreenWidthPercent(),
+                            screenHeightPercent = settingsRepository.getScreenHeightPercent(),
+                            screenOffsetXPercent = settingsRepository.getScreenOffsetXPercent(),
+                            screenOffsetYPercent = settingsRepository.getScreenOffsetYPercent(),
+                        )
+                        if (updated != null) {
+                            activeConfig = updated
+                            computeViewportRect(updated)
+                        }
                     }
                 }
-                "input_disable_touch_controls", "input_hide_touch_on_gamepad" -> {
+                "input_disable_touch_controls",
+                "input_hide_touch_on_gamepad",
+                "input_keep_hotkeys_on_gamepad" -> {
                     runOnUiThread {
                         val sp2 = PreferenceManager.getDefaultSharedPreferences(this@EmulatorActivity)
+                        val behRaw = sp2.getString("soft_input_behaviour", null).orEmpty()
+                        val beh = runCatching {
+                            com.stormsaturn.emulator.domain.model.input.SoftInputBehaviour.valueOf(behRaw.uppercase())
+                        }.getOrDefault(
+                            com.stormsaturn.emulator.domain.model.input.SoftInputBehaviour.HIDE_SYSTEM_BUTTONS_WHEN_CONTROLLERS_CONNECTED,
+                        )
                         binding.viewLayoutControls.configureSettings(
-                            softInputBehaviour = com.stormsaturn.emulator.domain.model.input.SoftInputBehaviour.ALWAYS_VISIBLE,
+                            softInputBehaviour = beh,
                             inputAlpha = (sp2.getInt("input_opacity", 75).coerceIn(15, 100) / 100f),
                             hapticEnabled = sp2.getBoolean("input_touch_haptic_feedback_enabled", true),
                             controllersConnected = connectedControllerManager.hasPhysicalGamepad.value,
                             disableAllTouch = sp2.getBoolean("input_disable_touch_controls", false),
                             hideTouchOnGamepad = sp2.getBoolean("input_hide_touch_on_gamepad", true),
+                            keepHotkeysOnGamepad = sp2.getBoolean("input_keep_hotkeys_on_gamepad", true),
                         )
                     }
                 }
@@ -617,6 +643,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 val sp = PreferenceManager.getDefaultSharedPreferences(this@EmulatorActivity)
                 val disableTouch = sp.getBoolean("input_disable_touch_controls", false)
                 val hideOnGp = sp.getBoolean("input_hide_touch_on_gamepad", true)
+                val keepHotkeys = sp.getBoolean("input_keep_hotkeys_on_gamepad", true)
                 binding.viewLayoutControls.configureSettings(
                     softInputBehaviour = behaviour,
                     inputAlpha = alpha,
@@ -624,6 +651,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                     controllersConnected = gpConn,
                     disableAllTouch = disableTouch,
                     hideTouchOnGamepad = hideOnGp,
+                    keepHotkeysOnGamepad = keepHotkeys,
                 )
             }
         }
@@ -978,6 +1006,31 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                             showScreenLayoutOverlay = false
                             setEmulationPaused(false)
                         },
+                        currentFillFullscreen = activeConfig?.fillFullscreen ?: settingsRepository.isFillFullscreenEnabled(),
+                        currentZoomPercent = activeConfig?.screenZoomPercent ?: settingsRepository.getScreenZoomPercent(),
+                        currentWidthPercent = activeConfig?.screenWidthPercent ?: settingsRepository.getScreenWidthPercent(),
+                        currentHeightPercent = activeConfig?.screenHeightPercent ?: settingsRepository.getScreenHeightPercent(),
+                        currentOffsetXPercent = activeConfig?.screenOffsetXPercent ?: settingsRepository.getScreenOffsetXPercent(),
+                        currentOffsetYPercent = activeConfig?.screenOffsetYPercent ?: settingsRepository.getScreenOffsetYPercent(),
+                        onScreenGeometryChanged = { fill, zoom, wPct, hPct, ox, oy ->
+                            settingsRepository.setFillFullscreenEnabled(fill)
+                            settingsRepository.setScreenZoomPercent(zoom)
+                            settingsRepository.setScreenWidthPercent(wPct)
+                            settingsRepository.setScreenHeightPercent(hPct)
+                            settingsRepository.setScreenOffsetXPercent(ox)
+                            settingsRepository.setScreenOffsetYPercent(oy)
+                            val updatedCfg = (activeConfig ?: return@SaturnScreenLayoutOverlay).copy(
+                                fillFullscreen = fill,
+                                screenZoomPercent = zoom,
+                                screenWidthPercent = wPct,
+                                screenHeightPercent = hPct,
+                                screenOffsetXPercent = ox,
+                                screenOffsetYPercent = oy,
+                            )
+                            activeConfig = updatedCfg
+                            uiLayoutProvider.notifyConsoleSkinChanged()
+                            computeViewportRect(updatedCfg)
+                        },
                     )
                 }
 
@@ -1281,16 +1334,20 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             if (lastInstantiatedLayoutOrientation != null && lastInstantiatedLayoutOrientation != currentRootOrientation) {
                 return@post
             }
-            val rawBounds = binding.viewLayoutControls.getSaturnScreenRect()
-                ?: currentScreenBounds
-                ?: Rect(0, 0, totalW, totalH)
+            val rawBounds = if (config.fillFullscreen) {
+                Rect(0, 0, totalW, totalH)
+            } else {
+                binding.viewLayoutControls.getSaturnScreenRect()
+                    ?: currentScreenBounds
+                    ?: Rect(0, 0, totalW, totalH)
+            }
 
             val wantWideExpand = totalW > totalH && (
                 config.aspectRatio == SaturnAspectRatio.RATIO_16_9 ||
                     config.aspectRatio == SaturnAspectRatio.RATIO_16_10 ||
                     config.aspectRatio == SaturnAspectRatio.STRETCH
                 )
-            val expandedBounds = if (wantWideExpand && rawBounds.height > 0) {
+            val expandedBounds = if (!config.fillFullscreen && wantWideExpand && rawBounds.height > 0) {
                 val targetRatio = config.aspectRatio.ratio ?: (totalW.toFloat() / totalH.toFloat())
                 val desiredW = (rawBounds.height * targetRatio + 0.5f).toInt().coerceIn(rawBounds.width, totalW)
                 val centerX = rawBounds.x + rawBounds.width / 2
@@ -1320,9 +1377,18 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                     fitAspectInside(bw, bh, targetAspect)
                 }
             }
-            val x = bx + (bw - w) / 2
-            val y = by + (bh - h) / 2
-            val rect = Rect(x, y, w, h)
+            val zoomScale = config.screenZoomPercent.coerceIn(50, 150) / 100f
+            val widthScale = config.screenWidthPercent.coerceIn(70, 130) / 100f
+            val heightScale = config.screenHeightPercent.coerceIn(70, 130) / 100f
+            val finalW = (w * zoomScale * widthScale + 0.5f).toInt().coerceIn(64, totalW)
+            val finalH = (h * zoomScale * heightScale + 0.5f).toInt().coerceIn(64, totalH)
+            val baseX = bx + (bw - finalW) / 2
+            val baseY = by + (bh - finalH) / 2
+            val shiftX = ((config.screenOffsetXPercent.coerceIn(-25, 25) / 100f) * totalW).toInt()
+            val shiftY = ((config.screenOffsetYPercent.coerceIn(-25, 25) / 100f) * totalH).toInt()
+            val x = (baseX + shiftX).coerceIn(0, (totalW - finalW).coerceAtLeast(0))
+            val y = (baseY + shiftY).coerceIn(0, (totalH - finalH).coerceAtLeast(0))
+            val rect = Rect(x, y, finalW, finalH)
             saturnViewportRect = rect
             currentScreenBounds = rect
             binding.viewLayoutControls.updateComponentRect(LayoutComponent.SATURN_SCREEN, rect)

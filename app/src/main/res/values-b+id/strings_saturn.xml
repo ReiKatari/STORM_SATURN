@@ -506,4 +506,15 @@
     <string name="shader_preview_after">Sesudah</string>
     <string name="shader_preview_before">Sebelum</string>
     <string name="shader_cat_custom">Kustom</string>
+    <string name="saturn_screen_geometry_title">Ukuran &amp; Posisi Layar</string>
+    <string name="saturn_fill_fullscreen_title">Penuhi Layar Penuh</string>
+    <string name="saturn_fill_fullscreen_summary">Perluas area video ke seluruh tampilan sebelum menerapkan zoom</string>
+    <string name="saturn_screen_zoom_title">Zoom Layar (%)</string>
+    <string name="saturn_screen_width_title">Lebar Layar (%)</string>
+    <string name="saturn_screen_height_title">Tinggi Layar (%)</string>
+    <string name="saturn_screen_offset_x_title">Geser Horizontal (%)</string>
+    <string name="saturn_screen_offset_y_title">Geser Vertikal (%)</string>
+    <string name="saturn_screen_geometry_reset">Reset Ukuran &amp; Posisi</string>
+    <string name="input_keep_hotkeys_on_gamepad_title">Pertahankan tombol pintas saat gamepad</string>
+    <string name="input_keep_hotkeys_on_gamepad_summary">Saat kontrol sentuh disembunyikan karena gamepad, tombol jeda dan pintas tetap terlihat</string>
 </resources>

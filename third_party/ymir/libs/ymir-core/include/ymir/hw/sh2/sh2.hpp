@@ -131,24 +131,12 @@ public:
         return !m_delaySlot && !m_intrFlags.pending && m_intrFlags.allow;
     }
 
-    uint8 StormBusRead8(uint32 addr) {
-        return m_bus.Read<uint8>(addr & 0x7FFFFFFu);
-    }
-    uint16 StormBusRead16(uint32 addr) {
-        return m_bus.Read<uint16>(addr & 0x7FFFFFFu);
-    }
-    uint32 StormBusRead32(uint32 addr) {
-        return m_bus.Read<uint32>(addr & 0x7FFFFFFu);
-    }
-    void StormBusWrite8(uint32 addr, uint8 val) {
-        m_bus.Write<uint8>(addr & 0x7FFFFFFu, val);
-    }
-    void StormBusWrite16(uint32 addr, uint16 val) {
-        m_bus.Write<uint16>(addr & 0x7FFFFFFu, val);
-    }
-    void StormBusWrite32(uint32 addr, uint32 val) {
-        m_bus.Write<uint32>(addr & 0x7FFFFFFu, val);
-    }
+    uint8 StormBusRead8(uint32 addr);
+    uint16 StormBusRead16(uint32 addr);
+    uint32 StormBusRead32(uint32 addr);
+    void StormBusWrite8(uint32 addr, uint8 val);
+    void StormBusWrite16(uint32 addr, uint16 val);
+    void StormBusWrite32(uint32 addr, uint32 val);
     uint64 StormInterpreterStep();
 
     // -------------------------------------------------------------------------
