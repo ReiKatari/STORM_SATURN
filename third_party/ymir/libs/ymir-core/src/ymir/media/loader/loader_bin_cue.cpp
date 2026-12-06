@@ -8,6 +8,8 @@
 #include <fmt/format.h>
 #include <fmt/std.h>
 
+#include <algorithm>
+#include <cctype>
 #include <fstream>
 #include <optional>
 #include <set>
@@ -20,6 +22,13 @@
 #include <stb_vorbis.c>
 
 namespace ymir::media::loader::bincue {
+
+static std::string ToLower(std::string str) {
+    std::transform(str.begin(), str.end(), str.begin(), [](unsigned char c) {
+        return static_cast<char>(std::tolower(c));
+    });
+    return str;
+}
 
 const std::set<std::string> kValidCueKeywords = {
     // General commands
@@ -174,12 +183,14 @@ static std::optional<CueSheet> LoadSheet(std::filesystem::path cuePath, CbLoader
 
         if (keyword == "FILE") {
             // FILE [filename] [format]
-            std::string params = line.substr(line.find("FILE") + 5);
-            auto pos = params.find_last_of(' ') + 1;
-            if (pos == std::string::npos) {
+            const size_t fileKw = line.find("FILE");
+            std::string params = (fileKw != std::string::npos && line.size() > fileKw + 5) ? line.substr(fileKw + 5) : "";
+            const size_t spacePos = params.find_last_of(' ');
+            if (spacePos == std::string::npos || spacePos == 0) {
                 errorMsg(fmt::format("BIN/CUE: Invalid FILE entry: {} (line {})", line, lineNum));
                 return std::nullopt;
             }
+            const size_t pos = spacePos + 1;
             std::string format = params.substr(pos);
             if (format.ends_with('\r')) {
                 format.resize(format.size() - 1);
@@ -192,6 +203,9 @@ static std::optional<CueSheet> LoadSheet(std::filesystem::path cuePath, CbLoader
             if (filename.ends_with('\"')) {
                 filename = filename.substr(0, filename.size() - 1);
             }
+            for (char &ch : filename) {
+                if (ch == '\\') ch = '/';
+            }
 
             std::u8string u8filename{filename.begin(), filename.end()};
 
@@ -202,7 +216,20 @@ static std::optional<CueSheet> LoadSheet(std::filesystem::path cuePath, CbLoader
             } else {
                 binPath = cuePath.parent_path() / filePath;
             }
-            if (!std::filesystem::is_regular_file(binPath)) {
+            std::error_code fsErr;
+            if (!std::filesystem::is_regular_file(binPath, fsErr)) {
+                const std::string targetName = ToLower(filePath.filename().string());
+                const auto parentDir = cuePath.parent_path();
+                if (!targetName.empty() && std::filesystem::is_directory(parentDir, fsErr)) {
+                    for (const auto &entry : std::filesystem::directory_iterator(parentDir, fsErr)) {
+                        if (entry.is_regular_file(fsErr) && ToLower(entry.path().filename().string()) == targetName) {
+                            binPath = entry.path();
+                            break;
+                        }
+                    }
+                }
+            }
+            if (!std::filesystem::is_regular_file(binPath, fsErr)) {
                 errorMsg(fmt::format("BIN/CUE: File not found: {} (line {})", binPath, lineNum));
                 return std::nullopt;
             }

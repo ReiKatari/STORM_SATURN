@@ -252,7 +252,7 @@ void install_hle_ipl(ymir::Saturn& saturn) {
     ::util::WriteBE<uint32_t>(&ipl[0x00Cu], 0x06008000u);
 
     // Default safe RTE interrupt handler at kHleIrqDefaultPc (0x280)
-    ::util::WriteBE<uint16_t>(&ipl[kHleIrqDefaultPc + 0u], 0x000Bu); // RTE
+    ::util::WriteBE<uint16_t>(&ipl[kHleIrqDefaultPc + 0u], 0x002Bu); // RTE
     ::util::WriteBE<uint16_t>(&ipl[kHleIrqDefaultPc + 2u], 0x0009u); // NOP
 
     // Reset sleep-forever loop after Reset stub (in case Slave SH-2 hits IPL)

@@ -393,6 +393,7 @@ void SH2::Reset(bool hard, bool watchdogInitiated) {
     m_cache.Reset();
 
     TraceReset(m_tracer, PC, R[15], watchdogInitiated);
+    ++m_stormResetEpoch;
     if (m_stormHooks.jitFlush) {
         m_stormHooks.jitFlush(m_stormHooks.jitUser);
     }

@@ -102,7 +102,7 @@ protected:
 
 private:
     void on_sw_frame_complete(uint32* fb, uint32 width, uint32 height);
-    void composite_hw_frame(const uint32_t* base_xrgb, int base_w, int base_h);
+    void composite_hw_frame(const uint32_t* base_xrgb, int base_w, int base_h, const HwRendererConfig& cfg);
     uint32_t sample_vdp1_texel(const RecordedVdp1Cmd& cmd, int tex_x, int tex_y, bool& transparent) const;
 
     ymir::vdp::VDPState& state_;

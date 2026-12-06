@@ -25,9 +25,10 @@ bool Load(std::filesystem::path isoPath, Disc &disc, bool preloadToRAM, CbLoader
     auto errorMsg = [&](std::string message) { cbMsg(MessageType::Error, message); };
     auto debugMsg = [&](std::string message) { cbMsg(MessageType::Debug, message); };
 
-    // Require the file extension for ISO files
-    if (ToLower(isoPath.extension().string()) != ".iso") {
-        invFmtMsg("ISO: Not an ISO file");
+    // Allow .iso, or raw headerless/mode1 .bin/.img when not claimed by CUE/CCD sheets
+    const std::string extLower = ToLower(isoPath.extension().string());
+    if (extLower != ".iso" && extLower != ".bin" && extLower != ".img") {
+        invFmtMsg("ISO: Not an ISO/BIN/IMG image file");
         return false;
     }
 

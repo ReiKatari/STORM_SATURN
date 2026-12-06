@@ -949,9 +949,15 @@ static bool emit_single_sh2_insn(A64Emitter& a, uint16_t op, uint32_t cur_pc,
         }
         case 0x26u: { // LDS.L @Rm+, PR
             a.load_r(0, n);
-            a.add_w_imm(1, 0, 4);
-            a.store_r(1, n);
-            // read 32-bit into temp and store_pr
+            a.add_w_imm(5, 0, 4);
+            a.store_r(5, n);
+            // Guard: only cached [0x00000000..0x07FFFFFF] (top5 == 0) or uncached [0x20000000..0x27FFFFFF] (top5 == 4)
+            a.ubfx_w(4, 0, 27, 5);
+            const size_t br_top0 = a.emit_cbz_w(4);
+            a.sub_w_imm(4, 4, 4u);
+            const size_t br_top_bad = a.emit_cbnz_w(4);
+            a.patch_cbz_w(br_top0, 4, a.count());
+            // Fast path read 32-bit into temp and store_pr
             a.ubfx_x(1, 0, 12, 15);
             a.ldr_x_off(2, a.kRegs, offsetof(Sh2JitRegs, fast_r));
             a.ldr_x_idx_lsl3(2, 2, 1);
@@ -962,7 +968,9 @@ static bool emit_single_sh2_insn(A64Emitter& a, uint16_t op, uint32_t cur_pc,
             a.ldr_w_idx(0, 2, 3);
             a.rev32_w(0, 0);
             const size_t br_done = a.emit_b();
-            a.patch_cbz_x(br_slow, 2, a.count());
+            const size_t slow_idx = a.count();
+            a.patch_cbnz_w(br_top_bad, 4, slow_idx);
+            a.patch_cbz_x(br_slow, 2, slow_idx);
             a.mov_w(1, 0);
             a.ldr_x_off(0, a.kRegs, offsetof(Sh2JitRegs, sh2_ptr));
             a.ldr_x_off(9, a.kRegs, offsetof(Sh2JitRegs, helper_read32));
@@ -1134,6 +1142,7 @@ static bool emit_single_sh2_insn(A64Emitter& a, uint16_t op, uint32_t cur_pc,
         return false;
     }
     case 0x9: { // MOV.W @(disp8, PC), Rn (only constant-fold ROM literals; WRAM literals load live)
+        if (in_delay_slot) return false;
         const uint32_t lit = (cur_pc + 4u) + i8 * 2u;
         const uint8_t* ptr = ((lit & 0x07FFFFFFu) < 0x00200000u) ? resolve_ptr(rctx, lit) : nullptr;
         if (ptr) {
@@ -1173,6 +1182,7 @@ static bool emit_single_sh2_insn(A64Emitter& a, uint16_t op, uint32_t cur_pc,
     case 0xC: {
         const uint32_t sub = (op >> 8u) & 0xFu;
         if (sub == 0x7u) { // MOVA @(disp8, PC), R0
+            if (in_delay_slot) return false;
             const uint32_t target = ((cur_pc + 4u) & ~3u) + i8 * 4u;
             a.mov_imm32(0, target);
             a.store_r(0, 0);
@@ -1224,6 +1234,7 @@ static bool emit_single_sh2_insn(A64Emitter& a, uint16_t op, uint32_t cur_pc,
         return false;
     }
     case 0xD: { // MOV.L @(disp8, PC), Rn (only constant-fold ROM literals; WRAM literals load live)
+        if (in_delay_slot) return false;
         const uint32_t lit = ((cur_pc + 4u) & ~3u) + i8 * 4u;
         const uint8_t* ptr = ((lit & 0x07FFFFFFu) < 0x00200000u) ? resolve_ptr(rctx, lit) : nullptr;
         if (ptr) {
@@ -1308,9 +1319,9 @@ bool Sh2JitEngine::compile_block(uint32_t start_pc, Sh2CompiledBlock& out_block)
         }
 
         if (ends_block && has_delay_slot) {
-            const uint8_t* ds_ptr = resolve_read_ptr(cur_pc + 2u);
+            const uint8_t* ds_ptr = (cur_pc + 4u <= page_end) ? resolve_read_ptr(cur_pc + 2u) : nullptr;
             if (!ds_ptr) {
-                // Rollback branch if delay slot crosses into unmapped/MMIO region
+                // Rollback branch if delay slot crosses page/MMIO boundary
                 a = A64Emitter(rw_insns, kMaxBlockBytes / 4u);
                 (void)saved_pos;
                 return false;
@@ -1474,14 +1485,19 @@ uint64_t Sh2JitEngine::run(ymir::sh2::SH2& sh2, uint64_t max_cycles) {
             }
         }
 
+        const uint64_t reset_epoch0 = sh2.StormResetEpoch();
         const uint64_t res = blk.fn(&regs);
+        if (sh2.StormResetEpoch() != reset_epoch0) {
+            // Slow-path MMIO write reset the CPU mid-block; do not overwrite reset state with stale regs
+            return total_cycles;
+        }
         const uint32_t block_cycles = static_cast<uint32_t>(res & 0xFFFFFFFFu);
         regs.pc = static_cast<uint32_t>(res >> 32u);
         total_cycles += block_cycles;
         ++stats_.blocks_executed;
 
-        // Sync SR before StormCanRunJit so SR changes inside JIT are visible immediately
-        probe.SR().u32 = regs.sr;
+        // Sync SR (recomputing pending IRQ state) before StormCanRunJit
+        sh2.StormSyncSR(regs.sr);
         if (!sh2.StormCanRunJit()) {
             break;
         }

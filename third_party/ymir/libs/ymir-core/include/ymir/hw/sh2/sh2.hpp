@@ -131,6 +131,15 @@ public:
         return !m_delaySlot && !m_intrFlags.pending && m_intrFlags.allow;
     }
 
+    uint64 StormResetEpoch() const {
+        return m_stormResetEpoch;
+    }
+
+    void StormSyncSR(uint32 sr) {
+        SR.u32 = sr & 0x3F3u;
+        m_intrFlags.pending = !m_delaySlot && INTC.pending.level > SR.ILevel;
+    }
+
     uint8 StormBusRead8(uint32 addr);
     uint16 StormBusRead16(uint32 addr);
     uint32 StormBusRead32(uint32 addr);
@@ -907,6 +916,7 @@ private:
     bool m_sleep;
 
     StormHooks m_stormHooks{};
+    uint64 m_stormResetEpoch = 0;
 
     // --- DIVU module ---
 

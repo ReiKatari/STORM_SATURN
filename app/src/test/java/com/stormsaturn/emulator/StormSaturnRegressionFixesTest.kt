@@ -413,15 +413,15 @@ class StormSaturnRegressionFixesTest {
     }
 
     @Test
-    fun `STORM CORE 2_0_1 unifies into single libstormsaturn_so with HLE BIOS, A64 SH2 JIT, and HW VDP renderer`() {
+    fun `STORM CORE 2_0_2 unifies into single libstormsaturn_so with HLE BIOS, A64 SH2 JIT, and HW VDP renderer`() {
         for (engine in com.stormsaturn.emulator.domain.model.SaturnCoreEngine.entries) {
             assertEquals("libstormsaturn.so", engine.soFileName)
-            assertEquals("2.0.1", engine.version)
+            assertEquals("2.0.2", engine.version)
             assertTrue(engine.displayName.contains("STORM CORE"))
         }
 
         val header = resolveCoreFile("core/include/storm_saturn_core.h").readText(Charsets.UTF_8)
-        assertTrue(header.contains("#define STORM_SATURN_VERSION_STRING \"2.0.1\""))
+        assertTrue(header.contains("#define STORM_SATURN_VERSION_STRING \"2.0.2\""))
 
         val cmake = resolveCoreFile("core/CMakeLists.txt").readText(Charsets.UTF_8)
         assertTrue(cmake.contains("ymir_core_android.cmake"))
@@ -448,7 +448,8 @@ class StormSaturnRegressionFixesTest {
 
         val jitSrc = resolveCoreFile("core/src/storm_sh2_jit_a64.cpp").readText(Charsets.UTF_8)
         assertTrue("JIT fastmem must guard upper address bits before fast_r/fast_w lookup", jitSrc.contains("ubfx_w(4, 0, 27, 5)"))
-        assertTrue("JIT run loop must sync SR before StormCanRunJit", jitSrc.contains("probe.SR().u32 = regs.sr;"))
+        assertTrue("JIT run loop must sync SR before StormCanRunJit", jitSrc.contains("sh2.StormSyncSR(regs.sr);"))
+        assertTrue("JIT run loop must detect mid-block resets", jitSrc.contains("StormResetEpoch()"))
 
         val sh2Cpp = resolveCoreFile("third_party/ymir/libs/ymir-core/src/ymir/hw/sh2/sh2.cpp").readText(Charsets.UTF_8)
         assertTrue(sh2Cpp.contains("MemReadLong<false>(addr)"))
@@ -456,9 +457,23 @@ class StormSaturnRegressionFixesTest {
 
         val hleSrc = resolveCoreFile("core/src/storm_hle_bios.cpp").readText(Charsets.UTF_8)
         assertTrue("HLE boot loader must skip metadata TXT files like ABS.TXT", hleSrc.contains("\".TXT\""))
+        assertTrue("HLE IRQ default handler must use RTE (0x002B)", hleSrc.contains("0x002Bu"))
 
         val vdpSrc = resolveCoreFile("core/src/storm_vdp_hw_renderer.cpp").readText(Charsets.UTF_8)
         assertTrue("VDP HW renderer must guard draw_cmds_/display_cmds_ with cmds_mu_", vdpSrc.contains("std::lock_guard<std::mutex> lock(cmds_mu_);"))
+        assertTrue("16:9 VDP pillarbox outside 4:3 bounds must fill black without edge smearing", vdpSrc.contains("dst_row[x] = 0xFF000000u;"))
+        assertFalse("16:9 VDP pillarbox must not smear edge row0 pixels", vdpSrc.contains("xrgb_to_rgba_le(row0[cx])"))
+
+        val ymirSrc = resolveCoreFile("core/src/storm_ymir_core.cpp").readText(Charsets.UTF_8)
+        assertTrue("SMPC must enable Host RTC mode and STE=true by default to skip BIOS clock screen", ymirSrc.contains("Mode::Host"))
+        assertTrue(ymirSrc.contains("pdata.STE = true"))
+        assertTrue(ymirSrc.contains("LoadPersistentData(pdata)"))
+        assertTrue(ymirSrc.contains("SetPersistDataCallback"))
+        assertTrue("Default non-matching game_db cartridge must be NONE", ymirSrc.contains("cart_mode = STORM_SATURN_CART_NONE;"))
+        assertTrue("storm_saturn_load_game must catch C++ exceptions safely", ymirSrc.contains("catch (const std::exception& ex)"))
+
+        val gameDb = resolveCoreFile("third_party/ymir/libs/ymir-core/src/ymir/db/game_db.cpp").readText(Charsets.UTF_8)
+        assertTrue("Dungeon Master Nexus must be registered in game_db", gameDb.contains("T-26104G"))
     }
 
     @Test
