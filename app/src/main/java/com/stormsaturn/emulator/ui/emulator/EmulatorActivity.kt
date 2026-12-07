@@ -261,7 +261,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     private var sensorManager: SensorManager? = null
     private var gyroSensor: Sensor? = null
 
-    private var showBootScreenState by mutableStateOf(true)
+    private var showBootScreenState by mutableStateOf(false)
     private var bootStatusText by mutableStateOf("")
     private var pauseMenuVisible by mutableStateOf(false)
     private var reopenPauseAfterSubOverlay by mutableStateOf(false)
@@ -376,6 +376,12 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                         )
                     }
                 }
+                "input_right_stick_enabled", "input_right_stick_mapping" -> {
+                    binding.viewLayoutControls.configureRightStick(
+                        enabled = settingsRepository.isRightStickEnabled(),
+                        mapping = settingsRepository.getRightStickMapping(),
+                    )
+                }
                 "saturn_shader_preset", "saturn_shader_filter", "saturn_shader_scale" -> {
                     val rawPreset = sp.getString("saturn_shader_preset", "").orEmpty()
                     val filter = sp.getString("saturn_shader_filter", "default") ?: "default"
@@ -473,6 +479,10 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         controls.touchVibrator = touchVibrator
         controls.setExtraButtonsVisible(false)
         controls.setAnalogPadActive(viewModel.analogPadActive.value)
+        controls.configureRightStick(
+            enabled = settingsRepository.isRightStickEnabled(),
+            mapping = settingsRepository.getRightStickMapping(),
+        )
         controls.listener = object : SaturnRuntimeLayoutView.Listener {
             override fun onKeyMaskChanged(mask: Int) {
                 currentKeyMask = mask
@@ -679,8 +689,9 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             fileName = rom.fileName,
             romName = rom.name,
             developerName = rom.developerName,
-            format = if (rom.fileName.endsWith(".zip", ignoreCase = true)) "STV" else "",
+            format = if (rom.fileName.endsWith(".zip", ignoreCase = true)) "STV" else rom.format,
             overrideModel = overrideModel,
+            pathHint = android.net.Uri.decode(rom.uri.toString()),
         )
     }
 
@@ -1269,6 +1280,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             startEmulationLoop()
 
             if (effectiveConfig.showBootScreen) {
+                showBootScreenState = true
                 delay(1200L)
             }
             showBootScreenState = false
@@ -1795,8 +1807,9 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         val resolvedConsole = SaturnConsoleSystem.detectForMetadata(
             fileName = rom.fileName,
             romName = rom.name,
-            format = if (rom.fileName.endsWith(".zip", ignoreCase = true)) "STV" else "",
+            format = if (rom.fileName.endsWith(".zip", ignoreCase = true)) "STV" else rom.format,
             overrideModel = overrideModel,
+            pathHint = android.net.Uri.decode(rom.uri.toString()),
         )
         runCatching {
             NativeSaturnCore.nativeSetConsoleModel(handle, resolvedConsole.toNativeConsoleModel())

@@ -413,6 +413,7 @@ class LayoutEditorView(context: Context, attrs: AttributeSet?) : LayoutView(cont
         val baseWidth = when (component) {
             LayoutComponent.DPAD, LayoutComponent.BUTTONS -> context.dpToPixels(140f).toInt()
             LayoutComponent.ANALOG_STICK -> context.dpToPixels(110f).toInt()
+            LayoutComponent.RIGHT_STICK -> context.dpToPixels(94f).toInt()
             LayoutComponent.SLIDER_3D_DEPTH -> context.dpToPixels(44f).toInt()
             LayoutComponent.BUTTON_L, LayoutComponent.BUTTON_R, LayoutComponent.BUTTON_COMBO_1, LayoutComponent.BUTTON_COMBO_2 -> context.dpToPixels(56f).toInt()
             LayoutComponent.BUTTON_START, LayoutComponent.BUTTON_DISC_SWAP -> context.dpToPixels(54f).toInt()

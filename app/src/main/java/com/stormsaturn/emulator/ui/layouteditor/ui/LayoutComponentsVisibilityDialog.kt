@@ -89,6 +89,7 @@ private val COMPONENT_GROUPS = listOf(
         components = listOf(
             LayoutComponent.DPAD,
             LayoutComponent.ANALOG_STICK,
+            LayoutComponent.RIGHT_STICK,
             LayoutComponent.BUTTONS,
             LayoutComponent.BUTTON_START,
             LayoutComponent.BUTTON_L,
@@ -381,6 +382,7 @@ fun LayoutComponentsVisibilityDialog(
                                     LayoutComponent.SATURN_SCREEN -> stringResource(R.string.ui_layout_comp_top_screen)
                                     LayoutComponent.DPAD -> stringResource(R.string.ui_layout_comp_dpad)
                                     LayoutComponent.ANALOG_STICK -> stringResource(R.string.ui_layout_comp_circle_pad)
+                                    LayoutComponent.RIGHT_STICK -> stringResource(R.string.ui_layout_comp_right_stick_desc)
                                     LayoutComponent.BUTTONS -> stringResource(R.string.ui_layout_comp_abxy)
                                     LayoutComponent.BUTTON_START -> stringResource(R.string.ui_layout_comp_start)
                                     LayoutComponent.BUTTON_L -> stringResource(R.string.ui_layout_comp_l)
@@ -448,7 +450,8 @@ fun LayoutComponentsVisibilityDialog(
                                                 LayoutComponent.SATURN_SCREEN -> Icons.Filled.Tv
                                                 LayoutComponent.DPAD -> Icons.Filled.Gamepad
                                                 LayoutComponent.BUTTONS -> Icons.Filled.RadioButtonChecked
-                                                LayoutComponent.ANALOG_STICK -> Icons.Filled.SportsEsports
+                                                LayoutComponent.ANALOG_STICK,
+                                                LayoutComponent.RIGHT_STICK -> Icons.Filled.SportsEsports
                                                 LayoutComponent.BUTTON_START -> Icons.Filled.PlayArrow
                                                 LayoutComponent.BUTTON_L -> Icons.Filled.ChevronLeft
                                                 LayoutComponent.BUTTON_R -> Icons.Filled.ChevronRight

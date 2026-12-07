@@ -422,7 +422,7 @@ class SharedPreferencesSettingsRepository(
         preferences.getBoolean("saturn_threaded_vdp", true)
 
     override fun showBootScreen(): Boolean =
-        preferences.getBoolean("show_boot_screen", true)
+        preferences.getBoolean("show_boot_screen", false)
 
     override fun getBiosDirectory(): Uri? =
         preferences.getString("saturn_bios_dir", null)?.takeIf { it.isNotBlank() }?.toUri()
@@ -507,7 +507,7 @@ class SharedPreferencesSettingsRepository(
     override fun getRomCacheMaxSize(): SizeUnit = SizeUnit.MB(512)
 
     override fun getRomViewMode(): RomViewMode =
-        getEnumPreference("rom_view_mode", RomViewMode.GRID)
+        getEnumPreference("rom_view_mode", RomViewMode.LIST)
 
     override fun setRomViewMode(viewMode: RomViewMode) {
         preferences.edit { putString("rom_view_mode", viewMode.name.lowercase()) }
@@ -1068,7 +1068,7 @@ class SharedPreferencesSettingsRepository(
     }
 
     override fun isFastCdEnabled(): Boolean =
-        preferences.getBoolean("saturn_fast_cd", true)
+        preferences.getBoolean("saturn_fast_cd", false)
 
     fun setFastCdEnabled(enabled: Boolean) {
         preferences.edit { putBoolean("saturn_fast_cd", enabled) }
@@ -1094,6 +1094,16 @@ class SharedPreferencesSettingsRepository(
     override fun setSaturn3dAnalogOverlayEnabled(enabled: Boolean) {
         preferences.edit { putBoolean("saturn_3d_analog_overlay", enabled) }
     }
+
+    override fun isRightStickEnabled(): Boolean =
+        preferences.getBoolean("input_right_stick_enabled", false)
+
+    override fun setRightStickEnabled(enabled: Boolean) {
+        preferences.edit { putBoolean("input_right_stick_enabled", enabled) }
+    }
+
+    override fun getRightStickMapping(): RightStickMapping =
+        RightStickMapping.fromPreference(preferences.getString("input_right_stick_mapping", "analog_3d"))
 
     override fun isTurboMacrosEnabled(): Boolean =
         readBooleanWithFallback("input_turbo_macros_enabled", "turbo_macros_enabled", true)

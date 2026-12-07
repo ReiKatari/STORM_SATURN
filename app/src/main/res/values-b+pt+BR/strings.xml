@@ -1529,18 +1529,14 @@ Importá-los para o STORM SATURN?</string>
     <string name="rom_search_dir_saf_fallback_hint">Não foi possível acessar o diretório, selecione novamente</string>
     <string name="about_app_description">High-performance Sega Saturn emulator for Android powered by STORM UNIFIED CORE (with Beetle Saturn, YabaSanshiro and Yabause compatibility), RetroArch .slangp shaders via librashader, RetroAchievements 12.5.0 and STORM UI.</string>
     <string name="about_app_summary">STORM UNIFIED CORE, Beetle Saturn, YabaSanshiro, Yabause, librashader and licenses</string>
-    <string name="about_fork_info_title">Arquitetura: Motor Multi-Core Saturn + UI WatermelonDS</string>
-    <string name="about_fork_info_summary">Baseado nos núcleos Ymir, Emir, Beetle Saturn, Kronos, YabaSanshiro e Yabause com UI WatermelonDS, librashader, rcheevos 12.5.0, libadrenotools e Jetpack Compose.</string>
+    <string name="about_fork_info_title">Arquitetura: Motor Multi-Core Saturn + UI STORM UI</string>
+    <string name="about_fork_info_summary">Baseado nos núcleos Ymir, Emir, Beetle Saturn, Kronos, YabaSanshiro e Yabause com UI STORM UI, librashader, rcheevos 12.5.0, libadrenotools e Jetpack Compose.</string>
     <string name="about_credits_azahar_title">Ymir &amp; Emir</string>
     <string name="about_credits_azahar_summary">Núcleos C++20 de alta precisão para Sega Saturn (StrikerX3, warmenhoven)</string>
     <string name="about_credits_citra_mmj_title">Beetle Saturn (Mednafen)</string>
     <string name="about_credits_citra_mmj_summary">Mednafen and Libretro team - reference-grade Sega Saturn emulation and RetroAchievements support</string>
     <string name="about_credits_borked3ds_title">YabaSanshiro</string>
     <string name="about_credits_borked3ds_summary">devmiyax - hardware-accelerated Sega Saturn GLES3 renderer and speed optimizations</string>
-    <string name="about_credits_azaharplus_title">Yabause &amp; Libretro</string>
-    <string name="about_credits_azaharplus_summary">Classic open-source Sega Saturn emulator, HLE BIOS fallback and Libretro API foundation</string>
-    <string name="about_credits_watermelonds_title">WatermelonDS (SapphireRhodonite)</string>
-    <string name="about_credits_watermelonds_summary">Arquitetura UI Android, temas, skins e editor de sobreposição (SapphireRhodonite, RafaelVCA)</string>
     <string name="about_credits_libraries_title">Open source libraries and tools</string>
     <string name="about_credits_libraries_summary">Ymir, Emir, Beetle Saturn, Kronos, YabaSanshiro, Yabause, librashader, rcheevos 12.5.0, Oboe, libchdr, Zstd, libadrenotools, Jetpack Compose, ML Kit</string>
     <string name="freedreno_settings">Configurações do Freedreno</string>
@@ -1561,4 +1557,12 @@ Importá-los para o STORM SATURN?</string>
     <string name="ra_hardcore_enable_confirm_message">O modo Hardcore bloqueia o carregamento de estados, retrocesso, trapaças e câmera lenta. Ativar durante uma partida reiniciará o console.</string>
     <string name="ra_hardcore_enable_confirm">Ativar Hardcore</string>
     <string name="ra_hardcore_enable_and_reset_confirm">Ativar e reiniciar jogo</string>
+    <string name="input_right_stick_enabled_title">Analógico direito</string>
+    <string name="input_right_stick_enabled_summary">Exibir um analógico direito adicional móvel e redimensionável na tela</string>
+    <string name="input_right_stick_mapping_title">Mapeamento do analógico direito</string>
+    <string name="ui_layout_comp_right_stick_desc">Analógico direito secundário (Analógico 3D, Câmera X-Y-Z, L-R ou Direcional)</string>
+    <string name="right_stick_map_analog">Analógico 3D</string>
+    <string name="right_stick_map_camera">Câmera (X-Y-Z)</string>
+    <string name="right_stick_map_lr">Gatilhos L / R</string>
+    <string name="right_stick_map_dpad">Direcional</string>
 </resources>

@@ -81,7 +81,7 @@
             android:title="@string/storm_fast_cd_title"
             android:summary="@string/storm_fast_cd_summary"
             app:iconSpaceReserved="false"
-            android:defaultValue="true" />
+            android:defaultValue="false" />
     </PreferenceCategory>
 
     <PreferenceCategory
@@ -125,7 +125,7 @@
             android:title="@string/saturn_show_boot_anim_title"
             android:summary="@string/saturn_show_boot_anim_summary"
             app:iconSpaceReserved="false"
-            android:defaultValue="true" />
+            android:defaultValue="false" />
     </PreferenceCategory>
 
     <PreferenceCategory

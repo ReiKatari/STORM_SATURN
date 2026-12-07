@@ -11,7 +11,7 @@ data class EmulatorConfiguration(
     val hleBiosFallback: Boolean = true,
     val sh2Cache: Boolean = true,
     val threadedVdp: Boolean = true,
-    val showBootScreen: Boolean = true,
+    val showBootScreen: Boolean = false,
     val internalDirectory: String = "",
     val fastForwardSpeedMultiplier: Float = -1f,
     val frameLimitSpeedMultiplier: Float = 1f,

@@ -46,9 +46,10 @@ enum class SaturnConsoleSystem(
             productId: String = "",
             format: String = "",
             overrideModel: SaturnConsoleSystem? = null,
+            pathHint: String = "",
         ): SaturnConsoleSystem {
             if (overrideModel != null && overrideModel != AUTO) return overrideModel
-            val combined = "$fileName $romName $developerName $productId $format".lowercase()
+            val combined = "$fileName $romName $developerName $productId $format $pathHint".lowercase()
             return when {
                 combined.contains("st-v") ||
                     combined.contains("stv") ||
@@ -77,41 +78,41 @@ enum class SaturnCoreEngine(
         nativeId = NativeSaturnCore.CORE_UNIFIED,
         preferenceValue = "unified",
         displayName = "STORM CORE (Ymir C++20)",
-        version = "2.0.2",
+        version = "2.0.3",
         soFileName = "libstormsaturn.so",
-        userAgentToken = "storm_saturn/2.0.2",
+        userAgentToken = "storm_saturn/2.0.3",
     ),
     EMIR(
         nativeId = NativeSaturnCore.CORE_EMIR,
         preferenceValue = "emir",
         displayName = "STORM CORE (Ymir C++20)",
-        version = "2.0.2",
+        version = "2.0.3",
         soFileName = "libstormsaturn.so",
-        userAgentToken = "storm_saturn/2.0.2",
+        userAgentToken = "storm_saturn/2.0.3",
     ),
     BEETLE(
         nativeId = NativeSaturnCore.CORE_BEETLE,
         preferenceValue = "beetle",
         displayName = "STORM CORE (Ymir C++20)",
-        version = "2.0.2",
+        version = "2.0.3",
         soFileName = "libstormsaturn.so",
-        userAgentToken = "storm_saturn/2.0.2",
+        userAgentToken = "storm_saturn/2.0.3",
     ),
     YABASANSHIRO(
         nativeId = NativeSaturnCore.CORE_YABASANSHIRO,
         preferenceValue = "yabasanshiro",
         displayName = "STORM CORE (Ymir C++20)",
-        version = "2.0.2",
+        version = "2.0.3",
         soFileName = "libstormsaturn.so",
-        userAgentToken = "storm_saturn/2.0.2",
+        userAgentToken = "storm_saturn/2.0.3",
     ),
     YABAUSE(
         nativeId = NativeSaturnCore.CORE_YABAUSE,
         preferenceValue = "yabause",
         displayName = "STORM CORE (Ymir C++20)",
-        version = "2.0.2",
+        version = "2.0.3",
         soFileName = "libstormsaturn.so",
-        userAgentToken = "storm_saturn/2.0.2",
+        userAgentToken = "storm_saturn/2.0.3",
     );
 
     companion object {
@@ -268,12 +269,42 @@ enum class SaturnFsrQuality(
     }
 }
 
+enum class RightStickMapping(val prefValue: String) {
+    ANALOG_3D("analog_3d"),
+    CAMERA_XYZ("camera_xyz"),
+    L_R("l_r"),
+    DPAD("dpad");
+
+    companion object {
+        fun fromPreference(value: String?): RightStickMapping {
+            val normalized = value?.trim()?.lowercase().orEmpty()
+            return entries.firstOrNull { it.prefValue == normalized || it.name.equals(normalized, ignoreCase = true) }
+                ?: ANALOG_3D
+        }
+    }
+}
+
 const val SCREEN_WIDTH = 320
 const val SCREEN_HEIGHT = 240
 const val consoleAspectRatio = 4f / 3f
 
 object SaturnDisplay {
-    const val SCREEN_WIDTH = 320
+    enum class RightStickMapping(val prefValue: String) {
+    ANALOG_3D("analog_3d"),
+    CAMERA_XYZ("camera_xyz"),
+    L_R("l_r"),
+    DPAD("dpad");
+
+    companion object {
+        fun fromPreference(value: String?): RightStickMapping {
+            val normalized = value?.trim()?.lowercase().orEmpty()
+            return entries.firstOrNull { it.prefValue == normalized || it.name.equals(normalized, ignoreCase = true) }
+                ?: ANALOG_3D
+        }
+    }
+}
+
+const val SCREEN_WIDTH = 320
     const val SCREEN_HEIGHT = 240
     const val SCREEN_ASPECT_RATIO = 4f / 3f
 }

@@ -413,15 +413,15 @@ class StormSaturnRegressionFixesTest {
     }
 
     @Test
-    fun `STORM CORE 2_0_2 unifies into single libstormsaturn_so with HLE BIOS, A64 SH2 JIT, and HW VDP renderer`() {
+    fun `STORM CORE 2_0_3 unifies into single libstormsaturn_so with HLE BIOS, A64 SH2 JIT, and HW VDP renderer`() {
         for (engine in com.stormsaturn.emulator.domain.model.SaturnCoreEngine.entries) {
             assertEquals("libstormsaturn.so", engine.soFileName)
-            assertEquals("2.0.2", engine.version)
+            assertEquals("2.0.3", engine.version)
             assertTrue(engine.displayName.contains("STORM CORE"))
         }
 
         val header = resolveCoreFile("core/include/storm_saturn_core.h").readText(Charsets.UTF_8)
-        assertTrue(header.contains("#define STORM_SATURN_VERSION_STRING \"2.0.2\""))
+        assertTrue(header.contains("#define STORM_SATURN_VERSION_STRING \"2.0.3\""))
 
         val cmake = resolveCoreFile("core/CMakeLists.txt").readText(Charsets.UTF_8)
         assertTrue(cmake.contains("ymir_core_android.cmake"))

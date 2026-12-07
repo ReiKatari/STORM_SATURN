@@ -168,7 +168,7 @@ void BackupMemory::CreateInMemory(BackupMemorySize size) {
 
 bool BackupMemory::CopyFrom(const IBackupMemory &backupRAM) {
     // Preemptively fail to import from larger backup memories, even if their contents would fit here
-    if (backupRAM.Size() > Size()) {
+    if (!m_backupRAM || Size() == 0 || backupRAM.Size() > Size()) {
         return false;
     }
 
@@ -188,43 +188,56 @@ std::filesystem::path BackupMemory::GetPath() const {
 }
 
 uint8 BackupMemory::ReadByte(uint32 address) const {
+    if (!m_backupRAM) return 0xFFu;
     return DataReadByte(address >> 1);
 }
 
 uint16 BackupMemory::ReadWord(uint32 address) const {
+    if (!m_backupRAM) return 0xFFFFu;
     return 0xFF00u | DataReadByte(address >> 1);
 }
 
 uint32 BackupMemory::ReadLong(uint32 address) const {
+    if (!m_backupRAM) return 0xFFFFFFFFu;
     return 0xFF00FF00u | (DataReadByte((address >> 1) + 0) << 16u) | DataReadWord((address >> 1) + 2);
 }
 
 void BackupMemory::WriteByte(uint32 address, uint8 value) {
+    if (!m_backupRAM) return;
     DataWriteByte(address >> 1, value);
 }
 
 void BackupMemory::WriteWord(uint32 address, uint16 value) {
+    if (!m_backupRAM) return;
     DataWriteByte(address >> 1, value); // "Byte" is not a typo!
 }
 
 void BackupMemory::WriteLong(uint32 address, uint32 value) {
+    if (!m_backupRAM) return;
     // "Byte" is not a typo!
     DataWriteByte((address >> 1) + 0, value >> 16u);
     DataWriteByte((address >> 1) + 2, value >> 0u);
 }
 
 std::vector<uint8> BackupMemory::ReadAll() const {
+    const uint32 sz = Size();
+    if (!m_backupRAM || sz == 0) {
+        return {};
+    }
     std::vector<uint8> data{};
-    data.resize(Size());
-    DataReadString(0, data.data(), Size());
+    data.resize(sz);
+    DataReadString(0, data.data(), sz);
     return data;
 }
 
 bool BackupMemory::IsHeaderValid() const {
-    return m_headerValid;
+    return m_backupRAM != nullptr && m_headerValid;
 }
 
 uint32 BackupMemory::Size() const {
+    if (!m_backupRAM) {
+        return 0;
+    }
     return m_backupRAM->Size() >> m_addressShift;
 }
 
@@ -256,7 +269,8 @@ uint32 BackupMemory::GetUsedBlocks() {
 }
 
 void BackupMemory::Format() {
-    if (Size() == 0) {
+    if (!m_backupRAM || Size() == 0) {
+        m_headerValid = false;
         return;
     }
 
@@ -276,14 +290,17 @@ void BackupMemory::Format() {
     m_fileParams.clear();
 
     // Fill even bytes with FFs if the file is interleaved
-    if (m_addressShift > 0) {
+    if (m_addressShift > 0 && m_backupRAM) {
         const size_t size = m_backupRAM->Size();
         uint8 *data = m_backupRAM->Data();
-        for (uint32 i = 0; i < size; i += 2) {
-            data[i] = 0xFF;
+        if (data) {
+            for (uint32 i = 0; i < size; i += 2) {
+                data[i] = 0xFF;
+            }
         }
     }
 
+    m_headerValid = true;
     m_dirty = false;
 }
 
@@ -520,10 +537,12 @@ bool BackupMemory::Delete(std::string_view filename) {
 }
 
 void BackupMemory::RebuildFileList(bool force) {
-    if (!force && !m_dirty) {
+    if (!m_backupRAM || Size() == 0) {
+        m_headerValid = false;
+        m_fileParams.clear();
         return;
     }
-    if (Size() == 0) {
+    if (!force && !m_dirty) {
         return;
     }
 
@@ -589,6 +608,9 @@ bool BackupMemory::CheckInterleaved(Container &container) {
 }
 
 bool BackupMemory::CheckHeader() const {
+    if (!m_backupRAM || Size() < m_blockSize * 2) {
+        return false;
+    }
     // Check that the first block contains the header
     for (uint32 i = 0; i < m_blockSize; i++) {
         if (DataReadByte(i) != kHeader[i & 0xF]) {
@@ -728,14 +750,15 @@ std::unique_ptr<BackupMemory::Container> BackupMemory::MemoryMapFile(const std::
 }
 
 FORCE_INLINE uint8 BackupMemory::DataReadByte(uint32 address) const {
-    if (m_addressMask != 0) {
+    if (m_backupRAM && m_addressMask != 0) {
         address <<= m_addressShift;
         address |= m_addressShift;
         const uint8 *data = m_backupRAM->Data();
-        return data[address & m_addressMask];
-    } else {
-        return 0xFFu;
+        if (data) {
+            return data[address & m_addressMask];
+        }
     }
+    return 0xFFu;
 }
 
 FORCE_INLINE uint16 BackupMemory::DataReadWord(uint32 address) const {
@@ -766,12 +789,14 @@ FORCE_INLINE void BackupMemory::DataReadString(uint32 address, void *str, uint32
 }
 
 FORCE_INLINE void BackupMemory::DataWriteByte(uint32 address, uint8 value) {
-    if (m_addressMask != 0) {
+    if (m_backupRAM && m_addressMask != 0) {
         address <<= m_addressShift;
         address |= m_addressShift;
         uint8 *data = m_backupRAM->Data();
-        data[address & m_addressMask] = value;
-        m_dirty = true;
+        if (data) {
+            data[address & m_addressMask] = value;
+            m_dirty = true;
+        }
     }
 }
 

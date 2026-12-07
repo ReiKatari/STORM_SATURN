@@ -948,4 +948,16 @@
         <item>toggle</item>
         <item>hold</item>
     </string-array>
+    <string-array name="input_right_stick_mapping_options">
+        <item>@string/right_stick_map_analog</item>
+        <item>@string/right_stick_map_camera</item>
+        <item>@string/right_stick_map_lr</item>
+        <item>@string/right_stick_map_dpad</item>
+    </string-array>
+    <string-array name="input_right_stick_mapping_values" translatable="false">
+        <item>analog_3d</item>
+        <item>camera_xyz</item>
+        <item>l_r</item>
+        <item>dpad</item>
+    </string-array>
 </resources>

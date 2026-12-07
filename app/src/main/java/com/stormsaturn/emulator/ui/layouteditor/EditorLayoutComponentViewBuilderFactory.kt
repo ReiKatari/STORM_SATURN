@@ -15,6 +15,7 @@ class EditorLayoutComponentViewBuilderFactory : LayoutComponentViewBuilderFactor
                 LayoutComponent.DPAD -> DpadLayoutComponentViewBuilder()
                 LayoutComponent.BUTTONS -> ButtonsLayoutComponentViewBuilder()
                 LayoutComponent.ANALOG_STICK -> AnalogStickLayoutComponentViewBuilder()
+                LayoutComponent.RIGHT_STICK -> AnalogStickLayoutComponentViewBuilder(isRightStick = true)
                 LayoutComponent.SLIDER_3D_DEPTH -> Depth3dSliderLayoutComponentViewBuilder()
                 else -> SingleButtonLayoutComponentViewBuilder(layoutComponent)
             }

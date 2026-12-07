@@ -814,6 +814,7 @@ public:
         if (!prog_ || surface_w_ <= 0 || surface_h_ <= 0) return;
 
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
         glDisable(GL_SCISSOR_TEST);
         glDisable(GL_BLEND);
         glDisable(GL_DEPTH_TEST);
@@ -992,6 +993,8 @@ public:
 
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glViewport(vp_x, vp_y, vp_w, vp_h);
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(vp_x, vp_y, vp_w, vp_h);
         glUseProgram(prog_);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, input_tex);
@@ -1001,6 +1004,7 @@ public:
         if (loc_display_mode_ >= 0) glUniform1i(loc_display_mode_, filter_mode);
         glBindVertexArray(vao_);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        glDisable(GL_SCISSOR_TEST);
     }
 
     void destroy() {
@@ -1132,6 +1136,8 @@ private:
     void draw_rcas_to_screen(int vp_x, int vp_y, int vp_w, int vp_h, int st_w, int st_h, float sharp) {
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glViewport(vp_x, vp_y, vp_w, vp_h);
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(vp_x, vp_y, vp_w, vp_h);
         glUseProgram(prog_rcas_);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, tex_stage1_);
@@ -1140,6 +1146,7 @@ private:
         if (rcas_loc_sharp_ >= 0) glUniform1f(rcas_loc_sharp_, sharp);
         glBindVertexArray(vao_);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        glDisable(GL_SCISSOR_TEST);
     }
 
     void draw_rcas_to_fbo(GLuint target_fbo, int w, int h, int st_w, int st_h, float sharp) {
@@ -1158,6 +1165,8 @@ private:
     void draw_3d_to_screen(GLuint src_tex, int vp_x, int vp_y, int vp_w, int vp_h, const PostProcessParams& post) {
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glViewport(vp_x, vp_y, vp_w, vp_h);
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(vp_x, vp_y, vp_w, vp_h);
         glUseProgram(prog_3d_);
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, src_tex);
@@ -1173,6 +1182,7 @@ private:
         if (d3d_loc_convergence_ >= 0) glUniform1f(d3d_loc_convergence_, post.depth_3d_convergence);
         glBindVertexArray(vao_);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        glDisable(GL_SCISSOR_TEST);
     }
 
     void destroy_fbos() {

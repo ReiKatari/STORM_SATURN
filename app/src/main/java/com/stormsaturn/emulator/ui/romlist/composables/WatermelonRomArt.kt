@@ -59,7 +59,7 @@ fun romDisplayName(rom: Rom): String {
     if (RomDisplayNameManager.currentMode == "internal_name" && rom.name.isNotBlank()) {
         return rom.name
     }
-    val fileBase = rom.fileName.substringBeforeLast('.')
+    val fileBase = rom.fileName.substringBeforeLast('.').replace('_', ' ').replace(Regex("""\s+"""), " ").trim()
     if (fileBase.isNotBlank()) {
         return fileBase
     }
@@ -95,6 +95,7 @@ fun resolveRomConsoleSystem(prefs: android.content.SharedPreferences, rom: Rom):
         productId = rom.productId,
         format = rom.format,
         overrideModel = consoleOverride,
+        pathHint = android.net.Uri.decode(rom.uri.toString()),
     )
 }
 
@@ -120,6 +121,7 @@ fun romPlatformLabel(rom: Rom, context: Context? = null): String {
             productId = rom.productId,
             format = rom.format,
             overrideModel = rom.config.consoleModel,
+            pathHint = android.net.Uri.decode(rom.uri.toString()),
         )
     }
     return system.badgeLabel
@@ -392,12 +394,21 @@ fun WatermelonRomArt(
     }
 
     val effectiveBoxArtUrl = boxArtUrl?.takeIf { it.isNotBlank() } ?: localCachedBoxArtPath?.takeIf { it.isNotBlank() }
-    var useAlternateBoxArt by remember(rom.uri, effectiveBoxArtUrl, coverUpdateVersion) { mutableStateOf(false) }
-    val resolvedBoxArtUrl = remember(effectiveBoxArtUrl, useAlternateBoxArt, boxArtRepository) {
-        if (useAlternateBoxArt && effectiveBoxArtUrl != null) {
-            boxArtRepository?.getAlternateCoverUrl(effectiveBoxArtUrl) ?: effectiveBoxArtUrl
+    val alternateUrls = remember(effectiveBoxArtUrl, boxArtRepository) {
+        if (effectiveBoxArtUrl != null) {
+            boxArtRepository?.getAlternateCoverUrls(effectiveBoxArtUrl).orEmpty()
         } else {
+            emptyList()
+        }
+    }
+    var altAttemptIndex by remember(rom.uri, effectiveBoxArtUrl, coverUpdateVersion) { mutableIntStateOf(-1) }
+    val resolvedBoxArtUrl = remember(effectiveBoxArtUrl, altAttemptIndex, alternateUrls) {
+        if (effectiveBoxArtUrl == null) {
+            null
+        } else if (altAttemptIndex < 0) {
             effectiveBoxArtUrl
+        } else {
+            alternateUrls.getOrNull(altAttemptIndex) ?: effectiveBoxArtUrl
         }
     }
     var boxArtFailed by remember(rom.uri, effectiveBoxArtUrl, coverUpdateVersion) { mutableStateOf(effectiveBoxArtUrl == null) }
@@ -469,9 +480,14 @@ fun WatermelonRomArt(
                                 markFailedCoverUrl(activeModel)
                             }
                             if (activeModel == resolvedBoxArtUrl) {
-                                val altUrl = effectiveBoxArtUrl?.let { boxArtRepository?.getAlternateCoverUrl(it) }
-                                if (!useAlternateBoxArt && !altUrl.isNullOrBlank() && altUrl != activeModel && !isFailedCoverUrl(altUrl)) {
-                                    useAlternateBoxArt = true
+                                var nextIdx = altAttemptIndex + 1
+                                while (nextIdx < alternateUrls.size &&
+                                    (alternateUrls[nextIdx] == activeModel || isFailedCoverUrl(alternateUrls[nextIdx]))
+                                ) {
+                                    nextIdx++
+                                }
+                                if (nextIdx < alternateUrls.size) {
+                                    altAttemptIndex = nextIdx
                                     return@listener
                                 }
                                 boxArtFailed = true

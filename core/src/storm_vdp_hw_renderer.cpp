@@ -12,13 +12,8 @@ namespace {
 using CmdType = ymir::vdp::VDP1Command::CommandType;
 
 inline uint32_t xrgb_to_rgba_le(uint32_t xrgb) {
-    const uint8_t r = static_cast<uint8_t>((xrgb >> 16u) & 0xFFu);
-    const uint8_t g = static_cast<uint8_t>((xrgb >> 8u) & 0xFFu);
-    const uint8_t b = static_cast<uint8_t>(xrgb & 0xFFu);
-    return static_cast<uint32_t>(r) |
-           (static_cast<uint32_t>(g) << 8u) |
-           (static_cast<uint32_t>(b) << 16u) |
-           0xFF000000u;
+    // Ymir Color888 stores r in [7:0], g in [15:8], b in [23:16] (already RGBA8888 LE).
+    return (xrgb & 0x00FFFFFFu) | 0xFF000000u;
 }
 
 inline uint32_t rgb555_to_rgba_le(uint16_t c) {
@@ -325,13 +320,17 @@ void StormHybridVDPRenderer::composite_hw_frame(const uint32_t* base_xrgb, int b
         const uint32_t* row1 = base_xrgb + static_cast<size_t>(y1) * base_w;
 
         for (int x = 0; x < out_w; ++x) {
-            const double src_xf = cfg.widescreen_16_9
-                                      ? ((x - center_dst_x) / geo_scale_x + center_src_x)
-                                      : ((x + 0.5) / sx_total - 0.5);
-            if (src_xf < 0.0 || src_xf > static_cast<double>(base_w - 1)) {
-                // Clean opaque black pillarbox outside 4:3 VDP2 bounds when 16:9 active (never smear edge pixels)
-                dst_row[x] = 0xFF000000u;
-                continue;
+            double src_xf = 0.0;
+            if (cfg.widescreen_16_9) {
+                const double raw_xf = (x + 0.5 - center_dst_x) / geo_scale_x + center_src_x - 0.5;
+                if (raw_xf < -0.5 || raw_xf > static_cast<double>(base_w) - 0.5) {
+                    // Clean opaque black pillarbox outside 4:3 VDP2 bounds when 16:9 active (never smear edge pixels)
+                    dst_row[x] = 0xFF000000u;
+                    continue;
+                }
+                src_xf = std::clamp(raw_xf, 0.0, static_cast<double>(base_w - 1));
+            } else {
+                src_xf = std::clamp((x + 0.5) / sx_total - 0.5, 0.0, static_cast<double>(base_w - 1));
             }
             const int x0 = std::clamp(static_cast<int>(src_xf), 0, base_w - 1);
             const int x1 = std::min(x0 + 1, base_w - 1);
@@ -353,7 +352,7 @@ void StormHybridVDPRenderer::composite_hw_frame(const uint32_t* base_xrgb, int b
                                 ((c01 >> shift) & 0xFFu) * w01 + ((c11 >> shift) & 0xFFu) * w11;
                     return static_cast<uint32_t>(std::clamp(static_cast<int>(val + 0.5f), 0, 255));
                 };
-                dst_row[x] = ch(16u) | (ch(8u) << 8u) | (ch(0u) << 16u) | 0xFF000000u;
+                dst_row[x] = ch(0u) | (ch(8u) << 8u) | (ch(16u) << 16u) | 0xFF000000u;
             }
         }
     }

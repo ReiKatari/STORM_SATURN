@@ -89,6 +89,23 @@
             android:defaultValue="false" />
 
         <SwitchPreference
+            android:key="input_right_stick_enabled"
+            android:title="@string/input_right_stick_enabled_title"
+            android:summary="@string/input_right_stick_enabled_summary"
+            app:iconSpaceReserved="false"
+            android:defaultValue="false" />
+
+        <ListPreference
+            android:key="input_right_stick_mapping"
+            android:title="@string/input_right_stick_mapping_title"
+            android:summary="%s"
+            android:dependency="input_right_stick_enabled"
+            android:entries="@array/input_right_stick_mapping_options"
+            android:entryValues="@array/input_right_stick_mapping_values"
+            android:defaultValue="analog_3d"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreference
             android:key="pref_touch_dpad_stick_mode"
             android:title="@string/pref_touch_dpad_stick_mode_title"
             android:summary="@string/pref_touch_dpad_stick_mode_summary"

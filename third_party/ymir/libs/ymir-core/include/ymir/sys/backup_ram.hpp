@@ -186,7 +186,7 @@ private:
         std::vector<uint16> blocks;
     };
 
-    bool m_headerValid;
+    bool m_headerValid = false;
     std::vector<BackupFileParams> m_fileParams;
     std::vector<uint64> m_blockBitmap;
 

@@ -178,13 +178,14 @@ class SgwStoreViewModel @Inject constructor(
 
     suspend fun resolveCoverCandidates(entry: SgwStoreItem): List<String> {
         val entryKey = coverEntryKey(entry)
-        boxArtRepository.getCachedSgwCoverWinner(entryKey)?.let { cachedWinner ->
-            return listOf(cachedWinner)
-        }
-
         val candidates = LinkedHashSet<String>()
-        entry.coverUrl?.trim()?.takeIf { it.isNotBlank() && !boxArtRepository.isCoverUrlFailed(it) }
-            ?.let { candidates.add(it) }
+        entry.coverUrl?.trim()?.takeIf { it.isNotBlank() }?.let { raw ->
+            candidates.add(raw)
+            candidates.addAll(boxArtRepository.getAlternateCoverUrls(raw))
+        }
+        boxArtRepository.getCachedSgwCoverWinner(entryKey)?.let { cachedWinner ->
+            candidates.add(cachedWinner)
+        }
         val libretro = boxArtRepository.resolveCoverCandidatesForStoreEntry(
             title = entry.title,
             rawTitle = entry.rawTitle,
@@ -199,7 +200,7 @@ class SgwStoreViewModel @Inject constructor(
     }
 
     fun onCoverLoadError(entry: SgwStoreItem, url: String) {
-        boxArtRepository.recordFailedCoverUrl(url)
+        boxArtRepository.recordFailedCoverUrl(url, isPermanent = true)
     }
 
     private fun matchesQuery(item: SgwStoreItem, normQuery: String): Boolean {

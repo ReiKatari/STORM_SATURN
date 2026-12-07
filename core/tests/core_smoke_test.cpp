@@ -18,11 +18,11 @@
     } while (0)
 
 int main() {
-    // 1. Version check (must be "1.15.0", strictly no 'v' prefix)
+    // 1. Version check (must be "2.0.3", strictly no 'v' prefix)
     const char* ver = storm_saturn_version();
     CHECK(ver != nullptr);
     CHECK(ver[0] != 'v' && ver[0] != 'V');
-    CHECK(std::strcmp(ver, "1.15.0") == 0);
+    CHECK(std::strcmp(ver, "2.0.3") == 0);
     std::printf("[OK] Version: %s\n", ver);
 
     // 2. Context lifecycle & default config roundtrip
@@ -31,9 +31,9 @@ int main() {
 
     StormSaturnConfig cfg{};
     storm_saturn_get_default_config(&cfg);
-    CHECK(cfg.core_id == STORM_SATURN_CORE_EMIR);
-    CHECK(cfg.resolution_scale == 1);
-    CHECK(cfg.overscan_crop == 0);
+    CHECK(cfg.core_id == STORM_SATURN_CORE_UNIFIED);
+    CHECK(cfg.resolution_scale == 2);
+    CHECK(cfg.overscan_crop == 1);
     CHECK(cfg.rewind_buffer_mb == 64);
     CHECK(cfg.rewind_interval == 30);
 
@@ -60,8 +60,8 @@ int main() {
     char telemetry[256]{};
     CHECK(storm_saturn_get_compiler_telemetry(ctx, telemetry, sizeof(telemetry)) == STORM_OK);
     CHECK(telemetry[0] != '\0');
-    CHECK(std::strstr(telemetry, "STORM Threaded") != nullptr);
-    CHECK(std::strstr(telemetry, "V-Saturn") != nullptr);
+    CHECK(std::strstr(telemetry, "STORM CORE (Ymir C++20)") != nullptr);
+    CHECK(std::strstr(telemetry, "OC:150%") != nullptr);
     CHECK(storm_saturn_vk_configure_driver(0, "", "", "") == STORM_OK);
     storm_saturn_set_keys(ctx, 0, STORM_SATURN_KEY_A | STORM_SATURN_KEY_START);
     storm_saturn_set_analog(ctx, 0, 120, -240, 1000, 2000);

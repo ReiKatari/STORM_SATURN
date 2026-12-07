@@ -209,6 +209,9 @@ interface SettingsRepository {
     fun getSoftInputOpacity(): Flow<Int>
     fun isSaturn3dAnalogOverlayEnabled(): Boolean
     fun setSaturn3dAnalogOverlayEnabled(enabled: Boolean)
+    fun isRightStickEnabled(): Boolean
+    fun setRightStickEnabled(enabled: Boolean)
+    fun getRightStickMapping(): RightStickMapping
     fun isTurboMacrosEnabled(): Boolean
     fun isExtendedPauseMenuEnabled(): Boolean
     fun setExtendedPauseMenuEnabled(enabled: Boolean)

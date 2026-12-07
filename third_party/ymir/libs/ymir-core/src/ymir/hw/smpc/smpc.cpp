@@ -444,6 +444,9 @@ FORCE_INLINE uint8 SMPC::ReadPDR1() const {
     if constexpr (peek) {
         return PDR1;
     } else {
+        if (m_stvHook.user != nullptr) {
+            return PDR1;
+        }
         const_cast<SMPC *>(this)->WritePDR1<false>(PDR1);
         return (PDR1 & 0x7F) | (m_busValue & 0x80);
     }
@@ -454,6 +457,9 @@ FORCE_INLINE uint8 SMPC::ReadPDR2() const {
     if constexpr (peek) {
         return PDR2;
     } else {
+        if (m_stvHook.onReadPDR2) {
+            return m_stvHook.onReadPDR2(m_stvHook.user, PDR2, DDR2);
+        }
         const_cast<SMPC *>(this)->WritePDR2<false>(PDR2);
         return (PDR2 & 0x7F) | (m_busValue & 0x80);
     }
@@ -551,6 +557,11 @@ FORCE_INLINE void SMPC::WritePDR1(uint8 value) {
     if constexpr (poke) {
         PDR1 = value;
     } else {
+        if (m_stvHook.onWritePDR1) {
+            PDR1 = value;
+            m_stvHook.onWritePDR1(m_stvHook.user, value, DDR1);
+            return;
+        }
         m_port1.UpdateInputs();
         if (m_extLatchEnable1 && !bit::test<6>(PDR1 | DDR1)) {
             uint16 x, y;
@@ -568,6 +579,20 @@ FORCE_INLINE void SMPC::WritePDR2(uint8 value) {
     if constexpr (poke) {
         PDR2 = value;
     } else {
+        if (m_stvHook.onWritePDR2) {
+            const uint8 prev = PDR2;
+            PDR2 = value;
+            m_stvHook.onWritePDR2(m_stvHook.user, value, DDR2);
+            if (m_stvHook.m68kResetViaPDR2 && ((prev ^ value) & 0x10u)) {
+                // ST-V SMPC PDR2 bit 4 (0x10) is active-low M68K /RESET: 0 = run M68K, 1 = assert reset.
+                if ((value & 0x10u) == 0u) {
+                    m_smpcOps.EnableAndResetM68K();
+                } else {
+                    m_smpcOps.DisableM68K();
+                }
+            }
+            return;
+        }
         m_port2.UpdateInputs();
         if (m_extLatchEnable2 && !bit::test<6>(PDR2 | DDR2)) {
             uint16 x, y;

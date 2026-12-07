@@ -182,6 +182,22 @@ class DefaultLayoutProvider(
         controls += PositionedLayoutComponent(Rect(faceButtonsX, faceButtonsY, faceButtonsWidth, faceButtonsHeight), LayoutComponent.BUTTONS)
         controls += PositionedLayoutComponent(geom.start, LayoutComponent.BUTTON_START)
 
+        val rightStickSize = dp(if (narrow || compact) 74f else 84f)
+        val midGapStart = safeLeft + dpadSize
+        val midGap = faceButtonsX - midGapStart
+        val rightStickRect = if (midGap >= rightStickSize + dp(8f)) {
+            Rect(
+                midGapStart + (midGap - rightStickSize) / 2,
+                bottomAnchor - rightStickSize - dp(2f),
+                rightStickSize,
+                rightStickSize,
+            )
+        } else {
+            val rsY = (geom.buttonR.y - rightStickSize - dp(6f)).coerceAtLeast(deckTopY + dp(4f))
+            Rect(width - safeRight - rightStickSize, rsY, rightStickSize, rightStickSize)
+        }
+        controls += PositionedLayoutComponent(rightStickRect, LayoutComponent.RIGHT_STICK)
+
         return controls
     }
 
@@ -310,6 +326,20 @@ class DefaultLayoutProvider(
             Rect(centerX - startWidth / 2, bottomAnchor - startHeight, startWidth, startHeight),
             LayoutComponent.BUTTON_START,
         )
+
+        val rightStickSize = dp(if (compactHeight) 80f else 90f)
+        val besideButtonsX = faceButtonsX - rightStickSize - dp(10f)
+        val rightStickRect = if (besideButtonsX >= centerX + startWidth / 2 + dp(8f)) {
+            Rect(besideButtonsX, bottomAnchor - rightStickSize, rightStickSize, rightStickSize)
+        } else {
+            Rect(
+                width - safeRight - rightStickSize,
+                (faceButtonsY - rightStickSize - dp(8f)).coerceAtLeast(safeTop + lrHeight + dp(6f)),
+                rightStickSize,
+                rightStickSize,
+            )
+        }
+        controls += PositionedLayoutComponent(rightStickRect, LayoutComponent.RIGHT_STICK)
 
         val comboWidth = dp(58f)
         val comboHeight = dp(28f)

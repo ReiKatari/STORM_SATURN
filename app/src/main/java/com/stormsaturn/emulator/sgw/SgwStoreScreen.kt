@@ -2176,8 +2176,11 @@ private fun SgwEntryCoverBox(
                         onSuccess = { _, _ ->
                             onCoverLoadSuccess(entry, currentUrl)
                         },
-                        onError = { _, _ ->
-                            onCoverLoadError(entry, currentUrl)
+                        onError = { _, errorResult ->
+                            val httpCode = (errorResult.throwable as? coil.network.HttpException)?.response?.code
+                            if (httpCode == 404 || httpCode == 410) {
+                                onCoverLoadError(entry, currentUrl)
+                            }
                             if (candidateIndex + 1 < candidateUrls.size) {
                                 candidateIndex++
                             } else {

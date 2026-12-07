@@ -7,6 +7,7 @@ enum class LayoutComponent(val matchingInputs: List<Input>) {
     DPAD(listOf(Input.UP, Input.DOWN, Input.LEFT, Input.RIGHT)),
     BUTTONS(listOf(Input.A, Input.B, Input.C, Input.X, Input.Y, Input.Z)),
     ANALOG_STICK(emptyList()),
+    RIGHT_STICK(emptyList()),
     BUTTON_START(listOf(Input.START)),
     BUTTON_L(listOf(Input.L)),
     BUTTON_R(listOf(Input.R)),

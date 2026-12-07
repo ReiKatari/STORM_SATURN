@@ -68,6 +68,7 @@ class CompressedSaturnRomFileProcessor(
         val cacheDir = romCache.getCacheDirForKey(rom.uri.toString())
         if (romCache.isExtractionComplete(cacheDir)) {
             romCache.findPrimaryDiscInDir(cacheDir)?.let { return Uri.fromFile(it) }
+            findCachedStvZip(cacheDir, rom.fileName)?.let { return Uri.fromFile(it) }
         } else {
             // Remove incomplete partial extraction leftovers before re-extracting
             cacheDir.listFiles()?.forEach { child ->
@@ -81,6 +82,17 @@ class CompressedSaturnRomFileProcessor(
                 FileOutputStream(tempArchive).use { out -> input.copyTo(out) }
             } ?: return null
 
+            if (kind == ArchiveKind.ZIP && isStvZipArchive(tempArchive)) {
+                val safeName = rom.fileName.substringAfterLast('/').substringAfterLast('\\')
+                    .ifBlank { "stv_rom.zip" }
+                val targetZip = File(cacheDir, safeName)
+                if (tempArchive.renameTo(targetZip) || tempArchive.copyTo(targetZip, overwrite = true).exists()) {
+                    tempArchive.delete()
+                    romCache.markExtractionComplete(cacheDir)
+                    return Uri.fromFile(targetZip)
+                }
+            }
+
             when (kind) {
                 ArchiveKind.ZIP -> extractZip(tempArchive, cacheDir)
                 ArchiveKind.SEVEN_Z -> extract7z(tempArchive, cacheDir)
@@ -93,6 +105,36 @@ class CompressedSaturnRomFileProcessor(
         val disc = romCache.findPrimaryDiscInDir(cacheDir) ?: return null
         romCache.markExtractionComplete(cacheDir)
         return Uri.fromFile(disc)
+    }
+
+    private fun findCachedStvZip(cacheDir: File, fileName: String): File? {
+        val preferred = File(cacheDir, fileName.substringAfterLast('/').substringAfterLast('\\'))
+        if (preferred.isFile && preferred.extension.equals("zip", ignoreCase = true)) return preferred
+        return cacheDir.listFiles()?.firstOrNull { it.isFile && it.extension.equals("zip", ignoreCase = true) }
+    }
+
+    private fun isStvZipArchive(archiveFile: File): Boolean {
+        val discExts = setOf("chd", "cue", "iso", "mds", "ccd", "m3u")
+        var hasStvChip = false
+        runCatching {
+            ZipArchiveInputStream(BufferedInputStream(archiveFile.inputStream())).use { zis ->
+                var entry = zis.nextEntry
+                while (entry != null) {
+                    if (!entry.isDirectory) {
+                        val base = entry.name.substringAfterLast('/').substringAfterLast('\\').lowercase(Locale.US)
+                        val ext = base.substringAfterLast('.', "")
+                        if (ext in discExts) return false
+                        if (base.endsWith(".13") || base.endsWith(".ic13") ||
+                            base.startsWith("epr-") || base.startsWith("mpr-") ||
+                            base.endsWith(".14") || base.endsWith(".15")) {
+                            hasStvChip = true
+                        }
+                    }
+                    entry = zis.nextEntry
+                }
+            }
+        }
+        return hasStvChip
     }
 
     private fun safeDestination(destDir: File, entryName: String): File? {

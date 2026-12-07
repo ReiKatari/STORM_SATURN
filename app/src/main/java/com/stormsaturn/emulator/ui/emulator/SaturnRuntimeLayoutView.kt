@@ -11,8 +11,10 @@ import com.stormsaturn.emulator.common.vibration.TouchVibrator
 import com.stormsaturn.emulator.core.NativeSaturnCore
 import com.stormsaturn.emulator.domain.model.Input
 import com.stormsaturn.emulator.domain.model.Rect
+import com.stormsaturn.emulator.domain.model.RightStickMapping
 import com.stormsaturn.emulator.domain.model.input.SoftInputBehaviour
 import com.stormsaturn.emulator.domain.model.layout.LayoutComponent
+import com.stormsaturn.emulator.domain.model.layout.PositionedLayoutComponent
 import com.stormsaturn.emulator.domain.model.layout.UILayout
 import com.stormsaturn.emulator.ui.common.LayoutComponentViewBuilder
 import com.stormsaturn.emulator.ui.common.LayoutComponentViewBuilderFactory
@@ -73,6 +75,8 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
     private var isSoftInputVisible: Boolean = true
     private var areExtraButtonsVisible: Boolean = false
     private var analogPadActive: Boolean = false
+    private var rightStickEnabled: Boolean = false
+    private var rightStickMapping: RightStickMapping = RightStickMapping.ANALOG_3D
     private var fastForwardActive: Boolean = false
     private var translateActive: Boolean = false
     private var rotationLockedActive: Boolean = false
@@ -126,6 +130,42 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
         }
     }
 
+    fun configureRightStick(enabled: Boolean, mapping: RightStickMapping) {
+        val changed = rightStickEnabled != enabled || rightStickMapping != mapping
+        rightStickEnabled = enabled
+        rightStickMapping = mapping
+        if (changed) {
+            componentMasks.remove(LayoutComponent.RIGHT_STICK)
+            recomputeAndDispatchMask()
+            if (!enabled) {
+                (getLayoutComponentView(LayoutComponent.RIGHT_STICK)?.view as? ModernAnalogStickView)
+                    ?.updateStickPosition(0f, 0f, false)
+            }
+            if (enabled && views[LayoutComponent.RIGHT_STICK] == null && currentUiLayout != null) {
+                val fallbackRect = computeFallbackRightStickRect()
+                if (fallbackRect != null) {
+                    views[LayoutComponent.RIGHT_STICK] =
+                        addPositionedLayoutComponent(PositionedLayoutComponent(fallbackRect, LayoutComponent.RIGHT_STICK))
+                    getLayoutComponentView(LayoutComponent.RIGHT_STICK)?.view?.let { rStickView ->
+                        rStickView.setOnTouchListener(RightStickTouchHandler(rStickView as? ModernAnalogStickView))
+                    }
+                }
+            }
+            applyAlphaAndVisibility()
+        }
+    }
+
+    private fun computeFallbackRightStickRect(): Rect? {
+        val buttonsRect = getLayoutComponentView(LayoutComponent.BUTTONS)?.initialRect ?: return null
+        val density = resources.displayMetrics.density
+        val size = (84f * density).toInt().coerceAtLeast(64)
+        val w = width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+        val h = height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+        val x = (buttonsRect.x - size - (8f * density).toInt()).coerceIn(0, (w - size).coerceAtLeast(0))
+        val y = (buttonsRect.y + (buttonsRect.height - size)).coerceIn(0, (h - size).coerceAtLeast(0))
+        return Rect(x, y, size, size)
+    }
+
     fun setFastForwardActive(active: Boolean) {
         fastForwardActive = active
         setLayoutComponentToggleState(LayoutComponent.BUTTON_FAST_FORWARD_TOGGLE, active)
@@ -157,6 +197,12 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
         currentUiLayout = layoutConfiguration
         releaseAllInputs()
         super.instantiateLayout(layoutConfiguration, layoutTarget)
+        if (rightStickEnabled && views[LayoutComponent.RIGHT_STICK] == null) {
+            computeFallbackRightStickRect()?.let { rect ->
+                views[LayoutComponent.RIGHT_STICK] =
+                    addPositionedLayoutComponent(PositionedLayoutComponent(rect, LayoutComponent.RIGHT_STICK))
+            }
+        }
         wireTouchListeners()
         syncAllToggleStates()
         applyAlphaAndVisibility()
@@ -225,6 +271,7 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
                 comp == LayoutComponent.BUTTON_TOGGLE_SOFT_INPUT
             val isGameplayCore = comp == LayoutComponent.DPAD ||
                 comp == LayoutComponent.ANALOG_STICK ||
+                comp == LayoutComponent.RIGHT_STICK ||
                 comp == LayoutComponent.BUTTONS ||
                 comp == LayoutComponent.BUTTON_L ||
                 comp == LayoutComponent.BUTTON_R ||
@@ -232,6 +279,7 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
 
             val shouldShow = when {
                 comp == LayoutComponent.ANALOG_STICK -> analogPadActive && isSoftInputVisible && !hideGameplayButtons
+                comp == LayoutComponent.RIGHT_STICK -> rightStickEnabled && isSoftInputVisible && !hideGameplayButtons
                 comp == LayoutComponent.DPAD -> !analogPadActive && isSoftInputVisible && !hideGameplayButtons
                 isGameplayCore -> isSoftInputVisible && !hideGameplayButtons
                 isUtilityCore -> !hideAllControls
@@ -288,6 +336,9 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
         }
         getLayoutComponentView(LayoutComponent.ANALOG_STICK)?.view?.let { stickView ->
             stickView.setOnTouchListener(AnalogStickTouchHandler(stickView as? ModernAnalogStickView))
+        }
+        getLayoutComponentView(LayoutComponent.RIGHT_STICK)?.view?.let { rStickView ->
+            rStickView.setOnTouchListener(RightStickTouchHandler(rStickView as? ModernAnalogStickView))
         }
 
         val singleInputs = mapOf(
@@ -569,6 +620,118 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
         }
     }
 
+    private inner class RightStickTouchHandler(private val stickView: ModernAnalogStickView?) : OnTouchListener {
+        private var wasActive = false
+        private var activePointerId = MotionEvent.INVALID_POINTER_ID
+
+        @SuppressLint("ClickableViewAccessibility")
+        override fun onTouch(v: View, event: MotionEvent): Boolean {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    activePointerId = event.getPointerId(0)
+                    if (!wasActive) {
+                        performHaptic(v)
+                        wasActive = true
+                    }
+                    dispatchRightStick(v, event.x, event.y, active = true)
+                }
+                MotionEvent.ACTION_POINTER_DOWN -> {
+                    val idx = event.actionIndex
+                    if (activePointerId == MotionEvent.INVALID_POINTER_ID) {
+                        activePointerId = event.getPointerId(idx)
+                        if (!wasActive) {
+                            performHaptic(v)
+                            wasActive = true
+                        }
+                        dispatchRightStick(v, event.getX(idx), event.getY(idx), active = true)
+                    }
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val idx = if (activePointerId != MotionEvent.INVALID_POINTER_ID) {
+                        event.findPointerIndex(activePointerId)
+                    } else {
+                        0
+                    }
+                    if (idx in 0 until event.pointerCount) {
+                        dispatchRightStick(v, event.getX(idx), event.getY(idx), active = true)
+                    }
+                }
+                MotionEvent.ACTION_POINTER_UP -> {
+                    val pointerId = event.getPointerId(event.actionIndex)
+                    if (pointerId == activePointerId) {
+                        resetStick()
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> resetStick()
+            }
+            return true
+        }
+
+        private fun resetStick() {
+            activePointerId = MotionEvent.INVALID_POINTER_ID
+            wasActive = false
+            stickView?.updateStickPosition(0f, 0f, false)
+            if (rightStickMapping == RightStickMapping.ANALOG_3D) {
+                listener?.onAnalogChanged(0, 0)
+            }
+            if (componentMasks.remove(LayoutComponent.RIGHT_STICK) != null) {
+                recomputeAndDispatchMask()
+            }
+        }
+
+        private fun dispatchRightStick(v: View, x: Float, y: Float, active: Boolean) {
+            val r = (min(v.width, v.height) * 0.44f).coerceAtLeast(1f)
+            val dx = (x - v.width / 2f) / r
+            val dy = (y - v.height / 2f) / r
+            val mag = hypot(dx, dy)
+            val nx = if (mag > 1f) dx / mag else dx
+            val ny = if (mag > 1f) dy / mag else dy
+            val effX = if (abs(nx) < 0.08f) 0f else nx
+            val effY = if (abs(ny) < 0.08f) 0f else ny
+            stickView?.updateStickPosition(effX, effY, active)
+
+            when (rightStickMapping) {
+                RightStickMapping.ANALOG_3D -> {
+                    if (componentMasks.remove(LayoutComponent.RIGHT_STICK) != null) {
+                        recomputeAndDispatchMask()
+                    }
+                    listener?.onAnalogChanged((effX * 32767f).toInt(), (effY * 32767f).toInt())
+                }
+                RightStickMapping.CAMERA_XYZ -> {
+                    var mask = 0
+                    if (effX < -0.35f) mask = mask or NativeSaturnCore.KEY_X
+                    if (effY < -0.35f) mask = mask or NativeSaturnCore.KEY_Y
+                    if (effX > 0.35f) mask = mask or NativeSaturnCore.KEY_Z
+                    if (effY > 0.35f) mask = mask or NativeSaturnCore.KEY_C
+                    updateRightStickMask(mask)
+                }
+                RightStickMapping.L_R -> {
+                    var mask = 0
+                    if (effX < -0.35f) mask = mask or NativeSaturnCore.KEY_L
+                    if (effX > 0.35f) mask = mask or NativeSaturnCore.KEY_R
+                    updateRightStickMask(mask)
+                }
+                RightStickMapping.DPAD -> {
+                    var mask = 0
+                    if (effX < -0.35f) mask = mask or NativeSaturnCore.KEY_LEFT
+                    if (effX > 0.35f) mask = mask or NativeSaturnCore.KEY_RIGHT
+                    if (effY < -0.35f) mask = mask or NativeSaturnCore.KEY_UP
+                    if (effY > 0.35f) mask = mask or NativeSaturnCore.KEY_DOWN
+                    updateRightStickMask(mask)
+                }
+            }
+        }
+
+        private fun updateRightStickMask(mask: Int) {
+            if (mask == 0) {
+                componentMasks.remove(LayoutComponent.RIGHT_STICK)
+            } else {
+                componentMasks[LayoutComponent.RIGHT_STICK] = mask
+            }
+            recomputeAndDispatchMask()
+        }
+    }
+
     private class RuntimeComponentBuilderFactory : LayoutComponentViewBuilderFactory {
         override fun getLayoutComponentViewBuilder(layoutComponent: LayoutComponent): LayoutComponentViewBuilder {
             return when (layoutComponent) {
@@ -583,6 +746,7 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
                 LayoutComponent.DPAD -> DpadLayoutComponentViewBuilder()
                 LayoutComponent.BUTTONS -> ButtonsLayoutComponentViewBuilder()
                 LayoutComponent.ANALOG_STICK -> AnalogStickLayoutComponentViewBuilder()
+                LayoutComponent.RIGHT_STICK -> AnalogStickLayoutComponentViewBuilder(isRightStick = true)
                 LayoutComponent.SLIDER_3D_DEPTH -> Depth3dSliderLayoutComponentViewBuilder()
                 else -> SingleButtonLayoutComponentViewBuilder(layoutComponent)
             }

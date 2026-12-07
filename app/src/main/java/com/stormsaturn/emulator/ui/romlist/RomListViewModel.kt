@@ -86,7 +86,7 @@ class RomListViewModel @Inject constructor(
     private val pendingBoxArtRoms = java.util.concurrent.ConcurrentHashMap<String, Rom>()
     private val raCoverRequestsInFlight = mutableSetOf<String>()
     private val raCoverAttemptedHashes = mutableSetOf<String>()
-    private val boxArtSemaphore = Semaphore(12)
+    private val boxArtSemaphore = Semaphore(6)
 
     private val _sortingMode = MutableStateFlow(settingsRepository.getRomSortingMode())
     private val _sortingOrder = MutableStateFlow(settingsRepository.getRomSortingOrder())
@@ -727,7 +727,7 @@ class RomListViewModel @Inject constructor(
     }
 
     private suspend fun computeRomsWithSaves(roms: List<Rom>): Set<String> = withContext(Dispatchers.IO) {
-        val semaphore = Semaphore(8)
+        val semaphore = Semaphore(6)
         coroutineScope {
             roms.map { rom ->
                 async {

@@ -28,7 +28,7 @@ object SgwApiClient {
         "https://storm-games.world",
     )
 
-    private const val USER_AGENT = "STORM-SATURN/1.15.3 (Android)"
+    private const val USER_AGENT = "STORM-SATURN/2.0.3 (Android)"
     private const val CACHE_TTL_MS = 10 * 60_000L
 
     private val REGION_TOKEN_REGEX = Regex("""[\[\(]([A-Za-z\s]{2,24}(?:[,/+][A-Za-z\s]{2,24})*)[\]\)]""")
@@ -48,7 +48,7 @@ object SgwApiClient {
             readTimeoutSec = 25L,
             writeTimeoutSec = 12L,
             callTimeoutSec = 30L,
-            maxRequestsPerHost = 16,
+            maxRequestsPerHost = 6,
         )
     }
 
@@ -417,20 +417,31 @@ object SgwApiClient {
     private fun requestFirstReachable(path: String): String? {
         for (host in PRIMARY_HOSTS) {
             val url = resolveAbsoluteUrl(path, host)
-            val result = runCatching {
-                val req = Request.Builder()
-                    .url(url)
-                    .header("User-Agent", USER_AGENT)
-                    .header("Accept", "application/json")
-                    .build()
-                httpClient.newCall(req).execute().use { resp ->
-                    if (!resp.isSuccessful) return@use null
-                    val body = resp.body?.string().orEmpty()
-                    if (body.trimStart().startsWith("<")) return@use null
-                    body
-                }
-            }.getOrNull()
-            if (!result.isNullOrBlank()) return result
+            for (attempt in 1..2) {
+                var shouldRetry = false
+                val result = runCatching {
+                    val req = Request.Builder()
+                        .url(url)
+                        .header("User-Agent", USER_AGENT)
+                        .header("Accept", "application/json")
+                        .build()
+                    httpClient.newCall(req).execute().use { resp ->
+                        val code = resp.code
+                        if (!resp.isSuccessful) {
+                            shouldRetry = code == 429 || code in 500..599
+                            return@use null
+                        }
+                        val body = resp.body?.string().orEmpty()
+                        if (body.trimStart().startsWith("<")) return@use null
+                        body
+                    }
+                }.onFailure { err ->
+                    if (err is IOException) shouldRetry = true
+                }.getOrNull()
+                if (!result.isNullOrBlank()) return result
+                if (!shouldRetry) break
+                runCatching { Thread.sleep(200L * attempt) }
+            }
         }
         return null
     }

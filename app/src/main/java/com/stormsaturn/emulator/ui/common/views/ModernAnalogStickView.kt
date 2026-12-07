@@ -48,6 +48,17 @@ class ModernAnalogStickView @JvmOverloads constructor(
     private var normX: Float = 0f
     private var normY: Float = 0f
     private var active: Boolean = false
+    var isRightStick: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+    private val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        isFakeBoldText = true
+    }
     private var returnAnimator: ValueAnimator? = null
     private val springInterpolator = OvershootInterpolator(1.35f)
 
@@ -160,5 +171,12 @@ class ModernAnalogStickView @JvmOverloads constructor(
             200f, 140f, false, highlightPaint,
         )
         canvas.drawCircle(tx, ty, thumbR, strokePaint)
+        if (isRightStick) {
+            badgePaint.color = Color.argb(175, 255, 255, 255)
+            badgePaint.textSize = thumbR * 0.72f
+            val fm = badgePaint.fontMetrics
+            val baseline = ty - (fm.ascent + fm.descent) / 2f
+            canvas.drawText("R", tx, baseline, badgePaint)
+        }
     }
 }

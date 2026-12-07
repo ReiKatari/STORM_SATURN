@@ -42,7 +42,7 @@ set(WITH_SYSTEM_ZSTD OFF CACHE BOOL "" FORCE)
 add_subdirectory(third_party/libchdr EXCLUDE_FROM_ALL)
 
 # ------------------------------------------------------------------------------
-# 2b. Ymir v0.4.1 static library (native C++20 STORM CORE engine)
+# 2b. Ymir 0.4.1 static library (native C++20 STORM CORE engine)
 # ------------------------------------------------------------------------------
 include(cmake/ymir_core_android.cmake)
 
@@ -85,6 +85,7 @@ set(STORM_SATURN_SRC
     src/storm_hle_bios.cpp
     src/storm_sh2_jit_a64.cpp
     src/storm_vdp_hw_renderer.cpp
+    src/storm_stv_arcade.cpp
     src/storm_ymir_core.cpp
     src/storm_ra_runtime.cpp
     src/storm_rewind.cpp
@@ -128,15 +129,17 @@ if(ANDROID)
         endif()
     endif()
 elseif(WIN32)
+    target_include_directories(stormsaturn PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party/libchdr/deps/miniz-3.1.2")
     target_compile_definitions(stormsaturn PRIVATE STORM_SATURN_EXPORTS)
     if(MSVC)
         target_compile_options(stormsaturn PRIVATE $<$<CONFIG:Release>:/O2 /Oi /Ot /GL>)
         target_link_options(stormsaturn PRIVATE $<$<CONFIG:Release>:/LTCG>)
     endif()
-    target_link_libraries(stormsaturn PRIVATE opengl32 gdi32 user32 ws2_32 shlwapi)
+    target_link_libraries(stormsaturn PRIVATE miniz opengl32 gdi32 user32 ws2_32 shlwapi synchronization)
     set_target_properties(stormsaturn PROPERTIES PREFIX "" OUTPUT_NAME "storm_saturn_core")
 else()
-    target_link_libraries(stormsaturn PRIVATE dl pthread)
+    target_include_directories(stormsaturn PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party/libchdr/deps/miniz-3.1.2")
+    target_link_libraries(stormsaturn PRIVATE miniz dl pthread)
 endif()
 
 # ------------------------------------------------------------------------------

@@ -61,6 +61,7 @@ static const std::unordered_map<std::string_view, GameInfo> kGameInfosByCode = {
     {"T-16804G", {.flags = Cart_BackupRAM, .cartReason = "Required for saving games"}},   // Dezaemon 2 (Japan)
     {"GS-9197",  {.flags = Cart_BackupRAM, .cartReason = "Required for saving replays"}}, // Sega Ages - Galaxy Force II (Japan)
     {"T-26104G", {.flags = Cart_BackupRAM, .cartReason = "Recommended for saving Dungeon Master Nexus games"}}, // Dungeon Master Nexus (Japan)
+    {"MK-DUMA",  {.flags = Cart_BackupRAM, .cartReason = "Recommended for saving Dungeon Master Nexus games"}}, // Dungeon Master Nexus (English)
 
     // The RelaxedVDP2BitmapCPAccessChecks should be removed once overall system timings are improved to the point where
     // the VDP2 BGON disable doesn't occur while the VDP2 is still drawing the background layer with the FMVs.

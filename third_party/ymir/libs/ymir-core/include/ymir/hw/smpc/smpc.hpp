@@ -18,6 +18,14 @@
 
 namespace ymir::smpc {
 
+struct STVPDRHook {
+    void *user = nullptr;
+    void (*onWritePDR1)(void *user, uint8 val, uint8 ddr) = nullptr;
+    uint8 (*onReadPDR2)(void *user, uint8 current, uint8 ddr) = nullptr;
+    void (*onWritePDR2)(void *user, uint8 val, uint8 ddr) = nullptr;
+    bool m68kResetViaPDR2 = false;
+};
+
 class SMPC {
 public:
     SMPC(core::Scheduler &scheduler, ISMPCOperations &smpcOps, core::Configuration::RTC &rtcConfig);
@@ -59,6 +67,14 @@ public:
 
     [[nodiscard]] uint8 GetAreaCode() const;
     void SetAreaCode(uint8 areaCode);
+
+    void SetSTVPDRHook(const STVPDRHook &hook) {
+        m_stvHook = hook;
+    }
+
+    void ClearSTVPDRHook() {
+        m_stvHook = {};
+    }
 
     peripheral::PeripheralPort &GetPeripheralPort1() {
         return m_port1;
@@ -329,6 +345,7 @@ public:
 
 private:
     Probe m_probe{*this};
+    STVPDRHook m_stvHook{};
 };
 
 } // namespace ymir::smpc

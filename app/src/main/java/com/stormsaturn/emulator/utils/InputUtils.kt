@@ -8,6 +8,7 @@ fun getLayoutComponentName(layoutComponent: LayoutComponent): Int {
         LayoutComponent.SATURN_SCREEN -> R.string.top_screen
         LayoutComponent.DPAD -> R.string.input_dpad
         LayoutComponent.ANALOG_STICK -> R.string.input_analog_stick
+        LayoutComponent.RIGHT_STICK -> R.string.gamepad_tester_right_stick
         LayoutComponent.BUTTONS -> R.string.input_abxy_buttons
         LayoutComponent.BUTTON_L -> R.string.input_l
         LayoutComponent.BUTTON_R -> R.string.input_r

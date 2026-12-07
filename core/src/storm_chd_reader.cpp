@@ -752,6 +752,7 @@ bool inspect_saturn_disc(const char* disc_path, StormSaturnDiscInfo* out_info, b
     else if (ext == ".mds") fmt = "MDS";
     else if (ext == ".m3u") fmt = "M3U";
     else if (ext == ".bin") fmt = "BIN";
+    else if (ext == ".zip") fmt = "ST-V";
     copy_trunc(out_info->format, sizeof(out_info->format), fmt);
 
     out_info->file_size_bytes = storm_file_size_utf8(disc_path);

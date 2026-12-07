@@ -5,8 +5,6 @@
     <string name="about_app_title">ऐप के बारे में</string>
     <string name="about_credits_azahar_summary">High-accuracy C++20 Sega Saturn emulation cores (StrikerX3, warmenhoven)</string>
     <string name="about_credits_azahar_title">Ymir &amp; Emir</string>
-    <string name="about_credits_azaharplus_summary">Classic open-source Sega Saturn emulator, HLE BIOS fallback and Libretro API foundation</string>
-    <string name="about_credits_azaharplus_title">Yabause &amp; Libretro</string>
     <string name="about_credits_borked3ds_summary">devmiyax - hardware-accelerated Sega Saturn GLES3 renderer and speed optimizations</string>
     <string name="about_credits_borked3ds_title">YabaSanshiro</string>
     <string name="about_credits_citra_mmj_summary">Mednafen and Libretro team - reference-grade Sega Saturn emulation and RetroAchievements support</string>
@@ -16,10 +14,8 @@
     <string name="about_credits_libraries_summary">Ymir, Emir, Beetle Saturn, Kronos, YabaSanshiro, Yabause, librashader, rcheevos 12.5.0, Oboe, libchdr, Zstd, libadrenotools, Jetpack Compose, ML Kit</string>
     <string name="about_credits_libraries_title">ओपन सोर्स लाइब्रेरी और टूल</string>
     <string name="about_credits_title">श्रेय और आभार</string>
-    <string name="about_credits_watermelonds_summary">Android UI architecture, themes, console skins &amp; overlay editor (SapphireRhodonite, RafaelVCA)</string>
-    <string name="about_credits_watermelonds_title">WatermelonDS (SapphireRhodonite)</string>
-    <string name="about_fork_info_summary">Built on Ymir, Emir, Beetle Saturn, Kronos, YabaSanshiro and Yabause cores with WatermelonDS Android UI, librashader, rcheevos 12.5.0, libadrenotools and Jetpack Compose.</string>
-    <string name="about_fork_info_title">Architecture: Multi-Core Saturn Engine + WatermelonDS UI</string>
+    <string name="about_fork_info_summary">Built on Ymir, Emir, Beetle Saturn, Kronos, YabaSanshiro and Yabause cores with STORM UI Android, librashader, rcheevos 12.5.0, libadrenotools and Jetpack Compose.</string>
+    <string name="about_fork_info_title">Architecture: Multi-Core Saturn Engine + STORM UI</string>
     <string name="about_github_summary">https://github.com/ReiKatari/STORM_SATURN</string>
     <string name="about_github_title">STORM SATURN रिपॉजिटरी</string>
     <string name="about_version_title">संस्करण</string>
@@ -3064,4 +3060,12 @@ Import a Gateway (.txt) file or sync the built-in Saturn cheat database.</string
     <string name="shader_preview_after">बाद में</string>
     <string name="shader_preview_before">पहले</string>
     <string name="shader_cat_custom">कस्टम</string>
+    <string name="input_right_stick_enabled_title">दायां एनालॉग स्टिक</string>
+    <string name="input_right_stick_enabled_summary">टच ओवरले पर खींचने और आकार बदलने योग्य दायां स्टिक दिखाएं</string>
+    <string name="input_right_stick_mapping_title">दायां स्टिक मैपिंग</string>
+    <string name="ui_layout_comp_right_stick_desc">द्वितीयक दायां एनालॉग स्टिक (3D एनालॉग, कैमरा X-Y-Z, L-R, या डी-पैड)</string>
+    <string name="right_stick_map_analog">3D एनालॉग स्टिक</string>
+    <string name="right_stick_map_camera">कैमरा (X-Y-Z)</string>
+    <string name="right_stick_map_lr">L / R ट्रिगर</string>
+    <string name="right_stick_map_dpad">डी-पैड दिशाएं</string>
 </resources>
