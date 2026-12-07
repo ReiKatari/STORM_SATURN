@@ -126,12 +126,14 @@ inline bool read_vec(const uint8_t* src, size_t len, size_t& pos, std::vector<ui
 constexpr uint32_t kStormStateMagic = 0x32524D59u; // "YMR2"
 constexpr uint32_t kStormStateVersion = 200u;
 
-bool serialize_saturn_state(const ymir::Saturn& s, std::vector<uint8_t>& out_zstd) {
+bool serialize_saturn_state_raw(const ymir::Saturn& s, std::vector<uint8_t>& raw) {
     auto state = std::make_unique<ymir::savestate::SaveState>();
     s.SaveState(*state);
 
-    std::vector<uint8_t> raw;
-    raw.reserve(3500u * 1024u);
+    raw.clear();
+    if (raw.capacity() < 3500u * 1024u) {
+        raw.reserve(3500u * 1024u);
+    }
 
     append_pod(raw, kStormStateMagic);
     append_pod(raw, kStormStateVersion);
@@ -200,7 +202,12 @@ bool serialize_saturn_state(const ymir::Saturn& s, std::vector<uint8_t>& out_zst
     append_pod(raw, state->smpc.commandEventState);
     append_pod(raw, state->smpc.rtcTimestamp);
     append_pod(raw, state->smpc.rtcSysClockCount);
+    return true;
+}
 
+bool serialize_saturn_state(const ymir::Saturn& s, std::vector<uint8_t>& out_zstd) {
+    std::vector<uint8_t> raw;
+    if (!serialize_saturn_state_raw(s, raw)) return false;
     const uint64_t raw_size_u64 = raw.size();
     const size_t max_z = ZSTD_compressBound(raw.size());
     out_zstd.resize(sizeof(uint64_t) + max_z);
@@ -209,6 +216,90 @@ bool serialize_saturn_state(const ymir::Saturn& s, std::vector<uint8_t>& out_zst
     if (ZSTD_isError(csz)) return false;
     out_zstd.resize(sizeof(uint64_t) + csz);
     return true;
+}
+
+bool deserialize_saturn_state_raw(ymir::Saturn& s, const uint8_t* raw, size_t dsz) {
+    if (!raw || dsz < 8u) return false;
+    size_t pos = 0;
+    uint32_t magic = 0, ver = 0;
+    if (!read_pod(raw, dsz, pos, magic) || !read_pod(raw, dsz, pos, ver)) return false;
+    if (magic != kStormStateMagic || ver != kStormStateVersion) return false;
+
+    auto state = std::make_unique<ymir::savestate::SaveState>();
+    if (!read_pod(raw, dsz, pos, state->scheduler) ||
+        !read_pod(raw, dsz, pos, state->system) ||
+        !read_pod(raw, dsz, pos, state->msh2) ||
+        !read_pod(raw, dsz, pos, state->ssh2) ||
+        !read_pod(raw, dsz, pos, state->vdp) ||
+        !read_pod(raw, dsz, pos, state->scsp) ||
+        !read_pod(raw, dsz, pos, state->cdif) ||
+        !read_pod(raw, dsz, pos, state->discHash) ||
+        !read_pod(raw, dsz, pos, state->msh2SpilloverCycles) ||
+        !read_pod(raw, dsz, pos, state->ssh2SpilloverCycles) ||
+        !read_pod(raw, dsz, pos, state->sh1SpilloverCycles) ||
+        !read_pod(raw, dsz, pos, state->sh1FracCycles)) {
+        return false;
+    }
+
+    uint8_t lle = 0;
+    if (!read_pod(raw, dsz, pos, lle)) return false;
+    state->cdblockLLE = (lle != 0);
+    if (state->cdblockLLE) {
+        if (!read_pod(raw, dsz, pos, state->sh1) ||
+            !read_pod(raw, dsz, pos, state->ygr) ||
+            !read_pod(raw, dsz, pos, state->cddrive) ||
+            !read_pod(raw, dsz, pos, state->cdblockDRAM)) {
+            return false;
+        }
+    } else {
+        if (!read_pod(raw, dsz, pos, state->cdblock)) return false;
+    }
+
+    if (!read_pod(raw, dsz, pos, state->scu.dma) ||
+        !read_pod(raw, dsz, pos, state->scu.dsp) ||
+        !read_pod(raw, dsz, pos, state->scu.cartType) ||
+        !read_pod(raw, dsz, pos, state->scu.intrMask) ||
+        !read_pod(raw, dsz, pos, state->scu.intrStatus) ||
+        !read_pod(raw, dsz, pos, state->scu.abusIntrsPendingAck) ||
+        !read_pod(raw, dsz, pos, state->scu.pendingIntrLevel) ||
+        !read_pod(raw, dsz, pos, state->scu.pendingIntrIndex) ||
+        !read_pod(raw, dsz, pos, state->scu.timer0Counter) ||
+        !read_pod(raw, dsz, pos, state->scu.timer0Compare) ||
+        !read_pod(raw, dsz, pos, state->scu.timer1Reload) ||
+        !read_pod(raw, dsz, pos, state->scu.timer1Mode) ||
+        !read_pod(raw, dsz, pos, state->scu.timerEnable) ||
+        !read_pod(raw, dsz, pos, state->scu.wramSizeSelect) ||
+        !read_vec(raw, dsz, pos, state->scu.cartData, 16u * 1024u * 1024u)) {
+        return false;
+    }
+
+    if (!read_pod(raw, dsz, pos, state->smpc.IREG) ||
+        !read_pod(raw, dsz, pos, state->smpc.OREG) ||
+        !read_pod(raw, dsz, pos, state->smpc.COMREG) ||
+        !read_pod(raw, dsz, pos, state->smpc.SR) ||
+        !read_pod(raw, dsz, pos, state->smpc.SF) ||
+        !read_pod(raw, dsz, pos, state->smpc.PDR1) ||
+        !read_pod(raw, dsz, pos, state->smpc.PDR2) ||
+        !read_pod(raw, dsz, pos, state->smpc.DDR1) ||
+        !read_pod(raw, dsz, pos, state->smpc.DDR2) ||
+        !read_pod(raw, dsz, pos, state->smpc.IOSEL) ||
+        !read_pod(raw, dsz, pos, state->smpc.EXLE) ||
+        !read_pod(raw, dsz, pos, state->smpc.intback.getPeripheralData) ||
+        !read_pod(raw, dsz, pos, state->smpc.intback.optimize) ||
+        !read_pod(raw, dsz, pos, state->smpc.intback.port1mode) ||
+        !read_pod(raw, dsz, pos, state->smpc.intback.port2mode) ||
+        !read_pod(raw, dsz, pos, state->smpc.intback.reportOffset) ||
+        !read_pod(raw, dsz, pos, state->smpc.intback.inProgress) ||
+        !read_vec(raw, dsz, pos, state->smpc.intback.report, 65536u) ||
+        !read_pod(raw, dsz, pos, state->smpc.busValue) ||
+        !read_pod(raw, dsz, pos, state->smpc.resetDisable) ||
+        !read_pod(raw, dsz, pos, state->smpc.commandEventState) ||
+        !read_pod(raw, dsz, pos, state->smpc.rtcTimestamp) ||
+        !read_pod(raw, dsz, pos, state->smpc.rtcSysClockCount)) {
+        return false;
+    }
+
+    return s.LoadState(*state, true);
 }
 
 bool deserialize_saturn_state(ymir::Saturn& s, const uint8_t* src, size_t len) {
@@ -220,87 +311,7 @@ bool deserialize_saturn_state(ymir::Saturn& s, const uint8_t* src, size_t len) {
     std::vector<uint8_t> raw(static_cast<size_t>(raw_size_u64));
     const size_t dsz = ZSTD_decompress(raw.data(), raw.size(), src + sizeof(uint64_t), len - sizeof(uint64_t));
     if (ZSTD_isError(dsz) || dsz != raw.size()) return false;
-
-    size_t pos = 0;
-    uint32_t magic = 0, ver = 0;
-    if (!read_pod(raw.data(), dsz, pos, magic) || !read_pod(raw.data(), dsz, pos, ver)) return false;
-    if (magic != kStormStateMagic || ver != kStormStateVersion) return false;
-
-    auto state = std::make_unique<ymir::savestate::SaveState>();
-    if (!read_pod(raw.data(), dsz, pos, state->scheduler) ||
-        !read_pod(raw.data(), dsz, pos, state->system) ||
-        !read_pod(raw.data(), dsz, pos, state->msh2) ||
-        !read_pod(raw.data(), dsz, pos, state->ssh2) ||
-        !read_pod(raw.data(), dsz, pos, state->vdp) ||
-        !read_pod(raw.data(), dsz, pos, state->scsp) ||
-        !read_pod(raw.data(), dsz, pos, state->cdif) ||
-        !read_pod(raw.data(), dsz, pos, state->discHash) ||
-        !read_pod(raw.data(), dsz, pos, state->msh2SpilloverCycles) ||
-        !read_pod(raw.data(), dsz, pos, state->ssh2SpilloverCycles) ||
-        !read_pod(raw.data(), dsz, pos, state->sh1SpilloverCycles) ||
-        !read_pod(raw.data(), dsz, pos, state->sh1FracCycles)) {
-        return false;
-    }
-
-    uint8_t lle = 0;
-    if (!read_pod(raw.data(), dsz, pos, lle)) return false;
-    state->cdblockLLE = (lle != 0);
-    if (state->cdblockLLE) {
-        if (!read_pod(raw.data(), dsz, pos, state->sh1) ||
-            !read_pod(raw.data(), dsz, pos, state->ygr) ||
-            !read_pod(raw.data(), dsz, pos, state->cddrive) ||
-            !read_pod(raw.data(), dsz, pos, state->cdblockDRAM)) {
-            return false;
-        }
-    } else {
-        if (!read_pod(raw.data(), dsz, pos, state->cdblock)) return false;
-    }
-
-    if (!read_pod(raw.data(), dsz, pos, state->scu.dma) ||
-        !read_pod(raw.data(), dsz, pos, state->scu.dsp) ||
-        !read_pod(raw.data(), dsz, pos, state->scu.cartType) ||
-        !read_pod(raw.data(), dsz, pos, state->scu.intrMask) ||
-        !read_pod(raw.data(), dsz, pos, state->scu.intrStatus) ||
-        !read_pod(raw.data(), dsz, pos, state->scu.abusIntrsPendingAck) ||
-        !read_pod(raw.data(), dsz, pos, state->scu.pendingIntrLevel) ||
-        !read_pod(raw.data(), dsz, pos, state->scu.pendingIntrIndex) ||
-        !read_pod(raw.data(), dsz, pos, state->scu.timer0Counter) ||
-        !read_pod(raw.data(), dsz, pos, state->scu.timer0Compare) ||
-        !read_pod(raw.data(), dsz, pos, state->scu.timer1Reload) ||
-        !read_pod(raw.data(), dsz, pos, state->scu.timer1Mode) ||
-        !read_pod(raw.data(), dsz, pos, state->scu.timerEnable) ||
-        !read_pod(raw.data(), dsz, pos, state->scu.wramSizeSelect) ||
-        !read_vec(raw.data(), dsz, pos, state->scu.cartData, 16u * 1024u * 1024u)) {
-        return false;
-    }
-
-    if (!read_pod(raw.data(), dsz, pos, state->smpc.IREG) ||
-        !read_pod(raw.data(), dsz, pos, state->smpc.OREG) ||
-        !read_pod(raw.data(), dsz, pos, state->smpc.COMREG) ||
-        !read_pod(raw.data(), dsz, pos, state->smpc.SR) ||
-        !read_pod(raw.data(), dsz, pos, state->smpc.SF) ||
-        !read_pod(raw.data(), dsz, pos, state->smpc.PDR1) ||
-        !read_pod(raw.data(), dsz, pos, state->smpc.PDR2) ||
-        !read_pod(raw.data(), dsz, pos, state->smpc.DDR1) ||
-        !read_pod(raw.data(), dsz, pos, state->smpc.DDR2) ||
-        !read_pod(raw.data(), dsz, pos, state->smpc.IOSEL) ||
-        !read_pod(raw.data(), dsz, pos, state->smpc.EXLE) ||
-        !read_pod(raw.data(), dsz, pos, state->smpc.intback.getPeripheralData) ||
-        !read_pod(raw.data(), dsz, pos, state->smpc.intback.optimize) ||
-        !read_pod(raw.data(), dsz, pos, state->smpc.intback.port1mode) ||
-        !read_pod(raw.data(), dsz, pos, state->smpc.intback.port2mode) ||
-        !read_pod(raw.data(), dsz, pos, state->smpc.intback.reportOffset) ||
-        !read_pod(raw.data(), dsz, pos, state->smpc.intback.inProgress) ||
-        !read_vec(raw.data(), dsz, pos, state->smpc.intback.report, 65536u) ||
-        !read_pod(raw.data(), dsz, pos, state->smpc.busValue) ||
-        !read_pod(raw.data(), dsz, pos, state->smpc.resetDisable) ||
-        !read_pod(raw.data(), dsz, pos, state->smpc.commandEventState) ||
-        !read_pod(raw.data(), dsz, pos, state->smpc.rtcTimestamp) ||
-        !read_pod(raw.data(), dsz, pos, state->smpc.rtcSysClockCount)) {
-        return false;
-    }
-
-    return s.LoadState(*state, true);
+    return deserialize_saturn_state_raw(s, raw.data(), dsz);
 }
 
 ymir::peripheral::Button translate_saturn_buttons(uint32_t mask) {
@@ -432,18 +443,20 @@ void install_vdp_and_sync_cfg(StormSaturnContext* ctx) {
         auto out_cb = [ctx](const uint32_t* rgba, int w, int h, float aspect) {
             if (!ctx || !rgba || w <= 0 || h <= 0) return;
             if (!ctx->suppress_video_frame) {
-                std::lock_guard<std::mutex> lock(ctx->frame_mu);
                 const size_t cnt = static_cast<size_t>(w) * static_cast<size_t>(h);
-                ctx->frame_rgba.resize(cnt);
-                std::memcpy(ctx->frame_rgba.data(), rgba, cnt * sizeof(uint32_t));
-                ctx->frame_front_rgba = ctx->frame_rgba;
-                ctx->frame_w = w;
-                ctx->frame_h = h;
-                ctx->front_w = w;
-                ctx->front_h = h;
-                ctx->frame_aspect = aspect;
-                ctx->front_aspect = aspect;
-                pp_bump_frame_seq();
+                ctx->frame_back_rgba.resize(cnt);
+                std::memcpy(ctx->frame_back_rgba.data(), rgba, cnt * sizeof(uint32_t));
+                {
+                    std::lock_guard<std::mutex> lock(ctx->frame_mu);
+                    std::swap(ctx->frame_back_rgba, ctx->frame_front_rgba);
+                    ctx->frame_w = w;
+                    ctx->frame_h = h;
+                    ctx->front_w = w;
+                    ctx->front_h = h;
+                    ctx->frame_aspect = aspect;
+                    ctx->front_aspect = aspect;
+                    pp_bump_frame_seq();
+                }
             }
         };
         auto custom = std::make_unique<storm::vdp::StormHybridVDPRenderer>(
@@ -469,6 +482,7 @@ void install_vdp_and_sync_cfg(StormSaturnContext* ctx) {
     if (ccfg.fast_cd >= 2) cd_factor = 8u;
     else if (ccfg.fast_cd == 1) cd_factor = 4u;
     s.configuration.cdblock.readSpeedFactor = cd_factor;
+    s.configuration.audio.threadedSCSP = (ccfg.threaded_scsp != 0);
 
     const bool jit_on = ctx->storm_compiler_enabled && (ccfg.compiler_mode != STORM_COMPILER_SAFE_INTERPRETER);
     rt.msh2_jit.set_enabled(jit_on);
@@ -1242,9 +1256,8 @@ STORM_SATURN_API int storm_saturn_run_frames(StormSaturnContext* ctx, int count,
                 storm::ra_do_frame(ctx->ra, ctx);
             }
             if (ctx->rewind.enabled() && !ctx->hardcore_mode && ctx->rewind.should_capture_frame()) {
-                std::vector<uint8_t> zst;
-                if (storm::serialize_saturn_state(s, zst)) {
-                    ctx->rewind.push_state(zst);
+                if (storm::serialize_saturn_state_raw(s, ctx->rewind_scratch)) {
+                    ctx->rewind.push_state(ctx->rewind_scratch);
                 }
             }
         }
@@ -1419,9 +1432,9 @@ STORM_SATURN_API int storm_saturn_rewind_step(StormSaturnContext* ctx) {
     if (ctx->hardcore_mode) return STORM_ERR_HARDCORE_BLOCKED;
     if (!ctx->ymir_rt || !ctx->ymir_rt->saturn || !ctx->game_loaded) return STORM_ERR_INVALID_ARG;
 
-    std::vector<uint8_t> zst;
-    if (!ctx->rewind.pop_state(zst)) return STORM_ERR_GENERIC;
-    const bool ok = storm::deserialize_saturn_state(*ctx->ymir_rt->saturn, zst.data(), zst.size());
+    std::vector<uint8_t> raw;
+    if (!ctx->rewind.pop_state(raw)) return STORM_ERR_GENERIC;
+    const bool ok = storm::deserialize_saturn_state_raw(*ctx->ymir_rt->saturn, raw.data(), raw.size());
     if (ok) {
         ctx->ymir_rt->msh2_jit.flush_all();
         ctx->ymir_rt->ssh2_jit.flush_all();

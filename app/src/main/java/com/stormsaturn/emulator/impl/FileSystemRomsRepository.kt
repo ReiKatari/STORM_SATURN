@@ -46,6 +46,36 @@ class FileSystemRomsRepository(
         private const val ROM_DATA_FILE = "rom_data.json"
         private val COMPANION_IMAGE_EXTENSIONS = setOf("iso", "bin", "img", "mdf")
         private val DISC_SHEET_EXTENSIONS = setOf("cue", "ccd", "mds", "m3u")
+        val AUTO_DISCOVERY_PLATFORM_DIRS = listOf(
+            "/storage/emulated/0/GAMES/CONSOLES/Sega Saturn",
+            "/storage/emulated/0/GAMES/CONSOLES/JVC Victor V-Saturn",
+            "/storage/emulated/0/GAMES/ARCADES/Sega ST-V",
+        )
+
+        fun resolveMergedDirectories(userDirs: Array<Uri>): Array<Uri> {
+            val merged = ArrayList<Uri>(userDirs.size + AUTO_DISCOVERY_PLATFORM_DIRS.size)
+            val seenKeys = HashSet<String>(userDirs.size + AUTO_DISCOVERY_PLATFORM_DIRS.size)
+            for (uri in userDirs) {
+                val key = canonicalStorageKey(uri.toString())
+                if (key.isNotBlank() && seenKeys.add(key)) {
+                    merged.add(uri)
+                }
+            }
+            for (path in AUTO_DISCOVERY_PLATFORM_DIRS) {
+                val dir = File(path)
+                val readable = runCatching {
+                    dir.isDirectory && dir.canRead() && dir.listFiles() != null
+                }.getOrDefault(false)
+                if (readable) {
+                    val uri = Uri.fromFile(dir)
+                    val key = canonicalStorageKey(uri.toString())
+                    if (seenKeys.add(key)) {
+                        merged.add(uri)
+                    }
+                }
+            }
+            return merged.toTypedArray()
+        }
 
         /**
          * Maps SAF `content://...externalstorage.../document/<docId>` URIs and `file://` storage
@@ -361,10 +391,22 @@ class FileSystemRomsRepository(
         updated.firstOrNull { canonicalStorageKey(it.uri.toString()) == targetKey } ?: parsed
     }
 
+    override suspend fun invalidateCachedRom(romUri: Uri) = scanMutex.withLock {
+        loadRomData()
+        val targetKey = canonicalStorageKey(romUri.toString())
+        val toRemove = roms.filter { it.uri == romUri || canonicalStorageKey(it.uri.toString()) == targetKey }
+        if (toRemove.isNotEmpty()) {
+            roms.removeAll(toRemove.toSet())
+            romsState.value = roms.toList()
+            saveRomData()
+        }
+    }
+
     private suspend fun scanDirectories(directories: Array<Uri>) = scanMutex.withLock {
         loadRomData()
         scanningStatus.value = RomScanningStatus.SCANNING
         try {
+            val effectiveDirectories = resolveMergedDirectories(directories)
             val existingByUri = roms.associateBy { it.uri.toString() }
             val existingByCanonical = LinkedHashMap<String, Rom>()
             for (existing in roms) {
@@ -375,7 +417,7 @@ class FileSystemRomsRepository(
             val discovered = mutableListOf<Rom>()
             val statuses = mutableListOf<RomDirectoryScanStatus>()
 
-            for (dirUri in directories) {
+            for (dirUri in effectiveDirectories) {
                 val treeDoc = if (dirUri.scheme == "file") {
                     dirUri.path?.let { File(it) }?.takeIf { it.isDirectory }?.let { DocumentFile.fromFile(it) }
                 } else {
@@ -432,6 +474,7 @@ class FileSystemRomsRepository(
                 continue
             }
             val name = child.name ?: continue
+            if (name.equals("stvbios.zip", ignoreCase = true)) continue
             val ext = name.substringAfterLast('.', "").lowercase()
             if (ext !in SaturnDiscFormats.ALL_SUPPORTED_EXTENSIONS) continue
             if (ext in COMPANION_IMAGE_EXTENSIONS && name.substringBeforeLast('.').lowercase() in sheetStems) continue

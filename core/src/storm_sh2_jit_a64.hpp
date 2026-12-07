@@ -45,6 +45,7 @@ struct alignas(64) Sh2JitRegs {
     void* helper_write8 = nullptr;
     void* helper_write16 = nullptr;
     void* helper_write32 = nullptr;
+    uint64_t* page_epochs = nullptr;
 };
 
 struct Sh2CompiledBlock {
@@ -52,9 +53,13 @@ struct Sh2CompiledBlock {
     uint32_t start_pc = 0;
     uint32_t byte_len = 0;
     uint64_t code_hash = 0;
+    uint64_t code_epoch = 0;
+    uint32_t code_page = 0xFFFFFFFFu;
     uint64_t lit_addr = 0;
     uint32_t lit_len = 0;
     uint64_t lit_hash = 0;
+    uint64_t lit_epoch = 0;
+    uint32_t lit_page = 0xFFFFFFFFu;
     uint32_t cycles = 1;
     uint16_t insn_count = 0;
     const uint8_t* host_code = nullptr;
@@ -80,19 +85,27 @@ public:
 
     Sh2JitStats stats() const;
 
-    // Exposed helper for unit tests verifying ARM64 instruction encoder & hash logic
+    // Exposed helper for unit tests verifying ARM64 instruction encoder & SMC dirty-page invalidation
     static uint32_t encode_a64_add_imm(uint32_t rd, uint32_t rn, uint32_t imm12);
     static uint32_t encode_a64_rev16(uint32_t rd, uint32_t rn);
     static uint32_t encode_a64_rev32(uint32_t rd, uint32_t rn);
+    static uint32_t wram_phys_page(uint32_t masked_addr) noexcept;
+    static bool is_block_valid(Sh2CompiledBlock& blk, uint32_t start_pc,
+                               const uint64_t* page_epochs, uint64_t& invalidations_out);
+    static uint64_t hash_code_bytes(const uint8_t* data, uint32_t len);
 
 private:
     static constexpr size_t kFastPages = 32768; // 128 MiB masked address space / 4 KiB pages
+    static constexpr size_t kWramPages = 512;   // 256 WRAMLow + 256 WRAMHigh physical 4 KiB pages
+    static constexpr uint32_t kInvalidPhysPage = 0xFFFFFFFFu;
     static constexpr size_t kL1Slots = 65536;
 
     bool compile_block(uint32_t masked_pc, Sh2CompiledBlock& out_block);
     const uint8_t* resolve_read_ptr(uint32_t masked_addr) const;
 
     ymir::Saturn* saturn_ = nullptr;
+    uint64_t* page_epochs_ = nullptr;
+    std::array<uint64_t, kWramPages> fallback_page_epochs_{};
     bool enabled_ = true;
     bool available_ = false;
     bool dual_wx_ = false;

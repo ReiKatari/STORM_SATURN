@@ -21,6 +21,7 @@ STORM_SATURN_API void storm_jit_exec_mem_free(void* ptr, size_t size = 0);
 STORM_SATURN_API void storm_jit_clear_icache(void* ptr, size_t size);
 STORM_SATURN_API void storm_jit_set_cache_budget_mb(int32_t cache_mb);
 STORM_SATURN_API size_t storm_jit_current_allocated_bytes();
+STORM_SATURN_API bool storm_test_sh2_smc_invalidation();
 
 /**
  * Extended per-context STORM Compiler & Unified Core configuration.

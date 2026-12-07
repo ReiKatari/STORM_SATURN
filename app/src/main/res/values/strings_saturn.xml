@@ -160,7 +160,7 @@
     <string name="update_dialog_skip_version">Skip Version</string>
     <string name="update_dialog_speed_fmt">%1$.1f MB/s</string>
     <string name="update_dialog_title">Update Available</string>
-    <string name="update_dialog_update_now">Update Now</string>
+    <string name="update_dialog_update_now">Update</string>
     <string name="update_dialog_whats_new">What\'s new:</string>
     <string name="update_install_permission_required">Allow installing apps from this source to apply the update</string>
     <string name="sgw_filter_saturn">Sega Saturn</string>

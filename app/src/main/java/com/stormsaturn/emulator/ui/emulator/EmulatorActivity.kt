@@ -149,6 +149,8 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     @Volatile private var isDestroying = false
     private val nativeResourcesReleased = AtomicBoolean(false)
     @Volatile private var emuThread: Thread? = null
+    @Volatile private var presentThread: Thread? = null
+    private val frameReadyToPresent = AtomicBoolean(false)
     private val renderSurfaceLock = Any()
     private val pendingVkInitSurface = AtomicReference<Triple<Surface, Int, Int>?>(null)
     private val pendingVkResize = AtomicReference<Pair<Int, Int>?>(null)
@@ -685,13 +687,18 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
 
     private fun resolveActiveSystem(rom: Rom): SaturnConsoleSystem {
         val overrideModel = rom.config.consoleModel ?: SaturnConsoleSystem.fromPreference(settingsRepository.getConsoleModel())
+        val pathHint = listOfNotNull(
+            android.net.Uri.decode(rom.uri.toString()),
+            rom.parentTreeUri?.let { android.net.Uri.decode(it.toString()) },
+        ).joinToString(" ")
         return SaturnConsoleSystem.detectForMetadata(
             fileName = rom.fileName,
             romName = rom.name,
             developerName = rom.developerName,
+            productId = rom.productId,
             format = if (rom.fileName.endsWith(".zip", ignoreCase = true)) "STV" else rom.format,
             overrideModel = overrideModel,
-            pathHint = android.net.Uri.decode(rom.uri.toString()),
+            pathHint = pathHint,
         )
     }
 
@@ -1440,41 +1447,43 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             vkDestroySignal.getAndSet(null)?.countDown()
         }
 
-        val pendingInit = pendingVkInitSurface.getAndSet(null)
-        if (pendingInit != null && useVulkan && !activityPaused && running.get()) {
-            val (surface, _, _) = pendingInit
-            if (surface.isValid) {
-                val customDriverPath = resolveEffectiveCustomVulkanDriverPath()
-                val tmpDir = File(cacheDir, "adrenotools/tmp").apply { mkdirs() }.absolutePath
-                var ok = false
-                synchronized(renderSurfaceLock) {
-                    if (vulkanInitialized) {
-                        NativeSaturnCore.nativeVkDestroy()
-                        vulkanInitialized = false
-                    }
-                    ok = NativeSaturnCore.nativeVkInit(
-                        surface,
-                        customDriverPath,
-                        applicationInfo.nativeLibraryDir,
-                        tmpDir,
-                    )
-                    vulkanInitialized = ok
-                    if (ok) {
-                        vkConsecutiveRenderFails = 0
-                        val vp = saturnViewportRect
-                        val rootW = binding.root.width
-                        val rootH = binding.root.height
-                        if (vp != null && rootW > 0 && rootH > 0) {
-                            runCatching {
-                                NativeSaturnCore.nativeSetViewportRect(vp.x, vp.y, vp.width, vp.height, rootW, rootH)
+        if (useVulkan && !activityPaused && running.get()) {
+            val pendingInit = pendingVkInitSurface.getAndSet(null)
+            if (pendingInit != null) {
+                val (surface, _, _) = pendingInit
+                if (surface.isValid) {
+                    val customDriverPath = resolveEffectiveCustomVulkanDriverPath()
+                    val tmpDir = File(cacheDir, "adrenotools/tmp").apply { mkdirs() }.absolutePath
+                    var ok = false
+                    synchronized(renderSurfaceLock) {
+                        if (vulkanInitialized) {
+                            NativeSaturnCore.nativeVkDestroy()
+                            vulkanInitialized = false
+                        }
+                        ok = NativeSaturnCore.nativeVkInit(
+                            surface,
+                            customDriverPath,
+                            applicationInfo.nativeLibraryDir,
+                            tmpDir,
+                        )
+                        vulkanInitialized = ok
+                        if (ok) {
+                            vkConsecutiveRenderFails = 0
+                            val vp = saturnViewportRect
+                            val rootW = binding.root.width
+                            val rootH = binding.root.height
+                            if (vp != null && rootW > 0 && rootH > 0) {
+                                runCatching {
+                                    NativeSaturnCore.nativeSetViewportRect(vp.x, vp.y, vp.width, vp.height, rootW, rootH)
+                                }
                             }
                         }
                     }
-                }
-                if (!ok && running.get()) {
-                    useVulkan = false
-                    runOnUiThread {
-                        activeConfig?.let { configureSurface(it) }
+                    if (!ok && running.get()) {
+                        useVulkan = false
+                        runOnUiThread {
+                            activeConfig?.let { configureSurface(it) }
+                        }
                     }
                 }
             }
@@ -1610,8 +1619,45 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         return null
     }
 
+    private fun signalPresentFrame() {
+        if (useVulkan) {
+            frameReadyToPresent.set(true)
+            presentThread?.let { LockSupport.unpark(it) }
+        } else if (glesInitialized) {
+            binding.glSurfaceMain.requestRender()
+        }
+    }
+
+    private fun startPresentLoop() {
+        if (presentThread?.isAlive == true) return
+        presentThread = Thread({
+            runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY) }
+            while (running.get()) {
+                processPendingVulkanSurfaceLifecycle()
+                if (!frameReadyToPresent.getAndSet(false)) {
+                    if (running.get() &&
+                        !frameReadyToPresent.get() &&
+                        !pendingVkDestroy.get() &&
+                        pendingVkInitSurface.get() == null &&
+                        pendingVkResize.get() == null
+                    ) {
+                        LockSupport.parkNanos(16_000_000L)
+                    }
+                    continue
+                }
+                val h = nativeHandle
+                if (h == 0L || activityPaused || !useVulkan) {
+                    continue
+                }
+                presentActiveFrame(h, activeConfig)
+            }
+            processPendingVulkanSurfaceLifecycle()
+        }, "StormSaturnPresentThread").apply { start() }
+    }
+
     private fun startEmulationLoop() {
         if (!running.compareAndSet(false, true)) return
+        startPresentLoop()
         emuThread = Thread({
             runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY) }
             try {
@@ -1621,8 +1667,6 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 lastHudSampleNs = System.nanoTime()
                 emulatedFramesInWindow.set(0L)
                 while (running.get()) {
-                    processPendingVulkanSurfaceLifecycle()
-
                     val h = nativeHandle
                     if (h == 0L || viewModel.isPaused.value || activityPaused) {
                         LockSupport.parkNanos(16_000_000L)
@@ -1637,7 +1681,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                     if (!ffActive) {
                         NativeSaturnCore.nativeRunFrame(h)
                         emulatedFramesInWindow.incrementAndGet()
-                        presentActiveFrame(h, cfg)
+                        signalPresentFrame()
                     } else {
                         val ffMult = cfg?.fastForwardSpeedMultiplier ?: settingsRepository.getFastForwardSpeedMultiplier()
                         if (ffMult <= 0f) {
@@ -1651,14 +1695,14 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                                 emulatedFramesInWindow.addAndGet(4L)
                                 if (System.nanoTime() - lastPresentNs >= 14_000_000L) break
                             }
-                            presentActiveFrame(h, cfg)
+                            signalPresentFrame()
                             nextFrameDeadlineNs = System.nanoTime()
                         } else {
                             val cappedMult = ffMult.coerceIn(1.5f, 16f)
                             val batch = kotlin.math.ceil(cappedMult.toDouble()).toInt().coerceIn(2, 8)
                             NativeSaturnCore.nativeRunFrames(h, batch, 1)
                             emulatedFramesInWindow.addAndGet(batch.toLong())
-                            presentActiveFrame(h, cfg)
+                            signalPresentFrame()
                             nextFrameDeadlineNs += (periodNs.toDouble() * batch.toDouble() / cappedMult.toDouble()).toLong()
                             paceToDeadline(nextFrameDeadlineNs, periodNs)?.let { nextFrameDeadlineNs = it }
                         }
@@ -1696,7 +1740,6 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                         paceToDeadline(nextFrameDeadlineNs, periodNs)?.let { nextFrameDeadlineNs = it }
                     }
                 }
-                processPendingVulkanSurfaceLifecycle()
             } finally {
                 if (isDestroying && !running.get()) {
                     releaseNativeResourcesIfNeeded()
@@ -1804,12 +1847,18 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         config: EmulatorConfiguration,
     ) {
         val overrideModel = rom.config.consoleModel ?: SaturnConsoleSystem.fromPreference(settingsRepository.getConsoleModel())
+        val pathHint = listOfNotNull(
+            android.net.Uri.decode(rom.uri.toString()),
+            rom.parentTreeUri?.let { android.net.Uri.decode(it.toString()) },
+        ).joinToString(" ")
         val resolvedConsole = SaturnConsoleSystem.detectForMetadata(
             fileName = rom.fileName,
             romName = rom.name,
+            developerName = rom.developerName,
+            productId = rom.productId,
             format = if (rom.fileName.endsWith(".zip", ignoreCase = true)) "STV" else rom.format,
             overrideModel = overrideModel,
-            pathHint = android.net.Uri.decode(rom.uri.toString()),
+            pathHint = pathHint,
         )
         runCatching {
             NativeSaturnCore.nativeSetConsoleModel(handle, resolvedConsole.toNativeConsoleModel())
@@ -1943,19 +1992,22 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         if (!useVulkan) return
         pendingVkDestroy.set(false)
         pendingVkInitSurface.set(Triple(surface, width.coerceAtLeast(1), height.coerceAtLeast(1)))
+        presentThread?.let { LockSupport.unpark(it) }
     }
 
     override fun onVulkanSurfaceResized(width: Int, height: Int) {
         if (!useVulkan) return
         pendingVkResize.set(width.coerceAtLeast(1) to height.coerceAtLeast(1))
+        presentThread?.let { LockSupport.unpark(it) }
     }
 
     override fun onVulkanSurfaceDestroyed() {
         pendingVkInitSurface.set(null)
         pendingVkResize.set(null)
+        frameReadyToPresent.set(false)
         if (!useVulkan) return
         pendingVkDestroy.set(true)
-        val thread = emuThread
+        val thread = presentThread
         if (thread?.isAlive == true && vulkanInitialized) {
             val latch = CountDownLatch(1)
             vkDestroySignal.set(latch)
@@ -2282,6 +2334,12 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
 
     override fun onPause() {
         activityPaused = true
+        frameReadyToPresent.set(false)
+        if (useVulkan) {
+            synchronized(renderSurfaceLock) {
+                // Ensure any in-flight nativeVkRender finishes before pause completes
+            }
+        }
         super.onPause()
         val h = nativeHandle
         val rom = activeRom
@@ -2326,6 +2384,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         connectedControllerManager.startTrackingControllers()
         hideSystemBars()
         if (!useVulkan) binding.glSurfaceMain.onResume()
+        else presentThread?.let { LockSupport.unpark(it) }
         val muteFf = viewModel.fastForwardActive.value && settingsRepository.isMuteOnFastForwardEnabled()
         if (!pauseMenuVisible && soundEnabledState && !muteFf) NativeSaturnCore.nativeAudioPause(false)
         registerOrUnregisterGyro(viewModel.depth3dMode.value)
@@ -2361,9 +2420,13 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         translatorManager?.onDestroy()
         translatorManager = null
         running.set(false)
+        val pThread = presentThread
         val thread = emuThread
+        LockSupport.unpark(pThread)
         LockSupport.unpark(thread)
+        runCatching { pThread?.join(2500L) }
         runCatching { thread?.join(2500L) }
+        presentThread = null
         emuThread = null
         activeRom?.let { rom ->
             if (sessionStartMs > 0L) {
@@ -2372,13 +2435,18 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         }
         viewModel.raBridge.stopSession()
         StormSaturnForegroundService.stop(this)
-        if (thread?.isAlive != true) {
+        if (thread?.isAlive != true && pThread?.isAlive != true) {
             releaseNativeResourcesIfNeeded()
         }
         super.onDestroy()
     }
 
     private fun releaseNativeResourcesIfNeeded() {
+        val pThread = presentThread
+        if (pThread != null && pThread !== Thread.currentThread() && pThread.isAlive) {
+            LockSupport.unpark(pThread)
+            runCatching { pThread.join(2500L) }
+        }
         if (!nativeResourcesReleased.compareAndSet(false, true)) return
         NativeSaturnCore.nativeAudioStop()
         if (useVulkan) {

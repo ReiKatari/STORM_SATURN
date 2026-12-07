@@ -17,6 +17,7 @@ interface RomsRepository {
     suspend fun getRomAtPath(path: String): Rom?
     suspend fun getRomAtUri(uri: Uri): Rom?
     suspend fun addRomWithCustomPath(romUri: Uri): Rom?
+    suspend fun invalidateCachedRom(romUri: Uri)
 
     suspend fun updateRomConfig(rom: Rom, romConfig: RomConfig)
     suspend fun setRomLastPlayed(rom: Rom, lastPlayed: Date)

@@ -234,6 +234,8 @@ object SgwRomInstaller {
             SgwGameUpdateChecker.invalidateCachedSize(newRomUri.toString())
             replacingRom?.uri?.toString()?.let { SgwGameUpdateChecker.invalidateCachedSize(it) }
 
+            runCatching { romsRepository.invalidateCachedRom(newRomUri) }
+            replacingRom?.uri?.let { oldUri -> runCatching { romsRepository.invalidateCachedRom(oldUri) } }
             runCatching { romsRepository.addRomWithCustomPath(newRomUri) }
             romsRepository.rescanRoms()
 

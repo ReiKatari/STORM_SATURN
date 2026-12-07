@@ -68,10 +68,18 @@ object SaturnBiosDirectoryResolver {
         val candidates = listOfNotNull(resolvedCustomFile, defaultExtDir)
         for (dir in candidates) {
             if (isDirectoryReadableForNativeBios(dir)) {
-                runCatching {
-                    if (NativeCoreLoader.load()) NativeSaturnCore.nativeSyncBiosAliases(dir.absolutePath)
+                ensureStvBiosInDir(context, dir)
+                val finalDir = if (hasStvBios(dir)) {
+                    dir
+                } else {
+                    mirrorLocalDirIfReadable(dir, internalBiosDir)
+                    ensureStvBiosInDir(context, internalBiosDir)
+                    internalBiosDir
                 }
-                return dir
+                runCatching {
+                    if (NativeCoreLoader.load()) NativeSaturnCore.nativeSyncBiosAliases(finalDir.absolutePath)
+                }
+                return finalDir
             }
         }
 
@@ -114,6 +122,22 @@ object SaturnBiosDirectoryResolver {
             if (f.isDirectory) return f
         }
         return null
+    }
+
+    fun hasStvBios(dir: File): Boolean {
+        val f = File(dir, "stvbios.zip")
+        return f.isFile && f.length() > 0L
+    }
+
+    private fun ensureStvBiosInDir(context: Context, targetDir: File) {
+        if (hasStvBios(targetDir)) return
+        runCatching {
+            targetDir.mkdirs()
+            val dst = File(targetDir, "stvbios.zip")
+            context.assets.open("bios/stvbios.zip").use { inp ->
+                FileOutputStream(dst).use { out -> inp.copyTo(out) }
+            }
+        }
     }
 
     private fun isDirectoryReadableForNativeBios(dir: File): Boolean {

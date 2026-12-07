@@ -83,7 +83,7 @@ class BoxArtRepository @Inject constructor(
         private const val INDEX_MAX_AGE_MS = 30L * 24 * 60 * 60 * 1000
         private const val NO_MATCH = "-"
         private const val INDEX_RETRY_BACKOFF_MS = 10L * 60 * 1000
-        private const val COVER_USER_AGENT = "STORM_SATURN/2.0.3"
+        private const val COVER_USER_AGENT = "STORM_SATURN/2.0.4"
 
         private val PAREN_OR_BRACKET_REGEX = Regex("""[\(\[]([^\)\]]+)[\)\]]""")
         private val SERIAL_REGEX = Regex(

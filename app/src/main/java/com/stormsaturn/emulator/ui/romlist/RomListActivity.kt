@@ -634,6 +634,7 @@ class RomListActivity : AppCompatActivity() {
         enablePhoneGameBoosterIntegration()
         checkAndRequestStoragePermission()
         com.stormsaturn.emulator.StormSaturnApplication.ensureSaturnDirectories(this)
+        viewModel.refreshOnResume()
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             settingsBackupManager.syncExternalSettingsIfModified(force = false)
         }

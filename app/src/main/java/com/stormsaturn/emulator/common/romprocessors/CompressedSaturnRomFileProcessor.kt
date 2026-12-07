@@ -29,9 +29,23 @@ class CompressedSaturnRomFileProcessor(
         val doc = uriHandler.getUriDocument(romUri)
         val rawFileName = doc?.name ?: romUri.lastPathSegment?.substringAfterLast('/') ?: return null
         val baseTitle = cleanDisplayTitle(rawFileName)
+        val localFilePath = resolveLocalFilePath(romUri)
         val cacheDir = romCache.getCacheDirForKey(romUri.toString())
         val existingDisc = romCache.findPrimaryDiscInDir(cacheDir)
         val inspected = inspectLocalDisc(existingDisc?.absolutePath)
+
+        val decodedPaths = listOfNotNull(
+            Uri.decode(romUri.toString()),
+            parentUri?.let { Uri.decode(it.toString()) },
+        ).joinToString(" ").lowercase(Locale.US)
+        val isStv = kind == ArchiveKind.ZIP && (
+            decodedPaths.contains("st-v") ||
+                decodedPaths.contains("sega stv") ||
+                (localFilePath != null && File(localFilePath).let { it.isFile && isStvZipArchive(it) })
+            )
+        val resolvedFormat = if (isStv) "STV" else kind.name
+        val resolvedDeveloper = inspected?.maker?.ifBlank { if (isStv) "Sega ST-V" else "Sega" }
+            ?: if (isStv) "Sega ST-V" else "Sega"
 
         val isRus = rawFileName.contains("[RUS]", ignoreCase = true) ||
             rawFileName.contains("(RUS)", ignoreCase = true) ||
@@ -46,7 +60,7 @@ class CompressedSaturnRomFileProcessor(
 
         return Rom(
             name = inspected?.title?.ifBlank { baseTitle } ?: baseTitle,
-            developerName = inspected?.maker?.ifBlank { "Sega" } ?: "Sega",
+            developerName = resolvedDeveloper,
             fileName = rawFileName,
             uri = romUri,
             parentTreeUri = parentUri,
@@ -55,7 +69,7 @@ class CompressedSaturnRomFileProcessor(
             productId = resolvedProductId,
             regionCode = resolvedRegionCode,
             region = resolvedRegion,
-            format = kind.name,
+            format = resolvedFormat,
             discNumber = inspected?.discNum ?: 1,
             discCount = inspected?.discTotal ?: 1,
             recommendedCartridge = inspected?.recCart ?: SaturnCartridge.AUTO,
@@ -65,6 +79,15 @@ class CompressedSaturnRomFileProcessor(
     }
 
     override suspend fun getRealRomUri(rom: Rom): Uri? {
+        if (kind == ArchiveKind.ZIP) {
+            val localPath = resolveLocalFilePath(rom.uri)
+            if (!localPath.isNullOrBlank()) {
+                val localZip = File(localPath)
+                if (localZip.isFile && isStvZipArchive(localZip)) {
+                    return Uri.fromFile(localZip)
+                }
+            }
+        }
         val cacheDir = romCache.getCacheDirForKey(rom.uri.toString())
         if (romCache.isExtractionComplete(cacheDir)) {
             romCache.findPrimaryDiscInDir(cacheDir)?.let { return Uri.fromFile(it) }
@@ -124,8 +147,10 @@ class CompressedSaturnRomFileProcessor(
                         val base = entry.name.substringAfterLast('/').substringAfterLast('\\').lowercase(Locale.US)
                         val ext = base.substringAfterLast('.', "")
                         if (ext in discExts) return false
-                        if (base.endsWith(".13") || base.endsWith(".ic13") ||
+                        if (base.endsWith(".12") || base.endsWith(".13") || base.endsWith(".ic13") ||
+                            base.contains(".ic") ||
                             base.startsWith("epr-") || base.startsWith("mpr-") ||
+                            base.startsWith("fpr-") || base.startsWith("opr-") ||
                             base.endsWith(".14") || base.endsWith(".15")) {
                             hasStvChip = true
                         }

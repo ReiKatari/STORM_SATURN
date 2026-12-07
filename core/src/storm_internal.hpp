@@ -235,7 +235,7 @@ struct StormSaturnContext {
     bool hw_context_initialized = false;
 
     std::mutex frame_mu;
-    std::vector<uint32_t> frame_rgba;
+    std::vector<uint32_t> frame_back_rgba;
     std::vector<uint32_t> frame_front_rgba;
     int frame_w = 320;
     int frame_h = 224;

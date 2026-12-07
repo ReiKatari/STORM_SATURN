@@ -218,32 +218,7 @@ class RomListViewModel @Inject constructor(
             settingsRepository.observeRomSearchDirectories()
                 .distinctUntilChanged()
                 .collect { directories ->
-                    val roots = directories.map { directory ->
-                        val treeDocId = runCatching { DocumentsContract.getTreeDocumentId(directory) }.getOrNull()
-                        val docId = treeDocId
-                            ?: runCatching { DocumentsContract.getDocumentId(directory) }.getOrNull()
-                            ?: directory.path
-                            ?: directory.toString()
-                        val displayName = if (treeDocId != null) {
-                            extractDirectoryDisplayName(treeDocId)
-                        } else {
-                            directory.lastPathSegment?.substringAfterLast('/')?.ifBlank { null }
-                                ?: directory.path?.substringAfterLast('/')?.ifBlank { null }
-                                ?: docId
-                        }
-                        val relativePath = if (treeDocId != null) {
-                            extractRelativePath(treeDocId)
-                        } else {
-                            directory.path ?: displayName
-                        }
-                        RootDirectory(
-                            uri = directory,
-                            docId = docId,
-                            displayName = displayName,
-                            relativePath = relativePath,
-                        )
-                    }
-
+                    val roots = buildRootDirectories(directories)
                     rootDirectories.value = roots
                     _hasSearchDirectories.tryEmit(roots.isNotEmpty())
                 }
@@ -251,8 +226,11 @@ class RomListViewModel @Inject constructor(
 
         viewModelScope.launch(Dispatchers.IO) {
             @OptIn(FlowPreview::class)
-            romsWithParents
-                .debounce(1500L)
+            combine(
+                romsWithParents,
+                com.stormsaturn.emulator.sgw.SgwInstalledIndexStore.revisionFlow,
+            ) { list, _ -> list }
+                .debounce(400L)
                 .collectLatest { list ->
                     if (list.isEmpty()) {
                         _sgwUpdatesByUri.value = emptyMap()
@@ -350,6 +328,52 @@ class RomListViewModel @Inject constructor(
                 buildDirectoryStatusUi(roots, statuses)
             }.collect { statusUi ->
                 _directoryStatusUi.value = statusUi
+            }
+        }
+    }
+
+    private fun buildRootDirectories(userDirectories: Array<Uri>): List<RootDirectory> {
+        val merged = com.stormsaturn.emulator.impl.FileSystemRomsRepository.resolveMergedDirectories(userDirectories)
+        return merged.map { directory ->
+            val treeDocId = runCatching { DocumentsContract.getTreeDocumentId(directory) }.getOrNull()
+            val docId = treeDocId
+                ?: runCatching { DocumentsContract.getDocumentId(directory) }.getOrNull()
+                ?: directory.path
+                ?: directory.toString()
+            val displayName = if (treeDocId != null) {
+                extractDirectoryDisplayName(treeDocId)
+            } else {
+                directory.lastPathSegment?.substringAfterLast('/')?.ifBlank { null }
+                    ?: directory.path?.substringAfterLast('/')?.ifBlank { null }
+                    ?: docId
+            }
+            val relativePath = if (treeDocId != null) {
+                extractRelativePath(treeDocId)
+            } else {
+                directory.path ?: displayName
+            }
+            RootDirectory(
+                uri = directory,
+                docId = docId,
+                displayName = displayName,
+                relativePath = relativePath,
+            )
+        }
+    }
+
+    fun refreshOnResume() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val updatedRoots = buildRootDirectories(settingsRepository.getRomSearchDirectories())
+            val prevUris = rootDirectories.value.map { it.uri.toString() }
+            val nextUris = updatedRoots.map { it.uri.toString() }
+            if (prevUris != nextUris) {
+                rootDirectories.value = updatedRoots
+                _hasSearchDirectories.tryEmit(updatedRoots.isNotEmpty())
+                romsRepository.rescanRoms()
+            }
+            val currentRoms = romsWithParents.value.map { it.rom }
+            if (currentRoms.isNotEmpty()) {
+                refreshSgwGameUpdates(roms = currentRoms, forceRefresh = false)
             }
         }
     }

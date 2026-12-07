@@ -1,6 +1,9 @@
 package com.stormsaturn.emulator.sgw
 
 import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -14,6 +17,8 @@ object SgwInstalledIndexStore {
         encodeDefaults = true
     }
     private val lock = Any()
+    private val _revisionFlow = MutableStateFlow(0L)
+    val revisionFlow: StateFlow<Long> = _revisionFlow.asStateFlow()
 
     fun getAll(context: Context): List<SgwInstalledRecord> {
         synchronized(lock) {
@@ -29,6 +34,10 @@ object SgwInstalledIndexStore {
         }
     }
 
+    fun markInstalled(context: Context, record: SgwInstalledRecord, previousRomUri: String? = null) {
+        upsert(context, record, previousRomUri)
+    }
+
     fun upsert(context: Context, record: SgwInstalledRecord, previousRomUri: String? = null) {
         synchronized(lock) {
             val filtered = readListLocked(context).filterNot {
@@ -38,6 +47,7 @@ object SgwInstalledIndexStore {
             }.toMutableList()
             filtered.add(record)
             writeListLocked(context, filtered)
+            _revisionFlow.value = _revisionFlow.value + 1L
         }
     }
 
@@ -45,6 +55,7 @@ object SgwInstalledIndexStore {
         synchronized(lock) {
             val filtered = readListLocked(context).filterNot { it.romUri == romUri }
             writeListLocked(context, filtered)
+            _revisionFlow.value = _revisionFlow.value + 1L
         }
     }
 

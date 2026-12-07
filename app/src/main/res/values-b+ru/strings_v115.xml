@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="bezel_auto_fit_screen_summary">Adapt hardware bezel framing automatically to portrait and landscape aspect ratios</string>
-    <string name="bezel_auto_fit_screen_title">Auto-fit bezel to screen</string>
+    <string name="bezel_auto_fit_screen_summary">Автоматически адаптировать аппаратные рамки-безелы под портретную и альбомную ориентацию экрана</string>
+    <string name="bezel_auto_fit_screen_title">Автоподгонка безела под экран</string>
     <string name="input_disable_touch_controls_summary">Полностью скрыть все экранные кнопки, крестовину и стик</string>
     <string name="input_disable_touch_controls_title">Отключить сенсорное управление</string>
     <string name="input_fast_forward_mode_hold">Удержание (ускорение пока нажата кнопка)</string>
@@ -14,15 +14,15 @@
     <string name="mp_settings_open_hub_title">Мультиплеер и профиль DS</string>
     <string name="pause_quick_auto_hide_gamepad">Скрывать с геймпадом</string>
     <string name="pause_quick_touch_controls">Сенсорные кнопки</string>
-    <string name="saturn_fps_counter_position_title">FPS Counter</string>
-    <string name="saturn_fsr_desc_fsr1">Single-frame spatial EASU edge upscaling + RCAS sharpening on GPU SPIR-V.</string>
-    <string name="saturn_fsr_desc_fsr3">Temporal frame-history upscaling + RCAS sharpening for cleaner motion detail.</string>
-    <string name="saturn_fsr_desc_off">Native internal resolution without FidelityFX Super Resolution sharpening.</string>
+    <string name="saturn_fps_counter_position_title">Счётчик FPS</string>
+    <string name="saturn_fsr_desc_fsr1">Пространственное масштабирование границ EASU для одного кадра и повышение резкости RCAS на GPU SPIR-V.</string>
+    <string name="saturn_fsr_desc_fsr3">Временное масштабирование по истории кадров и повышение резкости RCAS для чётких деталей в движении.</string>
+    <string name="saturn_fsr_desc_off">Нативное внутреннее разрешение без повышения резкости FidelityFX Super Resolution.</string>
     <string name="saturn_overclock_desc_fmt">%1$s - Масштабирует бюджет тактов двух SH-2 относительно штатных 28.6 МГц.</string>
-    <string name="saturn_perf_desc_auto">Balances dual SH-2 clocks and thermal throttling dynamically for smooth 60 FPS.</string>
-    <string name="saturn_perf_desc_balanced">Steady mid-high core affinity with ADPF pacing for consistent frame times.</string>
-    <string name="saturn_perf_desc_battery">Reduces peak CPU boost and favors lower-power cores to extend battery life.</string>
-    <string name="saturn_perf_desc_performance">Maximum clock hint + big-core pinning for heavy 3D titles and high-res scaling.</string>
+    <string name="saturn_perf_desc_auto">Динамически балансирует частоты двух SH-2 и терморегулирование для плавных 60 FPS.</string>
+    <string name="saturn_perf_desc_balanced">Умеренная привязка к средне-высоким ядрам с управлением ADPF для стабильного времени кадра.</string>
+    <string name="saturn_perf_desc_battery">Снижает пиковый разгон ЦП и отдаёт предпочтение энергоэффективным ядрам для экономии заряда батареи.</string>
+    <string name="saturn_perf_desc_performance">Максимальный приоритет частот и привязка к производительным ядрам для тяжёлых 3D-игр и высокого разрешения.</string>
     <string name="screen_view_lock_title">Закрепление вида экрана</string>
     <string name="screen_view_locked_blocked_toast">Вид экрана закреплён. Снимите блокировку для смены макета или поворота.</string>
     <string name="screen_view_locked_toast">Вид экрана закреплен</string>

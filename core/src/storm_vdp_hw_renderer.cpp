@@ -80,10 +80,11 @@ void StormHybridVDPRenderer::set_hw_config(const HwRendererConfig& cfg) {
     cfg_ = cfg;
     if (sw_) {
         const bool hw_upscale = (cfg_.resolution_scale > 1 || cfg_.widescreen_16_9);
-        // Run VDP2 synchronously when compositing upscaled VDP1+VDP2 frames to avoid cross-thread races
+        // Keep VDP2 and Deinterlacer threaded (VDP2EndFrame synchronizes before FrameComplete);
+        // keep VDP1 synchronous only during upscaled HW compositing to avoid cross-thread VRAM races.
         sw_->EnableThreadedVDP1(cfg_.threaded_vdp && !hw_upscale);
-        sw_->EnableThreadedVDP2(cfg_.threaded_vdp && !hw_upscale);
-        sw_->EnableThreadedDeinterlacer(cfg_.threaded_vdp && !hw_upscale);
+        sw_->EnableThreadedVDP2(cfg_.threaded_vdp);
+        sw_->EnableThreadedDeinterlacer(cfg_.threaded_vdp);
         ymir::vdp::config::Enhancements enh = m_enhancements;
         enh.transparentMeshes = cfg_.transparent_mesh;
         enh.deinterlace = cfg_.deinterlace;
@@ -288,12 +289,12 @@ void StormHybridVDPRenderer::composite_hw_frame(const uint32_t* base_xrgb, int b
     // Preserve mobile GPU memory/bandwidth ceilings while delivering crisp 2x..8x internal resolution
     int raw_out_h = base_h * req_scale;
     int raw_out_w = cfg.widescreen_16_9
-                        ? static_cast<int>(std::lround(static_cast<double>(raw_out_h) * (16.0 / 9.0)))
+                        ? static_cast<int>(std::lroundf(static_cast<float>(raw_out_h) * (16.0f / 9.0f)))
                         : base_w * req_scale;
     if (raw_out_w > 1920 || raw_out_h > 1440) {
-        const double shrink = std::min(1920.0 / raw_out_w, 1440.0 / raw_out_h);
-        raw_out_w = std::max(base_w, static_cast<int>(std::lround(raw_out_w * shrink)));
-        raw_out_h = std::max(base_h, static_cast<int>(std::lround(raw_out_h * shrink)));
+        const float shrink = std::min(1920.0f / static_cast<float>(raw_out_w), 1440.0f / static_cast<float>(raw_out_h));
+        raw_out_w = std::max(base_w, static_cast<int>(std::lroundf(static_cast<float>(raw_out_w) * shrink)));
+        raw_out_h = std::max(base_h, static_cast<int>(std::lroundf(static_cast<float>(raw_out_h) * shrink)));
     }
     const int out_w = (raw_out_w + 1) & ~1;
     const int out_h = (raw_out_h + 1) & ~1;
@@ -301,36 +302,41 @@ void StormHybridVDPRenderer::composite_hw_frame(const uint32_t* base_xrgb, int b
     hw_rgba_.resize(static_cast<size_t>(out_w) * static_cast<size_t>(out_h));
 
     // Step 1: Build VDP2/base upscaled canvas (bilinear 2x..8x; clean black pillarbox outside 4:3 in 16:9)
-    const double sx_total = static_cast<double>(out_w) / static_cast<double>(base_w);
-    const double sy_total = static_cast<double>(out_h) / static_cast<double>(base_h);
-    const double center_4_3_w = static_cast<double>(out_h) * (4.0 / 3.0);
-    const double geo_scale_x = cfg.widescreen_16_9
-                                   ? (center_4_3_w / static_cast<double>(base_w))
-                                   : sx_total;
-    const double center_src_x = base_w * 0.5;
-    const double center_dst_x = out_w * 0.5;
+    const float sx_total = static_cast<float>(out_w) / static_cast<float>(base_w);
+    const float sy_total = static_cast<float>(out_h) / static_cast<float>(base_h);
+    const float inv_sx_total = 1.0f / sx_total;
+    const float inv_sy_total = 1.0f / sy_total;
+    const float center_4_3_w = static_cast<float>(out_h) * (4.0f / 3.0f);
+    const float geo_scale_x = cfg.widescreen_16_9
+                                  ? (center_4_3_w / static_cast<float>(base_w))
+                                  : sx_total;
+    const float inv_geo_scale_x = 1.0f / geo_scale_x;
+    const float center_src_x = static_cast<float>(base_w) * 0.5f;
+    const float center_dst_x = static_cast<float>(out_w) * 0.5f;
+    const float max_src_x = static_cast<float>(base_w - 1);
+    const float pillar_hi_x = static_cast<float>(base_w) - 0.5f;
 
     for (int y = 0; y < out_h; ++y) {
-        const double src_yf = (y + 0.5) / sy_total - 0.5;
-        const int y0 = std::clamp(static_cast<int>(std::floor(src_yf)), 0, base_h - 1);
+        const float src_yf = (static_cast<float>(y) + 0.5f) * inv_sy_total - 0.5f;
+        const int y0 = std::clamp(static_cast<int>(std::floorf(src_yf)), 0, base_h - 1);
         const int y1 = std::min(y0 + 1, base_h - 1);
-        const float fy = static_cast<float>(std::clamp(src_yf - y0, 0.0, 1.0));
+        const float fy = std::clamp(src_yf - static_cast<float>(y0), 0.0f, 1.0f);
         uint32_t* dst_row = &hw_rgba_[static_cast<size_t>(y) * out_w];
         const uint32_t* row0 = base_xrgb + static_cast<size_t>(y0) * base_w;
         const uint32_t* row1 = base_xrgb + static_cast<size_t>(y1) * base_w;
 
         for (int x = 0; x < out_w; ++x) {
-            double src_xf = 0.0;
+            float src_xf = 0.0f;
             if (cfg.widescreen_16_9) {
-                const double raw_xf = (x + 0.5 - center_dst_x) / geo_scale_x + center_src_x - 0.5;
-                if (raw_xf < -0.5 || raw_xf > static_cast<double>(base_w) - 0.5) {
+                const float raw_xf = (static_cast<float>(x) + 0.5f - center_dst_x) * inv_geo_scale_x + center_src_x - 0.5f;
+                if (raw_xf < -0.5f || raw_xf > pillar_hi_x) {
                     // Clean opaque black pillarbox outside 4:3 VDP2 bounds when 16:9 active (never smear edge pixels)
                     dst_row[x] = 0xFF000000u;
                     continue;
                 }
-                src_xf = std::clamp(raw_xf, 0.0, static_cast<double>(base_w - 1));
+                src_xf = std::clamp(raw_xf, 0.0f, max_src_x);
             } else {
-                src_xf = std::clamp((x + 0.5) / sx_total - 0.5, 0.0, static_cast<double>(base_w - 1));
+                src_xf = std::clamp((static_cast<float>(x) + 0.5f) * inv_sx_total - 0.5f, 0.0f, max_src_x);
             }
             const int x0 = std::clamp(static_cast<int>(src_xf), 0, base_w - 1);
             const int x1 = std::min(x0 + 1, base_w - 1);
@@ -341,7 +347,7 @@ void StormHybridVDPRenderer::composite_hw_frame(const uint32_t* base_xrgb, int b
             if (c00 == c10 && c00 == c01 && c00 == c11) {
                 dst_row[x] = xrgb_to_rgba_le(c00);
             } else {
-                const float fx = static_cast<float>(src_xf - x0);
+                const float fx = src_xf - static_cast<float>(x0);
                 // Fast sharp-bilinear weight so crisp 2D pixels stay punchy while diagonals soften
                 const float w00 = (1.0f - fx) * (1.0f - fy);
                 const float w10 = fx * (1.0f - fy);
@@ -371,20 +377,20 @@ void StormHybridVDPRenderer::composite_hw_frame(const uint32_t* base_xrgb, int b
 
         auto map_x = [&](float sx) -> float {
             if (cfg.widescreen_16_9) {
-                return static_cast<float>(center_dst_x + (sx - center_src_x) * geo_scale_x);
+                return center_dst_x + (sx - center_src_x) * geo_scale_x;
             }
-            return static_cast<float>(sx * sx_total);
+            return sx * sx_total;
         };
         auto map_y = [&](float sy) -> float {
-            return static_cast<float>(sy * sy_total);
+            return sy * sy_total;
         };
 
         auto pixel_vdp2_occluded = [&](int hx, int hy) -> bool {
             const float inv_x = cfg.widescreen_16_9
-                                    ? static_cast<float>((hx - center_dst_x) / geo_scale_x + center_src_x)
-                                    : static_cast<float>(hx / sx_total);
+                                    ? ((static_cast<float>(hx) - center_dst_x) * inv_geo_scale_x + center_src_x)
+                                    : (static_cast<float>(hx) * inv_sx_total);
             const int bx = static_cast<int>(inv_x);
-            const int by = static_cast<int>(hy / sy_total);
+            const int by = static_cast<int>(static_cast<float>(hy) * inv_sy_total);
             if (bx < 0 || bx >= base_w || by < 0 || by >= base_h) return false;
             // If 1x VDP1 FBRAM is non-zero (16-bit 512-width FB), check if VDP2 overlay occluded it
             const uint32_t fb_off = static_cast<uint32_t>(by * fb_stride + bx) * (is_hires ? 1u : 2u);
@@ -631,10 +637,12 @@ void StormHybridVDPRenderer::on_sw_frame_complete(uint32* fb, uint32 width, uint
     if (cfg_snap.resolution_scale <= 1 && !cfg_snap.widescreen_16_9) {
         const size_t n = static_cast<size_t>(width) * static_cast<size_t>(height);
         hw_rgba_.resize(n);
+        const uint32_t* __restrict src = fb;
+        uint32_t* __restrict dst = hw_rgba_.data();
         for (size_t i = 0; i < n; ++i) {
-            hw_rgba_[i] = xrgb_to_rgba_le(fb[i]);
+            dst[i] = (src[i] & 0x00FFFFFFu) | 0xFF000000u;
         }
-        out_cb_(hw_rgba_.data(), static_cast<int>(width), static_cast<int>(height), 4.0f / 3.0f);
+        out_cb_(dst, static_cast<int>(width), static_cast<int>(height), 4.0f / 3.0f);
         return;
     }
 

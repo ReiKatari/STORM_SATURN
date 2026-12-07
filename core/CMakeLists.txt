@@ -105,6 +105,9 @@ if(ANDROID)
 endif()
 
 add_library(stormsaturn SHARED ${STORM_SATURN_SRC})
+if(NOT MSVC)
+    set_source_files_properties(src/storm_vdp_hw_renderer.cpp PROPERTIES COMPILE_OPTIONS "-ffast-math")
+endif()
 target_include_directories(stormsaturn
     PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include"
     PRIVATE

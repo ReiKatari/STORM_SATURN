@@ -755,7 +755,7 @@
         <item>125% (Плавное ускорение)</item>
         <item>150% (Турбо)</item>
         <item>175% (Высокое турбо)</item>
-        <item>200% (Макс. разгон)</item>
+        <item>200% (Максимальный разгон)</item>
     </string-array>
     <string-array name="saturn_frame_skip_options">
         <item>@string/saturn_off</item>

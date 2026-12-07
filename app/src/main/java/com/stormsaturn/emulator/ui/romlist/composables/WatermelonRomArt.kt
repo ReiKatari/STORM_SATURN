@@ -88,6 +88,10 @@ fun resolveRomConsoleSystem(prefs: android.content.SharedPreferences, rom: Rom):
     val consoleOverride = rom.config.consoleModel
         ?: prefs.getString("rom_console_model_${rom.retroAchievementsHash.ifBlank { rom.fileName }}", null)
             ?.let { SaturnConsoleSystem.fromPreference(it) }
+    val pathHint = listOfNotNull(
+        android.net.Uri.decode(rom.uri.toString()),
+        rom.parentTreeUri?.let { android.net.Uri.decode(it.toString()) },
+    ).joinToString(" ")
     return SaturnConsoleSystem.detectForMetadata(
         fileName = rom.fileName,
         romName = rom.name,
@@ -95,7 +99,7 @@ fun resolveRomConsoleSystem(prefs: android.content.SharedPreferences, rom: Rom):
         productId = rom.productId,
         format = rom.format,
         overrideModel = consoleOverride,
-        pathHint = android.net.Uri.decode(rom.uri.toString()),
+        pathHint = pathHint,
     )
 }
 
@@ -114,6 +118,10 @@ fun romPlatformLabel(rom: Rom, context: Context? = null): String {
     val system = if (context != null) {
         resolveRomConsoleSystem(context, rom)
     } else {
+        val pathHint = listOfNotNull(
+            android.net.Uri.decode(rom.uri.toString()),
+            rom.parentTreeUri?.let { android.net.Uri.decode(it.toString()) },
+        ).joinToString(" ")
         SaturnConsoleSystem.detectForMetadata(
             fileName = rom.fileName,
             romName = rom.name,
@@ -121,7 +129,7 @@ fun romPlatformLabel(rom: Rom, context: Context? = null): String {
             productId = rom.productId,
             format = rom.format,
             overrideModel = rom.config.consoleModel,
-            pathHint = android.net.Uri.decode(rom.uri.toString()),
+            pathHint = pathHint,
         )
     }
     return system.badgeLabel

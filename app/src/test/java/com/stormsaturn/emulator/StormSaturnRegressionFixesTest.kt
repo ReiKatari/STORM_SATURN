@@ -413,15 +413,15 @@ class StormSaturnRegressionFixesTest {
     }
 
     @Test
-    fun `STORM CORE 2_0_3 unifies into single libstormsaturn_so with HLE BIOS, A64 SH2 JIT, and HW VDP renderer`() {
+    fun `STORM CORE 2_0_4 unifies into single libstormsaturn_so with HLE BIOS, A64 SH2 JIT, and HW VDP renderer`() {
         for (engine in com.stormsaturn.emulator.domain.model.SaturnCoreEngine.entries) {
             assertEquals("libstormsaturn.so", engine.soFileName)
-            assertEquals("2.0.3", engine.version)
+            assertEquals("2.0.4", engine.version)
             assertTrue(engine.displayName.contains("STORM CORE"))
         }
 
         val header = resolveCoreFile("core/include/storm_saturn_core.h").readText(Charsets.UTF_8)
-        assertTrue(header.contains("#define STORM_SATURN_VERSION_STRING \"2.0.3\""))
+        assertTrue(header.contains("#define STORM_SATURN_VERSION_STRING \"2.0.4\""))
 
         val cmake = resolveCoreFile("core/CMakeLists.txt").readText(Charsets.UTF_8)
         assertTrue(cmake.contains("ymir_core_android.cmake"))
@@ -505,5 +505,67 @@ class StormSaturnRegressionFixesTest {
         val runtimeLayout = resolveAppFile("src/main/java/com/stormsaturn/emulator/ui/emulator/SaturnRuntimeLayoutView.kt").readText(Charsets.UTF_8)
         assertTrue(runtimeLayout.contains("keepHotkeysOnGamepad"))
         assertTrue(runtimeLayout.contains("hideGameplayByGamepad"))
+    }
+
+    @Test
+    fun `v2_0_4 platform auto-discovery, STV_VSaturn classification, optimizations, SGW revision flow, and RU localization hold`() {
+        assertEquals(
+            listOf(
+                "/storage/emulated/0/GAMES/CONSOLES/Sega Saturn",
+                "/storage/emulated/0/GAMES/CONSOLES/JVC Victor V-Saturn",
+                "/storage/emulated/0/GAMES/ARCADES/Sega ST-V",
+            ),
+            FileSystemRomsRepository.AUTO_DISCOVERY_PLATFORM_DIRS,
+        )
+        assertEquals(
+            FileSystemRomsRepository.canonicalStorageKey("content://com.android.externalstorage.documents/tree/primary%3AGAMES%2FARCADES%2FSega%20ST-V"),
+            FileSystemRomsRepository.canonicalStorageKey("file:///storage/emulated/0/GAMES/ARCADES/Sega ST-V"),
+        )
+        assertEquals(
+            com.stormsaturn.emulator.domain.model.SaturnConsoleSystem.SEGA_STV,
+            com.stormsaturn.emulator.domain.model.SaturnConsoleSystem.detectForMetadata(
+                fileName = "Columns '97 (Japan).zip",
+                romName = "Columns '97",
+                format = "ZIP",
+                pathHint = "/storage/emulated/0/GAMES/ARCADES/Sega ST-V/Columns '97 (Japan).zip",
+            ),
+        )
+        assertEquals(
+            com.stormsaturn.emulator.domain.model.SaturnConsoleSystem.VICTOR_VSATURN,
+            com.stormsaturn.emulator.domain.model.SaturnConsoleSystem.detectForMetadata(
+                fileName = "Sample Game.chd",
+                romName = "SAMPLE",
+                format = "CHD",
+                pathHint = "/storage/emulated/0/GAMES/CONSOLES/JVC Victor V-Saturn/Sample Game.chd",
+            ),
+        )
+
+        val ymirSrc = resolveCoreFile("core/src/storm_ymir_core.cpp").readText(Charsets.UTF_8)
+        assertTrue(ymirSrc.contains("s.configuration.audio.threadedSCSP = (ccfg.threaded_scsp != 0);"))
+        assertTrue(ymirSrc.contains("std::swap(ctx->frame_back_rgba, ctx->frame_front_rgba);"))
+        assertTrue(ymirSrc.contains("serialize_saturn_state_raw(s, ctx->rewind_scratch)"))
+
+        val jitSrc = resolveCoreFile("core/src/storm_sh2_jit_a64.cpp").readText(Charsets.UTF_8)
+        assertTrue(jitSrc.contains("is_block_valid(blk, start_pc, regs.page_epochs, stats_.invalidations)"))
+        assertTrue(jitSrc.contains("storm_test_sh2_smc_invalidation()"))
+
+        val vdpSrc = resolveCoreFile("core/src/storm_vdp_hw_renderer.cpp").readText(Charsets.UTF_8)
+        assertTrue(vdpSrc.contains("sw_->EnableThreadedVDP2(cfg_.threaded_vdp);"))
+        assertTrue(vdpSrc.contains("sw_->EnableThreadedDeinterlacer(cfg_.threaded_vdp);"))
+
+        val emuAct = resolveAppFile("src/main/java/com/stormsaturn/emulator/ui/emulator/EmulatorActivity.kt").readText(Charsets.UTF_8)
+        assertTrue(emuAct.contains("frameReadyToPresent"))
+        assertTrue(emuAct.contains("StormSaturnPresentThread"))
+
+        val sgwStore = resolveAppFile("src/main/java/com/stormsaturn/emulator/sgw/SgwInstalledIndexStore.kt").readText(Charsets.UTF_8)
+        assertTrue(sgwStore.contains("val revisionFlow: StateFlow<Long>"))
+        val romVm = resolveAppFile("src/main/java/com/stormsaturn/emulator/ui/romlist/RomListViewModel.kt").readText(Charsets.UTF_8)
+        assertTrue(romVm.contains("SgwInstalledIndexStore.revisionFlow"))
+
+        val ruSaturn = resolveAppFile("src/main/res/values-b+ru/strings_saturn.xml").readText(Charsets.UTF_8)
+        assertTrue(ruSaturn.contains("<string name=\"update_dialog_update_now\">Обновить</string>"))
+        assertFalse(ruSaturn.contains("макс."))
+        assertFalse(ruSaturn.contains("мин."))
+        assertFalse(ruSaturn.contains("диск."))
     }
 }

@@ -199,6 +199,7 @@ public:
         if (entry.array) {
             if (entry.arrayWritable) {
                 util::WriteBE<T>(&entry.array[address & kPageMask], value);
+                StormMarkWramPageDirty(address);
             }
             return;
         }
@@ -252,6 +253,7 @@ public:
         if (entry.array) {
             if (entry.arrayWritable) {
                 util::WriteBE<T>(&entry.array[address & kPageMask], value);
+                StormMarkWramPageDirty(address);
             }
             return;
         }
@@ -328,7 +330,35 @@ public:
         }
     }
 
+    static constexpr size_t kStormWramPageCount = 512;
+
+    static constexpr uint32 StormWramPhysPage(uint32 maskedAddr) noexcept {
+        if ((maskedAddr & 0x6000000u) == 0x6000000u) {
+            return 256u + ((maskedAddr >> 12u) & 0xFFu);
+        }
+        if ((maskedAddr & 0x7F00000u) == 0x0200000u) {
+            return (maskedAddr >> 12u) & 0xFFu;
+        }
+        return ~0u;
+    }
+
+    FLATTEN FORCE_INLINE void StormMarkWramPageDirty(uint32 maskedAddr) noexcept {
+        const uint32 physPage = StormWramPhysPage(maskedAddr);
+        if (physPage < kStormWramPageCount) {
+            ++m_stormWramPageEpochs[physPage];
+        }
+    }
+
+    uint64 *StormWramPageEpochsPtr() noexcept {
+        return m_stormWramPageEpochs.data();
+    }
+
+    const uint64 *StormWramPageEpochsPtr() const noexcept {
+        return m_stormWramPageEpochs.data();
+    }
+
 private:
+    std::array<uint64, kStormWramPageCount> m_stormWramPageEpochs{};
     struct alignas(128) MemoryPage {
         // Fast path for simple arrays
 

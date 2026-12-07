@@ -175,6 +175,9 @@ public:
     void orr_w(uint32_t wd, uint32_t wn, uint32_t wm) {
         emit(0x2A000000u | ((wm & 31u) << 16u) | ((wn & 31u) << 5u) | (wd & 31u));
     }
+    void orr_w_lsl(uint32_t wd, uint32_t wn, uint32_t wm, uint32_t lsl_amt) {
+        emit(0x2A000000u | ((wm & 31u) << 16u) | ((lsl_amt & 31u) << 10u) | ((wn & 31u) << 5u) | (wd & 31u));
+    }
     void eor_w(uint32_t wd, uint32_t wn, uint32_t wm) {
         emit(0x4A000000u | ((wm & 31u) << 16u) | ((wn & 31u) << 5u) | (wd & 31u));
     }
@@ -260,6 +263,9 @@ public:
     }
     void ldr_x_idx_lsl3(uint32_t xt, uint32_t xn, uint32_t xm) {
         emit(0xF8607800u | ((xm & 31u) << 16u) | ((xn & 31u) << 5u) | (xt & 31u));
+    }
+    void str_x_idx_lsl3(uint32_t xt, uint32_t xn, uint32_t xm) {
+        emit(0xF8207800u | ((xm & 31u) << 16u) | ((xn & 31u) << 5u) | (xt & 31u));
     }
     void ldrb_w_idx(uint32_t wt, uint32_t xn, uint32_t xm) {
         emit(0x38606800u | ((xm & 31u) << 16u) | ((xn & 31u) << 5u) | (wt & 31u));
@@ -436,6 +442,14 @@ public:
             rev32_w(5, 1);
             str_w_idx(5, 3, 4);
         }
+        // Dirty-page write-invalidation tracking for physical WRAM pages (0..511)
+        ubfx_w(4, 0, 12, 8);
+        ubfx_w(5, 0, 26, 1);
+        orr_w_lsl(4, 4, 5, 8);
+        ldr_x_off(5, kRegs, offsetof(Sh2JitRegs, page_epochs));
+        ldr_x_idx_lsl3(2, 5, 4);
+        add_x_imm(2, 2, 1u);
+        str_x_idx_lsl3(2, 5, 4);
         const size_t br_done = emit_b();
 
         const size_t slow_idx = count();
@@ -476,6 +490,49 @@ uint32_t Sh2JitEngine::encode_a64_rev32(uint32_t rd, uint32_t rn) {
     return 0x5AC00800u | ((rn & 31u) << 5u) | (rd & 31u);
 }
 
+uint32_t Sh2JitEngine::wram_phys_page(uint32_t masked_addr) noexcept {
+    const uint32_t m = masked_addr & 0x07FFFFFFu;
+    if ((m & 0x06000000u) == 0x06000000u) {
+        return 256u + ((m >> 12u) & 0xFFu);
+    }
+    if ((m & 0x07F00000u) == 0x00200000u) {
+        return (m >> 12u) & 0xFFu;
+    }
+    return kInvalidPhysPage;
+}
+
+uint64_t Sh2JitEngine::hash_code_bytes(const uint8_t* data, uint32_t len) {
+    return hash_bytes(data, len);
+}
+
+bool Sh2JitEngine::is_block_valid(Sh2CompiledBlock& blk, uint32_t start_pc,
+                                  const uint64_t* page_epochs, uint64_t& invalidations_out) {
+    if (blk.fn == nullptr || blk.start_pc != start_pc || blk.host_code == nullptr) {
+        return false;
+    }
+    if (blk.code_page < kWramPages && page_epochs != nullptr) {
+        const uint64_t cur_epoch = page_epochs[blk.code_page];
+        if (cur_epoch != blk.code_epoch) {
+            if (hash_bytes(blk.host_code, blk.byte_len) != blk.code_hash) {
+                ++invalidations_out;
+                return false;
+            }
+            blk.code_epoch = cur_epoch;
+        }
+    }
+    if (blk.host_lit != nullptr && blk.lit_len > 0 && blk.lit_page < kWramPages && page_epochs != nullptr) {
+        const uint64_t cur_lit_epoch = page_epochs[blk.lit_page];
+        if (cur_lit_epoch != blk.lit_epoch) {
+            if (hash_bytes(blk.host_lit, blk.lit_len) != blk.lit_hash) {
+                ++invalidations_out;
+                return false;
+            }
+            blk.lit_epoch = cur_lit_epoch;
+        }
+    }
+    return true;
+}
+
 Sh2JitEngine::~Sh2JitEngine() {
     shutdown();
 }
@@ -483,6 +540,11 @@ Sh2JitEngine::~Sh2JitEngine() {
 void Sh2JitEngine::init(ymir::Saturn& saturn, size_t cache_mb) {
     shutdown();
     saturn_ = &saturn;
+    page_epochs_ = saturn.mainBus.StormWramPageEpochsPtr();
+    if (!page_epochs_) {
+        fallback_page_epochs_.fill(0);
+        page_epochs_ = fallback_page_epochs_.data();
+    }
 
     // Populate 4 KiB FastMem host pointer map over 128 MiB masked address space
     fast_r_.fill(nullptr);
@@ -564,6 +626,7 @@ void Sh2JitEngine::shutdown() {
     for (auto& slot : l1_cache_) {
         slot = {};
     }
+    page_epochs_ = nullptr;
     saturn_ = nullptr;
 }
 
@@ -1405,10 +1468,14 @@ bool Sh2JitEngine::compile_block(uint32_t start_pc, Sh2CompiledBlock& out_block)
     out_block.byte_len = byte_len;
     out_block.host_code = code_ptr;
     out_block.code_hash = hash_bytes(code_ptr, byte_len);
+    out_block.code_page = wram_phys_page(start_pc);
+    out_block.code_epoch = (out_block.code_page < kWramPages && page_epochs_) ? page_epochs_[out_block.code_page] : 0ull;
     out_block.lit_addr = lit_addr;
     out_block.lit_len = lit_len;
     out_block.host_lit = (lit_len > 0) ? resolve_read_ptr(static_cast<uint32_t>(lit_addr)) : nullptr;
     out_block.lit_hash = (out_block.host_lit && lit_len > 0) ? hash_bytes(out_block.host_lit, lit_len) : 0u;
+    out_block.lit_page = (lit_len > 0) ? wram_phys_page(static_cast<uint32_t>(lit_addr)) : kInvalidPhysPage;
+    out_block.lit_epoch = (out_block.lit_page < kWramPages && page_epochs_) ? page_epochs_[out_block.lit_page] : 0ull;
     out_block.cycles = std::max<uint32_t>(1u, cycles);
     out_block.insn_count = insns;
 
@@ -1446,6 +1513,7 @@ uint64_t Sh2JitEngine::run(ymir::sh2::SH2& sh2, uint64_t max_cycles) {
     regs.helper_write8 = reinterpret_cast<void*>(&sh2_bus_write8_trampoline);
     regs.helper_write16 = reinterpret_cast<void*>(&sh2_bus_write16_trampoline);
     regs.helper_write32 = reinterpret_cast<void*>(&sh2_bus_write32_trampoline);
+    regs.page_epochs = page_epochs_ ? page_epochs_ : fallback_page_epochs_.data();
 
     uint64_t total_cycles = 0;
 
@@ -1466,17 +1534,7 @@ uint64_t Sh2JitEngine::run(ymir::sh2::SH2& sh2, uint64_t max_cycles) {
         const size_t slot_idx = (start_pc >> 1u) & (kL1Slots - 1u);
         Sh2CompiledBlock& blk = l1_cache_[slot_idx];
 
-        bool hit = (blk.fn != nullptr && blk.start_pc == start_pc && blk.host_code != nullptr);
-        if (hit) {
-            if (hash_bytes(blk.host_code, blk.byte_len) != blk.code_hash) {
-                hit = false;
-                ++stats_.invalidations;
-            } else if (blk.host_lit && blk.lit_len > 0 &&
-                       hash_bytes(blk.host_lit, blk.lit_len) != blk.lit_hash) {
-                hit = false;
-                ++stats_.invalidations;
-            }
-        }
+        const bool hit = is_block_valid(blk, start_pc, regs.page_epochs, stats_.invalidations);
 
         if (!hit) {
             if (!compile_block(start_pc, blk)) {
@@ -1519,4 +1577,70 @@ uint64_t Sh2JitEngine::run(ymir::sh2::SH2& sh2, uint64_t max_cycles) {
 }
 
 } // namespace storm::jit
+
+namespace storm {
+
+STORM_SATURN_API bool storm_test_sh2_smc_invalidation() {
+    auto sat = std::make_unique<ymir::Saturn>();
+    auto& bus = sat->mainBus;
+    uint64_t* epochs = bus.StormWramPageEpochsPtr();
+    if (!epochs) return false;
+
+    const uint32_t code_pc = 0x06004000u;
+    const uint32_t phys_page = storm::jit::Sh2JitEngine::wram_phys_page(code_pc);
+    if (phys_page != 260u) return false;
+    if (storm::jit::Sh2JitEngine::wram_phys_page(0x07104000u) != phys_page) return false;
+    if (storm::jit::Sh2JitEngine::wram_phys_page(0x00201000u) != 1u) return false;
+    if (storm::jit::Sh2JitEngine::wram_phys_page(0x00000000u) != 0xFFFFFFFFu) return false;
+
+    // Write SH-2 NOP; RTS; NOP into WRAMHigh
+    bus.Write<uint16>(code_pc + 0u, 0x0009u);
+    bus.Write<uint16>(code_pc + 2u, 0x000Bu);
+    bus.Write<uint16>(code_pc + 4u, 0x0009u);
+
+    auto dummy_fn = +[](storm::jit::Sh2JitRegs*) -> uint64_t { return 1ull; };
+    const uint8_t* code_ptr = sat->mem.WRAMHigh.data() + 0x4000u;
+
+    storm::jit::Sh2CompiledBlock blk{};
+    blk.fn = dummy_fn;
+    blk.start_pc = code_pc;
+    blk.byte_len = 6u;
+    blk.host_code = code_ptr;
+    blk.code_hash = storm::jit::Sh2JitEngine::hash_code_bytes(code_ptr, blk.byte_len);
+    blk.code_page = phys_page;
+    blk.code_epoch = epochs[phys_page];
+
+    uint64_t inv = 0;
+    // 1. Clean cached hit (epoch matches, no re-hashing needed)
+    if (!storm::jit::Sh2JitEngine::is_block_valid(blk, code_pc, epochs, inv) || inv != 0) {
+        return false;
+    }
+
+    // 2. Write to unrelated data on the same 4 KiB page via mirror address (0x07104800)
+    const uint64_t epoch_before = epochs[phys_page];
+    bus.Write<uint32>(0x07104800u, 0x12345678u);
+    if (epochs[phys_page] == epoch_before) return false;
+    if (!storm::jit::Sh2JitEngine::is_block_valid(blk, code_pc, epochs, inv) || inv != 0) {
+        return false;
+    }
+    if (blk.code_epoch != epochs[phys_page]) return false;
+
+    // 3. Self-modifying write to the actual compiled block bytes
+    bus.Write<uint16>(code_pc + 0u, 0x0008u); // CLRT overwrites NOP
+    if (storm::jit::Sh2JitEngine::is_block_valid(blk, code_pc, epochs, inv) || inv != 1) {
+        return false;
+    }
+
+    // 4. Poke path (cheats / debugger / storm_saturn_write_memory) also marks page dirty
+    blk.code_hash = storm::jit::Sh2JitEngine::hash_code_bytes(code_ptr, blk.byte_len);
+    blk.code_epoch = epochs[phys_page];
+    bus.Poke<uint16>(code_pc + 2u, 0x0009u);
+    if (storm::jit::Sh2JitEngine::is_block_valid(blk, code_pc, epochs, inv) || inv != 2) {
+        return false;
+    }
+
+    return true;
+}
+
+} // namespace storm
 

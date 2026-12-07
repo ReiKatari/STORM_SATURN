@@ -18,11 +18,11 @@
     } while (0)
 
 int main() {
-    // 1. Version check (must be "2.0.3", strictly no 'v' prefix)
+    // 1. Version check (must be "2.0.4", strictly no 'v' prefix)
     const char* ver = storm_saturn_version();
     CHECK(ver != nullptr);
     CHECK(ver[0] != 'v' && ver[0] != 'V');
-    CHECK(std::strcmp(ver, "2.0.3") == 0);
+    CHECK(std::strcmp(ver, "2.0.4") == 0);
     std::printf("[OK] Version: %s\n", ver);
 
     // 2. Context lifecycle & default config roundtrip
@@ -67,8 +67,9 @@ int main() {
     storm_saturn_set_analog(ctx, 0, 120, -240, 1000, 2000);
     std::printf("[OK] Unified Compiler Telemetry: %s\n", telemetry);
 
-    // 2c. W^X Executable Memory Allocator & Unified Fallback Planner
+    // 2c. W^X Executable Memory Allocator, SH-2 SMC Dirty-Page Invalidation & Unified Fallback Planner
     CHECK(storm::storm_jit_probe_wx_executable());
+    CHECK(storm::storm_test_sh2_smc_invalidation());
     unsigned exec_mode = 0;
     void* rw_ptr = nullptr;
     void* rx_ptr = storm::storm_jit_exec_mem_alloc(4096, &exec_mode, &rw_ptr);
