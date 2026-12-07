@@ -39,7 +39,6 @@ public enum SaturnCoreId : int
 public enum SaturnConsoleModel : int
 {
     SegaSaturn    = 0,
-    VictorVSaturn = 1,
     SegaStv       = 2,
     Auto          = 3,
 }
@@ -63,7 +62,6 @@ public enum SaturnCompilerMode : int
 public enum SaturnPlatformKind : int
 {
     SegaSaturn    = 0,
-    VictorVSaturn = 1,
     SegaStv       = 2,
 }
 

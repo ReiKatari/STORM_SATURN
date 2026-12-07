@@ -18,11 +18,11 @@
     } while (0)
 
 int main() {
-    // 1. Version check (must be "2.0.4", strictly no 'v' prefix)
+    // 1. Version check (must be "2.0.5", strictly no 'v' prefix)
     const char* ver = storm_saturn_version();
     CHECK(ver != nullptr);
     CHECK(ver[0] != 'v' && ver[0] != 'V');
-    CHECK(std::strcmp(ver, "2.0.4") == 0);
+    CHECK(std::strcmp(ver, "2.0.5") == 0);
     std::printf("[OK] Version: %s\n", ver);
 
     // 2. Context lifecycle & default config roundtrip
@@ -46,7 +46,7 @@ int main() {
     std::printf("[OK] Context create, 3D Reverse Interlaced & STORM Compiler roundtrip\n");
 
     // 2b. Unified Core, Console Model, Compiler Config & Telemetry
-    CHECK(storm_saturn_set_console_model(ctx, STORM_SATURN_CONSOLE_VICTOR_VSATURN) == STORM_OK);
+    CHECK(storm_saturn_set_console_model(ctx, STORM_SATURN_CONSOLE_SEGA_STV) == STORM_OK);
     CHECK(storm_saturn_set_compiler_config(
               ctx,
               STORM_COMPILER_TURBO_COMPILER,

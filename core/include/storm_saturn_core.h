@@ -20,7 +20,7 @@ extern "C" {
   #define STORM_SATURN_API __attribute__((visibility("default")))
 #endif
 
-#define STORM_SATURN_VERSION_STRING "2.0.4"
+#define STORM_SATURN_VERSION_STRING "2.0.5"
 #define STORM_SATURN_CORE_VERSION STORM_SATURN_VERSION_STRING
 
 /* Sega Saturn Controller Buttons Bitmask */
@@ -55,7 +55,6 @@ enum {
 /* Saturn Console Hardware Models */
 typedef enum StormSaturnConsoleModel {
     STORM_SATURN_CONSOLE_SEGA_SATURN    = 0,
-    STORM_SATURN_CONSOLE_VICTOR_VSATURN = 1,
     STORM_SATURN_CONSOLE_SEGA_STV       = 2,
 } StormSaturnConsoleModel;
 

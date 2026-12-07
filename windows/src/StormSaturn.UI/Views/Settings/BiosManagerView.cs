@@ -15,8 +15,7 @@ using StormSaturn.UI.Common;
 namespace StormSaturn.UI.Views.Settings;
 
 /// <summary>
-/// Dedicated BIOS Manager view supporting standard Sega Saturn BIOS, isolated JVC Victor V-Saturn BIOS
-/// (vsaturn_bios.bin + aliases vsaturn.bin, mpr-17940.bin, jvc_vsaturn.bin), Expansion ROM carts, and ST-V BIOS.
+/// Dedicated BIOS Manager view supporting standard Sega Saturn BIOS, Expansion ROM carts, and ST-V BIOS.
 /// </summary>
 public sealed class BiosManagerView : StackPanel
 {
@@ -74,7 +73,6 @@ public sealed class BiosManagerView : StackPanel
             {
                 "jp" => LocalizationService.T("BiosRoleJp"),
                 "useu" => LocalizationService.T("BiosRoleUsEu"),
-                "vsaturn" => LocalizationService.T("BiosRoleVSaturn"),
                 "generic" => LocalizationService.T("BiosRoleGeneric"),
                 "kof95" => LocalizationService.T("BiosRoleKof95"),
                 "ultraman" => LocalizationService.T("BiosRoleUltraman"),
@@ -86,16 +84,11 @@ public sealed class BiosManagerView : StackPanel
                 ? (e.Md5Valid ? LocalizationService.T("BiosStatusVerified") : LocalizationService.T("BiosStatusMismatch"))
                 : LocalizationService.T("BiosStatusMissingHle");
             string statusHex = e.Exists ? (e.Md5Valid ? "#10B981" : "#F59E0B") : "#64748B";
-            if (e.Key == "vsaturn" && e.Exists && e.SizeValid)
-            {
-                statusHex = e.Md5Valid ? "#14B8A6" : "#F59E0B";
-            }
 
             var nameTb = new TextBlock { Text = e.DisplayName, FontSize = 11.5, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.PrimaryText, VerticalAlignment = VerticalAlignment.Center };
-            string aliasNote = e.Aliases.Length > 0 ? $" ({string.Join(", ", e.Aliases)})" : string.Empty;
             var roleTb = new TextBlock
             {
-                Text = e.Key == "vsaturn" ? roleText + aliasNote : roleText,
+                Text = roleText,
                 FontSize = 11,
                 Foreground = StormThemeBrushes.SecondaryText,
                 TextWrapping = TextWrapping.Wrap,
@@ -203,7 +196,7 @@ public sealed class BiosManagerView : StackPanel
             AllowMultiple = true,
             FileTypeFilter =
             [
-                new FilePickerFileType("Saturn / V-Saturn / ST-V BIOS") { Patterns = ["*.bin", "*.ic1", "*.zip", "*.rom"] },
+                new FilePickerFileType("Saturn / ST-V BIOS") { Patterns = ["*.bin", "*.ic1", "*.zip", "*.rom"] },
                 FilePickerFileTypes.All
             ]
         });

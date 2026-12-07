@@ -18,13 +18,10 @@
     <string name="mp_settings_open_hub_title">多人联机与 DS 个人资料</string>
     <string name="pause_quick_auto_hide_gamepad">手柄连接时隐藏</string>
     <string name="pause_quick_touch_controls">触控按键</string>
-    <string name="saturn_bios_import_vsaturn_btn">Import JVC Victor V-Saturn BIOS</string>
-    <string name="saturn_bios_vsaturn">vsaturn_bios.bin (JVC Victor V-Saturn BIOS)</string>
     <string name="saturn_console_auto">Auto (Detect from Disc)</string>
     <string name="saturn_console_model_title">Console Hardware Model</string>
     <string name="saturn_console_sega_saturn">Sega Saturn</string>
     <string name="saturn_console_sega_stv">Sega ST-V Arcade</string>
-    <string name="saturn_console_victor_vsaturn">JVC Victor V-Saturn</string>
     <string name="saturn_fps_counter_position_title">FPS Counter</string>
     <string name="saturn_fsr_desc_fsr1">Single-frame spatial EASU edge upscaling + RCAS sharpening on GPU SPIR-V.</string>
     <string name="saturn_fsr_desc_fsr3">Temporal frame-history upscaling + RCAS sharpening for cleaner motion detail.</string>
@@ -41,13 +38,9 @@
     <string name="saturn_shader_preset_none">Off</string>
     <string name="saturn_skin_name_none">No Skin (Clean Screen)</string>
     <string name="saturn_skin_name_stv_cab">Sega ST-V Titan Arcade Cabinet</string>
-    <string name="saturn_skin_name_vsaturn_crystal">Victor V-Saturn Crystal Edition</string>
-    <string name="saturn_skin_name_vsaturn_jx1">Victor V-Saturn RG-JX1 (Graphite &amp; Teal)</string>
-    <string name="saturn_skin_name_vsaturn_jx2">Victor V-Saturn RG-JX2 (Pearl Silver)</string>
     <string name="saturn_skin_tab_all">All</string>
     <string name="saturn_skin_tab_saturn">Saturn</string>
     <string name="saturn_skin_tab_stv">ST-V</string>
-    <string name="saturn_skin_tab_vsaturn">V-Saturn</string>
     <string name="saturn_threaded_scsp_summary">Run Saturn 32-channel SCSP audio synthesizer on a dedicated worker thread</string>
     <string name="saturn_threaded_scsp_title">Threaded SCSP Sound DSP</string>
     <string name="screen_view_lock_title">锁定屏幕视图</string>

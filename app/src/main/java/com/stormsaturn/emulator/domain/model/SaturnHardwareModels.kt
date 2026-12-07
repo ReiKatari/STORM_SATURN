@@ -12,11 +12,9 @@ enum class SaturnConsoleSystem(
 ) {
     AUTO(0, "auto", "Saturn", "Auto (Detect from Disc)"),
     SEGA_SATURN(1, "saturn", "Saturn", "Sega Saturn"),
-    VICTOR_VSATURN(2, "vsaturn", "V-Saturn", "JVC Victor V-Saturn"),
     SEGA_STV(3, "stv", "ST-V", "Sega ST-V Arcade");
 
     fun toNativeConsoleModel(): Int = when (this) {
-        VICTOR_VSATURN -> NativeSaturnCore.CONSOLE_VICTOR_VSATURN
         SEGA_STV -> NativeSaturnCore.CONSOLE_SEGA_STV
         else -> NativeSaturnCore.CONSOLE_SEGA_SATURN
     }
@@ -24,20 +22,22 @@ enum class SaturnConsoleSystem(
     fun localizedName(context: Context): String = when (this) {
         AUTO -> context.getString(R.string.saturn_console_auto)
         SEGA_SATURN -> context.getString(R.string.saturn_console_sega_saturn)
-        VICTOR_VSATURN -> context.getString(R.string.saturn_console_victor_vsaturn)
         SEGA_STV -> context.getString(R.string.saturn_console_sega_stv)
     }
 
     companion object {
         fun fromPreference(value: String?): SaturnConsoleSystem {
             val normalized = value?.trim()?.lowercase().orEmpty()
+            if (normalized == "vsaturn" || normalized == "victor_vsaturn") return SEGA_SATURN
             return entries.firstOrNull {
                 it.prefValue == normalized || it.name.equals(normalized, ignoreCase = true)
             } ?: AUTO
         }
 
-        fun fromNativeId(id: Int?): SaturnConsoleSystem =
-            entries.firstOrNull { it.nativeId == id } ?: AUTO
+        fun fromNativeId(id: Int?): SaturnConsoleSystem {
+            if (id == 2) return SEGA_SATURN
+            return entries.firstOrNull { it.nativeId == id } ?: AUTO
+        }
 
         fun detectForMetadata(
             fileName: String,
@@ -54,12 +54,8 @@ enum class SaturnConsoleSystem(
                 combined.contains("st-v") ||
                     combined.contains("stv") ||
                     format.equals("STV", ignoreCase = true) ||
+                    format.equals("ST-V", ignoreCase = true) ||
                     productId.startsWith("STV", ignoreCase = true) -> SEGA_STV
-                combined.contains("v-saturn") ||
-                    combined.contains("vsaturn") ||
-                    combined.contains("victor") ||
-                    combined.contains("rg-jx") ||
-                    combined.contains("jvc") -> VICTOR_VSATURN
                 else -> SEGA_SATURN
             }
         }
@@ -78,41 +74,41 @@ enum class SaturnCoreEngine(
         nativeId = NativeSaturnCore.CORE_UNIFIED,
         preferenceValue = "unified",
         displayName = "STORM CORE (Ymir C++20)",
-        version = "2.0.4",
+        version = "2.0.5",
         soFileName = "libstormsaturn.so",
-        userAgentToken = "storm_saturn/2.0.4",
+        userAgentToken = "storm_saturn/2.0.5",
     ),
     EMIR(
         nativeId = NativeSaturnCore.CORE_EMIR,
         preferenceValue = "emir",
         displayName = "STORM CORE (Ymir C++20)",
-        version = "2.0.4",
+        version = "2.0.5",
         soFileName = "libstormsaturn.so",
-        userAgentToken = "storm_saturn/2.0.4",
+        userAgentToken = "storm_saturn/2.0.5",
     ),
     BEETLE(
         nativeId = NativeSaturnCore.CORE_BEETLE,
         preferenceValue = "beetle",
         displayName = "STORM CORE (Ymir C++20)",
-        version = "2.0.4",
+        version = "2.0.5",
         soFileName = "libstormsaturn.so",
-        userAgentToken = "storm_saturn/2.0.4",
+        userAgentToken = "storm_saturn/2.0.5",
     ),
     YABASANSHIRO(
         nativeId = NativeSaturnCore.CORE_YABASANSHIRO,
         preferenceValue = "yabasanshiro",
         displayName = "STORM CORE (Ymir C++20)",
-        version = "2.0.4",
+        version = "2.0.5",
         soFileName = "libstormsaturn.so",
-        userAgentToken = "storm_saturn/2.0.4",
+        userAgentToken = "storm_saturn/2.0.5",
     ),
     YABAUSE(
         nativeId = NativeSaturnCore.CORE_YABAUSE,
         preferenceValue = "yabause",
         displayName = "STORM CORE (Ymir C++20)",
-        version = "2.0.4",
+        version = "2.0.5",
         soFileName = "libstormsaturn.so",
-        userAgentToken = "storm_saturn/2.0.4",
+        userAgentToken = "storm_saturn/2.0.5",
     );
 
     companion object {

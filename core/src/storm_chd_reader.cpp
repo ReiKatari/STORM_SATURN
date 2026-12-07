@@ -697,8 +697,7 @@ static bool is_known_jp_bios_md5(const char* md5) {
     static const char* kValid[] = {
         "85ec9ca47d8f6807718151cbcca8b964", // Sega Saturn BIOS v1.01 (JP)
         "3240872c70984b6cbfda1586cab68dbe", // Sega Saturn BIOS v1.00 (JP)
-        "255113ba943c92a54facd25a10fd780c", // Hi-Saturn / V-Saturn (JP)
-        "b03503f8a3be72172f46f18ef4021bc5"  // V-Saturn v1.01
+        "255113ba943c92a54facd25a10fd780c"  // Hi-Saturn (JP)
     };
     for (const char* h : kValid) {
         if (std::strcmp(md5, h) == 0) return true;
@@ -921,7 +920,7 @@ static bool compute_bytes_md5_hex(const uint8_t* data, size_t len, char out_hex3
     return true;
 }
 
-// Returns: 0 = unknown, 1 = JP (incl. V-Saturn/Hi-Saturn), 2 = US/EU
+// Returns: 0 = unknown, 1 = JP, 2 = US/EU
 static int classify_saturn_bios_bytes(const uint8_t* data, size_t len) {
     if (!data || len < 512u * 1024u) return 0;
     char md5[33]{};
@@ -931,14 +930,11 @@ static int classify_saturn_bios_bytes(const uint8_t* data, size_t len) {
             return 2;
         }
         if (std::strcmp(md5, "85ec9ca47d8f6807718151cbcca8b964") == 0 ||
-            std::strcmp(md5, "3240872c70984b6cbfda1586cab68dbe") == 0 ||
-            std::strcmp(md5, "b03503f8a3be72172f46f18ef4021bc5") == 0) {
+            std::strcmp(md5, "3240872c70984b6cbfda1586cab68dbe") == 0) {
             return 1;
         }
     }
-    if (bytes_contain_ci(data, len, "V-SATURN") ||
-        bytes_contain_ci(data, len, "HI-SATURN") ||
-        bytes_contain_ci(data, len, "VICTOR") ||
+    if (bytes_contain_ci(data, len, "HI-SATURN") ||
         bytes_contain_ci(data, std::min<size_t>(len, 4096u), "JAPAN")) {
         return 1;
     }
@@ -964,22 +960,13 @@ STORM_SATURN_API int storm_saturn_sync_bios_aliases(const char* system_dir) {
     std::string stv_path = storm::storm_join_path(dir, "stvbios.zip");
     std::string kronos_stv_path = storm::storm_join_path(kronos_dir, "stvbios.zip");
 
-    std::vector<uint8_t> jp_bytes, us_bytes, gen_bytes, vsat_bytes;
+    std::vector<uint8_t> jp_bytes, us_bytes, gen_bytes;
     bool has_jp = storm::storm_read_file_bytes(jp_path.c_str(), jp_bytes) && jp_bytes.size() >= 512u * 1024u;
     bool has_us = storm::storm_read_file_bytes(us_path.c_str(), us_bytes) && us_bytes.size() >= 512u * 1024u;
     bool has_gen = storm::storm_read_file_bytes(gen_path.c_str(), gen_bytes) && gen_bytes.size() >= 512u * 1024u;
-    bool has_vsat = false;
-    static const char* const kVsatNames[] = { "vsaturn_bios.bin", "vsaturn.bin", "mpr-17940.bin", "jvc_vsaturn.bin" };
-    for (const char* vn : kVsatNames) {
-        std::string vp = storm::storm_join_path(dir, vn);
-        if (storm::storm_read_file_bytes(vp.c_str(), vsat_bytes) && vsat_bytes.size() >= 512u * 1024u) {
-            has_vsat = true;
-            break;
-        }
-    }
     bool has_stv = storm::storm_file_exists_utf8(stv_path.c_str());
 
-    if (!has_jp && !has_us && !has_gen && !has_vsat && !has_stv) {
+    if (!has_jp && !has_us && !has_gen && !has_stv) {
         return STORM_ERR_BIOS_MISSING;
     }
 
@@ -1008,7 +995,6 @@ STORM_SATURN_API int storm_saturn_sync_bios_aliases(const char* system_dir) {
     if (has_us) preferred_gen = &us_bytes;
     else if (has_jp) preferred_gen = &jp_bytes;
     else if (has_gen) preferred_gen = &gen_bytes;
-    else if (has_vsat) preferred_gen = &vsat_bytes;
 
     if (!has_gen && preferred_gen != nullptr) {
         if (storm::storm_write_file_bytes(gen_path.c_str(), preferred_gen->data(), preferred_gen->size())) {

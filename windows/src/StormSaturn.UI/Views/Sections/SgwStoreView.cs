@@ -22,8 +22,8 @@ using StormSaturn.UI.Common;
 namespace StormSaturn.UI.Views.Sections;
 
 /// <summary>
-/// Unified STORM GAMES WORLD catalog window for Sega Saturn (246), JVC Victor V-Saturn (118),
-/// and Sega ST-V (259) with status/region filters, sorting, full unbounded catalog rendering,
+/// Unified STORM GAMES WORLD catalog window for Sega Saturn (246) and Sega ST-V (259)
+/// with status/region filters, sorting, full unbounded catalog rendering,
 /// Serial/Title-ID copy pills, and multi-variant download picker modal.
 /// </summary>
 public sealed class SgwStoreView : Grid
@@ -32,7 +32,6 @@ public sealed class SgwStoreView : Grid
     {
         All = 0,
         Saturn = 1,
-        VSaturn = 2,
         Stv = 3,
         Translations = 4,
         Updates = 5,
@@ -76,8 +75,6 @@ public sealed class SgwStoreView : Grid
     private readonly TextBlock _tabAllLabel = new() { FontSize = 11.5, FontWeight = FontWeight.Bold };
     private readonly Border _tabSaturnBtn;
     private readonly TextBlock _tabSaturnLabel = new() { FontSize = 11.5, FontWeight = FontWeight.Bold };
-    private readonly Border _tabVSaturnBtn;
-    private readonly TextBlock _tabVSaturnLabel = new() { FontSize = 11.5, FontWeight = FontWeight.Bold };
     private readonly Border _tabStvBtn;
     private readonly TextBlock _tabStvLabel = new() { FontSize = 11.5, FontWeight = FontWeight.Bold };
     private readonly Border _tabTranslationsBtn;
@@ -136,7 +133,6 @@ public sealed class SgwStoreView : Grid
 
         _tabAllBtn = CreateTabButton(_tabAllLabel, () => SelectTab(StoreTab.All));
         _tabSaturnBtn = CreateTabButton(_tabSaturnLabel, () => SelectTab(StoreTab.Saturn));
-        _tabVSaturnBtn = CreateTabButton(_tabVSaturnLabel, () => SelectTab(StoreTab.VSaturn));
         _tabStvBtn = CreateTabButton(_tabStvLabel, () => SelectTab(StoreTab.Stv));
         _tabTranslationsBtn = CreateTabButton(_tabTranslationsLabel, () => SelectTab(StoreTab.Translations));
         _tabUpdatesBtn = CreateTabButton(_tabUpdatesLabel, () => SelectTab(StoreTab.Updates));
@@ -145,7 +141,7 @@ public sealed class SgwStoreView : Grid
         {
             Orientation = Orientation.Horizontal,
             VerticalAlignment = VerticalAlignment.Center,
-            Children = { _tabAllBtn, _tabSaturnBtn, _tabVSaturnBtn, _tabStvBtn, _tabTranslationsBtn, _tabUpdatesBtn }
+            Children = { _tabAllBtn, _tabSaturnBtn, _tabStvBtn, _tabTranslationsBtn, _tabUpdatesBtn }
         };
 
         var searchSortRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 10 };
@@ -474,21 +470,18 @@ public sealed class SgwStoreView : Grid
         var items = StormSaturnUiState.Instance.StoreGames;
         int allCount = items.Count;
         int saturnCount = items.Count(i => i.PlatformId == SgwStoreService.SaturnPlatformId);
-        int vsaturnCount = items.Count(i => i.PlatformId == SgwStoreService.VSaturnPlatformId);
         int stvCount = items.Count(i => i.PlatformId == SgwStoreService.StvPlatformId);
         int transCount = items.Count(i => i.IsRussianTranslation || i.IsTranslationRelease);
         int updatesCount = StormSaturnUiState.Instance.AvailableGameUpdates.Count;
 
         _tabAllLabel.Text = $"{LocalizationService.T("SgwTabAllPlatforms")} ({allCount})";
         _tabSaturnLabel.Text = $"Sega Saturn ({saturnCount})";
-        _tabVSaturnLabel.Text = $"JVC Victor V-Saturn ({vsaturnCount})";
         _tabStvLabel.Text = $"Sega ST-V ({stvCount})";
         _tabTranslationsLabel.Text = $"{LocalizationService.T("SgwTabTranslations")} ({transCount})";
         _tabUpdatesLabel.Text = LocalizationService.F("SgwTabUpdatesFmt", updatesCount);
 
         StyleTab(_tabAllBtn, _tabAllLabel, _activeTab == StoreTab.All);
         StyleTab(_tabSaturnBtn, _tabSaturnLabel, _activeTab == StoreTab.Saturn);
-        StyleTab(_tabVSaturnBtn, _tabVSaturnLabel, _activeTab == StoreTab.VSaturn);
         StyleTab(_tabStvBtn, _tabStvLabel, _activeTab == StoreTab.Stv);
         StyleTab(_tabTranslationsBtn, _tabTranslationsLabel, _activeTab == StoreTab.Translations);
         StyleTab(_tabUpdatesBtn, _tabUpdatesLabel, _activeTab == StoreTab.Updates);
@@ -578,7 +571,6 @@ public sealed class SgwStoreView : Grid
         var filtered = items.Where(item =>
         {
             if (_activeTab == StoreTab.Saturn && !SgwStoreService.MatchesPlatform(item, SgwPlatformFilter.Saturn)) return false;
-            if (_activeTab == StoreTab.VSaturn && !SgwStoreService.MatchesPlatform(item, SgwPlatformFilter.VSaturn)) return false;
             if (_activeTab == StoreTab.Stv && !SgwStoreService.MatchesPlatform(item, SgwPlatformFilter.Stv)) return false;
             if (_activeTab == StoreTab.Translations && !item.IsRussianTranslation && !item.IsTranslationRelease) return false;
             if (!MatchesStatusFilter(item, installedByGameId, updatesByGameId)) return false;
@@ -727,7 +719,6 @@ public sealed class SgwStoreView : Grid
         string platLabel = SgwStoreService.GetFullPlatformName(item.PlatformId);
         string platHex = item.PlatformId switch
         {
-            SgwStoreService.VSaturnPlatformId => "#0D9488",
             SgwStoreService.StvPlatformId => "#0891B2",
             _ => "#3B82F6",
         };

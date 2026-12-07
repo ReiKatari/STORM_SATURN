@@ -308,7 +308,7 @@
         <item>saturn_model2_jp</item>
         <item>saturn_black_useu</item>
         <item>saturn_skeleton</item>
-        <item>v_saturn_teal</item>
+        <item>panzer_azure</item>
         <item>hi_saturn_gold</item>
         <item>storm_saturn_obsidian_pro</item>
     </string-array>
@@ -681,13 +681,11 @@
     <string-array name="saturn_console_model_options">
         <item>@string/saturn_console_auto</item>
         <item>@string/saturn_console_sega_saturn</item>
-        <item>@string/saturn_console_victor_vsaturn</item>
         <item>@string/saturn_console_sega_stv</item>
     </string-array>
     <string-array name="saturn_console_model_values">
         <item>auto</item>
         <item>saturn</item>
-        <item>vsaturn</item>
         <item>stv</item>
     </string-array>
     <string-array name="storm_execution_profile_options">

@@ -262,7 +262,7 @@ class StormSaturnRegressionFixesTest {
         val ymirCore = resolveCoreFile("core/src/storm_ymir_core.cpp").readText(Charsets.UTF_8)
         assertTrue(ymirCore.contains("is_interleaved_64k_bup"))
         assertTrue(ymirCore.contains("STORM_MEM_BACKUP_RAM"))
-        assertTrue(ymirCore.contains("hcfg.widescreen_16_9 = (ctx->cfg.widescreen_16_9 != 0)"))
+        assertTrue(ymirCore.contains("ctx->cfg.widescreen_16_9 != 0"))
         assertTrue(ymirCore.contains("rt.msh2_jit.set_enabled(jit_on)"))
         assertTrue(ymirCore.contains("ctx->hle_bios_active = !has_real_bios"))
 
@@ -413,15 +413,15 @@ class StormSaturnRegressionFixesTest {
     }
 
     @Test
-    fun `STORM CORE 2_0_4 unifies into single libstormsaturn_so with HLE BIOS, A64 SH2 JIT, and HW VDP renderer`() {
+    fun `STORM CORE 2_0_5 unifies into single libstormsaturn_so with HLE BIOS, A64 SH2 JIT, and HW VDP renderer`() {
         for (engine in com.stormsaturn.emulator.domain.model.SaturnCoreEngine.entries) {
             assertEquals("libstormsaturn.so", engine.soFileName)
-            assertEquals("2.0.4", engine.version)
+            assertEquals("2.0.5", engine.version)
             assertTrue(engine.displayName.contains("STORM CORE"))
         }
 
         val header = resolveCoreFile("core/include/storm_saturn_core.h").readText(Charsets.UTF_8)
-        assertTrue(header.contains("#define STORM_SATURN_VERSION_STRING \"2.0.4\""))
+        assertTrue(header.contains("#define STORM_SATURN_VERSION_STRING \"2.0.5\""))
 
         val cmake = resolveCoreFile("core/CMakeLists.txt").readText(Charsets.UTF_8)
         assertTrue(cmake.contains("ymir_core_android.cmake"))
@@ -508,11 +508,10 @@ class StormSaturnRegressionFixesTest {
     }
 
     @Test
-    fun `v2_0_4 platform auto-discovery, STV_VSaturn classification, optimizations, SGW revision flow, and RU localization hold`() {
+    fun `v2_0_5 platform auto-discovery, STV classification, optimizations, SGW revision flow, and RU localization hold`() {
         assertEquals(
             listOf(
                 "/storage/emulated/0/GAMES/CONSOLES/Sega Saturn",
-                "/storage/emulated/0/GAMES/CONSOLES/JVC Victor V-Saturn",
                 "/storage/emulated/0/GAMES/ARCADES/Sega ST-V",
             ),
             FileSystemRomsRepository.AUTO_DISCOVERY_PLATFORM_DIRS,
@@ -528,15 +527,6 @@ class StormSaturnRegressionFixesTest {
                 romName = "Columns '97",
                 format = "ZIP",
                 pathHint = "/storage/emulated/0/GAMES/ARCADES/Sega ST-V/Columns '97 (Japan).zip",
-            ),
-        )
-        assertEquals(
-            com.stormsaturn.emulator.domain.model.SaturnConsoleSystem.VICTOR_VSATURN,
-            com.stormsaturn.emulator.domain.model.SaturnConsoleSystem.detectForMetadata(
-                fileName = "Sample Game.chd",
-                romName = "SAMPLE",
-                format = "CHD",
-                pathHint = "/storage/emulated/0/GAMES/CONSOLES/JVC Victor V-Saturn/Sample Game.chd",
             ),
         )
 

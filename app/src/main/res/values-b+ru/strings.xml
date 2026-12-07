@@ -1223,9 +1223,6 @@
         <item>Sega Saturn Model 1 (Классический серый)</item>
         <item>Sega Saturn US/EU (Чёрный обсидиан)</item>
         <item>Sega Saturn Skeleton (Дымчатый прозрачный)</item>
-        <item>V-Saturn Victor (Бирюзовый и графит)</item>
-        <item>V-Saturn RG-JX1 (Графит, пурпур и бирюза)</item>
-        <item>V-Saturn RG-JX2 (Жемчужное серебро и кобальт)</item>
         <item>Hi-Saturn Hitachi (Золотой и графит)</item>
         <item>Sakura Taisen (Розовый сакура)</item>
         <item>NiGHTS into dreams (Фиолетовый неон)</item>
@@ -1261,9 +1258,6 @@
         <item>saturn_model1_gray</item>
         <item>saturn_black_useu</item>
         <item>saturn_skeleton</item>
-        <item>v_saturn_teal</item>
-        <item>vsaturn_rg_jx1</item>
-        <item>vsaturn_rg_jx2</item>
         <item>hi_saturn_gold</item>
         <item>sakura_taisen</item>
         <item>nights_violet</item>

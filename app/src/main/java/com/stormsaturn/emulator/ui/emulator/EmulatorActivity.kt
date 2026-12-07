@@ -1688,23 +1688,29 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                             val lastPresentNs = System.nanoTime()
                             var subFrames = 0
                             while (running.get() && !viewModel.isPaused.value && !activityPaused &&
-                                viewModel.fastForwardActive.value && subFrames < 16
+                                viewModel.fastForwardActive.value && subFrames < 8
                             ) {
-                                NativeSaturnCore.nativeRunFrames(h, 4, 1)
-                                subFrames += 4
-                                emulatedFramesInWindow.addAndGet(4L)
-                                if (System.nanoTime() - lastPresentNs >= 14_000_000L) break
+                                NativeSaturnCore.nativeRunFrames(h, 2, 1)
+                                subFrames += 2
+                                emulatedFramesInWindow.addAndGet(2L)
+                                if (System.nanoTime() - lastPresentNs >= 12_000_000L) break
+                                Thread.yield()
                             }
                             signalPresentFrame()
+                            LockSupport.parkNanos(500_000L)
                             nextFrameDeadlineNs = System.nanoTime()
                         } else {
-                            val cappedMult = ffMult.coerceIn(1.5f, 16f)
-                            val batch = kotlin.math.ceil(cappedMult.toDouble()).toInt().coerceIn(2, 8)
+                            val cappedMult = ffMult.coerceIn(1.5f, 8f)
+                            val batch = kotlin.math.ceil(cappedMult.toDouble()).toInt().coerceIn(2, 4)
                             NativeSaturnCore.nativeRunFrames(h, batch, 1)
                             emulatedFramesInWindow.addAndGet(batch.toLong())
                             signalPresentFrame()
                             nextFrameDeadlineNs += (periodNs.toDouble() * batch.toDouble() / cappedMult.toDouble()).toLong()
-                            paceToDeadline(nextFrameDeadlineNs, periodNs)?.let { nextFrameDeadlineNs = it }
+                            val resetNs = paceToDeadline(nextFrameDeadlineNs, periodNs)
+                            if (resetNs != null) {
+                                nextFrameDeadlineNs = resetNs
+                                LockSupport.parkNanos(500_000L)
+                            }
                         }
                     }
 

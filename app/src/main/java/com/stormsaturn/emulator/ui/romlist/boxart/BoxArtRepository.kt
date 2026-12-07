@@ -78,12 +78,71 @@ class BoxArtRepository @Inject constructor(
         private const val BASE_URL_SATURN_GITHUB_SNAPS =
             "https://raw.githubusercontent.com/libretro-thumbnails/Sega_-_Saturn/master/Named_Snaps/"
 
+        private const val BASE_URL_MAME_JSDELIVR_BOXARTS =
+            "https://cdn.jsdelivr.net/gh/libretro-thumbnails/MAME@master/Named_Boxarts/"
+        private const val BASE_URL_MAME_FASTLY_BOXARTS =
+            "https://fastly.jsdelivr.net/gh/libretro-thumbnails/MAME@master/Named_Boxarts/"
+        private const val BASE_URL_MAME_BOXARTS =
+            "https://thumbnails.libretro.com/MAME/Named_Boxarts/"
+        private const val BASE_URL_MAME_GITHUB_BOXARTS =
+            "https://raw.githubusercontent.com/libretro-thumbnails/MAME/master/Named_Boxarts/"
+
+        private const val BASE_URL_MAME_JSDELIVR_TITLES =
+            "https://cdn.jsdelivr.net/gh/libretro-thumbnails/MAME@master/Named_Titles/"
+        private const val BASE_URL_MAME_FASTLY_TITLES =
+            "https://fastly.jsdelivr.net/gh/libretro-thumbnails/MAME@master/Named_Titles/"
+        private const val BASE_URL_MAME_TITLES =
+            "https://thumbnails.libretro.com/MAME/Named_Titles/"
+        private const val BASE_URL_MAME_GITHUB_TITLES =
+            "https://raw.githubusercontent.com/libretro-thumbnails/MAME/master/Named_Titles/"
+
+        private const val BASE_URL_MAME_JSDELIVR_SNAPS =
+            "https://cdn.jsdelivr.net/gh/libretro-thumbnails/MAME@master/Named_Snaps/"
+        private const val BASE_URL_MAME_FASTLY_SNAPS =
+            "https://fastly.jsdelivr.net/gh/libretro-thumbnails/MAME@master/Named_Snaps/"
+        private const val BASE_URL_MAME_SNAPS =
+            "https://thumbnails.libretro.com/MAME/Named_Snaps/"
+        private const val BASE_URL_MAME_GITHUB_SNAPS =
+            "https://raw.githubusercontent.com/libretro-thumbnails/MAME/master/Named_Snaps/"
+
         private const val GITHUB_TREE_URL_SATURN =
             "https://api.github.com/repos/libretro-thumbnails/Sega_-_Saturn/git/trees/master?recursive=1"
+        private const val GITHUB_TREE_URL_MAME =
+            "https://api.github.com/repos/libretro-thumbnails/MAME/git/trees/master?recursive=1"
         private const val INDEX_MAX_AGE_MS = 30L * 24 * 60 * 60 * 1000
         private const val NO_MATCH = "-"
         private const val INDEX_RETRY_BACKOFF_MS = 10L * 60 * 1000
-        private const val COVER_USER_AGENT = "STORM_SATURN/2.0.4"
+        private const val COVER_USER_AGENT = "STORM_SATURN/2.0.5"
+
+        private val STV_SHORTNAME_ALIASES = mapOf(
+            "colmns97" to "Columns '97",
+            "puyosun" to "Puyo Puyo Sun",
+            "diehard" to "Die Hard Arcade",
+            "dnmtdeka" to "Dynamite Deka",
+            "shienryu" to "Shienryu",
+            "cotton2" to "Cotton 2",
+            "cottonbm" to "Cotton Boomerang",
+            "bakubaku" to "Baku Baku Animal",
+            "vfremix" to "Virtua Fighter Remix",
+            "vfkids" to "Virtua Fighter Kids",
+            "gaxeduel" to "Golden Axe - The Duel",
+            "suikoenb" to "Suiko Enbu",
+            "soukyug" to "Soukyugurentai",
+            "smleague" to "Super Major League",
+            "winterht" to "Winter Heat",
+            "hanagumi" to "Hanagumi Taisen Columns",
+            "maruchan" to "Maru-Chan de Goo!",
+            "groovef" to "Groove on Fight",
+            "grdforce" to "Guardian Force",
+            "astrass" to "Astra Superstars",
+            "sandor" to "Puzzle & Action: Sand-R",
+            "znpwfv" to "Zen Nippon Pro Wrestling Featuring Virtua",
+            "shanhigw" to "Shanghai: The Great Wall",
+            "pblbeach" to "Pebble Beach - The Great Shot",
+            "decathlt" to "Decathlete",
+            "othellos" to "Othello Shiyouyo",
+            "rsgun" to "Radiant Silvergun",
+        )
 
         private val PAREN_OR_BRACKET_REGEX = Regex("""[\(\[]([^\)\]]+)[\)\]]""")
         private val SERIAL_REGEX = Regex(
@@ -123,7 +182,10 @@ class BoxArtRepository @Inject constructor(
                     if (beforeDash.length >= 2) add(beforeDash)
                 }
                 addCleanedVariants(customName)
-                addCleanedVariants(fileName.substringBeforeLast('.'))
+                val stem = fileName.substringBeforeLast('.')
+                STV_SHORTNAME_ALIASES[stem.lowercase(Locale.ROOT)]?.let { addCleanedVariants(it) }
+                addCleanedVariants(stem)
+                STV_SHORTNAME_ALIASES[romName.trim().lowercase(Locale.ROOT)]?.let { addCleanedVariants(it) }
                 addCleanedVariants(romName)
             }.distinct()
         }
@@ -159,18 +221,7 @@ class BoxArtRepository @Inject constructor(
     private val cacheDir: File
         get() = File(context.filesDir, "covers/boxart").apply { mkdirs() }
     private val indexFile: File
-        get() {
-            val internal = File(cacheDir, "saturn_boxarts_index_v2.txt")
-            if (!internal.isFile) {
-                runCatching {
-                    val legacy = File(StormSaturnApplication.resolveSaturnRootDir(context), "covers/boxart/saturn_boxarts_index_v2.txt")
-                    if (legacy.isFile && legacy.length() > 0L) {
-                        legacy.copyTo(internal, overwrite = true)
-                    }
-                }
-            }
-            return internal
-        }
+        get() = File(cacheDir, "saturn_boxarts_index_v3.txt")
     private val matchesFile: File
         get() = File(cacheDir, "saturn_matches_v3.json")
     private val sgwWinnersFile: File
@@ -256,12 +307,14 @@ class BoxArtRepository @Inject constructor(
         val tokens: Set<String>,
         val regionTags: Set<String>,
         val isBoxArt: Boolean,
+        val isMame: Boolean = false,
     )
 
     init {
         scope.launch {
             loadMatches()
             loadSgwWinners()
+            ensureSgwCatalogCoversLoaded()
             loadIndex()
         }
     }
@@ -421,34 +474,41 @@ class BoxArtRepository @Inject constructor(
         }
 
         val sgwFallback = findSgwWinnerForRom(rom) ?: findSgwCatalogCoverForRom(rom)
+        val sgwReady = sgwCatalogLoaded.get()
         val cached = memoryCache[key]
         if (cached != null) {
-            return@withContext if (cached == NO_MATCH) {
+            if (cached == NO_MATCH) {
                 if (sgwFallback != null) {
                     memoryCache[key] = sgwFallback
                     schedulePersistMatches()
-                    BoxArtLookupResult.Found(sgwFallback)
+                    return@withContext BoxArtLookupResult.Found(sgwFallback)
+                }
+                if (!sgwReady) {
+                    memoryCache.remove(key, NO_MATCH)
                 } else {
-                    BoxArtLookupResult.NotFound
+                    return@withContext BoxArtLookupResult.NotFound
                 }
             } else {
-                BoxArtLookupResult.Found(encodeUrlSpaces(cached))
+                return@withContext BoxArtLookupResult.Found(encodeUrlSpaces(cached))
             }
         }
 
         if (!isMatchesLoaded) {
             loadMatches()
             memoryCache[key]?.let {
-                return@withContext if (it == NO_MATCH) {
+                if (it == NO_MATCH) {
                     if (sgwFallback != null) {
                         memoryCache[key] = sgwFallback
                         schedulePersistMatches()
-                        BoxArtLookupResult.Found(sgwFallback)
+                        return@withContext BoxArtLookupResult.Found(sgwFallback)
+                    }
+                    if (!sgwReady) {
+                        memoryCache.remove(key, NO_MATCH)
                     } else {
-                        BoxArtLookupResult.NotFound
+                        return@withContext BoxArtLookupResult.NotFound
                     }
                 } else {
-                    BoxArtLookupResult.Found(encodeUrlSpaces(it))
+                    return@withContext BoxArtLookupResult.Found(encodeUrlSpaces(it))
                 }
             }
         }
@@ -459,11 +519,13 @@ class BoxArtRepository @Inject constructor(
         }
 
         val candidates = extractTitleCandidates(rom.config.customName, rom.fileName, rom.name)
-
+        val preferMame = rom.format.equals("STV", ignoreCase = true) ||
+            rom.format.equals("ST-V", ignoreCase = true) ||
+            rom.developerName.contains("ST-V", ignoreCase = true)
         val preferredRegions = extractRomPreferredRegions(rom)
-        val match = findBestMatch(candidates, preferredRegions, entries)
+        val match = findBestMatch(candidates, preferredRegions, entries, preferMame = preferMame)
         val resolvedUrl = match?.fullUrl?.let(::encodeUrlSpaces) ?: sgwFallback
-        if (entries.size < 200) {
+        if (entries.size < 200 || (resolvedUrl == null && !sgwCatalogLoaded.get())) {
             return@withContext resolvedUrl?.let(BoxArtLookupResult::Found) ?: BoxArtLookupResult.IndexPending
         }
         val matchValue = resolvedUrl ?: NO_MATCH
@@ -509,13 +571,38 @@ class BoxArtRepository @Inject constructor(
             BASE_URL_SATURN_GITHUB_SNAPS,
         )
 
+        val mameBoxPrefixes = listOf(
+            BASE_URL_MAME_JSDELIVR_BOXARTS,
+            BASE_URL_MAME_FASTLY_BOXARTS,
+            BASE_URL_MAME_BOXARTS,
+            BASE_URL_MAME_GITHUB_BOXARTS,
+        )
+        val mameTitlePrefixes = listOf(
+            BASE_URL_MAME_JSDELIVR_TITLES,
+            BASE_URL_MAME_FASTLY_TITLES,
+            BASE_URL_MAME_TITLES,
+            BASE_URL_MAME_GITHUB_TITLES,
+        )
+        val mameSnapPrefixes = listOf(
+            BASE_URL_MAME_JSDELIVR_SNAPS,
+            BASE_URL_MAME_FASTLY_SNAPS,
+            BASE_URL_MAME_SNAPS,
+            BASE_URL_MAME_GITHUB_SNAPS,
+        )
+
         val matchedBox = boxPrefixes.firstOrNull { trimmed.startsWith(it) }
         val matchedTitle = titlePrefixes.firstOrNull { trimmed.startsWith(it) }
         val matchedSnap = snapPrefixes.firstOrNull { trimmed.startsWith(it) }
+        val matchedMameBox = mameBoxPrefixes.firstOrNull { trimmed.startsWith(it) }
+        val matchedMameTitle = mameTitlePrefixes.firstOrNull { trimmed.startsWith(it) }
+        val matchedMameSnap = mameSnapPrefixes.firstOrNull { trimmed.startsWith(it) }
         val (kindList, filePart) = when {
             matchedBox != null -> listOf(boxPrefixes, titlePrefixes, snapPrefixes) to trimmed.removePrefix(matchedBox)
             matchedTitle != null -> listOf(titlePrefixes, snapPrefixes, boxPrefixes) to trimmed.removePrefix(matchedTitle)
             matchedSnap != null -> listOf(snapPrefixes, titlePrefixes, boxPrefixes) to trimmed.removePrefix(matchedSnap)
+            matchedMameBox != null -> listOf(mameBoxPrefixes, mameTitlePrefixes, mameSnapPrefixes) to trimmed.removePrefix(matchedMameBox)
+            matchedMameTitle != null -> listOf(mameTitlePrefixes, mameSnapPrefixes, mameBoxPrefixes) to trimmed.removePrefix(matchedMameTitle)
+            matchedMameSnap != null -> listOf(mameSnapPrefixes, mameTitlePrefixes, mameBoxPrefixes) to trimmed.removePrefix(matchedMameSnap)
             else -> return emptyList()
         }
 
@@ -690,14 +777,28 @@ class BoxArtRepository @Inject constructor(
             for (file in cacheFiles) {
                 runCatching { indexSgwCatalogJson(file.readText()) }
             }
-            sgwCatalogLoaded.set(true)
-            if (cacheFiles.isEmpty() && sgwCatalogFetchAttempted.compareAndSet(false, true)) {
+            if (cacheFiles.isNotEmpty()) {
+                sgwCatalogLoaded.set(true)
+            } else if (sgwCatalogFetchAttempted.compareAndSet(false, true)) {
                 scope.launch {
                     runCatching { SgwApiClient.fetchStoreCatalog(context, forceRefresh = false) }
                         .onSuccess {
-                            sgwCatalogLoaded.set(false)
-                            ensureSgwCatalogCoversLoaded()
+                            val freshFiles = context.cacheDir.listFiles { _, name ->
+                                name.startsWith("sgw_saturn_") && name.endsWith(".json")
+                            }?.toList().orEmpty()
+                            synchronized(sgwWinnersLock) {
+                                for (file in freshFiles) {
+                                    runCatching { indexSgwCatalogJson(file.readText()) }
+                                }
+                                sgwCatalogLoaded.set(true)
+                            }
+                            if (memoryCache.entries.removeIf { it.value == NO_MATCH }) {
+                                schedulePersistMatches()
+                            }
                             _coverUpdates.emit("" to null)
+                        }
+                        .onFailure {
+                            sgwCatalogFetchAttempted.set(false)
                         }
                 }
             }
@@ -964,11 +1065,16 @@ class BoxArtRepository @Inject constructor(
                 } else {
                     "BOX" to line
                 }
-                val isBox = prefix == "GHBOX" || prefix == "BOX"
+                val isBox = prefix == "GHBOX" || prefix == "BOX" || prefix == "MAME_GHBOX" || prefix == "MAME_BOX"
+                val isMame = prefix.startsWith("MAME_")
                 val (baseUrl, altBaseUrl) = when (prefix) {
                     "TITLE" -> BASE_URL_JSDELIVR_TITLES to BASE_URL_SATURN_TITLES
                     "SNAP" -> BASE_URL_JSDELIVR_SNAPS to BASE_URL_SATURN_SNAPS
                     "GHBOX" -> BASE_URL_JSDELIVR_BOXARTS to BASE_URL_SATURN_GITHUB_BOXARTS
+                    "MAME_TITLE" -> BASE_URL_MAME_JSDELIVR_TITLES to BASE_URL_MAME_TITLES
+                    "MAME_SNAP" -> BASE_URL_MAME_JSDELIVR_SNAPS to BASE_URL_MAME_SNAPS
+                    "MAME_GHBOX" -> BASE_URL_MAME_JSDELIVR_BOXARTS to BASE_URL_MAME_GITHUB_BOXARTS
+                    "MAME_BOX" -> BASE_URL_MAME_JSDELIVR_BOXARTS to BASE_URL_MAME_BOXARTS
                     else -> BASE_URL_JSDELIVR_BOXARTS to BASE_URL_SATURN_BOXARTS
                 }
                 val decoded = runCatching { URLDecoder.decode(encoded, "UTF-8") }.getOrDefault(encoded)
@@ -984,6 +1090,7 @@ class BoxArtRepository @Inject constructor(
                         tokens = normalized.split(' ').filter { it.isNotEmpty() }.toSet(),
                         regionTags = regionTags,
                         isBoxArt = isBox,
+                        isMame = isMame,
                     )
                     newExactMap.getOrPut(normalized) { ArrayList(2) }.add(entry)
                     entry
@@ -1006,18 +1113,19 @@ class BoxArtRepository @Inject constructor(
             val boxLines = downloadRepoIndex(BASE_URL_SATURN_BOXARTS, "BOX")
             val titleLines = downloadRepoIndex(BASE_URL_SATURN_TITLES, "TITLE")
             val snapLines = downloadRepoIndex(BASE_URL_SATURN_SNAPS, "SNAP")
-            val baseCombined = boxLines + titleLines + snapLines
-            if (boxLines.size >= 200) {
-                return@runCatching baseCombined.joinToString("\n")
-            }
-            val ghLines = if (boxLines.size < 100) downloadGitHubTreeIndex(GITHUB_TREE_URL_SATURN) else emptyList()
-            val combined = (baseCombined + ghLines).distinct()
+            val mameBoxLines = downloadRepoIndex(BASE_URL_MAME_BOXARTS, "MAME_BOX")
+            val mameTitleLines = downloadRepoIndex(BASE_URL_MAME_TITLES, "MAME_TITLE")
+            val mameSnapLines = downloadRepoIndex(BASE_URL_MAME_SNAPS, "MAME_SNAP")
+            val baseCombined = boxLines + titleLines + snapLines + mameBoxLines + mameTitleLines + mameSnapLines
+            val saturnGh = if (boxLines.size < 100) downloadGitHubTreeIndex(GITHUB_TREE_URL_SATURN) else emptyList()
+            val mameGh = if (mameBoxLines.size < 100) downloadGitHubTreeIndex(GITHUB_TREE_URL_MAME, prefixBase = "MAME_") else emptyList()
+            val combined = (baseCombined + saturnGh + mameGh).distinct()
             if (combined.size < 50) return@runCatching null
             combined.joinToString("\n")
         }.getOrNull()
     }
 
-    private fun downloadGitHubTreeIndex(treeApiUrl: String): List<String> {
+    private fun downloadGitHubTreeIndex(treeApiUrl: String, prefixBase: String = ""): List<String> {
         return runCatching {
             val request = Request.Builder()
                 .url(treeApiUrl)
@@ -1034,9 +1142,9 @@ class BoxArtRepository @Inject constructor(
                     val path = obj.optString("path", "")
                     if (!path.endsWith(".png", ignoreCase = true)) continue
                     val (prefix, folder) = when {
-                        path.startsWith("Named_Boxarts/") -> "GHBOX" to "Named_Boxarts/"
-                        path.startsWith("Named_Titles/") -> "TITLE" to "Named_Titles/"
-                        path.startsWith("Named_Snaps/") -> "SNAP" to "Named_Snaps/"
+                        path.startsWith("Named_Boxarts/") -> "${prefixBase}GHBOX" to "Named_Boxarts/"
+                        path.startsWith("Named_Titles/") -> "${prefixBase}TITLE" to "Named_Titles/"
+                        path.startsWith("Named_Snaps/") -> "${prefixBase}SNAP" to "Named_Snaps/"
                         else -> continue
                     }
                     val fileName = path.removePrefix(folder)
@@ -1067,18 +1175,19 @@ class BoxArtRepository @Inject constructor(
         candidates: List<String>,
         preferredRegions: Set<String>,
         entries: List<IndexEntry>,
+        preferMame: Boolean = false,
     ): IndexEntry? {
-        // Pass 1: Exact normalized title lookup with strict region scoring
+        // Pass 1: Exact normalized title lookup with strict region & platform scoring
         for (candidate in candidates) {
             val fullNormalized = normalize(candidate.substringBefore(" (").substringBefore(" [").ifBlank { candidate })
             if (fullNormalized.isBlank()) continue
             val exactBucket = synchronized(indexLock) { exactIndexMap[fullNormalized]?.toList() }
             if (!exactBucket.isNullOrEmpty()) {
-                return pickBestRegionalEntry(exactBucket, preferredRegions)
+                return pickBestRegionalEntry(exactBucket, preferredRegions, preferMame)
             }
             val linearMatches = entries.filter { it.normalized == fullNormalized }
             if (linearMatches.isNotEmpty()) {
-                return pickBestRegionalEntry(linearMatches, preferredRegions)
+                return pickBestRegionalEntry(linearMatches, preferredRegions, preferMame)
             }
         }
 
@@ -1100,7 +1209,8 @@ class BoxArtRepository @Inject constructor(
                 if (titleScore < 0.65) continue
                 val regionBonus = regionMatchBonus(entry.regionTags, preferredRegions) * 0.18
                 val boxBonus = if (entry.isBoxArt) 0.02 else 0.0
-                val totalScore = titleScore + regionBonus + boxBonus
+                val platformBonus = if (entry.isMame == preferMame) 0.04 else 0.0
+                val totalScore = titleScore + regionBonus + boxBonus + platformBonus
                 if (totalScore > bestScore) {
                     bestScore = totalScore
                     best = entry
@@ -1113,17 +1223,22 @@ class BoxArtRepository @Inject constructor(
     private fun pickBestRegionalEntry(
         candidates: List<IndexEntry>,
         preferredRegions: Set<String>,
+        preferMame: Boolean = false,
     ): IndexEntry {
         if (candidates.size == 1) return candidates[0]
         return candidates.maxWithOrNull { a, b ->
-            val scoreA = computeRegionRank(a, preferredRegions)
-            val scoreB = computeRegionRank(b, preferredRegions)
+            val scoreA = computeRegionRank(a, preferredRegions, preferMame)
+            val scoreB = computeRegionRank(b, preferredRegions, preferMame)
             scoreA.compareTo(scoreB)
         } ?: candidates[0]
     }
 
-    private fun computeRegionRank(entry: IndexEntry, preferredRegions: Set<String>): Int {
-        var score = if (entry.isBoxArt) 20 else 0
+    private fun computeRegionRank(
+        entry: IndexEntry,
+        preferredRegions: Set<String>,
+        preferMame: Boolean = false,
+    ): Int {
+        var score = (if (entry.isBoxArt) 20 else 0) + (if (entry.isMame == preferMame) 30 else 0)
         val effectivePreferred = if ("RU" in preferredRegions || "WW" in preferredRegions) {
             preferredRegions + setOf("US", "EU", "WW")
         } else {

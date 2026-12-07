@@ -84,48 +84,6 @@
     "accentHex": "#EAB308"
   },
   {
-    "id": "side_vsaturn_rgjx1",
-    "system": "VSATURN",
-    "variantStyle": "hardware_pillars",
-    "title": "JVC Victor V-Saturn RG-JX1 (Hardware Pillars)",
-    "assetFile": "bezels/side_vsaturn_rgjx1.webp",
-    "cutLeft": 170,
-    "cutTop": 10,
-    "cutRight": 1110,
-    "cutBottom": 710,
-    "canvasW": 1280,
-    "canvasH": 720,
-    "accentHex": "#10B981"
-  },
-  {
-    "id": "side_vsaturn_rgjx2",
-    "system": "VSATURN",
-    "variantStyle": "hardware_pillars",
-    "title": "JVC Victor V-Saturn RG-JX2 (Hardware Pillars)",
-    "assetFile": "bezels/side_vsaturn_rgjx2.webp",
-    "cutLeft": 170,
-    "cutTop": 10,
-    "cutRight": 1110,
-    "cutBottom": 710,
-    "canvasW": 1280,
-    "canvasH": 720,
-    "accentHex": "#14B8A6"
-  },
-  {
-    "id": "duimon_vsaturn_jvc_pvm",
-    "system": "VSATURN",
-    "variantStyle": "broadcast_crt",
-    "title": "JVC TM-20 Broadcast Monitor (V-Saturn CRT)",
-    "assetFile": "bezels/duimon_vsaturn_jvc_pvm.webp",
-    "cutLeft": 170,
-    "cutTop": 10,
-    "cutRight": 1110,
-    "cutBottom": 710,
-    "canvasW": 1280,
-    "canvasH": 720,
-    "accentHex": "#34D399"
-  },
-  {
     "id": "side_stv_titan",
     "system": "STV",
     "variantStyle": "arcade_cabinet",

@@ -154,7 +154,7 @@ private fun SaturnSkinPickerContent(
                 )
             }
 
-            // Category tabs: [All] [Saturn] [V-Saturn] [ST-V]
+            // Category tabs: [All] [Saturn] [ST-V]
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -165,7 +165,6 @@ private fun SaturnSkinPickerContent(
                 val tabs = listOf(
                     SaturnSkinCategory.ALL to stringResource(R.string.saturn_skin_tab_all),
                     SaturnSkinCategory.SATURN to stringResource(R.string.saturn_skin_tab_saturn),
-                    SaturnSkinCategory.VSATURN to stringResource(R.string.saturn_skin_tab_vsaturn),
                     SaturnSkinCategory.STV to stringResource(R.string.saturn_skin_tab_stv),
                 )
                 tabs.forEach { (cat, title) ->

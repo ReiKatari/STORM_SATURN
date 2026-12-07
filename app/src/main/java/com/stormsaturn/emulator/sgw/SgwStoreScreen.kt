@@ -249,7 +249,6 @@ fun SgwStoreScreen(
             val raw = when (state.filter) {
                 SgwStoreTab.ALL -> state.allCatalogItems
                 SgwStoreTab.SATURN -> state.allCatalogItems.filter { it.platform == SgwPlatform.SATURN }
-                SgwStoreTab.V_SATURN -> state.allCatalogItems.filter { it.platform == SgwPlatform.V_SATURN }
                 SgwStoreTab.STV -> state.allCatalogItems.filter { it.platform == SgwPlatform.STV }
                 SgwStoreTab.TRANSLATIONS -> state.allCatalogItems.filter { it.hasRussian }
                 SgwStoreTab.UPDATES -> emptyList()
@@ -345,7 +344,6 @@ fun SgwStoreScreen(
     val rawTotalForTab = when (state.filter) {
         SgwStoreTab.ALL -> state.allCount
         SgwStoreTab.SATURN -> state.saturnCount
-        SgwStoreTab.V_SATURN -> state.vSaturnCount
         SgwStoreTab.STV -> state.stvCount
         SgwStoreTab.TRANSLATIONS -> state.translationsCount
         SgwStoreTab.UPDATES -> state.updatesCount
@@ -567,7 +565,6 @@ fun SgwStoreScreen(
             val tabs = listOf(
                 SgwStoreTab.ALL to "${stringResource(R.string.sgw_tab_all_platforms)} (${state.allCount})",
                 SgwStoreTab.SATURN to "${SgwPlatform.SATURN.displayName} (${state.saturnCount})",
-                SgwStoreTab.V_SATURN to "${SgwPlatform.V_SATURN.displayName} (${state.vSaturnCount})",
                 SgwStoreTab.STV to "${SgwPlatform.STV.displayName} (${state.stvCount})",
                 SgwStoreTab.TRANSLATIONS to "${stringResource(R.string.sgw_tab_translations)} (${state.translationsCount})",
                 SgwStoreTab.UPDATES to stringResource(R.string.sgw_tab_updates, state.updatesCount),
@@ -1135,7 +1132,6 @@ private fun SgwListPane(
                 val rawListEmpty = when (state.filter) {
                     SgwStoreTab.ALL -> state.allCatalogItems.isEmpty()
                     SgwStoreTab.SATURN -> state.saturnCount == 0
-                    SgwStoreTab.V_SATURN -> state.vSaturnCount == 0
                     SgwStoreTab.STV -> state.stvCount == 0
                     SgwStoreTab.TRANSLATIONS -> state.translationsCount == 0
                     SgwStoreTab.UPDATES -> true

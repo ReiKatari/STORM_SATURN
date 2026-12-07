@@ -731,6 +731,9 @@ struct StvArcadeMachine::Impl {
     uint8_t port_g = 0xFFu;
     uint8_t ioga_mode = 0x00u;
     uint8_t game_bank = 0x00u;
+    bool is_multicart = false;
+    void *bank_cb_user = nullptr;
+    StvArcadeMachine::BankChangeCb bank_cb = nullptr;
 
     uint8_t ReadIoga8(uint32_t address) const {
         if ((address & 0xFFu) >= 0x40u) return 0xFFu;
@@ -766,10 +769,14 @@ struct StvArcadeMachine::Impl {
         const bool clk = (val & 0x08u) != 0;
         const bool di  = (val & 0x10u) != 0;
         self->eeprom.WritePins(cs, clk, di);
-        if ((ddr & 0x03u) != 0u) {
+        const uint8_t prev_bank = self->game_bank;
+        if (self->is_multicart && (ddr & 0x03u) != 0u) {
             self->game_bank = static_cast<uint8_t>(val & 0x03u);
         } else {
-            self->game_bank = 0u;
+            self->game_bank = 0x00u;
+        }
+        if (self->game_bank != prev_bank && self->bank_cb) {
+            self->bank_cb(self->bank_cb_user, self->game_bank);
         }
     }
 
@@ -921,6 +928,7 @@ bool StvArcadeMachine::LoadAndAttach(ymir::Saturn &saturn,
 
     // Determine ST-V hardware region: explicit layout or primary header country code at odd 0x40..0x4F.
     StvRegion region = layout ? layout->region : StvRegion::Japan;
+    bool region_known = (layout != nullptr);
     if (!layout) {
         char primary_country = '\0';
         for (size_t i = 0; i < 16u && (0x40u + i) * 2u + 1u < impl_->rom.size(); ++i) {
@@ -930,9 +938,18 @@ bool StvArcadeMachine::LoadAndAttach(ymir::Saturn &saturn,
                 break;
             }
         }
-        if (primary_country == 'U') region = StvRegion::USA;
-        else if (primary_country == 'E') region = StvRegion::Europe;
-        else region = StvRegion::Japan;
+        if (primary_country == 'U') {
+            region = StvRegion::USA;
+            region_known = true;
+        } else if (primary_country == 'E') {
+            region = StvRegion::Europe;
+            region_known = true;
+        } else if (primary_country == 'J') {
+            region = StvRegion::Japan;
+            region_known = true;
+        } else {
+            region = StvRegion::Japan;
+        }
     }
 
     switch (region) {
@@ -1022,6 +1039,8 @@ bool StvArcadeMachine::LoadAndAttach(ymir::Saturn &saturn,
         cart_mode.push_back(static_cast<char>(impl_->rom[(0x38u + i) * 2u + 1u]));
     }
     const bool use_multicart_nv = (cart_mode.rfind("CART-M", 0) == 0 && cart_mode.rfind("CART-AM", 0) != 0);
+    impl_->is_multicart = use_multicart_nv;
+    impl_->game_bank = 0x00u;
     nv_path_ = save_dir.empty() ? std::string() : (fs::path(save_dir) / (rom_stem_ + ".nv")).string();
     impl_->eeprom.InitDefault((use_multicart_nv && !default_nv.empty()) ? default_nv.data() : nullptr,
                               use_multicart_nv ? default_nv.size() : 0u);
@@ -1031,9 +1050,11 @@ bool StvArcadeMachine::LoadAndAttach(ymir::Saturn &saturn,
 
     // 4. Configure SMPC area code and ST-V PDR hook
     uint8_t area_code = static_cast<uint8_t>(region);
-    if (bios_name_.rfind("epr-17952", 0) == 0 || bios_name_.rfind("epr-17741", 0) == 0) area_code = 0x04u;
-    else if (bios_name_.rfind("epr-17954", 0) == 0) area_code = 0x0Cu;
-    else area_code = 0x01u;
+    if (!region_known) {
+        if (bios_name_.rfind("epr-17952", 0) == 0 || bios_name_.rfind("epr-17741", 0) == 0) area_code = 0x04u;
+        else if (bios_name_.rfind("epr-17954", 0) == 0) area_code = 0x0Cu;
+        else area_code = 0x01u;
+    }
     saturn.SMPC.SetAreaCode(area_code);
 
     ymir::smpc::STVPDRHook hook{};
@@ -1109,7 +1130,29 @@ bool StvArcadeMachine::LoadAndAttach(ymir::Saturn &saturn,
 }
 
 void StvArcadeMachine::Detach(ymir::Saturn &saturn) {
+    if (impl_) {
+        impl_->bank_cb_user = nullptr;
+        impl_->bank_cb = nullptr;
+    }
     saturn.SMPC.ClearSTVPDRHook();
+}
+
+const uint8_t *StvArcadeMachine::RomData() const {
+    return (impl_ && !impl_->rom.empty()) ? impl_->rom.data() : nullptr;
+}
+
+size_t StvArcadeMachine::RomSize() const {
+    return impl_ ? impl_->rom.size() : 0u;
+}
+
+uint8_t StvArcadeMachine::GameBank() const {
+    return impl_ ? impl_->game_bank : 0u;
+}
+
+void StvArcadeMachine::SetBankChangeCallback(void *user, BankChangeCb cb) {
+    if (!impl_) return;
+    impl_->bank_cb_user = user;
+    impl_->bank_cb = cb;
 }
 
 void StvArcadeMachine::SetInputs(int port, const StvPadInput &pad) {

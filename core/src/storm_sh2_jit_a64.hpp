@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <unordered_map>
 #include <vector>
@@ -75,6 +76,7 @@ public:
     Sh2JitEngine& operator=(const Sh2JitEngine&) = delete;
 
     void init(ymir::Saturn& saturn, size_t cache_mb = 16);
+    void set_stv_rom(const uint8_t* rom_data, size_t rom_size);
     void shutdown();
 
     void set_enabled(bool enabled) { enabled_ = enabled; }

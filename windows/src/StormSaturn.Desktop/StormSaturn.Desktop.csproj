@@ -8,9 +8,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>STORM_SATURN</AssemblyName>
     <RootNamespace>StormSaturn.Desktop</RootNamespace>
-    <Version>1.15.0</Version>
-    <AssemblyVersion>1.15.0.0</AssemblyVersion>
-    <FileVersion>1.15.0.0</FileVersion>
+    <Version>2.0.5</Version>
+    <AssemblyVersion>2.0.5.0</AssemblyVersion>
+    <FileVersion>2.0.5.0</FileVersion>
     <Company>STORM TEAM</Company>
     <Product>STORM SATURN</Product>
     <ApplicationIcon>..\..\..\app.ico</ApplicationIcon>

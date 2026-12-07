@@ -20,9 +20,9 @@ using StormSaturn.UI.Views.Emulation;
 namespace StormSaturn.UI.Views.Sections;
 
 /// <summary>
-/// Per-system [Saturn] / [V-Saturn] / [ST-V] 3D Skin & Touch Overlay Preview Studio
+/// Per-system [Saturn] / [ST-V] 3D Skin & Touch Overlay Preview Studio
 /// with live SkiaSharp mini-renders, interactive combined Skin + Overlay + 3D Pad preview,
-/// 36 button themes, ScreenRectSettings presets (0..4), and RetroArch .slangp shader picker.
+/// button themes, ScreenRectSettings presets (0..4), and RetroArch .slangp shader picker.
 /// </summary>
 public sealed class SkinsGalleryView : Grid
 {
@@ -33,7 +33,7 @@ public sealed class SkinsGalleryView : Grid
     private Image? _studioLivePreview;
     private Grid? _ovGrid;
     private Border? _previewFrame;
-    private int _selectedSystemTab; // 0 = Saturn, 1 = V-Saturn, 2 = ST-V
+    private int _selectedSystemTab; // 0 = Saturn, 1 = ST-V
 
     public SkinsGalleryView()
     {
@@ -51,8 +51,7 @@ public sealed class SkinsGalleryView : Grid
 
         _tabsRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         AddSystemTab(0, "Saturn");
-        AddSystemTab(1, "V-Saturn");
-        AddSystemTab(2, "ST-V");
+        AddSystemTab(1, "ST-V");
         hGrid.Children.Add(_tabsRow);
         Grid.SetColumn(_tabsRow, 1);
 
@@ -153,7 +152,7 @@ public sealed class SkinsGalleryView : Grid
         _titleText.Foreground = StormThemeBrushes.Accent;
         _subtitleText.Foreground = StormThemeBrushes.SecondaryText;
 
-        Color[] tabColors = [Color.Parse("#3B82F6"), Color.Parse("#0D9488"), Color.Parse("#0891B2")];
+        Color[] tabColors = [Color.Parse("#3B82F6"), Color.Parse("#0891B2")];
         for (int i = 0; i < _tabsRow.Children.Count; i++)
         {
             if (_tabsRow.Children[i] is Border b)
@@ -170,8 +169,7 @@ public sealed class SkinsGalleryView : Grid
         var s = StormSaturnUiState.Instance.Settings;
         SaturnPlatformKind plat = _selectedSystemTab switch
         {
-            1 => SaturnPlatformKind.VictorVSaturn,
-            2 => SaturnPlatformKind.SegaStv,
+            1 => SaturnPlatformKind.SegaStv,
             _ => SaturnPlatformKind.SegaSaturn,
         };
         var prof = s.GetOverlayProfileForPlatform(plat);
@@ -182,7 +180,7 @@ public sealed class SkinsGalleryView : Grid
         var skinStack = new StackPanel { Spacing = 10 };
         skinStack.Children.Add(new TextBlock
         {
-            Text = $"{LocalizationService.T("SkinsGalleryShells")} [{plat switch { SaturnPlatformKind.VictorVSaturn => "V-Saturn", SaturnPlatformKind.SegaStv => "ST-V", _ => "Saturn" }}]",
+            Text = $"{LocalizationService.T("SkinsGalleryShells")} [{plat switch { SaturnPlatformKind.SegaStv => "ST-V", _ => "Saturn" }}]",
             FontSize = 12,
             FontWeight = FontWeight.Bold,
             Foreground = StormThemeBrushes.Accent
@@ -226,7 +224,7 @@ public sealed class SkinsGalleryView : Grid
         skinCard.Content = skinStack;
         _bodyStack.Children.Add(skinCard);
 
-        // 1b. Curated Image Bezels (Saturn / V-Saturn / ST-V + Custom PNG/WebP/CFG)
+        // 1b. Curated Image Bezels (Saturn / ST-V + Custom PNG/WebP/CFG)
         var bezelCard = new AuroraGlassCard { Padding = new Thickness(16), SpotlightEnabled = true };
         bezelCard.Content = ImageBezelSelectorPanel.Build(
             plat,
@@ -236,8 +234,7 @@ public sealed class SkinsGalleryView : Grid
             {
                 _selectedSystemTab = nextPlat switch
                 {
-                    SaturnPlatformKind.VictorVSaturn => 1,
-                    SaturnPlatformKind.SegaStv => 2,
+                    SaturnPlatformKind.SegaStv => 1,
                     _ => 0,
                 };
                 RefreshBody();
@@ -387,7 +384,7 @@ public sealed class SkinsGalleryView : Grid
         _bodyStack.Children.Add(overlayCard);
         UpdateStudioPreview(s, prof);
 
-        // 2b. Visual Gallery of All Button Themes (incl. V-Saturn RG-JX1 & RG-JX2)
+        // 2b. Visual Gallery of All Button Themes
         var btnGalleryCard = new AuroraGlassCard { Padding = new Thickness(16), SpotlightEnabled = true };
         var btnGalleryStack = new StackPanel { Spacing = 10 };
         btnGalleryStack.Children.Add(new TextBlock
@@ -562,8 +559,7 @@ public sealed class SkinsGalleryView : Grid
         if (_studioLivePreview == null) return;
         SaturnPlatformKind plat = platOverride ?? _selectedSystemTab switch
         {
-            1 => SaturnPlatformKind.VictorVSaturn,
-            2 => SaturnPlatformKind.SegaStv,
+            1 => SaturnPlatformKind.SegaStv,
             _ => SaturnPlatformKind.SegaSaturn,
         };
         var skinPal = SaturnSkinCanvasControl.GetPalette(prof.ConsoleSkin);

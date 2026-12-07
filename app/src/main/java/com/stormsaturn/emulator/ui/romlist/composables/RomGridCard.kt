@@ -237,7 +237,7 @@ fun RomGridCard(
             }
         }
 
-        // Top badges row: Left (Saturn/V-Saturn/ST-V + Region, then MOD underneath); Right (Star, Version, RA)
+        // Top badges row: Left (Saturn/ST-V + Region, then MOD underneath); Right (Star, Version, RA)
         Row(
             modifier = Modifier
                 .align(Alignment.TopStart)

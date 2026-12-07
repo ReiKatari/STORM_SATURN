@@ -74,13 +74,11 @@ object BezelRepository {
         File(context.filesDir, "custom_bezels").apply { mkdirs() }
 
     fun systemCode(system: SaturnConsoleSystem): String = when (system) {
-        SaturnConsoleSystem.VICTOR_VSATURN -> "VSATURN"
         SaturnConsoleSystem.SEGA_STV -> "STV"
         else -> "SATURN"
     }
 
     fun defaultBezelIdForSystem(system: SaturnConsoleSystem): String = when (system) {
-        SaturnConsoleSystem.VICTOR_VSATURN -> "side_vsaturn_rgjx1"
         SaturnConsoleSystem.SEGA_STV -> "side_stv_titan"
         else -> "side_saturn_jp_hw"
     }

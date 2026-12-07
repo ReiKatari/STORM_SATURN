@@ -65,7 +65,6 @@ import kotlin.math.min
 enum class SaturnSkinCategory {
     ALL,
     SATURN,
-    VSATURN,
     STV,
 }
 
@@ -85,11 +84,6 @@ enum class SaturnSkinTheme(
     SATURN_DERBY_STALLION_CLEAR("saturn_derby_clear", R.string.saturn_skin_name_derby, "Saturn Derby Stallion (Clear)"),
     HI_SATURN_MMP1("hi_saturn_mmp1", R.string.saturn_skin_name_hi_mmp1, "Hitachi Hi-Saturn MMP-1"),
     HI_SATURN_NAVI("hi_saturn_navi", R.string.saturn_skin_name_hi_navi, "Hitachi Hi-Saturn Navi Gold"),
-    V_SATURN_MODEL1("v_saturn_model1", R.string.saturn_skin_name_v_m1, "Victor V-Saturn Model 1", SaturnSkinCategory.VSATURN),
-    V_SATURN_MODEL2("v_saturn_model2", R.string.saturn_skin_name_v_m2, "Victor V-Saturn Model 2", SaturnSkinCategory.VSATURN),
-    V_SATURN_RG_JX1("vsaturn_rg_jx1", R.string.saturn_skin_name_vsaturn_jx1, "Victor V-Saturn RG-JX1 (Graphite & Teal)", SaturnSkinCategory.VSATURN),
-    V_SATURN_RG_JX2("vsaturn_rg_jx2", R.string.saturn_skin_name_vsaturn_jx2, "Victor V-Saturn RG-JX2 (Pearl Silver)", SaturnSkinCategory.VSATURN),
-    V_SATURN_CRYSTAL("vsaturn_crystal", R.string.saturn_skin_name_vsaturn_crystal, "Victor V-Saturn Crystal Edition", SaturnSkinCategory.VSATURN),
     STV_ARCADE_CAB("stv_arcade_cab", R.string.saturn_skin_name_stv_cab, "Sega ST-V Titan Arcade Cabinet", SaturnSkinCategory.STV),
     SATURN_3D_CONTROL_PAD("saturn_3d_pad", R.string.saturn_skin_name_3d_pad, "Saturn 3D Control Pad Frame"),
     SATURN_VIRTUA_STICK_PRO("saturn_virtua_stick", R.string.saturn_skin_name_virtua_stick, "Virtua Stick Pro Arcade", SaturnSkinCategory.STV),
@@ -126,7 +120,7 @@ private enum class SaturnHardwareStyle {
     MODEL1_OVAL,
     MODEL2_ROUND,
     SKELETON_CLEAR,
-    HI_V_SATURN,
+    HI_SATURN_METAL,
     ARCADE_CAB,
     AURORA_PRO,
 }
@@ -147,11 +141,6 @@ private data class SaturnSkinPalette(
 )
 
 private fun resolveBrandText(theme: SaturnSkinTheme): String = when (theme) {
-    SaturnSkinTheme.V_SATURN_MODEL1,
-    SaturnSkinTheme.V_SATURN_MODEL2,
-    SaturnSkinTheme.V_SATURN_RG_JX1,
-    SaturnSkinTheme.V_SATURN_RG_JX2,
-    SaturnSkinTheme.V_SATURN_CRYSTAL -> "V-SATURN"
     SaturnSkinTheme.HI_SATURN_MMP1,
     SaturnSkinTheme.HI_SATURN_NAVI -> "Hi-SATURN"
     SaturnSkinTheme.SATURN_THIS_IS_COOL_SMOKE -> "THIS IS COOL"
@@ -173,21 +162,6 @@ private fun paletteFor(
         SaturnSkinTheme.NONE -> SaturnSkinPalette(
             Color.Transparent, Color.Transparent, accentColor, Color.White,
             accentColor, Color(0xFFF59E0B), accentColor, SaturnHardwareStyle.AURORA_PRO,
-        )
-        SaturnSkinTheme.V_SATURN_RG_JX1 -> SaturnSkinPalette(
-            Color(0xFF212530), Color(0xFF101319), Color(0xFF2DD4BF), Color(0xFFC084FC),
-            Color(0xFF2DD4BF), Color(0xFFA855F7), Color(0xFF6B21A8), SaturnHardwareStyle.HI_V_SATURN,
-        )
-        SaturnSkinTheme.V_SATURN_RG_JX2 -> SaturnSkinPalette(
-            Color(0xFFD9DFE9), Color(0xFFB5BFCF), Color(0xFF0284C7), Color(0xFFFFFFFF),
-            Color(0xFF38BDF8), Color(0xFF2563EB), Color(0xFF0284C7), SaturnHardwareStyle.MODEL2_ROUND,
-            screenRim = Color(0xFF475569),
-            innerBevelDark = Color(0x44475569),
-        )
-        SaturnSkinTheme.V_SATURN_CRYSTAL -> SaturnSkinPalette(
-            Color(0xFF324457), Color(0xFF1C2836), Color(0xFF2DD4BF), Color(0xFFE0F2FE),
-            Color(0xFF2DD4BF), Color(0xFFF59E0B), Color(0xFF0D9488), SaturnHardwareStyle.SKELETON_CLEAR,
-            translucentAlpha = 0.80f,
         )
         SaturnSkinTheme.STV_ARCADE_CAB -> SaturnSkinPalette(
             Color(0xFF242832), Color(0xFF111319), Color(0xFFF59E0B), Color(0xFFFDE68A),
@@ -237,21 +211,11 @@ private fun paletteFor(
     )
     SaturnSkinTheme.HI_SATURN_MMP1 -> SaturnSkinPalette(
         Color(0xFF373D47), Color(0xFF1F232A), Color(0xFFEC4899), Color(0xFFF9A8D4),
-        Color(0xFF22C55E), Color(0xFFEC4899), Color(0xFF52525B), SaturnHardwareStyle.HI_V_SATURN,
+        Color(0xFF22C55E), Color(0xFFEC4899), Color(0xFF52525B), SaturnHardwareStyle.HI_SATURN_METAL,
     )
     SaturnSkinTheme.HI_SATURN_NAVI -> SaturnSkinPalette(
         Color(0xFF383024), Color(0xFF1F1A12), Color(0xFFF59E0B), Color(0xFFFDE68A),
-        Color(0xFFFBBF24), Color(0xFFF59E0B), Color(0xFF78350F), SaturnHardwareStyle.HI_V_SATURN,
-    )
-    SaturnSkinTheme.V_SATURN_MODEL1 -> SaturnSkinPalette(
-        Color(0xFF505968), Color(0xFF333945), Color(0xFF06B6D4), Color(0xFF67E8F9),
-        Color(0xFF06B6D4), Color(0xFFF59E0B), Color(0xFF1E293B), SaturnHardwareStyle.HI_V_SATURN,
-    )
-    SaturnSkinTheme.V_SATURN_MODEL2 -> SaturnSkinPalette(
-        Color(0xFFD9DEE6), Color(0xFFB5BDC9), Color(0xFFA855F7), Color(0xFFFFFFFF),
-        Color(0xFF10B981), Color(0xFFA855F7), Color(0xFF64748B), SaturnHardwareStyle.MODEL2_ROUND,
-        screenRim = Color(0xFF475569),
-        innerBevelDark = Color(0x44475569),
+        Color(0xFFFBBF24), Color(0xFFF59E0B), Color(0xFF78350F), SaturnHardwareStyle.HI_SATURN_METAL,
     )
     SaturnSkinTheme.SATURN_3D_CONTROL_PAD -> SaturnSkinPalette(
         Color(0xFF1E242E), Color(0xFF0F1319), Color(0xFF10B981), Color(0xFF6EE7B7),
@@ -293,7 +257,7 @@ private fun paletteFor(
     )
     SaturnSkinTheme.PANZER_DRAGOON_AZURE -> SaturnSkinPalette(
         Color(0xFF0F294A), Color(0xFF07162B), Color(0xFF60A5FA), Color(0xFFDBEAFE),
-        Color(0xFF60A5FA), Color(0xFFFDE047), Color(0xFF1E40AF), SaturnHardwareStyle.HI_V_SATURN,
+        Color(0xFF60A5FA), Color(0xFFFDE047), Color(0xFF1E40AF), SaturnHardwareStyle.HI_SATURN_METAL,
     )
     SaturnSkinTheme.NIGHTS_PURPLE_DREAM -> SaturnSkinPalette(
         Color(0xFF32135E), Color(0xFF190833), Color(0xFFC084FC), Color(0xFFF3E8FF),
@@ -301,7 +265,7 @@ private fun paletteFor(
     )
     SaturnSkinTheme.RADIANT_SILVERGUN -> SaturnSkinPalette(
         Color(0xFF6B7280), Color(0xFF374151), Color(0xFF93C5FD), Color(0xFFF3F4F6),
-        Color(0xFF60A5FA), Color(0xFFF97316), Color(0xFF4B5563), SaturnHardwareStyle.HI_V_SATURN,
+        Color(0xFF60A5FA), Color(0xFFF97316), Color(0xFF4B5563), SaturnHardwareStyle.HI_SATURN_METAL,
     )
     SaturnSkinTheme.CASTLEVANIA_NOCTURNE -> SaturnSkinPalette(
         Color(0xFF3B0E18), Color(0xFF1C050A), Color(0xFFF43F5E), Color(0xFFFECDD3),
@@ -876,7 +840,7 @@ private fun DrawScope.drawSaturn3dConsoleFrame(
         // 2. Family-specific micro-texture / skeleton motherboard layer
         when (palette.style) {
             SaturnHardwareStyle.SKELETON_CLEAR -> drawSkeletonMotherboard(palette, alpha)
-            SaturnHardwareStyle.HI_V_SATURN -> drawBrushedMetalGrain(palette, alpha)
+            SaturnHardwareStyle.HI_SATURN_METAL -> drawBrushedMetalGrain(palette, alpha)
             SaturnHardwareStyle.AURORA_PRO -> drawCarbonMicroWeave(palette, alpha)
             else -> Unit
         }
@@ -1309,7 +1273,7 @@ private fun DrawScope.drawPortraitConsoleDeck(
                 cdRadius = cdRadius,
                 palette = palette,
                 alpha = alpha,
-                recessed = palette.style == SaturnHardwareStyle.MODEL1_OVAL || palette.style == SaturnHardwareStyle.HI_V_SATURN,
+                recessed = palette.style == SaturnHardwareStyle.MODEL1_OVAL || palette.style == SaturnHardwareStyle.HI_SATURN_METAL,
             )
             // Center spindle disc hub / Saturn orbit logo motif
             drawCircle(
@@ -1324,7 +1288,7 @@ private fun DrawScope.drawPortraitConsoleDeck(
                 size = Size(cdRadius * 1.10f, cdRadius * 0.34f),
                 style = Stroke(width = 2.0f),
             )
-            if (palette.style == SaturnHardwareStyle.HI_V_SATURN) {
+            if (palette.style == SaturnHardwareStyle.HI_SATURN_METAL) {
                 // Brushed VCD badge pill on lower CD lid edge
                 drawRoundRect(
                     color = palette.bezelAccent.copy(alpha = 0.55f * alpha),

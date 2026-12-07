@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -52,6 +53,12 @@ public:
     const std::string &SelectedBiosName() const { return bios_name_; }
     const std::string &RomRegionTag() const { return region_tag_; }
     uint32_t RomCrc32() const { return rom_crc32_; }
+
+    using BankChangeCb = void (*)(void *user, uint8_t new_bank);
+    const uint8_t *RomData() const;
+    size_t RomSize() const;
+    uint8_t GameBank() const;
+    void SetBankChangeCallback(void *user, BankChangeCb cb);
 
 private:
     struct Impl;

@@ -21,15 +21,11 @@ public sealed record SaturnBiosEntry(
 );
 
 /// <summary>
-/// Manages Sega Saturn, JVC Victor V-Saturn, Cartridge ROM, and Sega ST-V BIOS files.
-/// Strictly isolates V-Saturn BIOS (vsaturn_bios.bin + aliases vsaturn.bin, mpr-17940.bin, jvc_vsaturn.bin)
-/// from standard Sega Saturn BIOS files (sega_101.bin / mpr-17933.bin) so they never cross-contaminate.
+/// Manages Sega Saturn, Cartridge ROM, and Sega ST-V BIOS files.
 /// </summary>
 public static class BiosService
 {
     public const long StandardBiosBytes = 512L * 1024L;
-    public const string VSaturnCanonicalFile = "vsaturn_bios.bin";
-    public static readonly string[] VSaturnAliases = ["vsaturn.bin", "mpr-17940.bin", "jvc_vsaturn.bin"];
 
     private static readonly HashSet<string> s_knownJpMd5 = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -41,12 +37,6 @@ public static class BiosService
     {
         "3240872c70984b6cbfda1586cab68dbe", // mpr-17933.bin (US/EU v1.01a)
         "f273555d7d91e8a5a6bfd9bcf066331c", // mpr-17933 alternate
-    };
-
-    private static readonly HashSet<string> s_knownVSaturnMd5 = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "69889d764e6f0c9451b1b6aa548779a0", // Victor V-Saturn BIOS v1.01 (RG-JX1/RG-JX2)
-        "0f2a0f22a0335567b7f23269c0cc1402", // Victor V-Saturn v1.00
     };
 
     public static unsafe IReadOnlyList<SaturnBiosEntry> InspectAll(string biosDir)
@@ -94,21 +84,7 @@ public static class BiosService
             nativeMd5Valid: hasNative ? native.us_eu_md5_valid != 0 : null,
             nativeMd5: hasNative ? native.GetUsEuMd5() : string.Empty));
 
-        // 3. Dedicated JVC Victor V-Saturn BIOS (strictly isolated from sega_101.bin and mpr-17933.bin!)
-        list.Add(InspectSingle(
-            biosDir,
-            key: "vsaturn",
-            canonical: VSaturnCanonicalFile,
-            displayName: "vsaturn_bios.bin",
-            role: "JVC Victor V-Saturn BIOS (512 KB)",
-            expectedBytes: StandardBiosBytes,
-            aliases: VSaturnAliases,
-            knownMd5s: s_knownVSaturnMd5,
-            nativeExists: null,
-            nativeMd5Valid: null,
-            nativeMd5: string.Empty));
-
-        // 4. Generic Saturn BIOS
+        // 3. Generic Saturn BIOS
         list.Add(InspectSingle(
             biosDir,
             key: "generic",
@@ -181,7 +157,7 @@ public static class BiosService
             string? srcDir = candidateDirs.FirstOrDefault(Directory.Exists);
             if (srcDir != null)
             {
-                string[] bundled = ["saturn_bios.bin", "sega_101.bin", "mpr-17933.bin", "hisaturn.bin", "vsaturn.bin", "stvbios.zip"];
+                string[] bundled = ["saturn_bios.bin", "sega_101.bin", "mpr-17933.bin", "hisaturn.bin", "stvbios.zip"];
                 foreach (string fileName in bundled)
                 {
                     string src = Path.Combine(srcDir, fileName);
@@ -192,15 +168,6 @@ public static class BiosService
                     }
                 }
             }
-
-            string vsaturnAlias = Path.Combine(biosDir, "vsaturn.bin");
-            string vsaturnCanonical = Path.Combine(biosDir, VSaturnCanonicalFile);
-            if (File.Exists(vsaturnAlias) && (!File.Exists(vsaturnCanonical) || SafeFileLength(vsaturnCanonical) == 0))
-            {
-                File.Copy(vsaturnAlias, vsaturnCanonical, overwrite: true);
-            }
-
-            SyncIsolatedGroup(biosDir, VSaturnCanonicalFile, VSaturnAliases, StandardBiosBytes);
         }
         catch
         {
@@ -222,9 +189,6 @@ public static class BiosService
             {
             }
         }
-
-        // Sync ONLY within the isolated V-Saturn BIOS group (never copy sega_101.bin or mpr-17933.bin!)
-        SyncIsolatedGroup(biosDir, VSaturnCanonicalFile, VSaturnAliases, StandardBiosBytes);
     }
 
     public static bool ImportBiosFile(string sourcePath, string biosDir)
@@ -243,29 +207,8 @@ public static class BiosService
             File.Copy(sourcePath, destPath, overwrite: true);
         }
 
-        // If user imported a V-Saturn alias, also ensure canonical vsaturn_bios.bin exists without touching sega_101/mpr-17933
-        if (VSaturnAliases.Contains(fileName, StringComparer.OrdinalIgnoreCase))
-        {
-            string canonicalPath = Path.Combine(biosDir, VSaturnCanonicalFile);
-            if (!File.Exists(canonicalPath))
-            {
-                File.Copy(destPath, canonicalPath, overwrite: false);
-            }
-        }
-
         SyncAllAliases(biosDir);
         return true;
-    }
-
-    public static bool HasVSaturnBios(string biosDir)
-    {
-        if (string.IsNullOrWhiteSpace(biosDir) || !Directory.Exists(biosDir)) return false;
-        if (IsValidBiosFile(Path.Combine(biosDir, VSaturnCanonicalFile), StandardBiosBytes)) return true;
-        foreach (string alias in VSaturnAliases)
-        {
-            if (IsValidBiosFile(Path.Combine(biosDir, alias), StandardBiosBytes)) return true;
-        }
-        return false;
     }
 
     private static void SyncIsolatedGroup(string biosDir, string canonical, string[] aliases, long minBytes)

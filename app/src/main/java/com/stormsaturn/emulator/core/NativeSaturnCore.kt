@@ -35,7 +35,6 @@ object NativeSaturnCore {
 
     // Saturn Console Models matching storm_saturn_core.h
     const val CONSOLE_SEGA_SATURN = 0
-    const val CONSOLE_VICTOR_VSATURN = 1
     const val CONSOLE_SEGA_STV = 2
 
     // Unified Execution Profiles matching storm_saturn_core.h

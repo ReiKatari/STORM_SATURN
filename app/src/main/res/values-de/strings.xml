@@ -1258,7 +1258,7 @@
     <string name="translator_local_voice_pitch_variance_title">Tonhöhenvariation zwischen Charakteren</string>
     <string name="translator_voice_model_dialog_title">Sprachmodellpaket</string>
     <string name="translator_action_all_settings">Alle Einstellungen ⚙️</string>
-    <string name="pref_cat_updates">Updates</string>
+    <string name="pref_cat_updates">Aktualisierungen</string>
     <string name="import_storm_folder_settings">Einstellungen aus dem Ordner STORM SATURN anwenden</string>
     <string name="import_storm_folder_settings_summary">settings.json und STORM_SATURN.opts aus STORM SATURN / settings laden</string>
     <string name="manage_setting_snapshots">Einstellungs-Snapshots und schnelles Zurücksetzen</string>

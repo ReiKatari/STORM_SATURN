@@ -54,9 +54,6 @@ public enum SaturnConsoleSkin
     ThisIsCoolSkeleton = 5,
     DerbyStallionClear = 6,
     HiSaturnNavi = 7,
-    VSaturnVictor = 8,
-    VSaturnRgJx1 = 9,
-    VSaturnRgJx2 = 10,
     SakuraTaisenPink = 11,
     NightsIntoDreams = 12,
     PanzerDragoonBronze = 13,
@@ -77,7 +74,6 @@ public enum SaturnConsoleSkin
     OledObsidian = 28,
     GoldAnniversary = 29,
     StormAuroraSaturn = 30,
-    VSaturnCrystal = 31,
     StvArcadeCabinet = 32,
 }
 
@@ -94,7 +90,6 @@ public enum SaturnButtonTheme
     ThreeDPadAnalog = 8,
     VirtuaStickArcade = 9,
     TwinStickCyber = 10,
-    VSaturnTealGold = 11,
     HiSaturnSilver = 12,
     SakuraPink = 13,
     NightsViolet = 14,
@@ -117,8 +112,6 @@ public enum SaturnButtonTheme
     Cyberpunk2099 = 31,
     EmeraldMatrix = 32,
     MatteStealth = 33,
-    VSaturnRgJx1 = 34,
-    VSaturnRgJx2 = 35,
 }
 
 public sealed class SaturnScreenRectSettings
@@ -269,12 +262,6 @@ public sealed class SaturnSettings
         ButtonTheme = SaturnButtonTheme.Model2RoundRgb,
         BezelStyle = SaturnBezelStyle.GlassDeck,
     };
-    public SaturnSystemOverlayProfile VSaturnProfile { get; set; } = new()
-    {
-        ConsoleSkin = SaturnConsoleSkin.None,
-        ButtonTheme = SaturnButtonTheme.VSaturnRgJx1,
-        BezelStyle = SaturnBezelStyle.GlassDeck,
-    };
     public SaturnSystemOverlayProfile StvProfile { get; set; } = new()
     {
         ConsoleSkin = SaturnConsoleSkin.None,
@@ -287,7 +274,6 @@ public sealed class SaturnSettings
         if (gamePlatform.HasValue) return gamePlatform.Value;
         return ConsoleModel switch
         {
-            SaturnConsoleModel.VictorVSaturn => SaturnPlatformKind.VictorVSaturn,
             SaturnConsoleModel.SegaStv => SaturnPlatformKind.SegaStv,
             _ => SaturnPlatformKind.SegaSaturn,
         };
@@ -295,7 +281,6 @@ public sealed class SaturnSettings
 
     public static SaturnConsoleSkin GetDefaultConsoleSkinForPlatform(SaturnPlatformKind platform) => platform switch
     {
-        SaturnPlatformKind.VictorVSaturn => SaturnConsoleSkin.VSaturnRgJx1,
         SaturnPlatformKind.SegaStv => SaturnConsoleSkin.StvArcadeCabinet,
         _ => SaturnConsoleSkin.JpModel1Gray,
     };
@@ -333,13 +318,11 @@ public sealed class SaturnSettings
 
         ConsoleSkin = SaturnConsoleSkin.None;
         SaturnProfile.ConsoleSkin = SaturnConsoleSkin.None;
-        VSaturnProfile.ConsoleSkin = SaturnConsoleSkin.None;
         StvProfile.ConsoleSkin = SaturnConsoleSkin.None;
     }
 
     public SaturnSystemOverlayProfile GetOverlayProfileForPlatform(SaturnPlatformKind platform) => platform switch
     {
-        SaturnPlatformKind.VictorVSaturn => VSaturnProfile,
         SaturnPlatformKind.SegaStv => StvProfile,
         _ => SaturnProfile,
     };
@@ -358,7 +341,7 @@ public sealed class SaturnSettings
         {
             return profKey;
         }
-        foreach (var p in new[] { SaturnPlatformKind.SegaSaturn, SaturnPlatformKind.VictorVSaturn, SaturnPlatformKind.SegaStv })
+        foreach (var p in new[] { SaturnPlatformKind.SegaSaturn, SaturnPlatformKind.SegaStv })
         {
             string k = NormalizeBezelKey(GetOverlayProfileForPlatform(p).ImageBezelKey);
             if (!string.IsNullOrEmpty(k)) return k;
@@ -379,7 +362,6 @@ public sealed class SaturnSettings
         else
         {
             SaturnProfile.ImageBezelKey = norm;
-            VSaturnProfile.ImageBezelKey = norm;
             StvProfile.ImageBezelKey = norm;
         }
 
@@ -395,7 +377,6 @@ public sealed class SaturnSettings
         else
         {
             bool anyActive = !string.IsNullOrEmpty(NormalizeBezelKey(SaturnProfile.ImageBezelKey))
-                          || !string.IsNullOrEmpty(NormalizeBezelKey(VSaturnProfile.ImageBezelKey))
                           || !string.IsNullOrEmpty(NormalizeBezelKey(StvProfile.ImageBezelKey));
             if (!anyActive)
             {
@@ -509,7 +490,6 @@ public sealed class SaturnGameRecord
     [JsonIgnore]
     public string PlatformBadgeText => PlatformKind switch
     {
-        SaturnPlatformKind.VictorVSaturn => "V-SATURN",
         SaturnPlatformKind.SegaStv => "ST-V",
         _ => "SATURN",
     };
@@ -689,10 +669,12 @@ public static class SaturnConfigService
         s.FavoriteGames ??= [];
         s.RecentGames ??= [];
         s.PlayTimeSeconds ??= new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        if (!Enum.IsDefined(typeof(SaturnConsoleModel), s.ConsoleModel))
+        {
+            s.ConsoleModel = SaturnConsoleModel.Auto;
+        }
         s.SaturnProfile ??= new SaturnSystemOverlayProfile { ConsoleSkin = s.ConsoleSkin, ButtonTheme = s.ButtonTheme, BezelStyle = s.BezelStyle };
         s.SaturnProfile.ScreenRect ??= new SaturnScreenRectSettings();
-        s.VSaturnProfile ??= new SaturnSystemOverlayProfile { ConsoleSkin = SaturnConsoleSkin.None, ButtonTheme = SaturnButtonTheme.VSaturnRgJx1 };
-        s.VSaturnProfile.ScreenRect ??= new SaturnScreenRectSettings();
         s.StvProfile ??= new SaturnSystemOverlayProfile { ConsoleSkin = SaturnConsoleSkin.None, ButtonTheme = SaturnButtonTheme.ArcadeStvNeon };
         s.StvProfile.ScreenRect ??= new SaturnScreenRectSettings();
 
@@ -723,7 +705,6 @@ public static class SaturnConfigService
             _ => "default",
         };
         s.SaturnProfile.ImageBezelKey = SaturnSettings.NormalizeBezelKey(s.SaturnProfile.ImageBezelKey);
-        s.VSaturnProfile.ImageBezelKey = SaturnSettings.NormalizeBezelKey(s.VSaturnProfile.ImageBezelKey);
         s.StvProfile.ImageBezelKey = SaturnSettings.NormalizeBezelKey(s.StvProfile.ImageBezelKey);
         s.DefaultUpdateSource = s.DefaultUpdateSource?.Trim().ToLowerInvariant() switch
         {

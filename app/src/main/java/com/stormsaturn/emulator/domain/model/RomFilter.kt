@@ -7,7 +7,6 @@ enum class RomFilter {
     UNPLAYED,
     HAS_SAVES,
     SATURN_ONLY,
-    VSATURN_ONLY,
     STV_ONLY,
     MULTI_DISC,
     TRANSLATED_RUS,

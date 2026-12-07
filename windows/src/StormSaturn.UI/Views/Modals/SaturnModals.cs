@@ -330,8 +330,8 @@ public sealed class GameDetailsModal : AuroraGlassCard
         stack.Children.Add(coreBox);
 
         var modelBox = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 4, 0, 0) };
-        string[] modelLabels = ["Global Default", "Auto (By Disc)", "Sega Saturn", "JVC Victor V-Saturn", "Sega ST-V"];
-        SaturnConsoleModel[] modelVals = [SaturnConsoleModel.Auto, SaturnConsoleModel.SegaSaturn, SaturnConsoleModel.VictorVSaturn, SaturnConsoleModel.SegaStv];
+        string[] modelLabels = ["Global Default", "Auto (By Disc)", "Sega Saturn", "Sega ST-V"];
+        SaturnConsoleModel[] modelVals = [SaturnConsoleModel.Auto, SaturnConsoleModel.SegaSaturn, SaturnConsoleModel.SegaStv];
         foreach (string ml in modelLabels) modelBox.Items.Add(ml);
         int mIdx = 0;
         if (s.PerGameConsoleModels.TryGetValue(_game.FilePath, out int mOv))

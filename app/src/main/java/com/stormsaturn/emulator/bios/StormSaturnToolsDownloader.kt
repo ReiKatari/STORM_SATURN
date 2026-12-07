@@ -54,15 +54,6 @@ object StormSaturnToolsDownloader {
         }
     }
 
-    fun hasVSaturnBios(biosDir: File): Boolean {
-        if (!biosDir.isDirectory) return false
-        val candidates = listOf("vsaturn_bios.bin", "vsaturn.bin", "mpr-17940.bin", "jvc_vsaturn.bin")
-        return candidates.any { name ->
-            val f = File(biosDir, name)
-            f.isFile && f.length() >= MIN_VALID_BIOS_BYTES
-        }
-    }
-
     suspend fun downloadAndInstall(
         context: Context,
         biosDir: File,

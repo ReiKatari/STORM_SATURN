@@ -1210,9 +1210,6 @@
         <item>Sega Saturn Model 1 Gray (Metallic Grey and Blue)</item>
         <item>Sega Saturn US/EU (Obsidian Black)</item>
         <item>Sega Saturn Skeleton (Smoked Translucent)</item>
-        <item>V-Saturn Victor (Teal and Slate)</item>
-        <item>V-Saturn RG-JX1 (Graphite, Purple &amp; Teal)</item>
-        <item>V-Saturn RG-JX2 (Pearl Silver &amp; Cobalt)</item>
         <item>Hi-Saturn Hitachi (Gold and Charcoal)</item>
         <item>Sakura Taisen Edition (Cherry Rose)</item>
         <item>NiGHTS into dreams (Violet Dream)</item>
@@ -1248,9 +1245,6 @@
         <item>saturn_model1_gray</item>
         <item>saturn_black_useu</item>
         <item>saturn_skeleton</item>
-        <item>v_saturn_teal</item>
-        <item>vsaturn_rg_jx1</item>
-        <item>vsaturn_rg_jx2</item>
         <item>hi_saturn_gold</item>
         <item>sakura_taisen</item>
         <item>nights_violet</item>

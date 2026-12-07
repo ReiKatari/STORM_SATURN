@@ -10,12 +10,12 @@ namespace StormSaturn.Core.Localization;
 public sealed record SaturnLanguageInfo(string Code, string NativeName, string EnglishName);
 
 /// <summary>
-/// Full 10-language localization service for STORM SATURN 1.15.0.
+/// Full 10-language localization service for STORM SATURN 2.0.5.
 /// Enforces zero em-dashes and zero unexplained abbreviations across all UI strings.
 /// </summary>
 public static class LocalizationService
 {
-    public const string AppVersion = "1.15.0";
+    public const string AppVersion = "2.0.5";
 
     private static readonly Regex s_sizeSuffixRegex = new(@"^\s*([\d.,]+)\s*(KB|MB|GB|TB)\s*$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
@@ -167,7 +167,7 @@ public static class LocalizationService
     {
         ["ru"] = new(StringComparer.OrdinalIgnoreCase)
         {
-            ["AboutCreditsBody"] = "Платформы: Sega Saturn, JVC Victor V-Saturn, Sega ST-V Titan.\nДвижки и технологии: Ymir (StrikerX3), Emir, Beetle Saturn (Mednafen), Kronos, YabaSanshiro, Ymir (Direct3D 12), rcheevos 12.5.0, librashader, Avalonia UI, SkiaSharp.",
+            ["AboutCreditsBody"] = "Платформы: Sega Saturn, Sega ST-V Titan.\nДвижки и технологии: Ymir (StrikerX3), Emir, Beetle Saturn (Mednafen), Kronos, YabaSanshiro, Ymir (Direct3D 12), rcheevos 12.5.0, librashader, Avalonia UI, SkiaSharp.",
             ["AboutCreditsTitle"] = "О программе и благодарности (STORM SATURN)",
             ["AboutEnginesFmt"] = "Ядра: {0}",
             ["AboutNativeVerFmt"] = "Версия нативного ядра: {0}",
@@ -220,7 +220,6 @@ public static class LocalizationService
             ["BiosRoleStv"] = "Аркадный BIOS Sega ST-V",
             ["BiosRoleUltraman"] = "ПЗУ-картридж Ultraman",
             ["BiosRoleUsEu"] = "BIOS США и Европы",
-            ["BiosRoleVSaturn"] = "BIOS JVC Victor V-Saturn (512 КБ)",
             ["BiosStatusMismatch"] = "Найден (MD5 отличается)",
             ["BiosStatusMissingHle"] = "Отсутствует (доступен HLE BIOS)",
             ["BiosStatusPresent"] = "Присутствует",
@@ -392,7 +391,6 @@ public static class LocalizationService
             ["FilterMultiDisc"] = "Многодисковые",
             ["FilterPlatformSaturn"] = "Sega Saturn",
             ["FilterPlatformStv"] = "Sega ST-V",
-            ["FilterPlatformVSaturn"] = "JVC Victor V-Saturn",
             ["FilterRA"] = "RetroAchievements",
             ["FilterRecent"] = "Недавние",
             ["FilterRus"] = "Русские переводы",
@@ -790,7 +788,7 @@ public static class LocalizationService
         },
         ["en"] = new(StringComparer.OrdinalIgnoreCase)
         {
-            ["AboutCreditsBody"] = "Platforms: Sega Saturn, JVC Victor V-Saturn, Sega ST-V Titan.\nEngines & Technologies: Ymir (StrikerX3), Emir, Beetle Saturn (Mednafen), Kronos, YabaSanshiro, Ymir (Direct3D 12), rcheevos 12.5.0, librashader, Avalonia UI, SkiaSharp.",
+            ["AboutCreditsBody"] = "Platforms: Sega Saturn, Sega ST-V Titan.\nEngines & Technologies: Ymir (StrikerX3), Emir, Beetle Saturn (Mednafen), Kronos, YabaSanshiro, Ymir (Direct3D 12), rcheevos 12.5.0, librashader, Avalonia UI, SkiaSharp.",
             ["AboutCreditsTitle"] = "About & Credits (STORM SATURN)",
             ["AboutEnginesFmt"] = "Engines: {0}",
             ["AboutNativeVerFmt"] = "Native Core Version: {0}",
@@ -843,7 +841,6 @@ public static class LocalizationService
             ["BiosRoleStv"] = "Sega ST-V Arcade BIOS",
             ["BiosRoleUltraman"] = "Ultraman ROM Cart",
             ["BiosRoleUsEu"] = "North America / Europe BIOS",
-            ["BiosRoleVSaturn"] = "JVC Victor V-Saturn BIOS (512 KB)",
             ["BiosStatusMismatch"] = "Present (MD5 mismatch)",
             ["BiosStatusMissingHle"] = "Missing (HLE fallback available)",
             ["BiosStatusPresent"] = "Present",
@@ -1015,7 +1012,6 @@ public static class LocalizationService
             ["FilterMultiDisc"] = "Multi-Disc",
             ["FilterPlatformSaturn"] = "Sega Saturn",
             ["FilterPlatformStv"] = "Sega ST-V",
-            ["FilterPlatformVSaturn"] = "JVC Victor V-Saturn",
             ["FilterRA"] = "RetroAchievements",
             ["FilterRecent"] = "Recent",
             ["FilterRus"] = "RUS Translations",
@@ -1413,7 +1409,7 @@ public static class LocalizationService
         },
         ["de"] = new(StringComparer.OrdinalIgnoreCase)
         {
-            ["AboutCreditsBody"] = "Plattformen: Sega Saturn, JVC Victor V-Saturn, Sega ST-V Titan.\nEngines & Technologien: Ymir (StrikerX3), Emir, Beetle Saturn (Mednafen), Kronos, YabaSanshiro, Ymir (Direct3D 12), rcheevos 12.5.0, librashader, Avalonia UI, SkiaSharp.",
+            ["AboutCreditsBody"] = "Plattformen: Sega Saturn, Sega ST-V Titan.\nEngines & Technologien: Ymir (StrikerX3), Emir, Beetle Saturn (Mednafen), Kronos, YabaSanshiro, Ymir (Direct3D 12), rcheevos 12.5.0, librashader, Avalonia UI, SkiaSharp.",
             ["AboutCreditsTitle"] = "Über & Danksagungen (STORM SATURN)",
             ["AboutEnginesFmt"] = "Kerne: {0}",
             ["AboutNativeVerFmt"] = "Native Kernversion: {0}",
@@ -1466,7 +1462,6 @@ public static class LocalizationService
             ["BiosRoleStv"] = "Sega-ST-V-Arcade-BIOS",
             ["BiosRoleUltraman"] = "Ultraman-ROM-Modul",
             ["BiosRoleUsEu"] = "Nordamerika-/Europa-BIOS",
-            ["BiosRoleVSaturn"] = "JVC Victor V-Saturn BIOS (512 KB)",
             ["BiosStatusMismatch"] = "Vorhanden (MD5 stimmt nicht)",
             ["BiosStatusMissingHle"] = "Fehlt (HLE-Fallback verfügbar)",
             ["BiosStatusPresent"] = "Vorhanden",
@@ -1638,7 +1633,6 @@ public static class LocalizationService
             ["FilterMultiDisc"] = "Multi-Disc",
             ["FilterPlatformSaturn"] = "Sega Saturn",
             ["FilterPlatformStv"] = "Sega ST-V",
-            ["FilterPlatformVSaturn"] = "JVC Victor V-Saturn",
             ["FilterRA"] = "RetroAchievements",
             ["FilterRecent"] = "Zuletzt",
             ["FilterRus"] = "RUS-Übersetzungen",
@@ -2036,7 +2030,7 @@ public static class LocalizationService
         },
         ["es"] = new(StringComparer.OrdinalIgnoreCase)
         {
-            ["AboutCreditsBody"] = "Plataformas: Sega Saturn, JVC Victor V-Saturn, Sega ST-V Titan.\nMotores y tecnologías: Ymir (StrikerX3), Emir, Beetle Saturn (Mednafen), Kronos, YabaSanshiro, Ymir (Direct3D 12), rcheevos 12.5.0, librashader, Avalonia UI, SkiaSharp.",
+            ["AboutCreditsBody"] = "Plataformas: Sega Saturn, Sega ST-V Titan.\nMotores y tecnologías: Ymir (StrikerX3), Emir, Beetle Saturn (Mednafen), Kronos, YabaSanshiro, Ymir (Direct3D 12), rcheevos 12.5.0, librashader, Avalonia UI, SkiaSharp.",
             ["AboutCreditsTitle"] = "Acerca de y créditos (STORM SATURN)",
             ["AboutEnginesFmt"] = "Motores: {0}",
             ["AboutNativeVerFmt"] = "Versión nativa del núcleo: {0}",
@@ -2089,7 +2083,6 @@ public static class LocalizationService
             ["BiosRoleStv"] = "BIOS arcade Sega ST-V",
             ["BiosRoleUltraman"] = "Cartucho ROM Ultraman",
             ["BiosRoleUsEu"] = "BIOS Norteamérica / Europa",
-            ["BiosRoleVSaturn"] = "BIOS JVC Victor V-Saturn (512 KB)",
             ["BiosStatusMismatch"] = "Presente (MD5 no coincide)",
             ["BiosStatusMissingHle"] = "Falta (respaldo HLE disponible)",
             ["BiosStatusPresent"] = "Presente",
@@ -2261,7 +2254,6 @@ public static class LocalizationService
             ["FilterMultiDisc"] = "Multidisco",
             ["FilterPlatformSaturn"] = "Sega Saturn",
             ["FilterPlatformStv"] = "Sega ST-V",
-            ["FilterPlatformVSaturn"] = "JVC Victor V-Saturn",
             ["FilterRA"] = "RetroAchievements",
             ["FilterRecent"] = "Recientes",
             ["FilterRus"] = "Traducciones RUS",
@@ -2659,7 +2651,7 @@ public static class LocalizationService
         },
         ["fr"] = new(StringComparer.OrdinalIgnoreCase)
         {
-            ["AboutCreditsBody"] = "Plateformes : Sega Saturn, JVC Victor V-Saturn, Sega ST-V Titan.\nMoteurs et technologies : Ymir (StrikerX3), Emir, Beetle Saturn (Mednafen), Kronos, YabaSanshiro, Ymir (Direct3D 12), rcheevos 12.5.0, librashader, Avalonia UI, SkiaSharp.",
+            ["AboutCreditsBody"] = "Plateformes : Sega Saturn, Sega ST-V Titan.\nMoteurs et technologies : Ymir (StrikerX3), Emir, Beetle Saturn (Mednafen), Kronos, YabaSanshiro, Ymir (Direct3D 12), rcheevos 12.5.0, librashader, Avalonia UI, SkiaSharp.",
             ["AboutCreditsTitle"] = "À propos et crédits (STORM SATURN)",
             ["AboutEnginesFmt"] = "Moteurs : {0}",
             ["AboutNativeVerFmt"] = "Version du noyau natif : {0}",
@@ -2712,7 +2704,6 @@ public static class LocalizationService
             ["BiosRoleStv"] = "BIOS arcade Sega ST-V",
             ["BiosRoleUltraman"] = "Cartouche ROM Ultraman",
             ["BiosRoleUsEu"] = "BIOS Amérique du Nord / Europe",
-            ["BiosRoleVSaturn"] = "BIOS JVC Victor V-Saturn (512 Ko)",
             ["BiosStatusMismatch"] = "Présent (MD5 différent)",
             ["BiosStatusMissingHle"] = "Manquant (HLE disponible)",
             ["BiosStatusPresent"] = "Présent",
@@ -2884,7 +2875,6 @@ public static class LocalizationService
             ["FilterMultiDisc"] = "Multi-disques",
             ["FilterPlatformSaturn"] = "Sega Saturn",
             ["FilterPlatformStv"] = "Sega ST-V",
-            ["FilterPlatformVSaturn"] = "JVC Victor V-Saturn",
             ["FilterRA"] = "RetroAchievements",
             ["FilterRecent"] = "Récents",
             ["FilterRus"] = "Traductions RUS",
@@ -3282,7 +3272,7 @@ public static class LocalizationService
         },
         ["id"] = new(StringComparer.OrdinalIgnoreCase)
         {
-            ["AboutCreditsBody"] = "Platform: Sega Saturn, JVC Victor V-Saturn, Sega ST-V Titan.\nMesin & Teknologi: Ymir (StrikerX3), Emir, Beetle Saturn (Mednafen), Kronos, YabaSanshiro, Ymir (Direct3D 12), rcheevos 12.5.0, librashader, Avalonia UI, SkiaSharp.",
+            ["AboutCreditsBody"] = "Platform: Sega Saturn, Sega ST-V Titan.\nMesin & Teknologi: Ymir (StrikerX3), Emir, Beetle Saturn (Mednafen), Kronos, YabaSanshiro, Ymir (Direct3D 12), rcheevos 12.5.0, librashader, Avalonia UI, SkiaSharp.",
             ["AboutCreditsTitle"] = "Tentang & Kredit (STORM SATURN)",
             ["AboutEnginesFmt"] = "Mesin: {0}",
             ["AboutNativeVerFmt"] = "Versi Inti Native: {0}",
@@ -3335,7 +3325,6 @@ public static class LocalizationService
             ["BiosRoleStv"] = "BIOS Arkade Sega ST-V",
             ["BiosRoleUltraman"] = "Kartrid ROM Ultraman",
             ["BiosRoleUsEu"] = "BIOS Amerika Utara / Eropa",
-            ["BiosRoleVSaturn"] = "BIOS JVC Victor V-Saturn (512 KB)",
             ["BiosStatusMismatch"] = "Ada (MD5 tidak cocok)",
             ["BiosStatusMissingHle"] = "Tidak ada (cadangan HLE tersedia)",
             ["BiosStatusPresent"] = "Tersedia",
@@ -3507,7 +3496,6 @@ public static class LocalizationService
             ["FilterMultiDisc"] = "Multi-Disc",
             ["FilterPlatformSaturn"] = "Sega Saturn",
             ["FilterPlatformStv"] = "Sega ST-V",
-            ["FilterPlatformVSaturn"] = "JVC Victor V-Saturn",
             ["FilterRA"] = "RetroAchievements",
             ["FilterRecent"] = "Terbaru",
             ["FilterRus"] = "Terjemahan RUS",
@@ -3905,7 +3893,7 @@ public static class LocalizationService
         },
         ["it"] = new(StringComparer.OrdinalIgnoreCase)
         {
-            ["AboutCreditsBody"] = "Piattaforme: Sega Saturn, JVC Victor V-Saturn, Sega ST-V Titan.\nMotori e tecnologie: Ymir (StrikerX3), Emir, Beetle Saturn (Mednafen), Kronos, YabaSanshiro, Ymir (Direct3D 12), rcheevos 12.5.0, librashader, Avalonia UI, SkiaSharp.",
+            ["AboutCreditsBody"] = "Piattaforme: Sega Saturn, Sega ST-V Titan.\nMotori e tecnologie: Ymir (StrikerX3), Emir, Beetle Saturn (Mednafen), Kronos, YabaSanshiro, Ymir (Direct3D 12), rcheevos 12.5.0, librashader, Avalonia UI, SkiaSharp.",
             ["AboutCreditsTitle"] = "Informazioni e crediti (STORM SATURN)",
             ["AboutEnginesFmt"] = "Motori: {0}",
             ["AboutNativeVerFmt"] = "Versione core nativo: {0}",
@@ -3958,7 +3946,6 @@ public static class LocalizationService
             ["BiosRoleStv"] = "BIOS arcade Sega ST-V",
             ["BiosRoleUltraman"] = "Cartuccia ROM Ultraman",
             ["BiosRoleUsEu"] = "BIOS Nord America / Europa",
-            ["BiosRoleVSaturn"] = "BIOS JVC Victor V-Saturn (512 KB)",
             ["BiosStatusMismatch"] = "Presente (MD5 non corrispondente)",
             ["BiosStatusMissingHle"] = "Mancante (fallback HLE disponibile)",
             ["BiosStatusPresent"] = "Presente",
@@ -4130,7 +4117,6 @@ public static class LocalizationService
             ["FilterMultiDisc"] = "Multi-disco",
             ["FilterPlatformSaturn"] = "Sega Saturn",
             ["FilterPlatformStv"] = "Sega ST-V",
-            ["FilterPlatformVSaturn"] = "JVC Victor V-Saturn",
             ["FilterRA"] = "RetroAchievements",
             ["FilterRecent"] = "Recenti",
             ["FilterRus"] = "Traduzioni RUS",
@@ -4528,7 +4514,7 @@ public static class LocalizationService
         },
         ["ja"] = new(StringComparer.OrdinalIgnoreCase)
         {
-            ["AboutCreditsBody"] = "対応ハード: セガサターン, JVC Victor V-Saturn, セガ ST-V Titan.\nエンジン・技術: Ymir (StrikerX3), Emir, Beetle Saturn (Mednafen), Kronos, YabaSanshiro, Ymir (Direct3D 12), rcheevos 12.5.0, librashader, Avalonia UI, SkiaSharp.",
+            ["AboutCreditsBody"] = "対応ハード: セガサターン, セガ ST-V Titan.\nエンジン・技術: Ymir (StrikerX3), Emir, Beetle Saturn (Mednafen), Kronos, YabaSanshiro, Ymir (Direct3D 12), rcheevos 12.5.0, librashader, Avalonia UI, SkiaSharp.",
             ["AboutCreditsTitle"] = "アプリについて・謝辞 (STORM SATURN)",
             ["AboutEnginesFmt"] = "エンジン: {0}",
             ["AboutNativeVerFmt"] = "ネイティブコアバージョン: {0}",
@@ -4581,7 +4567,6 @@ public static class LocalizationService
             ["BiosRoleStv"] = "セガ ST-V アーケードBIOS",
             ["BiosRoleUltraman"] = "ウルトラマン ROMカートリッジ",
             ["BiosRoleUsEu"] = "北米 / 欧州版BIOS",
-            ["BiosRoleVSaturn"] = "JVC ビクター Vサターン BIOS (512 KB)",
             ["BiosStatusMismatch"] = "存在 (MD5不一致)",
             ["BiosStatusMissingHle"] = "未検出 (HLE代替利用可能)",
             ["BiosStatusPresent"] = "存在",
@@ -4753,7 +4738,6 @@ public static class LocalizationService
             ["FilterMultiDisc"] = "複数ディスク",
             ["FilterPlatformSaturn"] = "Sega Saturn",
             ["FilterPlatformStv"] = "Sega ST-V",
-            ["FilterPlatformVSaturn"] = "JVC Victor V-Saturn",
             ["FilterRA"] = "RetroAchievements",
             ["FilterRecent"] = "最近",
             ["FilterRus"] = "ロシア語翻訳",
@@ -5151,7 +5135,7 @@ public static class LocalizationService
         },
         ["pt"] = new(StringComparer.OrdinalIgnoreCase)
         {
-            ["AboutCreditsBody"] = "Plataformas: Sega Saturn, JVC Victor V-Saturn, Sega ST-V Titan.\nMotores e tecnologias: Ymir (StrikerX3), Emir, Beetle Saturn (Mednafen), Kronos, YabaSanshiro, Ymir (Direct3D 12), rcheevos 12.5.0, librashader, Avalonia UI, SkiaSharp.",
+            ["AboutCreditsBody"] = "Plataformas: Sega Saturn, Sega ST-V Titan.\nMotores e tecnologias: Ymir (StrikerX3), Emir, Beetle Saturn (Mednafen), Kronos, YabaSanshiro, Ymir (Direct3D 12), rcheevos 12.5.0, librashader, Avalonia UI, SkiaSharp.",
             ["AboutCreditsTitle"] = "Sobre e créditos (STORM SATURN)",
             ["AboutEnginesFmt"] = "Motores: {0}",
             ["AboutNativeVerFmt"] = "Versão do núcleo nativo: {0}",
@@ -5204,7 +5188,6 @@ public static class LocalizationService
             ["BiosRoleStv"] = "BIOS arcade Sega ST-V",
             ["BiosRoleUltraman"] = "Cartucho ROM Ultraman",
             ["BiosRoleUsEu"] = "BIOS América do Norte / Europa",
-            ["BiosRoleVSaturn"] = "BIOS JVC Victor V-Saturn (512 KB)",
             ["BiosStatusMismatch"] = "Presente (MD5 divergente)",
             ["BiosStatusMissingHle"] = "Ausente (HLE alternativo disponível)",
             ["BiosStatusPresent"] = "Presente",
@@ -5376,7 +5359,6 @@ public static class LocalizationService
             ["FilterMultiDisc"] = "Multidisco",
             ["FilterPlatformSaturn"] = "Sega Saturn",
             ["FilterPlatformStv"] = "Sega ST-V",
-            ["FilterPlatformVSaturn"] = "JVC Victor V-Saturn",
             ["FilterRA"] = "RetroAchievements",
             ["FilterRecent"] = "Recentes",
             ["FilterRus"] = "Traduções RUS",
@@ -5774,7 +5756,7 @@ public static class LocalizationService
         },
         ["zh"] = new(StringComparer.OrdinalIgnoreCase)
         {
-            ["AboutCreditsBody"] = "支持平台: Sega Saturn, JVC Victor V-Saturn, Sega ST-V Titan.\n引擎与技术: Ymir (StrikerX3), Emir, Beetle Saturn (Mednafen), Kronos, YabaSanshiro, Ymir (Direct3D 12), rcheevos 12.5.0, librashader, Avalonia UI, SkiaSharp.",
+            ["AboutCreditsBody"] = "支持平台: Sega Saturn, Sega ST-V Titan.\n引擎与技术: Ymir (StrikerX3), Emir, Beetle Saturn (Mednafen), Kronos, YabaSanshiro, Ymir (Direct3D 12), rcheevos 12.5.0, librashader, Avalonia UI, SkiaSharp.",
             ["AboutCreditsTitle"] = "关于与致谢 (STORM SATURN)",
             ["AboutEnginesFmt"] = "核心引擎: {0}",
             ["AboutNativeVerFmt"] = "原生核心版本: {0}",
@@ -5827,7 +5809,6 @@ public static class LocalizationService
             ["BiosRoleStv"] = "世嘉 ST-V 街机 BIOS",
             ["BiosRoleUltraman"] = "奥特曼 ROM 卡带",
             ["BiosRoleUsEu"] = "美版 / 欧版 BIOS",
-            ["BiosRoleVSaturn"] = "JVC Victor V-Saturn BIOS (512 KB)",
             ["BiosStatusMismatch"] = "存在 (MD5 不匹配)",
             ["BiosStatusMissingHle"] = "缺失 (可用 HLE 回退)",
             ["BiosStatusPresent"] = "存在",
@@ -5999,7 +5980,6 @@ public static class LocalizationService
             ["FilterMultiDisc"] = "多光盘",
             ["FilterPlatformSaturn"] = "Sega Saturn",
             ["FilterPlatformStv"] = "Sega ST-V",
-            ["FilterPlatformVSaturn"] = "JVC Victor V-Saturn",
             ["FilterRA"] = "RetroAchievements",
             ["FilterRecent"] = "最近",
             ["FilterRus"] = "俄语汉化",
@@ -6397,7 +6377,7 @@ public static class LocalizationService
         },
         ["hi"] = new(StringComparer.OrdinalIgnoreCase)
         {
-            ["AboutCreditsBody"] = "प्लेटफ़ॉर्म: Sega Saturn, JVC Victor V-Saturn, Sega ST-V Titan।\nइंजन और तकनीकें: Ymir (StrikerX3), Emir, Beetle Saturn (Mednafen), Kronos, YabaSanshiro, Ymir (Direct3D 12), rcheevos 12.5.0, librashader, Avalonia UI, SkiaSharp।",
+            ["AboutCreditsBody"] = "प्लेटफ़ॉर्म: Sega Saturn, Sega ST-V Titan।\nइंजन और तकनीकें: Ymir (StrikerX3), Emir, Beetle Saturn (Mednafen), Kronos, YabaSanshiro, Ymir (Direct3D 12), rcheevos 12.5.0, librashader, Avalonia UI, SkiaSharp।",
             ["AboutCreditsTitle"] = "परिचय और श्रेय (STORM SATURN)",
             ["AboutEnginesFmt"] = "इंजन: {0}",
             ["AboutNativeVerFmt"] = "नेटिव कोर संस्करण: {0}",
@@ -6450,7 +6430,6 @@ public static class LocalizationService
             ["BiosRoleStv"] = "Sega ST-V आर्केड BIOS",
             ["BiosRoleUltraman"] = "Ultraman ROM कार्ट",
             ["BiosRoleUsEu"] = "उत्तरी अमेरिका / यूरोप BIOS",
-            ["BiosRoleVSaturn"] = "JVC Victor V-Saturn BIOS (512 KB)",
             ["BiosStatusMismatch"] = "मौजूद (MD5 मेल नहीं)",
             ["BiosStatusMissingHle"] = "अनुपलब्ध (HLE विकल्प उपलब्ध)",
             ["BiosStatusPresent"] = "मौजूद",
@@ -6622,7 +6601,6 @@ public static class LocalizationService
             ["FilterMultiDisc"] = "मल्टी-डिस्क",
             ["FilterPlatformSaturn"] = "Sega Saturn",
             ["FilterPlatformStv"] = "Sega ST-V",
-            ["FilterPlatformVSaturn"] = "JVC Victor V-Saturn",
             ["FilterRA"] = "RetroAchievements",
             ["FilterRecent"] = "हाल के",
             ["FilterRus"] = "RUS अनुवाद",
@@ -7020,7 +6998,7 @@ public static class LocalizationService
         },
         ["ko"] = new(StringComparer.OrdinalIgnoreCase)
         {
-            ["AboutCreditsBody"] = "지원 플랫폼: Sega Saturn, JVC Victor V-Saturn, Sega ST-V Titan.\n엔진 및 기술: Ymir (StrikerX3), Emir, Beetle Saturn (Mednafen), Kronos, YabaSanshiro, Ymir (Direct3D 12), rcheevos 12.5.0, librashader, Avalonia UI, SkiaSharp.",
+            ["AboutCreditsBody"] = "지원 플랫폼: Sega Saturn, Sega ST-V Titan.\n엔진 및 기술: Ymir (StrikerX3), Emir, Beetle Saturn (Mednafen), Kronos, YabaSanshiro, Ymir (Direct3D 12), rcheevos 12.5.0, librashader, Avalonia UI, SkiaSharp.",
             ["AboutCreditsTitle"] = "정보 및 크레딧 (STORM SATURN)",
             ["AboutEnginesFmt"] = "엔진: {0}",
             ["AboutNativeVerFmt"] = "네이티브 코어 버전: {0}",
@@ -7073,7 +7051,6 @@ public static class LocalizationService
             ["BiosRoleStv"] = "세가 ST-V 아케이드 BIOS",
             ["BiosRoleUltraman"] = "울트라맨 ROM 카트리지",
             ["BiosRoleUsEu"] = "북미 / 유럽판 BIOS",
-            ["BiosRoleVSaturn"] = "JVC Victor V-Saturn BIOS (512 KB)",
             ["BiosStatusMismatch"] = "있음 (MD5 불일치)",
             ["BiosStatusMissingHle"] = "없음 (HLE 대체 사용 가능)",
             ["BiosStatusPresent"] = "존재함",
@@ -7245,7 +7222,6 @@ public static class LocalizationService
             ["FilterMultiDisc"] = "멀티 디스크",
             ["FilterPlatformSaturn"] = "Sega Saturn",
             ["FilterPlatformStv"] = "Sega ST-V",
-            ["FilterPlatformVSaturn"] = "JVC Victor V-Saturn",
             ["FilterRA"] = "RetroAchievements",
             ["FilterRecent"] = "최근 게임",
             ["FilterRus"] = "RUS 번역",

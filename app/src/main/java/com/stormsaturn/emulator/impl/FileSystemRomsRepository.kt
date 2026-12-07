@@ -48,7 +48,6 @@ class FileSystemRomsRepository(
         private val DISC_SHEET_EXTENSIONS = setOf("cue", "ccd", "mds", "m3u")
         val AUTO_DISCOVERY_PLATFORM_DIRS = listOf(
             "/storage/emulated/0/GAMES/CONSOLES/Sega Saturn",
-            "/storage/emulated/0/GAMES/CONSOLES/JVC Victor V-Saturn",
             "/storage/emulated/0/GAMES/ARCADES/Sega ST-V",
         )
 

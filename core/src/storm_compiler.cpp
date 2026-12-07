@@ -65,36 +65,6 @@ void push_unique_core(std::vector<int32_t>& out, int32_t core_id) {
     }
 }
 
-bool bytes_contain_ascii_ci(const uint8_t* data, size_t len, const char* needle) {
-    if (!data || !needle || !needle[0]) return false;
-    const size_t nlen = std::strlen(needle);
-    if (len < nlen) return false;
-    for (size_t i = 0; i + nlen <= len; ++i) {
-        bool match = true;
-        for (size_t j = 0; j < nlen; ++j) {
-            char a = static_cast<char>(std::tolower(static_cast<unsigned char>(data[i + j])));
-            char b = static_cast<char>(std::tolower(static_cast<unsigned char>(needle[j])));
-            if (a != b) {
-                match = false;
-                break;
-            }
-        }
-        if (match) return true;
-    }
-    return false;
-}
-
-bool copy_file_if_present(const std::string& src_path, const std::string& dst_path) {
-    const uint64_t src_sz = storm_file_size_utf8(src_path.c_str());
-    if (src_sz == 0) return false;
-    if (storm_file_size_utf8(dst_path.c_str()) == src_sz) {
-        return true;
-    }
-    std::vector<uint8_t> bytes;
-    if (!storm_read_file_bytes(src_path.c_str(), bytes) || bytes.empty()) return false;
-    return storm_write_file_bytes(dst_path.c_str(), bytes.data(), bytes.size());
-}
-
 } // namespace
 
 void storm_jit_set_cache_budget_mb(int32_t cache_mb) {
@@ -282,7 +252,7 @@ bool storm_jit_probe_wx_executable() {
 CoreFallbackPlan plan_core_fallback(const DiscPlanInput& input) {
     CoreFallbackPlan plan;
     const bool has_any_real_bios =
-        input.has_jp_bios || input.has_us_eu_bios || input.has_generic_bios || input.has_vsaturn_bios;
+        input.has_jp_bios || input.has_us_eu_bios || input.has_generic_bios;
     const bool stv_mode = (input.console_model == STORM_SATURN_CONSOLE_SEGA_STV) || input.is_stv_disc;
     const bool need_hw_enhancements = (input.internal_resolution > 1) || input.widescreen_16_9;
     const bool prefer_hle = !has_any_real_bios || input.force_hle_bios;
@@ -498,10 +468,8 @@ std::string format_compiler_telemetry(int32_t active_core_id,
             break;
         }
     }
-    if (cfg.console_model == STORM_SATURN_CONSOLE_VICTOR_VSATURN) {
-        out += " | V-Saturn";
-    } else if (cfg.console_model == STORM_SATURN_CONSOLE_SEGA_STV &&
-               active_core_id != STORM_SATURN_CORE_KRONOS) {
+    if (cfg.console_model == STORM_SATURN_CONSOLE_SEGA_STV &&
+        active_core_id != STORM_SATURN_CORE_KRONOS) {
         out += " | ST-V";
     }
     if (!game_loaded && active_core_id == STORM_SATURN_CORE_UNIFIED) {
@@ -531,36 +499,6 @@ void erase_compiler_state(const StormSaturnContext* ctx) {
     g_comp_states.erase(ctx);
 }
 
-std::string find_vsaturn_bios_file(const char* system_dir) {
-    if (!system_dir || !system_dir[0]) return {};
-    static const char* const kCandidates[] = {
-        "vsaturn_bios.bin",
-        "vsaturn.bin",
-        "mpr-17940.bin",
-        "jvc_vsaturn.bin",
-    };
-    std::string dir(system_dir);
-    for (const char* name : kCandidates) {
-        std::string full = storm_join_path(dir, name);
-        if (storm_file_size_utf8(full.c_str()) >= 512u * 1024u) {
-            return full;
-        }
-    }
-    // Also inspect generic/JP BIOS files in case user renamed V-Saturn BIOS
-    static const char* const kFallbackScan[] = { "saturn_bios.bin", "sega_101.bin" };
-    for (const char* name : kFallbackScan) {
-        std::string full = storm_join_path(dir, name);
-        std::vector<uint8_t> bytes;
-        if (storm_file_size_utf8(full.c_str()) == 512u * 1024u && storm_read_file_bytes(full.c_str(), bytes)) {
-            if (bytes_contain_ascii_ci(bytes.data(), bytes.size(), "V-SATURN") ||
-                bytes_contain_ascii_ci(bytes.data(), bytes.size(), "VICTOR")) {
-                return full;
-            }
-        }
-    }
-    return {};
-}
-
 bool is_stv_disc_or_rom(const char* disc_path, const StormSaturnDiscInfo* disc_info) {
     if (disc_path && disc_path[0]) {
         std::string ext = storm_ext_lower(disc_path);
@@ -581,64 +519,6 @@ bool is_stv_disc_or_rom(const char* disc_path, const StormSaturnDiscInfo* disc_i
         }
     }
     return false;
-}
-
-std::string prepare_vsaturn_session_dir(const char* system_dir,
-                                        const char* save_dir,
-                                        const std::string& vsaturn_bios_path) {
-    if (vsaturn_bios_path.empty()) return {};
-    std::string base_root = (save_dir && save_dir[0]) ? std::string(save_dir)
-                          : ((system_dir && system_dir[0]) ? std::string(system_dir) : std::string("."));
-    storm_mkdir_utf8(base_root.c_str());
-    std::string session_dir = storm_join_path(base_root, ".sys_session_vsaturn");
-    storm_mkdir_utf8(session_dir.c_str());
-
-    const uint64_t vsaturn_sz = storm_file_size_utf8(vsaturn_bios_path.c_str());
-    if (vsaturn_sz < 512u * 1024u) {
-        return {};
-    }
-
-    const std::string sega101 = storm_join_path(session_dir, "sega_101.bin");
-    const std::string genbios = storm_join_path(session_dir, "saturn_bios.bin");
-    const std::string kronos_dir = storm_join_path(session_dir, "kronos");
-    const std::string kronos_bios = storm_join_path(kronos_dir, "saturn_bios.bin");
-
-    storm_mkdir_utf8(kronos_dir.c_str());
-
-    const bool need_sega101 = (storm_file_size_utf8(sega101.c_str()) != vsaturn_sz);
-    const bool need_genbios = (storm_file_size_utf8(genbios.c_str()) != vsaturn_sz);
-    const bool need_kronos = (storm_file_size_utf8(kronos_bios.c_str()) != vsaturn_sz);
-    if (need_sega101 || need_genbios || need_kronos) {
-        std::vector<uint8_t> v_bytes;
-        if (!storm_read_file_bytes(vsaturn_bios_path.c_str(), v_bytes) || v_bytes.size() < 512u * 1024u) {
-            return {};
-        }
-        if (need_sega101 && !storm_write_file_bytes(sega101.c_str(), v_bytes.data(), v_bytes.size())) {
-            return {};
-        }
-        if (need_genbios) {
-            storm_write_file_bytes(genbios.c_str(), v_bytes.data(), v_bytes.size());
-        }
-        if (need_kronos) {
-            storm_write_file_bytes(kronos_bios.c_str(), v_bytes.data(), v_bytes.size());
-        }
-    }
-
-    if (system_dir && system_dir[0]) {
-        std::string sdir(system_dir);
-        static const char* const kAuxFiles[] = {
-            "mpr-17933.bin",
-            "mpr-18811-mx.ic1",
-            "mpr-19367-mx.ic1",
-            "stvbios.zip",
-        };
-        for (const char* name : kAuxFiles) {
-            copy_file_if_present(storm_join_path(sdir, name), storm_join_path(session_dir, name));
-        }
-        copy_file_if_present(storm_join_path(sdir, "stvbios.zip"), storm_join_path(kronos_dir, "stvbios.zip"));
-    }
-
-    return session_dir;
 }
 
 } // namespace storm

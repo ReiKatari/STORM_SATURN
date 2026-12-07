@@ -87,10 +87,8 @@
     <string name="saturn_filter_multi_disc">Многодисковые</string>
     <string name="saturn_filter_translated_rus">На русском (RUS)</string>
     <string name="saturn_filter_saturn">Sega Saturn</string>
-    <string name="saturn_filter_vsaturn">JVC Victor V-Saturn</string>
     <string name="saturn_filter_stv">Sega ST-V</string>
     <string name="saturn_filter_saturn_empty">Игры Sega Saturn не найдены</string>
-    <string name="saturn_filter_vsaturn_empty">Игры JVC Victor V-Saturn не найдены</string>
     <string name="saturn_filter_stv_empty">Игры Sega ST-V не найдены</string>
     <string name="saturn_filter_multi_disc_empty">Многодисковые игры не найдены</string>
     <string name="saturn_filter_translated_rus_empty">Игры с русским переводом не найдены</string>
@@ -433,8 +431,6 @@
     <string name="saturn_skin_name_derby">Saturn Derby Stallion (Синий прозрачный)</string>
     <string name="saturn_skin_name_hi_mmp1">Hitachi Hi-Saturn MMP-1</string>
     <string name="saturn_skin_name_hi_navi">Hitachi Hi-Saturn Navi Gold</string>
-    <string name="saturn_skin_name_v_m1">Victor V-Saturn Model 1</string>
-    <string name="saturn_skin_name_v_m2">Victor V-Saturn Model 2</string>
     <string name="saturn_skin_name_3d_pad">Корпус Saturn 3D Control Pad</string>
     <string name="saturn_skin_name_virtua_stick">Virtua Stick Pro Arcade</string>
     <string name="saturn_skin_name_sakura">Sakura Taisen Special Edition</string>
@@ -460,7 +456,6 @@
     <string name="saturn_console_model_title">Модель консоли</string>
     <string name="saturn_console_auto">Авто (определение по диску)</string>
     <string name="saturn_console_sega_saturn">Sega Saturn</string>
-    <string name="saturn_console_victor_vsaturn">JVC Victor V-Saturn</string>
     <string name="saturn_console_sega_stv">Sega ST-V Arcade</string>
     <string name="storm_unified_core_title">STORM CORE (Ymir C++20)</string>
     <string name="storm_unified_core_summary">Единое нативное ядро C++20: ARM64 SH-2 JIT, аппаратный VDP1/VDP2 2x-8x и 16:9, встроенный HLE BIOS</string>
@@ -482,16 +477,10 @@
     <string name="storm_fast_cd_summary">Ускоряет загрузку дисков (отключите при рассинхроне видео)</string>
     <string name="saturn_threaded_scsp_title">Многопоточный звук SCSP</string>
     <string name="saturn_threaded_scsp_summary">Выделить отдельный поток для 32-канального звукового DSP SCSP</string>
-    <string name="saturn_bios_vsaturn">vsaturn_bios.bin (BIOS JVC Victor V-Saturn)</string>
-    <string name="saturn_bios_import_vsaturn_btn">Импортировать BIOS JVC Victor V-Saturn</string>
     <string name="saturn_skin_name_none">Без скина (Чистый экран)</string>
-    <string name="saturn_skin_name_vsaturn_jx1">Victor V-Saturn RG-JX1 (Графит и бирюза)</string>
-    <string name="saturn_skin_name_vsaturn_jx2">Victor V-Saturn RG-JX2 (Жемчужное серебро)</string>
-    <string name="saturn_skin_name_vsaturn_crystal">Victor V-Saturn Crystal Edition</string>
     <string name="saturn_skin_name_stv_cab">Аркадный автомат Sega ST-V Titan</string>
     <string name="saturn_skin_tab_all">Все</string>
     <string name="saturn_skin_tab_saturn">Saturn</string>
-    <string name="saturn_skin_tab_vsaturn">V-Saturn</string>
     <string name="saturn_skin_tab_stv">ST-V</string>
     <string name="saturn_pause_sec_states">СОХРАНЕНИЯ И ВРЕМЯ</string>
     <string name="saturn_pause_sec_screen">ЭКРАН И УПРАВЛЕНИЕ</string>
@@ -519,7 +508,7 @@
     <string name="sgw_tab_all_platforms">Все</string>
     <string name="saturn_pause_controller_mode">Контроллер 6B / 3D</string>
     <string name="saturn_image_bezel_enable">Художественные рамки-безелы</string>
-    <string name="saturn_image_bezel_enable_summary">Оформление вокруг экрана для Saturn, V-Saturn и ST-V (автоподстройка под горизонталь и вертикаль)</string>
+    <string name="saturn_image_bezel_enable_summary">Оформление вокруг экрана для Saturn и ST-V (автоподстройка под горизонталь и вертикаль)</string>
     <string name="saturn_image_bezel_picker_title">Выбор рамки-безела</string>
     <string name="saturn_image_bezel_picker_summary">Системные варианты безелов и импорт .png/.webp/.cfg</string>
     <string name="saturn_image_bezel_opacity_fmt">Непрозрачность безела: %1$d%%</string>

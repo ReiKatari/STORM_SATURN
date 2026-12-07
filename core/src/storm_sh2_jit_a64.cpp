@@ -614,6 +614,26 @@ void Sh2JitEngine::init(ymir::Saturn& saturn, size_t cache_mb) {
     stats_.code_bytes_capacity = cache_bytes_;
 }
 
+void Sh2JitEngine::set_stv_rom(const uint8_t* rom_data, size_t rom_size) {
+    constexpr uint32_t kStvCartBase = 0x02000000u;
+    constexpr uint32_t kStvCartMaxBytes = 0x03000000u; // 48 MiB (0x02000000..0x04FFFFFF)
+    const size_t clamped_bytes = (rom_data && rom_size > 0)
+        ? std::min<size_t>(rom_size, kStvCartMaxBytes)
+        : 0u;
+    for (uint32_t off = 0; off < kStvCartMaxBytes; off += 4096u) {
+        const uint32_t page = (kStvCartBase + off) >> 12u;
+        if (off + 4096u <= clamped_bytes) {
+            fast_r_[page] = rom_data + off;
+        } else {
+            fast_r_[page] = nullptr;
+        }
+        fast_w_[page] = nullptr;
+    }
+    if (stats_.blocks_compiled > 0 || write_offset_ > 0) {
+        flush_all();
+    }
+}
+
 void Sh2JitEngine::shutdown() {
     if (exec_base_) {
         storm_jit_exec_mem_free(exec_base_, cache_bytes_);
@@ -623,6 +643,8 @@ void Sh2JitEngine::shutdown() {
     cache_bytes_ = 0;
     write_offset_ = 0;
     available_ = false;
+    fast_r_.fill(nullptr);
+    fast_w_.fill(nullptr);
     for (auto& slot : l1_cache_) {
         slot = {};
     }

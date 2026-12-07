@@ -302,7 +302,7 @@
         <item>saturn_model2_jp</item>
         <item>saturn_black_useu</item>
         <item>saturn_skeleton</item>
-        <item>v_saturn_teal</item>
+        <item>panzer_azure</item>
         <item>hi_saturn_gold</item>
         <item>storm_saturn_obsidian_pro</item>
     </string-array>
@@ -614,9 +614,6 @@
         <item>saturn_model1_gray</item>
         <item>saturn_black_useu</item>
         <item>saturn_skeleton</item>
-        <item>v_saturn_teal</item>
-        <item>vsaturn_rg_jx1</item>
-        <item>vsaturn_rg_jx2</item>
         <item>hi_saturn_gold</item>
         <item>sakura_taisen</item>
         <item>nights_violet</item>

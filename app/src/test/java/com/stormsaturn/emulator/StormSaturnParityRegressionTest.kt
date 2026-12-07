@@ -423,7 +423,6 @@ class StormSaturnParityRegressionTest {
                 RomFilter.UNPLAYED,
                 RomFilter.HAS_SAVES,
                 RomFilter.SATURN_ONLY,
-                RomFilter.VSATURN_ONLY,
                 RomFilter.STV_ONLY,
                 RomFilter.MULTI_DISC,
                 RomFilter.TRANSLATED_RUS,
@@ -435,10 +434,6 @@ class StormSaturnParityRegressionTest {
         assertEquals(
             SaturnConsoleSystem.SEGA_SATURN,
             SaturnConsoleSystem.detectForMetadata("Panzer Dragoon (USA).chd", "PANZER DRAGOON"),
-        )
-        assertEquals(
-            SaturnConsoleSystem.VICTOR_VSATURN,
-            SaturnConsoleSystem.detectForMetadata("Game (V-Saturn).chd", "Victor RG-JX"),
         )
         assertEquals(
             SaturnConsoleSystem.SEGA_STV,

@@ -121,7 +121,6 @@ private fun SaturnBiosCartridgeBody(
     }
 
     var biosState by remember { mutableStateOf(intArrayOf(0, 0, 0, 0, 0, 0, 0, 0)) }
-    var hasVSaturnBios by remember { mutableStateOf(false) }
     var hleFallback by remember { mutableStateOf(settingsRepository.isHleBiosFallbackEnabled()) }
     var selectedCart by remember { mutableStateOf(settingsRepository.getSaturnCartridge()) }
     var selectedRegion by remember { mutableStateOf(settingsRepository.getSaturnRegion()) }
@@ -132,19 +131,12 @@ private fun SaturnBiosCartridgeBody(
     fun refreshBios() {
         scope.launch(Dispatchers.IO) {
             val activeDir = SaturnBiosDirectoryResolver.resolveReadableBiosDir(context, settingsRepository)
-            val vsaturnPresent = StormSaturnToolsDownloader.hasVSaturnBios(activeDir) ||
-                StormSaturnToolsDownloader.hasVSaturnBios(fallbackExtDir)
             if (NativeCoreLoader.load()) {
                 runCatching { NativeSaturnCore.nativeSyncBiosAliases(activeDir.absolutePath) }
                 val res = runCatching { NativeSaturnCore.nativeInspectBios(activeDir.absolutePath) }
                     .getOrDefault(intArrayOf(0, 0, 0, 0, 0, 0, 0, 0))
                 withContext(Dispatchers.Main) {
                     biosState = res
-                    hasVSaturnBios = vsaturnPresent
-                }
-            } else {
-                withContext(Dispatchers.Main) {
-                    hasVSaturnBios = vsaturnPresent
                 }
             }
         }
@@ -179,32 +171,6 @@ private fun SaturnBiosCartridgeBody(
         }
     }
 
-    val vSaturnImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch(Dispatchers.IO) {
-            val rawName = DocumentFile.fromSingleUri(context, uri)?.name?.lowercase().orEmpty()
-            val vSaturnKnownNames = setOf("vsaturn_bios.bin", "vsaturn.bin", "mpr-17940.bin", "jvc_vsaturn.bin")
-            // Never overwrite Sega Saturn main BIOS files (sega_101.bin / mpr-17933.bin).
-            val targetName = if (rawName in vSaturnKnownNames) rawName else "vsaturn_bios.bin"
-            val dstFile = File(fallbackExtDir, targetName)
-            val ok = runCatching {
-                context.contentResolver.openInputStream(uri)?.use { inp ->
-                    dstFile.outputStream().use { out -> inp.copyTo(out) }
-                }
-                true
-            }.getOrDefault(false)
-            withContext(Dispatchers.Main) {
-                Toast.makeText(
-                    context,
-                    if (ok) context.getString(R.string.saturn_bios_imported_fmt, targetName)
-                    else context.getString(R.string.saturn_bios_import_failed_fmt, targetName),
-                    Toast.LENGTH_SHORT,
-                ).show()
-                refreshBios()
-            }
-        }
-    }
-
     WatermelonSectionLabel(
         text = stringResource(R.string.saturn_bios_folder_label),
         modifier = Modifier.padding(top = 4.dp),
@@ -223,7 +189,6 @@ private fun SaturnBiosCartridgeBody(
             BiosRow(stringResource(R.string.saturn_bios_sega_101), biosState.getOrElse(0) { 0 } > 0, biosState.getOrElse(1) { 0 } > 0)
             BiosRow(stringResource(R.string.saturn_bios_mpr_17933), biosState.getOrElse(2) { 0 } > 0, biosState.getOrElse(3) { 0 } > 0)
             BiosRow(stringResource(R.string.saturn_bios_generic), biosState.getOrElse(4) { 0 } > 0, true)
-            BiosRow(stringResource(R.string.saturn_bios_vsaturn), hasVSaturnBios, true)
             BiosRow(stringResource(R.string.saturn_bios_kof95), biosState.getOrElse(5) { 0 } > 0, true)
             BiosRow(stringResource(R.string.saturn_bios_ultraman), biosState.getOrElse(6) { 0 } > 0, true)
             BiosRow(stringResource(R.string.saturn_bios_stv), biosState.getOrElse(7) { 0 } > 0, true)
@@ -312,30 +277,6 @@ private fun SaturnBiosCartridgeBody(
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = stringResource(R.string.saturn_bios_import_btn),
-                    color = colors.text,
-                    fontFamily = SpaceGrotesk,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 13.sp,
-                )
-            }
-
-            Spacer(Modifier.height(8.dp))
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(colors.surface2)
-                    .border(1.dp, colors.line, RoundedCornerShape(12.dp))
-                    .bouncingClickable { vSaturnImportLauncher.launch(arrayOf("*/*")) }
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                Icon(Icons.Filled.FolderOpen, contentDescription = null, tint = colors.green, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = stringResource(R.string.saturn_bios_import_vsaturn_btn),
                     color = colors.text,
                     fontFamily = SpaceGrotesk,
                     fontWeight = FontWeight.SemiBold,

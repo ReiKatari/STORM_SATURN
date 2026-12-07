@@ -52,7 +52,6 @@ struct DiscPlanInput {
     bool has_jp_bios = false;
     bool has_us_eu_bios = false;
     bool has_generic_bios = false;
-    bool has_vsaturn_bios = false;
     bool has_stv_bios = false;
     bool is_stv_disc = false;
     bool is_chd = false;
@@ -80,10 +79,8 @@ CompilerConfig get_compiler_state(const StormSaturnContext* ctx);
 void set_compiler_state(const StormSaturnContext* ctx, const CompilerConfig& cfg);
 void erase_compiler_state(const StormSaturnContext* ctx);
 
-// V-Saturn isolated BIOS lookup & session staging
-std::string find_vsaturn_bios_file(const char* system_dir);
+// ST-V arcade ROM detection
 bool is_stv_disc_or_rom(const char* disc_path, const StormSaturnDiscInfo* disc_info);
-std::string prepare_vsaturn_session_dir(const char* system_dir, const char* save_dir, const std::string& vsaturn_bios_path);
 
 } // namespace storm
 

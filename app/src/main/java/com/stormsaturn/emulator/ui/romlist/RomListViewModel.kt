@@ -777,7 +777,6 @@ class RomListViewModel @Inject constructor(
             RomFilter.UNPLAYED -> rom.lastPlayed == null && rom.totalPlayTime.inWholeSeconds <= 0L
             RomFilter.HAS_SAVES -> rom.uri.toString() in romsWithSavesUris
             RomFilter.SATURN_ONLY -> com.stormsaturn.emulator.ui.romlist.composables.resolveRomConsoleSystem(defaultPrefs, rom) == SaturnConsoleSystem.SEGA_SATURN
-            RomFilter.VSATURN_ONLY -> com.stormsaturn.emulator.ui.romlist.composables.resolveRomConsoleSystem(defaultPrefs, rom) == SaturnConsoleSystem.VICTOR_VSATURN
             RomFilter.STV_ONLY -> com.stormsaturn.emulator.ui.romlist.composables.resolveRomConsoleSystem(defaultPrefs, rom) == SaturnConsoleSystem.SEGA_STV
             RomFilter.MULTI_DISC -> rom.isMultiDisc
             RomFilter.TRANSLATED_RUS -> rom.isTranslatedRus

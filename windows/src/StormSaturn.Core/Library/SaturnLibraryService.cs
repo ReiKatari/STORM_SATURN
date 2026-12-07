@@ -22,7 +22,6 @@ public enum SaturnLibraryFilter
     RetroAchievements = 6,
     RussianTranslations = 7,
     SegaSaturn = 8,
-    VictorVSaturn = 9,
     SegaStv = 10,
 }
 
@@ -351,13 +350,6 @@ public sealed class SaturnLibraryService
     public static SaturnPlatformKind DetectPlatformKind(SaturnGameRecord rec)
     {
         string combined = $"{rec.FilePath} {rec.FileName} {rec.Title} {rec.Maker} {rec.ProductId}";
-        if (combined.Contains("V-SATURN", StringComparison.OrdinalIgnoreCase) ||
-            combined.Contains("VSATURN", StringComparison.OrdinalIgnoreCase) ||
-            combined.Contains("RG-JX", StringComparison.OrdinalIgnoreCase) ||
-            combined.Contains("VICTOR", StringComparison.OrdinalIgnoreCase))
-        {
-            return SaturnPlatformKind.VictorVSaturn;
-        }
         if (combined.Contains("ST-V", StringComparison.OrdinalIgnoreCase) ||
             combined.Contains("STV", StringComparison.OrdinalIgnoreCase) ||
             combined.Contains("TITAN", StringComparison.OrdinalIgnoreCase) ||
@@ -436,7 +428,6 @@ public sealed class SaturnLibraryService
             SaturnLibraryFilter.RetroAchievements => q.Where(g => !string.IsNullOrWhiteSpace(g.RaHash) || g.RaGameId > 0),
             SaturnLibraryFilter.RussianTranslations => q.Where(g => g.IsRussianTranslation),
             SaturnLibraryFilter.SegaSaturn => q.Where(g => g.PlatformKind == SaturnPlatformKind.SegaSaturn),
-            SaturnLibraryFilter.VictorVSaturn => q.Where(g => g.PlatformKind == SaturnPlatformKind.VictorVSaturn),
             SaturnLibraryFilter.SegaStv => q.Where(g => g.PlatformKind == SaturnPlatformKind.SegaStv),
             _ => q,
         };

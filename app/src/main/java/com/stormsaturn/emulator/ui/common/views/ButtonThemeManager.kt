@@ -35,9 +35,6 @@ enum class ButtonColorStyle(val key: String, val displayName: String) {
     SATURN_MODEL1_GRAY("saturn_model1_gray", "Saturn Model 1 Gray"),
     SATURN_BLACK_USEU("saturn_black_useu", "Saturn Black US/EU"),
     SATURN_SKELETON("saturn_skeleton", "Saturn Skeleton Smoke"),
-    V_SATURN_TEAL("v_saturn_teal", "V-Saturn Teal"),
-    V_SATURN_RG_JX1("vsaturn_rg_jx1", "V-Saturn RG-JX1 (Graphite & Purple)"),
-    V_SATURN_RG_JX2("vsaturn_rg_jx2", "V-Saturn RG-JX2 (Pearl Silver)"),
     HI_SATURN_GOLD("hi_saturn_gold", "Hi-Saturn Gold"),
     SAKURA_TAISEN("sakura_taisen", "Sakura Taisen"),
     NIGHTS_VIOLET("nights_violet", "NiGHTS Violet"),
@@ -106,27 +103,6 @@ object ButtonThemeManager {
         )
         ButtonColorStyle.SATURN_BLACK_USEU -> ButtonStylePalette(0xE6151820.toInt(), 0x8064748B.toInt(), 0xFFF8FAFC.toInt(), 0xFF475569.toInt(), 0xFF1E293B.toInt(), 0xFF94A3B8.toInt())
         ButtonColorStyle.SATURN_SKELETON -> ButtonStylePalette(0xB8262D38.toInt(), 0x8038BDF8.toInt(), 0xFFE0F2FE.toInt(), 0xFF38BDF8.toInt(), 0xFF0369A1.toInt(), 0xFF38BDF8.toInt())
-        ButtonColorStyle.V_SATURN_TEAL -> ButtonStylePalette(
-            0xE61F2933.toInt(), 0x8014B8A6.toInt(), 0xFFCCFBF1.toInt(), 0xFF14B8A6.toInt(), 0xFF0F766E.toInt(), 0xFF2DD4BF.toInt(),
-            abcColors = Triple(0xFF8B5CF6.toInt(), 0xFFA855F7.toInt(), 0xFFC084FC.toInt()),
-            xyzColors = Triple(0xFF14B8A6.toInt(), 0xFF0D9488.toInt(), 0xFF2DD4BF.toInt()),
-            shoulderColor = 0xFF0F766E.toInt(),
-            startColor = 0xFF2DD4BF.toInt(),
-        )
-        ButtonColorStyle.V_SATURN_RG_JX1 -> ButtonStylePalette(
-            0xE81C1E26.toInt(), 0x992DD4BF.toInt(), 0xFFF5F3FF.toInt(), 0xFFA855F7.toInt(), 0xFF0F766E.toInt(), 0xFF2DD4BF.toInt(),
-            abcColors = Triple(0xFF9333EA.toInt(), 0xFFA855F7.toInt(), 0xFFC084FC.toInt()),
-            xyzColors = Triple(0xFF14B8A6.toInt(), 0xFF0D9488.toInt(), 0xFF2DD4BF.toInt()),
-            shoulderColor = 0xFF334155.toInt(),
-            startColor = 0xFF14B8A6.toInt(),
-        )
-        ButtonColorStyle.V_SATURN_RG_JX2 -> ButtonStylePalette(
-            0xE8D8DEE9.toInt(), 0x990284C7.toInt(), 0xFF0F172A.toInt(), 0xFF38BDF8.toInt(), 0xFF0369A1.toInt(), 0xFF0284C7.toInt(),
-            abcColors = Triple(0xFF0284C7.toInt(), 0xFF2563EB.toInt(), 0xFF38BDF8.toInt()),
-            xyzColors = Triple(0xFF64748B.toInt(), 0xFF475569.toInt(), 0xFF94A3B8.toInt()),
-            shoulderColor = 0xFF94A3B8.toInt(),
-            startColor = 0xFF0284C7.toInt(),
-        )
         ButtonColorStyle.HI_SATURN_GOLD -> ButtonStylePalette(0xE622242D.toInt(), 0x80FBBF24.toInt(), 0xFFFEF3C7.toInt(), 0xFFF59E0B.toInt(), 0xFF92400E.toInt(), 0xFFFBBF24.toInt())
         ButtonColorStyle.SAKURA_TAISEN -> ButtonStylePalette(0xE64A152B.toInt(), 0x80F472B6.toInt(), 0xFFFCE7F3.toInt(), 0xFFF472B6.toInt(), 0xFF9D174D.toInt(), 0xFFF472B6.toInt())
         ButtonColorStyle.NIGHTS_VIOLET -> ButtonStylePalette(0xE62E1065.toInt(), 0x80E879F9.toInt(), 0xFFF5D0FE.toInt(), 0xFFC084FC.toInt(), 0xFF581C87.toInt(), 0xFFE879F9.toInt())

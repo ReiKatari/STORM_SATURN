@@ -370,7 +370,6 @@ fun FilterChipsRow(
         RomFilter.UNPLAYED to R.string.rom_filter_unplayed,
         RomFilter.HAS_SAVES to R.string.rom_filter_has_saves,
         RomFilter.SATURN_ONLY to R.string.saturn_filter_saturn,
-        RomFilter.VSATURN_ONLY to R.string.saturn_filter_vsaturn,
         RomFilter.STV_ONLY to R.string.saturn_filter_stv,
         RomFilter.MULTI_DISC to R.string.saturn_filter_multi_disc,
         RomFilter.TRANSLATED_RUS to R.string.saturn_filter_translated_rus,
@@ -391,7 +390,6 @@ fun FilterChipsRow(
                 RomFilter.UNPLAYED -> "✨ $titleText"
                 RomFilter.HAS_SAVES -> "💾 $titleText"
                 RomFilter.SATURN_ONLY -> "🎮 $titleText"
-                RomFilter.VSATURN_ONLY -> "⚡ $titleText"
                 RomFilter.STV_ONLY -> "🕹️ $titleText"
                 RomFilter.MULTI_DISC -> "💿 $titleText"
                 RomFilter.TRANSLATED_RUS -> "🇷🇺 $titleText"

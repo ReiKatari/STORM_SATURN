@@ -21,7 +21,7 @@ using StormSaturn.UI.Common;
 namespace StormSaturn.UI.Views.Emulation;
 
 /// <summary>
-/// Shared Image Bezels selector (Saturn / V-Saturn / ST-V system tabs, Off/Auto toggles,
+/// Shared Image Bezels selector (Saturn / ST-V system tabs, Off/Auto toggles,
 /// Brightness slider, PNG/WebP/CFG import, and thumbnail gallery) reused across
 /// SkinsGalleryView and SettingsView.
 /// </summary>
@@ -111,12 +111,11 @@ public static class ImageBezelSelectorPanel
             Grid.SetColumn(importBtn, 1);
             host.Children.Add(hdrGrid);
 
-            // System tabs: Saturn / V-Saturn / ST-V
+            // System tabs: Saturn / ST-V
             var sysRow = new WrapPanel { Orientation = Orientation.Horizontal };
             (SaturnPlatformKind Plat, string Label, Color Accent)[] tabs =
             [
                 (SaturnPlatformKind.SegaSaturn, "Saturn", Color.Parse("#3B82F6")),
-                (SaturnPlatformKind.VictorVSaturn, "V-Saturn", Color.Parse("#0D9488")),
                 (SaturnPlatformKind.SegaStv, "ST-V", Color.Parse("#EC4899")),
             ];
             foreach (var tab in tabs)

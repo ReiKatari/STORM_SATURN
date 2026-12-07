@@ -31,6 +31,7 @@
 #include <filesystem>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <type_traits>
 #include <vector>
 
@@ -50,6 +51,7 @@ struct YmirRuntime {
     storm::jit::Sh2JitEngine msh2_jit;
     storm::jit::Sh2JitEngine ssh2_jit;
     storm::vdp::StormHybridVDPRenderer* vdp_hw = nullptr; // owned by saturn->VDP
+    std::mutex audio_chunk_mu;
     std::vector<int16_t> audio_chunk;
     std::vector<uint8_t> cart_backup_bytes;
     std::string ext_bup_path;
@@ -467,8 +469,8 @@ void install_vdp_and_sync_cfg(StormSaturnContext* ctx) {
 
     const auto ccfg = get_compiler_state(ctx);
     storm::vdp::HwRendererConfig hcfg{};
-    hcfg.resolution_scale = std::clamp(ctx->cfg.resolution_scale, 1, 8);
-    hcfg.widescreen_16_9 = (ctx->cfg.widescreen_16_9 != 0);
+    hcfg.resolution_scale = rt.stv_active ? 1 : std::clamp(ctx->cfg.resolution_scale, 1, 8);
+    hcfg.widescreen_16_9 = rt.stv_active ? false : (ctx->cfg.widescreen_16_9 != 0);
     hcfg.transparent_mesh = (ctx->cfg.transparent_mesh != 0);
     hcfg.deinterlace = (ctx->cfg.deinterlace != 0);
     hcfg.threaded_vdp = (ctx->cfg.threaded_vdp != 0 && ccfg.threaded_vdp != 0);
@@ -1067,10 +1069,14 @@ STORM_SATURN_API int storm_saturn_load_game(StormSaturnContext* ctx, const char*
         // Hook SCSP audio directly to STORM AudioDsp -> Oboe
         ctx->source_sample_rate = 44100.0;
         ctx->audio_sample_rate_atomic.store(44100.0, std::memory_order_relaxed);
-        ctx->ymir_rt->audio_chunk.reserve(1024u * 2u);
+        {
+            std::lock_guard<std::mutex> alock(ctx->ymir_rt->audio_chunk_mu);
+            ctx->ymir_rt->audio_chunk.reserve(1024u * 2u);
+        }
         auto scsp_cb = [](int16_t left, int16_t right, void* user) {
             auto* c = static_cast<StormSaturnContext*>(user);
             if (!c || !c->ymir_rt || c->suppress_audio_frame.load(std::memory_order_relaxed)) return;
+            std::lock_guard<std::mutex> alock(c->ymir_rt->audio_chunk_mu);
             auto& buf = c->ymir_rt->audio_chunk;
             buf.push_back(left);
             buf.push_back(right);
@@ -1093,6 +1099,20 @@ STORM_SATURN_API int storm_saturn_load_game(StormSaturnContext* ctx, const char*
         const size_t jit_mb = std::clamp<size_t>(static_cast<size_t>(ccfg.cache_mb / 4), 8u, 32u);
         ctx->ymir_rt->msh2_jit.init(s, jit_mb);
         ctx->ymir_rt->ssh2_jit.init(s, 8u);
+        if (ctx->ymir_rt->stv_active && ctx->ymir_rt->stv) {
+            if (ctx->ymir_rt->stv->GameBank() == 0u) {
+                ctx->ymir_rt->msh2_jit.set_stv_rom(ctx->ymir_rt->stv->RomData(), ctx->ymir_rt->stv->RomSize());
+                ctx->ymir_rt->ssh2_jit.set_stv_rom(ctx->ymir_rt->stv->RomData(), ctx->ymir_rt->stv->RomSize());
+            }
+            ctx->ymir_rt->stv->SetBankChangeCallback(ctx->ymir_rt, [](void* user, uint8_t new_bank) {
+                auto* rt = static_cast<storm::YmirRuntime*>(user);
+                if (!rt || !rt->stv) return;
+                const uint8_t* ptr = (new_bank == 0u) ? rt->stv->RomData() : nullptr;
+                const size_t sz = (new_bank == 0u) ? rt->stv->RomSize() : 0u;
+                rt->msh2_jit.set_stv_rom(ptr, sz);
+                rt->ssh2_jit.set_stv_rom(ptr, sz);
+            });
+        }
 
         auto make_hooks = [&](storm::jit::Sh2JitEngine* jit, bool hle) {
             ymir::sh2::SH2::StormHooks h{};
@@ -1157,7 +1177,10 @@ STORM_SATURN_API void storm_saturn_unload_game(StormSaturnContext* ctx) {
         ctx->ymir_rt->stv.reset();
         ctx->ymir_rt->stv_active = false;
         ctx->ymir_rt->ext_bup_path.clear();
-        ctx->ymir_rt->audio_chunk.clear();
+        {
+            std::lock_guard<std::mutex> alock(ctx->ymir_rt->audio_chunk_mu);
+            ctx->ymir_rt->audio_chunk.clear();
+        }
     }
     ctx->game_loaded = false;
     ctx->loaded_disc_path.clear();
@@ -1232,35 +1255,47 @@ STORM_SATURN_API void storm_saturn_set_analog(StormSaturnContext* ctx, int port,
 
 STORM_SATURN_API int storm_saturn_run_frames(StormSaturnContext* ctx, int count, int skip_intermediate_video) {
     if (!ctx || count <= 0) return STORM_ERR_INVALID_ARG;
-    if (!ctx->ymir_rt || !ctx->ymir_rt->saturn || !ctx->game_loaded) return STORM_ERR_ROM_LOAD;
-    std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
     try {
-        auto& s = *ctx->ymir_rt->saturn;
         for (int i = 0; i < count; ++i) {
-            const bool is_last = (i + 1 == count);
-            ctx->suppress_video_frame = (skip_intermediate_video != 0 && !is_last);
-            storm::sync_stv_inputs_from_ctx(ctx);
-            storm::apply_cheats_to_saturn(ctx);
-            s.RunFrame();
-            // Flush tail stereo audio samples for the frame
-            auto& buf = ctx->ymir_rt->audio_chunk;
-            if (!buf.empty() && !ctx->suppress_audio_frame.load(std::memory_order_relaxed)) {
-                ctx->audio.push_source_frames(buf.data(), static_cast<int>(buf.size() / 2u),
-                                              44100.0,
-                                              ctx->audio_master_vol_atomic.load(std::memory_order_relaxed),
-                                              ctx->audio_interp_mode_atomic.load(std::memory_order_relaxed),
-                                              ctx->audio_ff_mult_atomic.load(std::memory_order_relaxed));
-                buf.clear();
-            }
-            if (ctx->ra) {
-                storm::ra_do_frame(ctx->ra, ctx);
-            }
-            if (ctx->rewind.enabled() && !ctx->hardcore_mode && ctx->rewind.should_capture_frame()) {
-                if (storm::serialize_saturn_state_raw(s, ctx->rewind_scratch)) {
-                    ctx->rewind.push_state(ctx->rewind_scratch);
+            {
+                std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
+                if (!ctx->ymir_rt || !ctx->ymir_rt->saturn || !ctx->game_loaded) {
+                    ctx->suppress_video_frame = false;
+                    return STORM_ERR_ROM_LOAD;
+                }
+                auto& s = *ctx->ymir_rt->saturn;
+                const bool is_last = (i + 1 == count);
+                ctx->suppress_video_frame = (skip_intermediate_video != 0 && !is_last);
+                storm::sync_stv_inputs_from_ctx(ctx);
+                storm::apply_cheats_to_saturn(ctx);
+                s.RunFrame();
+                // Flush tail stereo audio samples for the frame
+                {
+                    std::lock_guard<std::mutex> alock(ctx->ymir_rt->audio_chunk_mu);
+                    auto& buf = ctx->ymir_rt->audio_chunk;
+                    if (!buf.empty() && !ctx->suppress_audio_frame.load(std::memory_order_relaxed)) {
+                        ctx->audio.push_source_frames(buf.data(), static_cast<int>(buf.size() / 2u),
+                                                      44100.0,
+                                                      ctx->audio_master_vol_atomic.load(std::memory_order_relaxed),
+                                                      ctx->audio_interp_mode_atomic.load(std::memory_order_relaxed),
+                                                      ctx->audio_ff_mult_atomic.load(std::memory_order_relaxed));
+                        buf.clear();
+                    }
+                }
+                if (ctx->ra) {
+                    storm::ra_do_frame(ctx->ra, ctx);
+                }
+                if (ctx->rewind.enabled() && !ctx->hardcore_mode && ctx->rewind.should_capture_frame()) {
+                    if (storm::serialize_saturn_state_raw(s, ctx->rewind_scratch)) {
+                        ctx->rewind.push_state(ctx->rewind_scratch);
+                    }
                 }
             }
+            if (count > 1 && i + 1 < count) {
+                std::this_thread::yield();
+            }
         }
+        std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
         ctx->suppress_video_frame = false;
         return STORM_OK;
     } catch (const std::exception& ex) {

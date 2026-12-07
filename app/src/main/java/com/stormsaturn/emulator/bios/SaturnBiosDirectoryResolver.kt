@@ -23,7 +23,6 @@ object SaturnBiosDirectoryResolver {
         "sega_101.bin",
         "mpr-17933.bin",
         "hisaturn.bin",
-        "vsaturn.bin",
         "stvbios.zip",
     )
 
@@ -38,15 +37,6 @@ object SaturnBiosDirectoryResolver {
                         assets.open("bios/$fileName").use { inp ->
                             FileOutputStream(dst).use { out -> inp.copyTo(out) }
                         }
-                    }
-                }
-            }
-            val vsaturnSrc = File(targetDir, "vsaturn.bin")
-            val vsaturnCanonical = File(targetDir, "vsaturn_bios.bin")
-            if (vsaturnSrc.isFile && vsaturnSrc.length() >= 512L * 1024L && (!vsaturnCanonical.isFile || vsaturnCanonical.length() == 0L)) {
-                runCatching {
-                    FileInputStream(vsaturnSrc).use { inp ->
-                        FileOutputStream(vsaturnCanonical).use { out -> inp.copyTo(out) }
                     }
                 }
             }

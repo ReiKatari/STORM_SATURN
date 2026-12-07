@@ -13,7 +13,12 @@ import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import org.apache.commons.compress.archivers.zip.ZipArchiveInputStream
 import java.io.BufferedInputStream
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.InputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.channels.FileChannel
 import java.util.Locale
 
 enum class ArchiveKind { ZIP, SEVEN_Z, RAR }
@@ -41,7 +46,7 @@ class CompressedSaturnRomFileProcessor(
         val isStv = kind == ArchiveKind.ZIP && (
             decodedPaths.contains("st-v") ||
                 decodedPaths.contains("sega stv") ||
-                (localFilePath != null && File(localFilePath).let { it.isFile && isStvZipArchive(it) })
+                isStvZipUri(romUri, localFilePath)
             )
         val resolvedFormat = if (isStv) "STV" else kind.name
         val resolvedDeveloper = inspected?.maker?.ifBlank { if (isStv) "Sega ST-V" else "Sega" }
@@ -136,21 +141,130 @@ class CompressedSaturnRomFileProcessor(
         return cacheDir.listFiles()?.firstOrNull { it.isFile && it.extension.equals("zip", ignoreCase = true) }
     }
 
+    private fun isStvZipUri(romUri: Uri, localFilePath: String?): Boolean {
+        if (localFilePath != null) {
+            val f = File(localFilePath)
+            if (f.isFile) return isStvZipArchive(f)
+        }
+        runCatching {
+            context.contentResolver.openFileDescriptor(romUri, "r")?.use { pfd ->
+                FileInputStream(pfd.fileDescriptor).use { fis ->
+                    val entryNames = readZipCentralDirectoryEntryNames(fis.channel)
+                    if (entryNames != null) {
+                        return hasStvSignatureInEntryNames(entryNames)
+                    }
+                }
+            }
+        }
+        return runCatching {
+            uriHandler.getUriInputStream(romUri)?.use { stream ->
+                isStvZipStream(stream)
+            } ?: false
+        }.getOrDefault(false)
+    }
+
+    private fun readZipCentralDirectoryEntryNames(channel: FileChannel): List<String>? {
+        val fileSize = channel.size()
+        if (fileSize < 22L) return null
+        val tailSize = minOf(fileSize, 65558L).toInt()
+        val tailOffset = fileSize - tailSize
+        val tailBuf = ByteBuffer.allocate(tailSize).order(ByteOrder.LITTLE_ENDIAN)
+        channel.position(tailOffset)
+        while (tailBuf.hasRemaining()) {
+            if (channel.read(tailBuf) <= 0) break
+        }
+        tailBuf.flip()
+        val bytes = ByteArray(tailBuf.remaining())
+        tailBuf.get(bytes)
+
+        var eocdPos = -1
+        for (i in bytes.size - 22 downTo 0) {
+            if (bytes[i] == 0x50.toByte() && bytes[i + 1] == 0x4B.toByte() &&
+                bytes[i + 2] == 0x05.toByte() && bytes[i + 3] == 0x06.toByte()
+            ) {
+                val commentLen = (bytes[i + 20].toInt() and 0xFF) or ((bytes[i + 21].toInt() and 0xFF) shl 8)
+                if (i + 22 + commentLen == bytes.size) {
+                    eocdPos = i
+                    break
+                }
+            }
+        }
+        if (eocdPos < 0) return null
+
+        val bb = ByteBuffer.wrap(bytes, eocdPos, 22).order(ByteOrder.LITTLE_ENDIAN)
+        val totalEntries = bb.getShort(10).toInt() and 0xFFFF
+        val cdSize = bb.getInt(12).toLong() and 0xFFFFFFFFL
+        val cdOffset = bb.getInt(16).toLong() and 0xFFFFFFFFL
+        if (cdOffset + cdSize > fileSize || cdSize <= 0L || cdSize > 8L * 1024L * 1024L) return null
+
+        val cdBuf = ByteBuffer.allocate(cdSize.toInt()).order(ByteOrder.LITTLE_ENDIAN)
+        channel.position(cdOffset)
+        while (cdBuf.hasRemaining()) {
+            if (channel.read(cdBuf) <= 0) break
+        }
+        cdBuf.flip()
+        val cdBytes = ByteArray(cdBuf.remaining())
+        cdBuf.get(cdBytes)
+
+        val names = ArrayList<String>(totalEntries.coerceAtMost(512))
+        var pos = 0
+        val cdWrap = ByteBuffer.wrap(cdBytes).order(ByteOrder.LITTLE_ENDIAN)
+        for (idx in 0 until totalEntries) {
+            if (pos + 46 > cdBytes.size) break
+            if (cdWrap.getInt(pos) != 0x02014B50) break
+            val nameLen = cdWrap.getShort(pos + 28).toInt() and 0xFFFF
+            val extraLen = cdWrap.getShort(pos + 30).toInt() and 0xFFFF
+            val commentLen = cdWrap.getShort(pos + 32).toInt() and 0xFFFF
+            if (pos + 46 + nameLen > cdBytes.size) break
+            val name = String(cdBytes, pos + 46, nameLen, Charsets.UTF_8)
+            if (!name.endsWith("/") && !name.endsWith("\\")) {
+                names.add(name)
+            }
+            pos += 46 + nameLen + extraLen + commentLen
+        }
+        return if (names.isEmpty()) null else names
+    }
+
+    private fun hasStvSignatureInEntryNames(names: List<String>): Boolean {
+        val discExts = setOf("chd", "cue", "iso", "mds", "ccd", "m3u")
+        var hasStvChip = false
+        for (entryName in names) {
+            val base = entryName.substringAfterLast('/').substringAfterLast('\\').lowercase(Locale.US)
+            val ext = base.substringAfterLast('.', "")
+            if (ext in discExts) return false
+            if (base.endsWith(".12") || base.endsWith(".13") || base.endsWith(".ic13") ||
+                base.contains(".ic") ||
+                base.startsWith("epr-") || base.startsWith("mpr-") ||
+                base.startsWith("fpr") || base.startsWith("opr-") ||
+                base.endsWith(".14") || base.endsWith(".15")) {
+                hasStvChip = true
+            }
+        }
+        return hasStvChip
+    }
+
     private fun isStvZipArchive(archiveFile: File): Boolean {
+        return runCatching {
+            archiveFile.inputStream().use { isStvZipStream(it) }
+        }.getOrDefault(false)
+    }
+
+    private fun isStvZipStream(stream: InputStream): Boolean {
         val discExts = setOf("chd", "cue", "iso", "mds", "ccd", "m3u")
         var hasStvChip = false
         runCatching {
-            ZipArchiveInputStream(BufferedInputStream(archiveFile.inputStream())).use { zis ->
+            ZipArchiveInputStream(BufferedInputStream(stream)).use { zis ->
                 var entry = zis.nextEntry
                 while (entry != null) {
                     if (!entry.isDirectory) {
                         val base = entry.name.substringAfterLast('/').substringAfterLast('\\').lowercase(Locale.US)
                         val ext = base.substringAfterLast('.', "")
                         if (ext in discExts) return false
+                        if (entry.size > 32L * 1024L * 1024L) return false
                         if (base.endsWith(".12") || base.endsWith(".13") || base.endsWith(".ic13") ||
                             base.contains(".ic") ||
                             base.startsWith("epr-") || base.startsWith("mpr-") ||
-                            base.startsWith("fpr-") || base.startsWith("opr-") ||
+                            base.startsWith("fpr") || base.startsWith("opr-") ||
                             base.endsWith(".14") || base.endsWith(".15")) {
                             hasStvChip = true
                         }

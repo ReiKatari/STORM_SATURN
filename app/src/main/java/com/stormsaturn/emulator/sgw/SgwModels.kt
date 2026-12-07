@@ -9,7 +9,6 @@ enum class SgwPlatform(
     val badgeLabel: String,
 ) {
     SATURN(246, "Sega Saturn", "saturn", "Saturn"),
-    V_SATURN(118, "JVC Victor V-Saturn", "vsaturn", "V-Saturn"),
     STV(259, "Sega ST-V", "stv", "ST-V");
 
     val label: String
@@ -19,18 +18,15 @@ enum class SgwPlatform(
         fun fromPlatformIdOrName(platformId: Int, platformName: String?): SgwPlatform? {
             when (platformId) {
                 246 -> return SATURN
-                118 -> return V_SATURN
                 259 -> return STV
             }
             val norm = platformName?.trim().orEmpty()
             return when {
-                norm.contains("V-Saturn", ignoreCase = true) ||
-                    norm.contains("Victor", ignoreCase = true) -> V_SATURN
                 norm.contains("ST-V", ignoreCase = true) ||
                     norm.contains("STV", ignoreCase = true) ||
                     norm.contains("Titan Video", ignoreCase = true) -> STV
                 norm.equals("Sega Saturn", ignoreCase = true) ||
-                    (norm.contains("Saturn", ignoreCase = true) && !norm.contains("Android", ignoreCase = true)) -> SATURN
+                    (norm.contains("Saturn", ignoreCase = true) && !norm.contains("V-Saturn", ignoreCase = true) && !norm.contains("Android", ignoreCase = true)) -> SATURN
                 else -> null
             }
         }

@@ -77,7 +77,6 @@ import kotlinx.coroutines.withContext
 private enum class BezelFilterTab {
     ALL,
     SATURN,
-    VSATURN,
     STV,
     UNIVERSAL,
     CUSTOM,
@@ -145,7 +144,6 @@ private fun SaturnBezelPickerContent(
         when (selectedTab) {
             BezelFilterTab.ALL -> allBezels
             BezelFilterTab.SATURN -> allBezels.filter { it.system.equals("SATURN", ignoreCase = true) }
-            BezelFilterTab.VSATURN -> allBezels.filter { it.system.equals("VSATURN", ignoreCase = true) }
             BezelFilterTab.STV -> allBezels.filter { it.system.equals("STV", ignoreCase = true) }
             BezelFilterTab.UNIVERSAL -> allBezels.filter { it.system.equals("ALL", ignoreCase = true) }
             BezelFilterTab.CUSTOM -> allBezels.filter { it.isCustom }
@@ -259,7 +257,6 @@ private fun SaturnBezelPickerContent(
                 val tabs = listOf(
                     BezelFilterTab.ALL to stringResource(R.string.saturn_image_bezel_tab_all),
                     BezelFilterTab.SATURN to stringResource(R.string.saturn_skin_tab_saturn),
-                    BezelFilterTab.VSATURN to stringResource(R.string.saturn_skin_tab_vsaturn),
                     BezelFilterTab.STV to stringResource(R.string.saturn_skin_tab_stv),
                     BezelFilterTab.UNIVERSAL to stringResource(R.string.saturn_image_bezel_tab_universal),
                     BezelFilterTab.CUSTOM to stringResource(R.string.saturn_image_bezel_tab_custom),

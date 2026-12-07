@@ -145,7 +145,6 @@ public sealed class SaturnLibraryView : Grid
         AddFilterChip(SaturnLibraryFilter.RetroAchievements, AuroraIconKind.TrophyCrown, "FilterRA", Color.Parse("#FACC15"));
         AddFilterChip(SaturnLibraryFilter.RussianTranslations, AuroraIconKind.LanguageWorld, "FilterRus", Color.Parse("#10B981"));
         AddFilterChip(SaturnLibraryFilter.SegaSaturn, AuroraIconKind.RomCartridge, "FilterPlatformSaturn", Color.Parse("#3B82F6"));
-        AddFilterChip(SaturnLibraryFilter.VictorVSaturn, AuroraIconKind.RomCartridge, "FilterPlatformVSaturn", Color.Parse("#0D9488"));
         AddFilterChip(SaturnLibraryFilter.SegaStv, AuroraIconKind.RomCartridge, "FilterPlatformStv", Color.Parse("#0891B2"));
         barGrid.Children.Add(_chipsPanel);
 
@@ -775,7 +774,6 @@ public sealed class SaturnLibraryView : Grid
         {
             string platHex = game.PlatformKind switch
             {
-                SaturnPlatformKind.VictorVSaturn => "#0D9488",
                 SaturnPlatformKind.SegaStv => "#0891B2",
                 _ => "#3B82F6",
             };

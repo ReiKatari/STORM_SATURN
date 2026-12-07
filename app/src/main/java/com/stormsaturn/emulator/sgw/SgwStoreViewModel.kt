@@ -25,7 +25,6 @@ import javax.inject.Inject
 enum class SgwStoreTab {
     ALL,
     SATURN,
-    V_SATURN,
     STV,
     TRANSLATIONS,
     UPDATES,
@@ -45,7 +44,6 @@ data class SgwStoreUiState(
     val totalCatalogCount: Int = 0,
     val allCount: Int = 0,
     val saturnCount: Int = 0,
-    val vSaturnCount: Int = 0,
     val stvCount: Int = 0,
     val translationsCount: Int = 0,
     val updatesCount: Int = 0,
@@ -113,7 +111,6 @@ class SgwStoreViewModel @Inject constructor(
 
         val allCount = catalog.size
         val saturnCount = catalog.count { it.platform == SgwPlatform.SATURN }
-        val vSaturnCount = catalog.count { it.platform == SgwPlatform.V_SATURN }
         val stvCount = catalog.count { it.platform == SgwPlatform.STV }
         val translationsCount = catalog.count { it.hasRussian }
         val updatesListAll = matchResult.updatesByRomUri.values.toList()
@@ -124,7 +121,6 @@ class SgwStoreViewModel @Inject constructor(
             val matchesFilter = when (activeFilter) {
                 SgwStoreTab.ALL -> true
                 SgwStoreTab.SATURN -> item.platform == SgwPlatform.SATURN
-                SgwStoreTab.V_SATURN -> item.platform == SgwPlatform.V_SATURN
                 SgwStoreTab.STV -> item.platform == SgwPlatform.STV
                 SgwStoreTab.TRANSLATIONS -> item.hasRussian
                 SgwStoreTab.UPDATES -> matchResult.updatesByItemKey.containsKey(item.key)
@@ -151,7 +147,6 @@ class SgwStoreViewModel @Inject constructor(
             totalCatalogCount = allCount,
             allCount = allCount,
             saturnCount = saturnCount,
-            vSaturnCount = vSaturnCount,
             stvCount = stvCount,
             translationsCount = translationsCount,
             updatesCount = updatesCount,

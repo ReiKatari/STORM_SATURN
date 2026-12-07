@@ -169,7 +169,6 @@ public sealed class SaturnEmulatorSession : IDisposable
 
         return game?.PlatformKind switch
         {
-            SaturnPlatformKind.VictorVSaturn => SaturnConsoleModel.VictorVSaturn,
             SaturnPlatformKind.SegaStv => SaturnConsoleModel.SegaStv,
             _ => SaturnConsoleModel.SegaSaturn,
         };

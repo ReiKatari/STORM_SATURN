@@ -28,7 +28,6 @@ public enum SgwPlatformFilter
 {
     All = 0,
     Saturn = 1,
-    VSaturn = 2,
     Stv = 3,
 }
 
@@ -162,8 +161,8 @@ internal partial class SgwSaturnJsonContext : JsonSerializerContext
 }
 
 /// <summary>
-/// Connects to https://stormgamesworld.ru (fallback https://storm-games.world) for Sega Saturn (246),
-/// JVC Victor V-Saturn (118), and Sega ST-V (259): fetches games and STORM TEAM translations,
+/// Connects to https://stormgamesworld.ru (fallback https://storm-games.world) for Sega Saturn (246)
+/// and Sega ST-V (259): fetches games and STORM TEAM translations,
 /// checks updates against local library, supports HTTP Range resume downloads, multi-variant selection,
 /// and automatic archive extraction (.zip / .7z).
 /// </summary>
@@ -173,21 +172,18 @@ public sealed class SgwStoreService
     public const string FallbackHost = "https://storm-games.world";
     private const string SgwFallbackIp = "87.255.6.63";
     public const int SaturnPlatformId = 246;
-    public const int VSaturnPlatformId = 118;
     public const int StvPlatformId = 259;
-    public static readonly int[] AllSaturnPlatformIds = [SaturnPlatformId, VSaturnPlatformId, StvPlatformId];
+    public static readonly int[] AllSaturnPlatformIds = [SaturnPlatformId, StvPlatformId];
 
     public static bool MatchesPlatform(SgwSaturnItem item, SgwPlatformFilter filter) => filter switch
     {
         SgwPlatformFilter.Saturn => item.PlatformId == SaturnPlatformId,
-        SgwPlatformFilter.VSaturn => item.PlatformId == VSaturnPlatformId,
         SgwPlatformFilter.Stv => item.PlatformId == StvPlatformId,
         _ => true,
     };
 
     public static string GetFullPlatformName(int platformId) => platformId switch
     {
-        VSaturnPlatformId => "JVC Victor V-Saturn",
         StvPlatformId => "Sega ST-V",
         _ => "Sega Saturn",
     };
@@ -1370,7 +1366,6 @@ public sealed class SgwStoreService
             if (item.IsRussianTranslation) rec.IsRussianTranslation = true;
             rec.PlatformKind = item.PlatformId switch
             {
-                VSaturnPlatformId => Native.SaturnPlatformKind.VictorVSaturn,
                 StvPlatformId => Native.SaturnPlatformKind.SegaStv,
                 _ => rec.PlatformKind,
             };

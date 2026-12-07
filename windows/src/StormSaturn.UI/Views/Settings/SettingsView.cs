@@ -353,7 +353,6 @@ public sealed class SettingsView : Grid
         [
             SaturnConsoleModel.Auto,
             SaturnConsoleModel.SegaSaturn,
-            SaturnConsoleModel.VictorVSaturn,
             SaturnConsoleModel.SegaStv
         ];
         int modelIdx = Math.Max(0, Array.IndexOf(modelValues, s.ConsoleModel));
@@ -363,7 +362,6 @@ public sealed class SettingsView : Grid
                 [
                     isRu ? "Авто (по образу диска)" : "Auto (Detect from Disc)",
                     "Sega Saturn (MK-80000 / HST-3200)",
-                    "JVC Victor V-Saturn (RG-JX1 / RG-JX2)",
                     "Sega ST-V Titan Arcade"
                 ],
                 modelIdx,
@@ -401,7 +399,7 @@ public sealed class SettingsView : Grid
         sp.Children.Add(MakeCheck(LocalizationService.T("ChkTransMesh"), s.TransparentMesh, v => { s.TransparentMesh = v; SaveNow(); }));
         sp.Children.Add(MakeCheck(LocalizationService.T("ChkRewind"), s.RewindEnabled, v => { s.RewindEnabled = v; SaveNow(); }));
 
-        // BIOS Status Summary Card (including dedicated JVC Victor V-Saturn BIOS)
+        // BIOS Status Summary Card
         sp.Children.Add(SectionTitle(LocalizationService.T("SecBiosTitle")));
         string biosDir = !string.IsNullOrWhiteSpace(s.CustomBiosDirectory) ? s.CustomBiosDirectory : SaturnPaths.BiosDirectory;
         sp.Children.Add(new BiosManagerView(biosDir, () => LoadTab(0)));

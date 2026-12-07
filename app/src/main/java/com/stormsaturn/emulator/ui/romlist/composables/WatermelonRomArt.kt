@@ -67,9 +67,15 @@ fun romDisplayName(rom: Rom): String {
 }
 
 fun romInitials(title: String): String {
-    val words = title.split(' ', '-', ':', '_').filter { it.isNotBlank() && it.first().isLetterOrDigit() }
+    val stripped = title.replace(Regex("""[\(\[][^\)\]]*[\)\]]"""), " ")
+        .replace(Regex("""\s+"""), " ")
+        .trim()
+    val source = stripped.ifBlank { title }
+    val words = source.split(' ', '-', ':', '_')
+        .map { it.trimStart { ch -> !ch.isLetterOrDigit() } }
+        .filter { it.isNotEmpty() && it.first().isLetterOrDigit() }
     return when {
-        words.isEmpty() -> title.take(1).uppercase()
+        words.isEmpty() -> title.trimStart { !it.isLetterOrDigit() }.take(1).uppercase()
         words.size == 1 -> words[0].take(1).uppercase()
         else -> (words[0].take(1) + words[1].take(1)).uppercase()
     }
@@ -109,7 +115,6 @@ fun resolveRomConsoleSystem(context: Context, rom: Rom): SaturnConsoleSystem {
 }
 
 fun saturnPlatformColor(consoleSystem: SaturnConsoleSystem): Color = when (consoleSystem) {
-    SaturnConsoleSystem.VICTOR_VSATURN -> Color(0xD97C3AED)
     SaturnConsoleSystem.SEGA_STV -> Color(0xD9D97706)
     else -> Color(0xD90284C7)
 }
@@ -263,7 +268,6 @@ fun PlatformBadge(
 ) {
     val (bgColor, fgColor) = when (text.uppercase()) {
         "SATURN" -> Color(0xFF0A2A66).copy(alpha = 0.85f) to Color(0xFF93C5FD)
-        "V-SATURN" -> Color(0xFF4C1D95).copy(alpha = 0.88f) to Color(0xFF5EEAD4)
         "ST-V" -> Color(0xFF78350F).copy(alpha = 0.88f) to Color(0xFFFDE68A)
         else -> Color.Black.copy(alpha = 0.55f) to Color.White
     }

@@ -41,7 +41,7 @@ internal partial class BezelCatalogJsonContext : JsonSerializerContext
 }
 
 /// <summary>
-/// Loads bundled artistic Sega Saturn / V-Saturn / ST-V bezels from bezels/bezels_catalog.json
+/// Loads bundled artistic Sega Saturn / ST-V bezels from bezels/bezels_catalog.json
 /// and custom user .png/.webp/.cfg bezels from SaturnPaths.CustomBezelsDirectory with automatic
 /// transparent alpha cutout scanning, RetroArch .cfg overlay0_overlay parsing, and JSON sidecars.
 /// </summary>
@@ -544,7 +544,6 @@ public sealed class BezelCatalogService
 
     public static string MapPlatformCode(SaturnPlatformKind platform) => platform switch
     {
-        SaturnPlatformKind.VictorVSaturn => "VSATURN",
         SaturnPlatformKind.SegaStv => "STV",
         _ => "SATURN",
     };
