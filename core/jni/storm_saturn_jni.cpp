@@ -571,6 +571,11 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeRewindAvailableFrames(
 }
 
 JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeSetRewindActive(JNIEnv*, jobject, jlong handle, jboolean active) {
+    storm_saturn_set_rewind_active(reinterpret_cast<StormSaturnContext*>(handle), active == JNI_TRUE ? 1 : 0);
+}
+
+JNIEXPORT void JNICALL
 Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeCheatsClear(JNIEnv*, jobject, jlong handle) {
     storm_saturn_cheats_clear(reinterpret_cast<StormSaturnContext*>(handle));
 }

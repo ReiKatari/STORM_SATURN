@@ -157,6 +157,7 @@ object NativeSaturnCore {
     // Rewind
     external fun nativeRewindStep(handle: Long): Int
     external fun nativeRewindAvailableFrames(handle: Long): Int
+    external fun nativeSetRewindActive(handle: Long, active: Boolean)
 
     // Cheats & RAM Search
     external fun nativeCheatsClear(handle: Long)

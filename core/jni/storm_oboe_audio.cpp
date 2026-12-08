@@ -140,14 +140,19 @@ public:
         } cb_guard(active_callbacks_);
 
         const bool is_float = stream && (stream->getFormat() == oboe::AudioFormat::Float);
-        const bool is_inactive = stopping_.load(std::memory_order_acquire) ||
-                                 !running_.load(std::memory_order_acquire) ||
-                                 paused_.load(std::memory_order_acquire);
+        const bool is_stopped = stopping_.load(std::memory_order_acquire) ||
+                                !running_.load(std::memory_order_acquire) ||
+                                !ctx_.load(std::memory_order_acquire);
+        const bool is_paused = paused_.load(std::memory_order_acquire);
         StormSaturnContext* ctx = ctx_.load(std::memory_order_acquire);
+        constexpr int kFadeFrames = 128;
+        constexpr float kFadeStep = 1.0f / static_cast<float>(kFadeFrames);
+        const float target_gain = is_paused ? 0.0f : 1.0f;
 
         if (is_float) {
             auto* fdst = static_cast<float*>(audioData);
-            if (is_inactive || !ctx) {
+            if (is_stopped || !ctx || (is_paused && output_gain_ <= 0.0001f)) {
+                if (is_paused) output_gain_ = 0.0f;
                 std::fill_n(fdst, numFrames * 2, 0.0f);
                 return oboe::DataCallbackResult::Continue;
             }
@@ -156,22 +161,43 @@ public:
             }
             const int got = ctx->audio.read_frames(float_scratch_.data(), numFrames);
             constexpr float kScale = 1.0f / 32768.0f;
-            for (int i = 0; i < got * 2; ++i) {
-                fdst[i] = static_cast<float>(float_scratch_[static_cast<size_t>(i)]) * kScale;
+            for (int i = 0; i < got; ++i) {
+                if (output_gain_ < target_gain) {
+                    output_gain_ = std::min(target_gain, output_gain_ + kFadeStep);
+                } else if (output_gain_ > target_gain) {
+                    output_gain_ = std::max(target_gain, output_gain_ - kFadeStep);
+                }
+                const float g = kScale * output_gain_;
+                fdst[i * 2 + 0] = static_cast<float>(float_scratch_[static_cast<size_t>(i) * 2u + 0]) * g;
+                fdst[i * 2 + 1] = static_cast<float>(float_scratch_[static_cast<size_t>(i) * 2u + 1]) * g;
             }
             if (got < numFrames) {
+                if (is_paused) output_gain_ = 0.0f;
                 std::fill(fdst + got * 2, fdst + numFrames * 2, 0.0f);
             }
             return oboe::DataCallbackResult::Continue;
         }
 
         auto* dst = static_cast<int16_t*>(audioData);
-        if (is_inactive || !ctx) {
+        if (is_stopped || !ctx || (is_paused && output_gain_ <= 0.0001f)) {
+            if (is_paused) output_gain_ = 0.0f;
             std::fill_n(dst, numFrames * 2, int16_t(0));
             return oboe::DataCallbackResult::Continue;
         }
         const int got = ctx->audio.read_frames(dst, numFrames);
+        if (output_gain_ != target_gain) {
+            for (int i = 0; i < got; ++i) {
+                if (output_gain_ < target_gain) {
+                    output_gain_ = std::min(target_gain, output_gain_ + kFadeStep);
+                } else if (output_gain_ > target_gain) {
+                    output_gain_ = std::max(target_gain, output_gain_ - kFadeStep);
+                }
+                dst[i * 2 + 0] = static_cast<int16_t>(static_cast<float>(dst[i * 2 + 0]) * output_gain_);
+                dst[i * 2 + 1] = static_cast<int16_t>(static_cast<float>(dst[i * 2 + 1]) * output_gain_);
+            }
+        }
         if (got < numFrames) {
+            if (is_paused) output_gain_ = 0.0f;
             std::fill(dst + got * 2, dst + numFrames * 2, int16_t(0));
         }
         return oboe::DataCallbackResult::Continue;
@@ -266,6 +292,7 @@ private:
 
             stopping_.store(false, std::memory_order_release);
             paused_.store(false, std::memory_order_release);
+            output_gain_ = 1.0f;
             running_.store(true, std::memory_order_release);
             callback_count_.store(0, std::memory_order_relaxed);
             started_at_ms_.store(steady_now_ms(), std::memory_order_relaxed);
@@ -323,6 +350,7 @@ private:
     std::atomic<int> active_callbacks_{0};
     std::atomic<uint64_t> callback_count_{0};
     std::atomic<int64_t> started_at_ms_{0};
+    float output_gain_ = 1.0f;
     std::vector<int16_t> float_scratch_;
 };
 

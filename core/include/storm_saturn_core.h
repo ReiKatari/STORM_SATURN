@@ -20,7 +20,7 @@ extern "C" {
   #define STORM_SATURN_API __attribute__((visibility("default")))
 #endif
 
-#define STORM_SATURN_VERSION_STRING "2.0.5"
+#define STORM_SATURN_VERSION_STRING "2.0.6"
 #define STORM_SATURN_CORE_VERSION STORM_SATURN_VERSION_STRING
 
 /* Sega Saturn Controller Buttons Bitmask */
@@ -335,6 +335,7 @@ STORM_SATURN_API int  storm_saturn_load_backup_ram(StormSaturnContext* ctx, cons
 /* Rewind */
 STORM_SATURN_API int  storm_saturn_rewind_step(StormSaturnContext* ctx);
 STORM_SATURN_API int  storm_saturn_rewind_available_frames(const StormSaturnContext* ctx);
+STORM_SATURN_API void storm_saturn_set_rewind_active(StormSaturnContext* ctx, int active);
 
 /* Cheats & RAM Cheat Finder */
 STORM_SATURN_API void   storm_saturn_cheats_clear(StormSaturnContext* ctx);

@@ -1473,6 +1473,11 @@ STORM_SATURN_API int storm_saturn_rewind_step(StormSaturnContext* ctx) {
     if (ok) {
         ctx->ymir_rt->msh2_jit.flush_all();
         ctx->ymir_rt->ssh2_jit.flush_all();
+        {
+            std::lock_guard<std::mutex> alock(ctx->ymir_rt->audio_chunk_mu);
+            ctx->ymir_rt->audio_chunk.clear();
+        }
+        ctx->audio.clear_ring();
     }
     return ok ? STORM_OK : STORM_ERR_GENERIC;
 }
@@ -1480,6 +1485,11 @@ STORM_SATURN_API int storm_saturn_rewind_step(StormSaturnContext* ctx) {
 STORM_SATURN_API int storm_saturn_rewind_available_frames(const StormSaturnContext* ctx) {
     if (!ctx) return 0;
     return ctx->rewind.enabled() ? ctx->rewind.available_frames() : 0;
+}
+
+STORM_SATURN_API void storm_saturn_set_rewind_active(StormSaturnContext* ctx, int active) {
+    if (!ctx) return;
+    ctx->audio.set_rewind_active(active != 0);
 }
 
 STORM_SATURN_API void storm_saturn_cheats_clear(StormSaturnContext* ctx) {

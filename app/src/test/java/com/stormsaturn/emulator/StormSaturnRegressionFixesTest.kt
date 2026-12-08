@@ -413,15 +413,16 @@ class StormSaturnRegressionFixesTest {
     }
 
     @Test
-    fun `STORM CORE 2_0_5 unifies into single libstormsaturn_so with HLE BIOS, A64 SH2 JIT, and HW VDP renderer`() {
+    fun `STORM CORE 2_0_6 unifies into single libstormsaturn_so with HLE BIOS, A64 SH2 JIT, and HW VDP renderer`() {
         for (engine in com.stormsaturn.emulator.domain.model.SaturnCoreEngine.entries) {
             assertEquals("libstormsaturn.so", engine.soFileName)
-            assertEquals("2.0.5", engine.version)
+            assertEquals("2.0.6", engine.version)
             assertTrue(engine.displayName.contains("STORM CORE"))
         }
 
         val header = resolveCoreFile("core/include/storm_saturn_core.h").readText(Charsets.UTF_8)
-        assertTrue(header.contains("#define STORM_SATURN_VERSION_STRING \"2.0.5\""))
+        assertTrue(header.contains("#define STORM_SATURN_VERSION_STRING \"2.0.6\""))
+        assertTrue(header.contains("storm_saturn_set_rewind_active"))
 
         val cmake = resolveCoreFile("core/CMakeLists.txt").readText(Charsets.UTF_8)
         assertTrue(cmake.contains("ymir_core_android.cmake"))
@@ -557,5 +558,21 @@ class StormSaturnRegressionFixesTest {
         assertFalse(ruSaturn.contains("макс."))
         assertFalse(ruSaturn.contains("мин."))
         assertFalse(ruSaturn.contains("диск."))
+    }
+
+    @Test
+    fun `E242 smooth rewind mute-flush and WSOLA Fast-Forward audio invariants hold`() {
+        val dspSrc = resolveCoreFile("core/src/storm_audio_dsp.cpp").readText(Charsets.UTF_8)
+        assertTrue(dspSrc.contains("AudioDsp::wsola("))
+        assertTrue(dspSrc.contains("AudioDsp::clear_ring()"))
+        assertTrue(dspSrc.contains("fast_forward_mult > 4.0f"))
+        assertTrue(dspSrc.contains("wsola_hann_in"))
+
+        val ymirSrc = resolveCoreFile("core/src/storm_ymir_core.cpp").readText(Charsets.UTF_8)
+        assertTrue(ymirSrc.contains("ctx->audio.clear_ring();"))
+        assertTrue(ymirSrc.contains("storm_saturn_set_rewind_active"))
+
+        val emuAct = resolveAppFile("src/main/java/com/stormsaturn/emulator/ui/emulator/EmulatorActivity.kt").readText(Charsets.UTF_8)
+        assertTrue(emuAct.contains("nativeSetRewindActive"))
     }
 }

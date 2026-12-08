@@ -149,7 +149,7 @@ class EmulatorViewModel @Inject constructor(
         _fastForwardActive.value = next
         val mult = if (next) {
             val cfg = settingsRepository.getFastForwardSpeedMultiplier()
-            if (cfg <= 1f) 3f else cfg
+            if (cfg <= 0f) 8f else cfg.coerceIn(1.5f, 16f)
         } else {
             1f
         }

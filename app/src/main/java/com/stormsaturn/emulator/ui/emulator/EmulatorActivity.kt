@@ -18,6 +18,8 @@ import android.hardware.SensorManager
 import android.opengl.GLSurfaceView
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
@@ -181,6 +183,20 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     @Volatile private var physicalAnalogY: Int = 0
     private var activeAxisInputs: Set<Input> = emptySet()
     private var lastRewindAxisRepeatMs: Long = 0L
+    private val rewindResumeHandler = Handler(Looper.getMainLooper())
+    @Volatile private var rewindHoldActive: Boolean = false
+    @Volatile private var rewindTapActive: Boolean = false
+    private val rewindResumeRunnable = Runnable {
+        rewindTapActive = false
+        if (!rewindHoldActive) {
+            val h = nativeHandle
+            if (h != 0L) {
+                NativeSaturnCore.nativeSetRewindActive(h, false)
+            }
+            val muteFf = viewModel.fastForwardActive.value && settingsRepository.isMuteOnFastForwardEnabled()
+            NativeSaturnCore.nativeAudioPause(pauseMenuVisible || viewModel.isPaused.value || !soundEnabledState || muteFf)
+        }
+    }
     private val fastForwardMode: FastForwardMode
         get() = FastForwardMode.fromPreferenceValue(
             PreferenceManager.getDefaultSharedPreferences(this).getString("input_fast_forward_mode", FastForwardMode.TOGGLE.prefValue),
@@ -2085,7 +2101,20 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             }
             Input.QUICK_SAVE -> if (pressed && repeatCount == 0) performQuickSave(viewModel.activeQuickSlot.value)
             Input.QUICK_LOAD -> if (pressed && repeatCount == 0) performQuickLoad(viewModel.activeQuickSlot.value)
-            Input.REWIND -> if (pressed && repeatCount == 0) performRewindStep()
+            Input.REWIND -> {
+                val h = nativeHandle
+                if (pressed) {
+                    rewindHoldActive = true
+                    rewindResumeHandler.removeCallbacks(rewindResumeRunnable)
+                    if (h != 0L) NativeSaturnCore.nativeSetRewindActive(h, true)
+                    if (repeatCount == 0) performRewindStep()
+                } else {
+                    rewindHoldActive = false
+                    rewindTapActive = false
+                    rewindResumeHandler.removeCallbacks(rewindResumeRunnable)
+                    if (h != 0L) NativeSaturnCore.nativeSetRewindActive(h, false)
+                }
+            }
             Input.TAKE_SCREENSHOT -> if (pressed && repeatCount == 0) performTakeScreenshot()
             Input.RESET -> if (pressed && repeatCount == 0) {
                 val h = nativeHandle
@@ -2193,6 +2222,16 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     private fun setEmulationPaused(paused: Boolean) {
         if (!paused) {
             reopenPauseAfterSubOverlay = false
+            if (!rewindHoldActive && !rewindTapActive) {
+                val h = nativeHandle
+                if (h != 0L) NativeSaturnCore.nativeSetRewindActive(h, false)
+            }
+        } else {
+            rewindResumeHandler.removeCallbacks(rewindResumeRunnable)
+            rewindHoldActive = false
+            rewindTapActive = false
+            val h = nativeHandle
+            if (h != 0L) NativeSaturnCore.nativeSetRewindActive(h, false)
         }
         pauseMenuVisible = paused
         viewModel.setPaused(paused)
@@ -2293,7 +2332,13 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             showBanner(getString(R.string.saturn_rewind_empty))
             return
         }
+        rewindTapActive = true
+        rewindResumeHandler.removeCallbacks(rewindResumeRunnable)
+        NativeSaturnCore.nativeSetRewindActive(h, true)
         NativeSaturnCore.nativeRewindStep(h)
+        if (!rewindHoldActive) {
+            rewindResumeHandler.postDelayed(rewindResumeRunnable, 320L)
+        }
     }
 
     private fun performTakeScreenshot() {
@@ -2381,6 +2426,10 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             binding.glSurfaceMain.onPause()
         }
         NativeSaturnCore.nativeAudioPause(true)
+        rewindResumeHandler.removeCallbacks(rewindResumeRunnable)
+        rewindHoldActive = false
+        rewindTapActive = false
+        if (h != 0L) NativeSaturnCore.nativeSetRewindActive(h, false)
     }
 
     override fun onResume() {
@@ -2418,6 +2467,9 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     }
 
     override fun onDestroy() {
+        rewindResumeHandler.removeCallbacks(rewindResumeRunnable)
+        rewindHoldActive = false
+        rewindTapActive = false
         isDestroying = true
         consoleSkinPrefListener?.let {
             PreferenceManager.getDefaultSharedPreferences(this).unregisterOnSharedPreferenceChangeListener(it)

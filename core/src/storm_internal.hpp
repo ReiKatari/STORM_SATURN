@@ -35,30 +35,57 @@ bool inspect_saturn_disc(const char* disc_path, StormSaturnDiscInfo* out_info, b
 bool compute_saturn_ra_hash(const char* disc_path, char out_hash33[33]);
 std::vector<std::string> parse_m3u_playlist(const char* m3u_path);
 
-// Audio DSP (4-tap Hermite / Linear / Nearest resampler + lock-free SPSC stereo ring buffer)
+// Audio DSP (4-tap Hermite / Linear / Nearest resampler + stereo WSOLA time-scaler + lock-free SPSC stereo ring buffer)
 struct AudioDsp {
     static constexpr size_t kRingCapFrames = 16384;
     static constexpr size_t kRingMask = kRingCapFrames - 1;
+    static constexpr size_t kWsolaWindow = 1024;
+    static constexpr size_t kWsolaHopSyn = kWsolaWindow / 2;
+    static constexpr size_t kWsolaSearch = 192;
+    static constexpr int kFadeFrames = 128;
 
     float hist_l[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     float hist_r[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     double frac_pos = 0.0;
 
+    std::vector<float> resampled_scratch;
+    std::vector<float> wsola_in;
+    std::vector<float> wsola_prev_tail = std::vector<float>(kWsolaHopSyn * 2, 0.0f);
+    std::vector<float> wsola_hann_in;
+    double wsola_ana_pos = 0.0;
+    bool wsola_primed = false;
+    bool wsola_active = false;
+    int exit_fade_pos = 0;
+    int exit_fade_len = 0;
+    float current_gain = 1.0f;
+    float read_gain = 1.0f;
+
     std::vector<int16_t> out_ring = std::vector<int16_t>(kRingCapFrames * 2, 0);
     std::atomic<uint32_t> ring_read{0};
     std::atomic<uint32_t> ring_write{0};
     std::atomic<uint32_t> ring_flush_seq{0};
+    std::atomic<uint32_t> clear_seq{0};
+    std::atomic<bool> rewind_active{false};
     std::atomic<int> output_sample_rate{48000};
     uint32_t consumer_flush_seq = 0;
+    uint32_t consumer_clear_seq = 0;
 
     void set_output_sample_rate(int rate) {
         if (rate > 8000 && rate < 192000) {
             output_sample_rate.store(rate, std::memory_order_relaxed);
         }
     }
+    void set_rewind_active(bool active) {
+        rewind_active.store(active, std::memory_order_release);
+    }
+    bool is_rewind_active() const {
+        return rewind_active.load(std::memory_order_acquire);
+    }
     void reset();
     void flush_ring();
+    void clear_ring();
     void ensure_capacity(size_t max_frames);
+    void wsola(const float* src_stereo, int frames, float speed, uint32_t& w, uint32_t r, float target_gain);
     void push_source_frames(const int16_t* src_interleaved, int src_frames,
                             double src_rate, float master_volume,
                             int interp_mode, float fast_forward_mult);
