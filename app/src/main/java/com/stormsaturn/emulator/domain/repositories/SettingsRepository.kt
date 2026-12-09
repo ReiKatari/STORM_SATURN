@@ -213,6 +213,8 @@ interface SettingsRepository {
     fun setRightStickEnabled(enabled: Boolean)
     fun getRightStickMapping(): RightStickMapping
     fun isTurboMacrosEnabled(): Boolean
+    fun isTranslatorFloatingButtonEnabled(): Boolean
+    fun setTranslatorFloatingButtonEnabled(enabled: Boolean)
     fun isExtendedPauseMenuEnabled(): Boolean
     fun setExtendedPauseMenuEnabled(enabled: Boolean)
 

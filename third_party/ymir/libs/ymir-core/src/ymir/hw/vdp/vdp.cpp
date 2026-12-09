@@ -16,19 +16,13 @@ VDP::VDP(core::Scheduler &scheduler, core::Configuration &config)
         UpdateResolution<false>();
     });
     config.swRenderer.threadedVDP1.Observe([this](bool value) {
-        if (auto *renderer = m_renderer->As<VDPRendererType::Software>()) {
-            renderer->EnableThreadedVDP1(value);
-        }
+        m_renderer->EnableThreadedVDP1(value);
     });
     config.swRenderer.threadedVDP2.Observe([this](bool value) {
-        if (auto *renderer = m_renderer->As<VDPRendererType::Software>()) {
-            renderer->EnableThreadedVDP2(value);
-        }
+        m_renderer->EnableThreadedVDP2(value);
     });
     config.swRenderer.threadedDeinterlacer.Observe([this](bool value) {
-        if (auto *renderer = m_renderer->As<VDPRendererType::Software>()) {
-            renderer->EnableThreadedDeinterlacer(value);
-        }
+        m_renderer->EnableThreadedDeinterlacer(value);
     });
 
     m_phaseUpdateEvent = scheduler.RegisterEvent(core::events::VDPPhase, this, OnPhaseUpdateEvent);

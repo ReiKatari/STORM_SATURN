@@ -58,10 +58,10 @@
     <string name="storage_volume_usb">USB OTG</string>
     <string name="storage_volumes_quick_summary">内部ストレージ・MicroSD・USB OTG を直接選択</string>
     <string name="storage_volumes_quick_title">ストレージクイック選択</string>
-    <string name="storm_compiler_mode_balanced">バランス (SIMD + 検出)</string>
+    <string name="storm_compiler_mode_balanced">バランス</string>
     <string name="storm_compiler_mode_extreme">Extreme Overclock</string>
     <string name="storm_compiler_mode_safe">Safe Interpreter</string>
-    <string name="storm_compiler_mode_title">STORM COMPILER モード</string>
+    <string name="storm_compiler_mode_title">STORM COMPILER</string>
     <string name="storm_exec_profile_auto_hybrid">Auto Hybrid (Balanced)</string>
     <string name="storm_exec_profile_hw_upscale">Performance + 3D Upscale (HW)</string>
     <string name="storm_exec_profile_max_accuracy">Maximum Accuracy (SW+JIT)</string>
@@ -72,7 +72,7 @@
     <string name="storm_jit_cache_mb_title">STORM JIT Code Cache</string>
     <string name="storm_rbg_compute_summary">Accelerate VDP2 rotation background layers on GPU compute</string>
     <string name="storm_rbg_compute_title">RBG0 Compute Shader Acceleration</string>
-    <string name="storm_unified_core_summary">JITコンパイラ・ハードウェアVDP1/VDP2・高精度タイミングを統合したSTORM SATURNエンジン</string>
+    <string name="storm_unified_core_summary">ARM64 SH-2 JIT・HW VDP1/VDP2 1x-8x・16:9 ワイド対応の統合ネイティブ C++20 エンジン</string>
     <string name="video_frame_gen_enable_confirm">有効にする</string>
     <string name="video_frame_gen_warning_message">光学フレーム補間により 120 Hz ディスプレイで滑らかさが倍増しますが、約 ~16.7 ms の入力遅延が追加されます。</string>
     <string name="video_frame_gen_warning_title">フレーム生成を有効にしますか?</string>

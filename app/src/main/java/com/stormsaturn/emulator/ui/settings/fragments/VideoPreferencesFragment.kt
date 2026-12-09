@@ -1,5 +1,7 @@
 package com.stormsaturn.emulator.ui.settings.fragments
 
+import com.stormsaturn.emulator.extensions.setSummarySafe
+
 import android.app.ActivityManager
 import android.content.Intent
 import android.content.SharedPreferences
@@ -172,7 +174,7 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         findPreference<Preference>("video_quick_profile")?.apply {
             isEnabled = !launchedInGame
             if (launchedInGame) {
-                summary = "${getString(R.string.v794_video_quick_profile_summary)} (${getString(R.string.video_setting_cannot_change_ingame)})"
+                setSummarySafe("${getString(R.string.v794_video_quick_profile_summary)} (${getString(R.string.video_setting_cannot_change_ingame)})")
             }
             setOnPreferenceClickListener {
                 showVideoQuickProfileDialog()
@@ -233,16 +235,16 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             if (mappedSharpness != null) {
                 fsrSharpnessPref?.let { sharpPref ->
                     sharpPref.value = mappedSharpness
-                    sharpPref.summary = getString(R.string.video_fsr_sharpness_summary, mappedSharpness)
+                    sharpPref.setSummarySafe(getString(R.string.video_fsr_sharpness_summary, mappedSharpness))
                 }
             }
             true
         }
         fsrSharpnessPref?.let { pref ->
-            pref.summary = getString(R.string.video_fsr_sharpness_summary, pref.value)
+            pref.setSummarySafe(getString(R.string.video_fsr_sharpness_summary, pref.value))
             pref.setOnPreferenceChangeListener { _, newValue ->
                 val v = ((newValue as? Int) ?: pref.value).coerceIn(0, 100)
-                pref.summary = getString(R.string.video_fsr_sharpness_summary, v)
+                pref.setSummarySafe(getString(R.string.video_fsr_sharpness_summary, v))
                 true
             }
         }
@@ -284,23 +286,23 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             true
         }
         depthStrengthPref?.let { pref ->
-            pref.summary = "${pref.value}%"
+            pref.setSummarySafe("${pref.value}%")
             pref.setOnPreferenceChangeListener { _, newValue ->
-                pref.summary = "${(newValue as? Int) ?: pref.value}%"
+                pref.setSummarySafe("${(newValue as? Int) ?: pref.value}%")
                 true
             }
         }
         depthConvPref?.let { pref ->
-            pref.summary = fmtConv(pref.value)
+            pref.setSummarySafe(fmtConv(pref.value))
             pref.setOnPreferenceChangeListener { _, newValue ->
-                pref.summary = fmtConv((newValue as? Int) ?: pref.value)
+                pref.setSummarySafe(fmtConv((newValue as? Int) ?: pref.value))
                 true
             }
         }
         depthGyroSensPref?.let { pref ->
-            pref.summary = "${pref.value}%"
+            pref.setSummarySafe("${pref.value}%")
             pref.setOnPreferenceChangeListener { _, newValue ->
-                pref.summary = "${(newValue as? Int) ?: pref.value}%"
+                pref.setSummarySafe("${(newValue as? Int) ?: pref.value}%")
                 true
             }
         }
@@ -385,7 +387,7 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         findPreference<Preference>("video_reset_enhancements")?.apply {
             isEnabled = !launchedInGame
             if (launchedInGame) {
-                summary = "${getString(R.string.v780_video_reset_enhancements_summary)} (${getString(R.string.video_setting_cannot_change_ingame)})"
+                setSummarySafe("${getString(R.string.v780_video_reset_enhancements_summary)} (${getString(R.string.video_setting_cannot_change_ingame)})")
             }
             setOnPreferenceClickListener {
                 val ctx = context ?: return@setOnPreferenceClickListener true
@@ -439,7 +441,7 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         findPreference<Preference>("image_bezel_picker")?.apply {
             isEnabled = enabled
             if (!enabled) {
-                summary = ctx.getString(R.string.off)
+                setSummarySafe(ctx.getString(R.string.off))
             } else {
                 val id = PreferenceManager.getDefaultSharedPreferences(ctx)
                     .getString(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ID, com.stormsaturn.emulator.data.BezelRepository.BEZEL_ID_AUTO)
@@ -448,7 +450,7 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
                 } else {
                     com.stormsaturn.emulator.data.BezelRepository.findByIdOrKey(ctx, id)?.title ?: id
                 }
-                summary = "${ctx.getString(R.string.saturn_image_bezel_picker_summary)} ($title)"
+                setSummarySafe("${ctx.getString(R.string.saturn_image_bezel_picker_summary)} ($title)")
             }
         }
     }
@@ -457,11 +459,11 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         val ctx = context ?: return
         findPreference<Preference>("console_skin_picker")?.apply {
             isEnabled = enabled
-            summary = if (enabled) {
+            setSummarySafe(if (enabled) {
                 ctx.getString(R.string.saturn_console_skin_summary)
             } else {
                 ctx.getString(R.string.off)
-            }
+            })
         }
     }
 
@@ -511,11 +513,11 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             .getString("saturn_shader_preset", "")
             ?.trim()
             .orEmpty()
-        pref.summary = if (preset.isNotEmpty() && !preset.equals("none", ignoreCase = true)) {
+        pref.setSummarySafe(if (preset.isNotEmpty() && !preset.equals("none", ignoreCase = true)) {
             "${getString(R.string.retroarch_shader_pack_summary)} ($preset)"
         } else {
             "${getString(R.string.retroarch_shader_pack_summary)} (${getString(R.string.saturn_shader_preset_none)})"
-        }
+        })
     }
 
     private fun setupVulkanDriverPreferences(rendererValue: String?) {
@@ -621,12 +623,12 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         val supportStatus = AdrenoVulkanDriverSupport.getSupportStatus(ctx)
         if (supportStatus != AdrenoVulkanDriverSupport.SupportStatus.SUPPORTED) {
             val blockedSummary = getVulkanBlockedSummary()
-            category.summary = blockedSummary
+            category.setSummarySafe(blockedSummary)
             managerPref?.isEnabled = false
-            managerPref?.summary = blockedSummary
+            managerPref?.setSummarySafe(blockedSummary)
             modePref?.isEnabled = false
             activeVulkanDriverValue = VULKAN_SYSTEM_DRIVER_VALUE
-            modePref?.summary = blockedSummary
+            modePref?.setSummarySafe(blockedSummary)
             importPref?.isEnabled = false
             turboPref?.isEnabled = false
             freedrenoPref?.isVisible = false
@@ -635,7 +637,7 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             return
         }
 
-        category.summary = null
+        category.setSummarySafe(null)
         managerPref?.isEnabled = true
         modePref?.isEnabled = true
         importPref?.isEnabled = true
@@ -652,22 +654,22 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         }
 
         activeVulkanDriverValue = activeCustomDriver?.id ?: VULKAN_SYSTEM_DRIVER_VALUE
-        modePref?.summary = if (activeCustomDriver != null) {
+        modePref?.setSummarySafe(if (activeCustomDriver != null) {
             getString(R.string.video_vulkan_driver_active_custom, activeCustomDriver.displayName)
         } else {
             getString(R.string.video_vulkan_driver_active_system)
-        }
+        })
 
         removePref?.isVisible = installedDrivers.isNotEmpty()
 
         val subFamily = AdrenoVulkanDriverSupport.getSubFamily()
         val malisx2Supported = AdrenoVulkanDriverSupport.isMalisx2Supported()
         val recommendedLabel = OnlineVulkanDriverRepository.getRecommendedDriverDisplayTitle(subFamily, malisx2Supported)
-        managerPref?.summary = when {
+        managerPref?.setSummarySafe(when {
             activeCustomDriver != null -> getString(R.string.video_vulkan_driver_manager_summary)
             recommendedLabel != null -> getString(R.string.video_prefs_recommended_driver_available, recommendedLabel)
             else -> getString(R.string.video_prefs_recommended_system_driver)
-        }
+        })
     }
 
     private fun setupFreedrenoSettingsSubScreen() {
@@ -801,7 +803,7 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         )
         val values = listOf<CharSequence>("0", "1", "2")
         val prefs = preferenceManager.sharedPreferences
-        val curRes = prefs?.getString("video_internal_resolution", "2") ?: "2"
+        val curRes = prefs?.getString("video_internal_resolution", "1") ?: "1"
         val curFsr = prefs?.getString("video_fsr_mode", "0") ?: "0"
         val selectedValue = when {
             curRes == "1" -> "0"
@@ -834,7 +836,7 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             0 -> "1"
             1 -> "2"
             2 -> "4"
-            else -> "2"
+            else -> "1"
         }
         val filteringValue = when (presetIndex) {
             0 -> "none"
@@ -872,7 +874,7 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         findPreference<ListPreference>("video_fsr_quality_mode")?.value = fsrQualityValue
         findPreference<SeekBarPreference>("video_fsr_sharpness")?.let {
             it.value = fsrSharpnessValue
-            it.summary = getString(R.string.video_fsr_sharpness_summary, fsrSharpnessValue)
+            it.setSummarySafe(getString(R.string.video_fsr_sharpness_summary, fsrSharpnessValue))
         }
         findPreference<ListPreference>("video_depth_3d_mode")?.value = "0"
         updateFsrVisibility(fsrModeValue)
@@ -883,7 +885,7 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
 
     private fun resetVideoEnhancements() {
         preferenceManager.sharedPreferences?.edit()?.apply {
-            putString("video_internal_resolution", "2")
+            putString("video_internal_resolution", "1")
             putString("video_filtering", "linear")
             putString("saturn_aspect_ratio", "4_3")
             putBoolean("saturn_widescreen_16_9", false)
@@ -912,7 +914,7 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             }
         }
 
-        findPreference<ListPreference>("video_internal_resolution")?.value = "2"
+        findPreference<ListPreference>("video_internal_resolution")?.value = "1"
         findPreference<ListPreference>("video_filtering")?.value = "linear"
         findPreference<ListPreference>("saturn_aspect_ratio")?.value = "4_3"
         findPreference<SwitchPreference>("saturn_widescreen_16_9")?.isChecked = false
@@ -923,21 +925,21 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         findPreference<ListPreference>("video_fsr_quality_mode")?.value = "0"
         findPreference<SeekBarPreference>("video_fsr_sharpness")?.let {
             it.value = 50
-            it.summary = getString(R.string.video_fsr_sharpness_summary, 50)
+            it.setSummarySafe(getString(R.string.video_fsr_sharpness_summary, 50))
         }
         findPreference<SwitchPreference>("video_frame_gen")?.isChecked = false
         findPreference<ListPreference>("video_depth_3d_mode")?.value = "0"
         findPreference<SeekBarPreference>("video_depth_3d_strength")?.let {
             it.value = 35
-            it.summary = "35%"
+            it.setSummarySafe("35%")
         }
         findPreference<SeekBarPreference>("video_depth_3d_convergence")?.let {
             it.value = 50
-            it.summary = fmtConv(50)
+            it.setSummarySafe(fmtConv(50))
         }
         findPreference<SeekBarPreference>("video_depth_3d_gyro_sensitivity")?.let {
             it.value = 100
-            it.summary = "100%"
+            it.setSummarySafe("100%")
         }
         findPreference<SwitchPreference>("video_depth_3d_invert_gyro")?.isChecked = false
 
@@ -973,7 +975,7 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         val vkVer = vkHw?.apiVersion?.takeIf { it.isNotBlank() }
             ?: if (vkFeature) "1.1+" else getString(R.string.v780_diagnostics_vulkan_unsupported)
         val gpuLabel = vkHw?.deviceName?.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
-        pref.summary = getString(R.string.video_gpu_api_info_summary, "$vkVer$gpuLabel", glesStr)
+        pref.setSummarySafe(getString(R.string.video_gpu_api_info_summary, "$vkVer$gpuLabel", glesStr))
     }
 
     override fun getTitle(): String {

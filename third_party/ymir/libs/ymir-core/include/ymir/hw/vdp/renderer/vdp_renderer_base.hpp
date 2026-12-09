@@ -217,6 +217,9 @@ public:
     /// @brief Updates the visibility of all layers based on the configuration provided in the debug rendering options
     /// pulled from the `m_vdp2DebugRenderOptions.enabledLayers` field.
     virtual void UpdateEnabledLayers() = 0;
+    virtual void EnableThreadedVDP1(bool enable) { (void)enable; }
+    virtual void EnableThreadedVDP2(bool enable) { (void)enable; }
+    virtual void EnableThreadedDeinterlacer(bool enable) { (void)enable; }
 
     // -------------------------------------------------------------------------
     // Utilities

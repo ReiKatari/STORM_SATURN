@@ -58,10 +58,10 @@
     <string name="storage_volume_usb">USB OTG</string>
     <string name="storage_volumes_quick_summary">直接选择内部存储、MicroSD 或 USB OTG</string>
     <string name="storage_volumes_quick_title">快速存储卷选择</string>
-    <string name="storm_compiler_mode_balanced">均衡 (SIMD + 空闲检测)</string>
+    <string name="storm_compiler_mode_balanced">均衡模式</string>
     <string name="storm_compiler_mode_extreme">Extreme Overclock</string>
     <string name="storm_compiler_mode_safe">Safe Interpreter</string>
-    <string name="storm_compiler_mode_title">STORM COMPILER 模式</string>
+    <string name="storm_compiler_mode_title">STORM COMPILER</string>
     <string name="storm_exec_profile_auto_hybrid">Auto Hybrid (Balanced)</string>
     <string name="storm_exec_profile_hw_upscale">Performance + 3D Upscale (HW)</string>
     <string name="storm_exec_profile_max_accuracy">Maximum Accuracy (SW+JIT)</string>
@@ -72,7 +72,7 @@
     <string name="storm_jit_cache_mb_title">STORM JIT Code Cache</string>
     <string name="storm_rbg_compute_summary">Accelerate VDP2 rotation background layers on GPU compute</string>
     <string name="storm_rbg_compute_title">RBG0 Compute Shader Acceleration</string>
-    <string name="storm_unified_core_summary">集成 JIT 编译器、硬件 VDP1/VDP2 与精确时序的统一 STORM SATURN 引擎</string>
+    <string name="storm_unified_core_summary">统一原生 C++20 引擎，支持 ARM64 SH-2 JIT、硬件 VDP1/VDP2 1x-8x 与 16:9 宽屏</string>
     <string name="video_frame_gen_enable_confirm">启用</string>
     <string name="video_frame_gen_warning_message">光学插帧可在 120 Hz 屏幕上实现双倍流畅度，但会增加约 ~16.7 ms 的输入延迟。</string>
     <string name="video_frame_gen_warning_title">启用帧生成 (60 -&gt; 120 FPS)?</string>

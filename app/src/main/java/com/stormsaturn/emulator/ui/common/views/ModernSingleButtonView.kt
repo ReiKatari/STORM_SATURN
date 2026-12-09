@@ -83,6 +83,14 @@ class ModernSingleButtonView @JvmOverloads constructor(
     private var animator: ValueAnimator? = null
     private val pressInterpolator = android.view.animation.DecelerateInterpolator(1.5f)
     private val releaseInterpolator = android.view.animation.OvershootInterpolator(1.3f)
+    var isStvArcadeMode: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
     private var wasPressedState = false
 
     fun setToggleState(enabled: Boolean) {
@@ -151,9 +159,9 @@ class ModernSingleButtonView @JvmOverloads constructor(
 
     private fun getLabel(): String {
         return when (component) {
-            LayoutComponent.BUTTON_L -> "L"
+            LayoutComponent.BUTTON_L -> if (isStvArcadeMode) "COIN" else "L"
             LayoutComponent.BUTTON_R -> "R"
-            LayoutComponent.BUTTON_START -> "START"
+            LayoutComponent.BUTTON_START -> if (isStvArcadeMode) "1P" else "START"
             LayoutComponent.BUTTON_DISC_SWAP -> "DISC"
             LayoutComponent.BUTTON_COMBO_1 -> "ABC"
             LayoutComponent.BUTTON_COMBO_2 -> "XYZ"
@@ -226,9 +234,9 @@ class ModernSingleButtonView @JvmOverloads constructor(
             color = Color.argb(95, 255, 255, 255)
         }
 
-        val isShoulder = component == LayoutComponent.BUTTON_L || component == LayoutComponent.BUTTON_R
-        val isLeftShoulder = component == LayoutComponent.BUTTON_L
-        val isStartSelect = component == LayoutComponent.BUTTON_START
+        val isShoulder = (component == LayoutComponent.BUTTON_L && !isStvArcadeMode) || component == LayoutComponent.BUTTON_R
+        val isLeftShoulder = component == LayoutComponent.BUTTON_L && !isStvArcadeMode
+        val isStartSelect = component == LayoutComponent.BUTTON_START || (component == LayoutComponent.BUTTON_L && isStvArcadeMode)
 
         if (isShoulder) {
             val cornerRadius = min(w, h) * 0.45f
@@ -325,6 +333,7 @@ class ModernSingleButtonView @JvmOverloads constructor(
                 LayoutComponent.BUTTON_QUICK_SAVE -> drawQuickSaveIcon(canvas, cx, cy, iconSize)
                 LayoutComponent.BUTTON_QUICK_LOAD -> drawQuickLoadIcon(canvas, cx, cy, iconSize)
                 LayoutComponent.BUTTON_TRANSLATE -> drawTranslateIcon(canvas, cx, cy, iconSize)
+                LayoutComponent.BUTTON_SCREENSHOT -> drawScreenshotIcon(canvas, cx, cy, iconSize)
                 LayoutComponent.BUTTON_TOGGLE_EXTRA_BUTTONS -> drawToggleExtraIcon(canvas, cx, cy, iconSize)
                 LayoutComponent.BUTTON_LOCK_ROTATION -> drawLockRotationIcon(canvas, cx, cy, iconSize)
                 LayoutComponent.BUTTON_TOGGLE_ANALOG_STICK -> drawStickIcon(canvas, cx, cy, iconSize)
@@ -504,14 +513,74 @@ class ModernSingleButtonView @JvmOverloads constructor(
     }
 
     private fun drawTranslateIcon(canvas: Canvas, cx: Float, cy: Float, size: Float) {
-        val trPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = iconPaint.color
-            textAlign = Paint.Align.LEFT
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            textSize = size * 0.48f
+        val s = size * 1.08f
+        val left = cx - s * 0.5f
+        val top = cy - s * 0.5f
+        fun px(nx: Float) = left + nx * s
+        fun py(ny: Float) = top + ny * s
+
+        val strokeW = (size * 0.085f).coerceIn(2.0f, 3.8f)
+        val mainStroke = Paint(iconPaint).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = strokeW
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
         }
-        trPaint.getTextBounds("TR", 0, 2, textBounds)
-        canvas.drawText("TR", cx - textBounds.exactCenterX(), cy - textBounds.exactCenterY(), trPaint)
+        val arrowStroke = Paint(iconPaint).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = (strokeW * 0.82f).coerceAtLeast(1.7f)
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        val shadowStroke = Paint(iconShadowPaint).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = strokeW
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+
+        val glyphPath = Path().apply {
+            // Top-left Wen glyph
+            moveTo(px(0.28f), py(0.11f))
+            lineTo(px(0.28f), py(0.20f))
+            moveTo(px(0.10f), py(0.21f))
+            lineTo(px(0.46f), py(0.21f))
+            moveTo(px(0.39f), py(0.21f))
+            quadTo(px(0.35f), py(0.36f), px(0.14f), py(0.47f))
+            moveTo(px(0.19f), py(0.26f))
+            quadTo(px(0.25f), py(0.38f), px(0.44f), py(0.47f))
+
+            // Bottom-right A glyph
+            moveTo(px(0.55f), py(0.88f))
+            lineTo(px(0.71f), py(0.48f))
+            lineTo(px(0.87f), py(0.88f))
+            moveTo(px(0.60f), py(0.75f))
+            lineTo(px(0.82f), py(0.75f))
+        }
+
+        val swapPath = Path().apply {
+            // Top-right bidirectional swap curve + head
+            moveTo(px(0.56f), py(0.17f))
+            quadTo(px(0.78f), py(0.17f), px(0.81f), py(0.39f))
+            moveTo(px(0.73f), py(0.34f))
+            lineTo(px(0.81f), py(0.40f))
+            lineTo(px(0.86f), py(0.31f))
+
+            // Bottom-left bidirectional swap curve + head
+            moveTo(px(0.44f), py(0.83f))
+            quadTo(px(0.22f), py(0.83f), px(0.19f), py(0.61f))
+            moveTo(px(0.27f), py(0.66f))
+            lineTo(px(0.19f), py(0.60f))
+            lineTo(px(0.14f), py(0.69f))
+        }
+
+        canvas.save()
+        canvas.translate(0f, 1.5f)
+        canvas.drawPath(glyphPath, shadowStroke)
+        canvas.restore()
+
+        canvas.drawPath(glyphPath, mainStroke)
+        canvas.drawPath(swapPath, arrowStroke)
     }
 
     private fun drawToggleExtraIcon(canvas: Canvas, cx: Float, cy: Float, size: Float) {
@@ -579,5 +648,19 @@ class ModernSingleButtonView @JvmOverloads constructor(
         canvas.drawCircle(cx, cy, r * 0.52f, capPaint)
         canvas.drawCircle(cx, cy, r * 0.52f, capStroke)
         canvas.drawCircle(cx, cy, r * 0.22f, ringPaint)
+    }
+
+    private fun drawScreenshotIcon(canvas: Canvas, cx: Float, cy: Float, size: Float) {
+        val w = size * 0.84f
+        val h = size * 0.58f
+        val stroke = Paint(iconPaint).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2.4f
+        }
+        val body = RectF(cx - w / 2f, cy - h / 2f + size * 0.06f, cx + w / 2f, cy + h / 2f + size * 0.06f)
+        canvas.drawRoundRect(body, 4f, 4f, stroke)
+        val topBump = RectF(cx - w * 0.20f, body.top - size * 0.14f, cx + w * 0.20f, body.top)
+        canvas.drawRoundRect(topBump, 2.5f, 2.5f, stroke)
+        canvas.drawCircle(cx, body.centerY(), size * 0.17f, stroke)
     }
 }

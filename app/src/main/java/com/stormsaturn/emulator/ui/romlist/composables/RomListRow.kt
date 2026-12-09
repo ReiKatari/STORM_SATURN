@@ -213,9 +213,10 @@ fun RomListRow(
 
             Spacer(Modifier.width(8.dp))
 
-            // 3. Column 3: Color-coded Pills (RA + Version, Region, Playtime) - exact STORM DS parity
+            // 3. Column 3: Color-coded Pills (RA + Version, Disc, Region, Playtime) - exact STORM DS parity
             val regionBadge = resolveRomRegionBadge(rom)
             val versionLabel = remember(rom.fileName, rom.name) { resolveRomVersionLabel(rom) }
+            val discBadge = remember(rom.fileName, rom.name, rom.config.customName, rom.discNumber, rom.discCount) { resolveRomDiscBadge(rom) }
             Column(
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -224,6 +225,17 @@ fun RomListRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
+                    if (discBadge != null) {
+                        StormColorPill(
+                            text = discBadge,
+                            bg = pills.purpleBg,
+                            textColor = pills.purpleText,
+                            fontSize = 8.5.sp,
+                            mono = true,
+                            horizontalPadding = 5.dp,
+                            verticalPadding = 1.5.dp,
+                        )
+                    }
                     if (showAchievementBadge) {
                         Box(
                             modifier = Modifier

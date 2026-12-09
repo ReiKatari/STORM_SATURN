@@ -58,10 +58,10 @@
     <string name="storage_volume_usb">USB OTG</string>
     <string name="storage_volumes_quick_summary">Selecionar armazenamento interno, MicroSD ou USB OTG</string>
     <string name="storage_volumes_quick_title">Volumes de armazenamento</string>
-    <string name="storm_compiler_mode_balanced">Equilibrado (SIMD + deteccao)</string>
+    <string name="storm_compiler_mode_balanced">Equilibrado</string>
     <string name="storm_compiler_mode_extreme">Extreme Overclock</string>
     <string name="storm_compiler_mode_safe">Safe Interpreter</string>
-    <string name="storm_compiler_mode_title">Modo STORM COMPILER</string>
+    <string name="storm_compiler_mode_title">STORM COMPILER</string>
     <string name="storm_exec_profile_auto_hybrid">Auto Hybrid (Balanced)</string>
     <string name="storm_exec_profile_hw_upscale">Performance + 3D Upscale (HW)</string>
     <string name="storm_exec_profile_max_accuracy">Maximum Accuracy (SW+JIT)</string>
@@ -72,7 +72,7 @@
     <string name="storm_jit_cache_mb_title">STORM JIT Code Cache</string>
     <string name="storm_rbg_compute_summary">Accelerate VDP2 rotation background layers on GPU compute</string>
     <string name="storm_rbg_compute_title">RBG0 Compute Shader Acceleration</string>
-    <string name="storm_unified_core_summary">Motor unificado STORM SATURN com compilador JIT, VDP1/VDP2 por hardware e temporização precisa</string>
+    <string name="storm_unified_core_summary">Motor nativo unificado C++20 com ARM64 SH-2 JIT, HW VDP1/VDP2 1x-8x e 16:9</string>
     <string name="video_frame_gen_enable_confirm">Ativar</string>
     <string name="video_frame_gen_warning_message">A interpolação óptica dobra a fluidez em telas de 120 Hz, mas adiciona cerca de ~16.7 ms de latência de entrada.</string>
     <string name="video_frame_gen_warning_title">Ativar geração de quadros?</string>

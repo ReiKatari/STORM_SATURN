@@ -105,6 +105,7 @@ private val COMPONENT_GROUPS = listOf(
             LayoutComponent.BUTTON_QUICK_SAVE,
             LayoutComponent.BUTTON_QUICK_LOAD,
             LayoutComponent.BUTTON_DISC_SWAP,
+            LayoutComponent.BUTTON_SCREENSHOT,
             LayoutComponent.BUTTON_RESET,
         ),
     ),
@@ -394,6 +395,7 @@ fun LayoutComponentsVisibilityDialog(
                                     LayoutComponent.BUTTON_DISC_SWAP -> stringResource(R.string.input_disc_swap)
                                     LayoutComponent.BUTTON_QUICK_SAVE -> stringResource(R.string.ui_layout_comp_qsave)
                                     LayoutComponent.BUTTON_QUICK_LOAD -> stringResource(R.string.ui_layout_comp_qload)
+                                    LayoutComponent.BUTTON_SCREENSHOT -> stringResource(getLayoutComponentName(component))
                                     LayoutComponent.BUTTON_REWIND -> stringResource(R.string.ui_layout_comp_rewind)
                                     LayoutComponent.BUTTON_TOGGLE_EXTRA_BUTTONS -> stringResource(R.string.ui_layout_comp_extra)
                                     LayoutComponent.BUTTON_LOCK_ROTATION -> stringResource(R.string.ui_layout_comp_rot_lock)
@@ -465,6 +467,7 @@ fun LayoutComponentsVisibilityDialog(
                                                 LayoutComponent.BUTTON_DISC_SWAP -> Icons.Filled.DiscFull
                                                 LayoutComponent.BUTTON_QUICK_SAVE -> Icons.Filled.Save
                                                 LayoutComponent.BUTTON_QUICK_LOAD -> Icons.Filled.Restore
+                                                LayoutComponent.BUTTON_SCREENSHOT -> Icons.Filled.CameraAlt
                                                 LayoutComponent.BUTTON_REWIND -> Icons.Filled.FastRewind
                                                 LayoutComponent.BUTTON_TRANSLATE -> Icons.Filled.Translate
                                                 LayoutComponent.BUTTON_TOGGLE_EXTRA_BUTTONS -> Icons.Filled.MoreHoriz

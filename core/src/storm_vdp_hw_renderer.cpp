@@ -68,7 +68,7 @@ StormHybridVDPRenderer::StormHybridVDPRenderer(
     const ymir::vdp::config::VDP2DebugRender& debug_opts,
     const ymir::vdp::config::VDP2AccessPatternsConfig& access_cfg,
     FrameOutputFn out_cb)
-    : IVDPRenderer(ymir::vdp::VDPRendererType::Software)
+    : IVDPRenderer(ymir::vdp::VDPRendererType::Custom)
     , state_(state)
     , out_cb_(std::move(out_cb)) {
     sw_ = std::make_unique<ymir::vdp::SoftwareVDPRenderer>(state, debug_opts, access_cfg);
@@ -80,11 +80,12 @@ void StormHybridVDPRenderer::set_hw_config(const HwRendererConfig& cfg) {
     cfg_ = cfg;
     if (sw_) {
         const bool hw_upscale = (cfg_.resolution_scale > 1 || cfg_.widescreen_16_9);
-        // Keep VDP2 and Deinterlacer threaded (VDP2EndFrame synchronizes before FrameComplete);
-        // keep VDP1 synchronous only during upscaled HW compositing to avoid cross-thread VRAM races.
-        sw_->EnableThreadedVDP1(cfg_.threaded_vdp && !hw_upscale);
-        sw_->EnableThreadedVDP2(cfg_.threaded_vdp);
-        sw_->EnableThreadedDeinterlacer(cfg_.threaded_vdp);
+        // ALWAYS keep VDP1 threaded at 1x native scale; keep VDP1 synchronous during upscaled HW
+        // compositing to avoid cross-thread VRAM races. Always keep VDP2 synchronous to eliminate
+        // the SoftwareVDPRenderer m_state.state2 data race.
+        sw_->EnableThreadedVDP1(!hw_upscale);
+        sw_->EnableThreadedVDP2(false);
+        sw_->EnableThreadedDeinterlacer(false);
         ymir::vdp::config::Enhancements enh = m_enhancements;
         enh.transparentMeshes = cfg_.transparent_mesh;
         enh.deinterlace = cfg_.deinterlace;
@@ -137,9 +138,19 @@ void StormHybridVDPRenderer::VDP1BeginFrame() {
         sw_->VDP1BeginFrame();
     }
     std::lock_guard<std::mutex> lock(cmds_mu_);
+    local_x_ = 0;
+    local_y_ = 0;
+    sys_x0_ = 0;
+    sys_y0_ = 0;
+    sys_x1_ = 511;
+    sys_y1_ = 255;
+    usr_x0_ = 0;
+    usr_y0_ = 0;
+    usr_x1_ = 511;
+    usr_y1_ = 255;
     if (cfg_.resolution_scale > 1 || cfg_.widescreen_16_9) {
         draw_cmds_.clear();
-        draw_cmds_.reserve(256);
+        draw_cmds_.reserve(512);
     }
 }
 
@@ -190,7 +201,7 @@ void StormHybridVDPRenderer::VDP1ExecuteCommand(uint32 cmdAddress, ymir::vdp::VD
         } else if (type == CmdType::SetLocalCoordinates) {
             local_x_ = sign_ext_13(read_cmd16(0x0Cu));
             local_y_ = sign_ext_13(read_cmd16(0x0Eu));
-        } else if (draw_cmds_.size() < 2048u) {
+        } else if (draw_cmds_.size() < 16384u) {
             RecordedVdp1Cmd cmd{};
             cmd.type = type;
             cmd.flip_h = control.flipH != 0;
@@ -228,6 +239,7 @@ void StormHybridVDPRenderer::VDP1ExecuteCommand(uint32 cmdAddress, ymir::vdp::VD
 uint32_t StormHybridVDPRenderer::sample_vdp1_texel(const RecordedVdp1Cmd& cmd, int tex_x, int tex_y, bool& transparent) const {
     const uint16_t color_mode = (cmd.draw_mode >> 3u) & 7u;
     const bool transp_disable = (cmd.draw_mode & (1u << 6u)) != 0;
+    const bool end_code_enabled = (cmd.draw_mode & (1u << 7u)) == 0;
     const uint32_t src_addr = static_cast<uint32_t>(cmd.src_addr_raw) << 3u;
     const uint32_t tex_w = std::max<uint32_t>(8u, ((cmd.size_word >> 8u) & 0x3Fu) << 3u);
     const uint32_t tex_h = std::max<uint32_t>(1u, cmd.size_word & 0xFFu);
@@ -236,8 +248,14 @@ uint32_t StormHybridVDPRenderer::sample_vdp1_texel(const RecordedVdp1Cmd& cmd, i
     const uint32_t ty = static_cast<uint32_t>(std::clamp<int>(tex_y, 0, static_cast<int>(tex_h) - 1));
     const uint32_t idx = ty * tex_w + tx;
 
+    const uint32_t cram_mode = state_.regs2.vramControl.colorRAMMode;
     auto cram_color = [&](uint32_t cram_idx) -> uint32_t {
-        const uint16_t c15 = state_.mem2.ReadCRAM<uint16_t>((cram_idx & 0x7FFu) * 2u);
+        if (cram_mode >= 2u) {
+            const uint32_t c32 = state_.mem2.ReadCRAM<uint32_t>((cram_idx & 0x3FFu) * 4u);
+            return xrgb_to_rgba_le(c32);
+        }
+        const uint32_t mask = (cram_mode == 0u) ? 0x3FFu : 0x7FFu;
+        const uint16_t c15 = state_.mem2.ReadCRAM<uint16_t>((cram_idx & mask) * 2u);
         return rgb555_to_rgba_le(c15);
     };
 
@@ -245,15 +263,16 @@ uint32_t StormHybridVDPRenderer::sample_vdp1_texel(const RecordedVdp1Cmd& cmd, i
     case 0: { // 4 bpp bank mode
         const uint8_t b = state_.mem1.ReadVRAM<uint8_t>(src_addr + (idx >> 1u));
         const uint32_t pix = (idx & 1u) ? (b & 0x0Fu) : (b >> 4u);
-        if (pix == 0 && !transp_disable) { transparent = true; return 0; }
+        if ((pix == 0 && !transp_disable) || (end_code_enabled && pix == 0x0Fu)) { transparent = true; return 0; }
         transparent = false;
         return cram_color((cmd.color_word & 0xFFF0u) | pix);
     }
     case 1: { // 4 bpp CLUT mode
         const uint8_t b = state_.mem1.ReadVRAM<uint8_t>(src_addr + (idx >> 1u));
         const uint32_t pix = (idx & 1u) ? (b & 0x0Fu) : (b >> 4u);
-        if (pix == 0 && !transp_disable) { transparent = true; return 0; }
+        if ((pix == 0 && !transp_disable) || (end_code_enabled && pix == 0xFFu)) { transparent = true; return 0; }
         const uint32_t lut_addr = (static_cast<uint32_t>(cmd.color_word) << 3u) + pix * 2u;
+        if (end_code_enabled && pix == 0x0Fu) { transparent = true; return 0; }
         const uint16_t c15 = state_.mem1.ReadVRAM<uint16_t>(lut_addr);
         if (c15 == 0 && !transp_disable) { transparent = true; return 0; }
         transparent = false;
@@ -270,10 +289,12 @@ uint32_t StormHybridVDPRenderer::sample_vdp1_texel(const RecordedVdp1Cmd& cmd, i
     }
     case 5: { // 16 bpp RGB555
         const uint16_t c15 = state_.mem1.ReadVRAM<uint16_t>(src_addr + idx * 2u);
-        if ((c15 & 0x8000u) == 0 && !transp_disable) { transparent = true; return 0; }
+        if (((c15 & 0x8000u) == 0 && !transp_disable) || (end_code_enabled && c15 == 0x7FFFu)) { transparent = true; return 0; }
         transparent = false;
         return rgb555_to_rgba_le(c15);
     }
+    case 6:
+    case 7:
     default:
         transparent = true;
         return 0;
@@ -372,43 +393,103 @@ void StormHybridVDPRenderer::composite_hw_frame(const uint32_t* base_xrgb, int b
     // Step 2: Native High-Res VDP1 Polygon / Distorted Sprite / Scaled Sprite / Line Pass
     if (!cmds_snapshot.empty()) {
         const auto& fbram = state_.mem1.FBRAM[state_.fbIndex.display];
-        const bool is_hires = (base_w >= 640);
-        const int fb_stride = is_hires ? 1024 : 512;
+        const auto& tvmr = state_.regs1.tvmr;
+        const auto& regs2 = state_.regs2;
+        const bool excl_mon = (regs2.TVMD.HRESOn & 0b100u) != 0;
+        const bool double_res_h = !tvmr.hdtvEnable && !tvmr.pixel8Bits && (regs2.TVMD.HRESOn & 0b110u) == 0b010u;
+        const bool half_res_h = !tvmr.hdtvEnable && tvmr.pixel8Bits && (regs2.TVMD.HRESOn & 0b110u) == 0b000u;
+        const uint32_t x_out_shift = (double_res_h || excl_mon) ? 1u : 0u;
+        const uint32_t x_read_shift = half_res_h ? 1u : 0u;
+        const uint32_t fb_stride = tvmr.fbSizeH;
+        const uint32_t cram_mode = regs2.vramControl.colorRAMMode;
+        const bool vdp1_double_v = cfg.deinterlace &&
+                                   (regs2.TVMD.LSMDn == ymir::vdp::InterlaceMode::DoubleDensity) &&
+                                   !state_.regs1.dblInterlaceEnable;
+        const float vdp1_x_scale = (double_res_h || excl_mon) ? 2.0f : 1.0f;
+        const float vdp1_y_scale = vdp1_double_v ? 2.0f : 1.0f;
 
         auto map_x = [&](float sx) -> float {
+            const float bx = sx * vdp1_x_scale;
             if (cfg.widescreen_16_9) {
-                return center_dst_x + (sx - center_src_x) * geo_scale_x;
+                return center_dst_x + (bx - center_src_x) * geo_scale_x;
             }
-            return sx * sx_total;
+            return bx * sx_total;
         };
         auto map_y = [&](float sy) -> float {
-            return sy * sy_total;
+            return sy * vdp1_y_scale * sy_total;
+        };
+
+        auto cram_color_at = [&](uint32_t color_idx) -> uint32_t {
+            if (cram_mode >= 2u) {
+                const uint32_t c32 = state_.mem2.ReadCRAM<uint32_t>((color_idx & 0x3FFu) * 4u);
+                return xrgb_to_rgba_le(c32);
+            }
+            const uint32_t mask = (cram_mode == 0u) ? 0x3FFu : 0x7FFu;
+            const uint16_t c15 = state_.mem2.ReadCRAM<uint16_t>((color_idx & mask) * 2u);
+            return rgb555_to_rgba_le(c15);
         };
 
         auto pixel_vdp2_occluded = [&](int hx, int hy) -> bool {
-            const float inv_x = cfg.widescreen_16_9
-                                    ? ((static_cast<float>(hx) - center_dst_x) * inv_geo_scale_x + center_src_x)
-                                    : (static_cast<float>(hx) * inv_sx_total);
-            const int bx = static_cast<int>(inv_x);
-            const int by = static_cast<int>(static_cast<float>(hy) * inv_sy_total);
-            if (bx < 0 || bx >= base_w || by < 0 || by >= base_h) return false;
-            // If 1x VDP1 FBRAM is non-zero (16-bit 512-width FB), check if VDP2 overlay occluded it
-            const uint32_t fb_off = static_cast<uint32_t>(by * fb_stride + bx) * (is_hires ? 1u : 2u);
-            if (fb_off + 1u >= fbram.size()) return false;
-            if (!is_hires) {
-                const uint16_t raw = static_cast<uint16_t>((fbram[fb_off] << 8u) | fbram[fb_off + 1u]);
-                if (raw == 0) return false;
-                if (raw & 0x8000u) {
-                    const uint32_t v1 = rgb555_to_rgba_le(raw);
-                    const uint32_t bpx = xrgb_to_rgba_le(base_xrgb[static_cast<size_t>(by) * base_w + bx]);
-                    const int dr = std::abs(static_cast<int>(v1 & 0xFFu) - static_cast<int>(bpx & 0xFFu));
-                    const int dg = std::abs(static_cast<int>((v1 >> 8u) & 0xFFu) - static_cast<int>((bpx >> 8u) & 0xFFu));
-                    const int db = std::abs(static_cast<int>((v1 >> 16u) & 0xFFu) - static_cast<int>((bpx >> 16u) & 0xFFu));
-                    // Large difference on RGB sprite means VDP2 foreground layer or strong color calc hid VDP1
-                    return (dr + dg + db) > 96;
-                }
+            int bx = 0;
+            if (cfg.widescreen_16_9) {
+                const float inv_x = (static_cast<float>(hx) - center_dst_x) * inv_geo_scale_x + center_src_x;
+                if (inv_x < 0.0f || inv_x >= static_cast<float>(base_w)) return false;
+                bx = static_cast<int>(inv_x);
+            } else {
+                bx = (hx * base_w) / out_w;
             }
-            return false;
+            const int by = (hy * base_h) / out_h;
+            if (bx < 0 || bx >= base_w || by < 0 || by >= base_h) return false;
+
+            const uint32_t fb_x = (static_cast<uint32_t>(bx) >> x_out_shift) << x_read_shift;
+            const uint32_t fb_y = static_cast<uint32_t>(by);
+            const uint32_t fb_cell = fb_y * fb_stride + fb_x;
+
+            uint32_t v1 = 0;
+            bool has_vdp1 = false;
+            auto read_fb_pixel = [&](uint32_t px_x, uint32_t px_y, uint32_t& out_col) -> bool {
+                const uint32_t fbx = (px_x >> x_out_shift) << x_read_shift;
+                const uint32_t cell = px_y * fb_stride + fbx;
+                if (tvmr.pixel8Bits) {
+                    const uint8_t raw8 = fbram[cell & 0x3FFFFu];
+                    if (raw8 == 0) return false;
+                    out_col = cram_color_at(regs2.spriteParams.colorDataOffset + raw8);
+                    return true;
+                } else {
+                    const uint32_t fb_off = (cell * 2u) & 0x3FFFEu;
+                    const uint16_t raw = static_cast<uint16_t>((fbram[fb_off] << 8u) | fbram[fb_off + 1u]);
+                    if (raw == 0) return false;
+                    if ((raw & 0x8000u) != 0 && regs2.spriteParams.mixedFormat) {
+                        out_col = rgb555_to_rgba_le(raw);
+                        return true;
+                    } else {
+                        const uint16_t color_bits = (regs2.spriteParams.type >= 8) ? (raw & 0xFFu) : (raw & 0x7FFu);
+                        if (color_bits == 0 && (raw & 0x7FFFu) == 0) return false;
+                        out_col = cram_color_at(regs2.spriteParams.colorDataOffset + color_bits);
+                        return true;
+                    }
+                }
+            };
+
+            has_vdp1 = read_fb_pixel(static_cast<uint32_t>(bx), fb_y, v1);
+            if (!has_vdp1) {
+                // Allow 1-texel silhouette edge antialiasing if an adjacent base pixel belongs to VDP1
+                uint32_t nbr_col = 0;
+                const bool nbr =
+                    (bx > 0 && read_fb_pixel(static_cast<uint32_t>(bx - 1), fb_y, nbr_col)) ||
+                    (bx + 1 < base_w && read_fb_pixel(static_cast<uint32_t>(bx + 1), fb_y, nbr_col)) ||
+                    (by > 0 && read_fb_pixel(static_cast<uint32_t>(bx), fb_y - 1u, nbr_col)) ||
+                    (by + 1 < base_h && read_fb_pixel(static_cast<uint32_t>(bx), fb_y + 1u, nbr_col));
+                if (!nbr) return true; // VDP1 never rendered at or adjacent to this base pixel -> VDP2 owns it
+                v1 = nbr_col;
+            }
+
+            const uint32_t bpx = xrgb_to_rgba_le(base_xrgb[static_cast<size_t>(by) * base_w + bx]);
+            const int dr = std::abs(static_cast<int>(v1 & 0xFFu) - static_cast<int>(bpx & 0xFFu));
+            const int dg = std::abs(static_cast<int>((v1 >> 8u) & 0xFFu) - static_cast<int>((bpx >> 8u) & 0xFFu));
+            const int db = std::abs(static_cast<int>((v1 >> 16u) & 0xFFu) - static_cast<int>((bpx >> 16u) & 0xFFu));
+            // Large difference on VDP1 pixel means VDP2 foreground layer (e.g. dialogue box/BG) hid or blended VDP1
+            return (dr + dg + db) > 64;
         };
 
         auto shade_pixel = [&](int hx, int hy, uint32_t src, uint16_t draw_mode) {
@@ -509,22 +590,31 @@ void StormHybridVDPRenderer::composite_hw_frame(const uint32_t* base_xrgb, int b
         };
 
         for (const auto& cmd : cmds_snapshot) {
+            const float y_clip_bias = vdp1_double_v ? (1.0f * sy_total) : 0.0f;
             int cx0 = std::clamp(static_cast<int>(std::floor(map_x(static_cast<float>(cmd.sys_x0)))), 0, out_w - 1);
             int cy0 = std::clamp(static_cast<int>(std::floor(map_y(static_cast<float>(cmd.sys_y0)))), 0, out_h - 1);
             int cx1 = std::clamp(static_cast<int>(std::ceil(map_x(static_cast<float>(cmd.sys_x1)))), 0, out_w - 1);
-            int cy1 = std::clamp(static_cast<int>(std::ceil(map_y(static_cast<float>(cmd.sys_y1)))), 0, out_h - 1);
+            int cy1 = std::clamp(static_cast<int>(std::ceil(map_y(static_cast<float>(cmd.sys_y1)) + y_clip_bias)), 0, out_h - 1);
             const bool is_3d_prim = (cmd.type == CmdType::DrawPolygon ||
                                      cmd.type == CmdType::DrawDistortedSprite ||
                                      cmd.type == CmdType::DrawDistortedSpriteAlt);
-            if (cfg.widescreen_16_9 && is_3d_prim && cmd.sys_x1 >= base_w - 2) {
+            const uint16_t cc_mode = cmd.draw_mode & 0x3u;
+            // Preserve SoftwareVDPRenderer's pixel-accurate 2D sprites, UI, Russian fonts, vignettes, and shadows
+            if (!is_3d_prim || cc_mode == 1u) continue;
+            // Skip axis-aligned 2D quads (used by SF3 and other games for crisp 2D font glyphs, dialog boxes, and portraits)
+            const bool is_axis_aligned_2d =
+                (cmd.type != CmdType::DrawPolygon) &&
+                (cmd.ya == cmd.yb && cmd.yc == cmd.yd && cmd.xa == cmd.xd && cmd.xb == cmd.xc);
+            if (is_axis_aligned_2d) continue;
+            if (cfg.widescreen_16_9 && is_3d_prim && static_cast<int>(cmd.sys_x1 * vdp1_x_scale) >= base_w - 2) {
                 cx0 = 0;
                 cx1 = out_w - 1;
             }
             if ((cmd.draw_mode & (1u << 10u)) != 0 && (cmd.draw_mode & (1u << 9u)) == 0) {
                 cx0 = std::max(cx0, static_cast<int>(std::floor(map_x(static_cast<float>(cmd.usr_x0)))));
-                cy0 = std::max(cy0, static_cast<int>(std::floor(map_y(static_cast<float>(cmd.usr_y0)))));
+                cy0 = std::max(cy0, static_cast<int>(std::floor(map_y(static_cast<float>(cmd.usr_y0)) + y_clip_bias)));
                 cx1 = std::min(cx1, static_cast<int>(std::ceil(map_x(static_cast<float>(cmd.usr_x1)))));
-                cy1 = std::min(cy1, static_cast<int>(std::ceil(map_y(static_cast<float>(cmd.usr_y1)))));
+                cy1 = std::min(cy1, static_cast<int>(std::ceil(map_y(static_cast<float>(cmd.usr_y1)) + y_clip_bias)));
             }
             if (cx0 > cx1 || cy0 > cy1) continue;
 
@@ -544,8 +634,7 @@ void StormHybridVDPRenderer::composite_hw_frame(const uint32_t* base_xrgb, int b
             if (cmd.color_word & 0x8000u) {
                 flat_col = rgb555_to_rgba_le(cmd.color_word);
             } else {
-                const uint16_t c15 = state_.mem2.ReadCRAM<uint16_t>((cmd.color_word & 0x7FFu) * 2u);
-                flat_col = rgb555_to_rgba_le(c15);
+                flat_col = cram_color_at(cmd.color_word);
             }
 
             if (cmd.type == CmdType::DrawPolygon || cmd.type == CmdType::DrawDistortedSprite ||

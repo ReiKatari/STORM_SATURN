@@ -58,10 +58,10 @@
     <string name="storage_volume_usb">USB OTG</string>
     <string name="storage_volumes_quick_summary">Pilih Penyimpanan Internal, MicroSD, atau USB OTG</string>
     <string name="storage_volumes_quick_title">Volume Penyimpanan Cepat</string>
-    <string name="storm_compiler_mode_balanced">Balanced (SIMD + Idle Detect)</string>
+    <string name="storm_compiler_mode_balanced">Seimbang</string>
     <string name="storm_compiler_mode_extreme">Extreme Overclock</string>
     <string name="storm_compiler_mode_safe">Safe Interpreter</string>
-    <string name="storm_compiler_mode_title">STORM COMPILER Mode</string>
+    <string name="storm_compiler_mode_title">STORM COMPILER</string>
     <string name="storm_exec_profile_auto_hybrid">Auto Hybrid (Balanced)</string>
     <string name="storm_exec_profile_hw_upscale">Performance + 3D Upscale (HW)</string>
     <string name="storm_exec_profile_max_accuracy">Maximum Accuracy (SW+JIT)</string>
@@ -72,7 +72,7 @@
     <string name="storm_jit_cache_mb_title">STORM JIT Code Cache</string>
     <string name="storm_rbg_compute_summary">Accelerate VDP2 rotation background layers on GPU compute</string>
     <string name="storm_rbg_compute_title">RBG0 Compute Shader Acceleration</string>
-    <string name="storm_unified_core_summary">Mesin terpadu STORM SATURN dengan kompilator JIT, VDP1/VDP2 perangkat keras, dan timing akurat</string>
+    <string name="storm_unified_core_summary">Mesin C++20 terpadu dengan ARM64 SH-2 JIT, HW VDP1/VDP2 1x-8x &amp; layar lebar 16:9</string>
     <string name="video_frame_gen_enable_confirm">Aktifkan</string>
     <string name="video_frame_gen_warning_message">Interpolasi frame optik menggandakan kehalusan pada layar 120 Hz, tetapi menambah sekitar ~16.7 ms latensi input.</string>
     <string name="video_frame_gen_warning_title">Aktifkan Frame Generation?</string>

@@ -698,19 +698,21 @@
         <item>auto</item>
         <item>hw_upscale</item>
         <item>max_accuracy</item>
-        <item>ymir_threaded</item>
+        <item>storm_threaded</item>
     </string-array>
     <string-array name="storm_compiler_mode_options">
-        <item>@string/storm_compiler_mode_safe</item>
+        <item>@string/storm_compiler_mode_auto</item>
+        <item>@string/storm_compiler_mode_compatibility</item>
         <item>@string/storm_compiler_mode_balanced</item>
-        <item>@string/storm_compiler_mode_turbo</item>
-        <item>@string/storm_compiler_mode_extreme</item>
+        <item>@string/storm_compiler_mode_performance</item>
+        <item>@string/storm_compiler_mode_ultra</item>
     </string-array>
-    <string-array name="storm_compiler_mode_values">
-        <item>0</item>
-        <item>1</item>
-        <item>2</item>
-        <item>3</item>
+    <string-array name="storm_compiler_mode_values" translatable="false">
+        <item>auto</item>
+        <item>compatibility</item>
+        <item>balanced</item>
+        <item>performance</item>
+        <item>ultra</item>
     </string-array>
     <string-array name="saturn_core_engine_options">
         <item>@string/storm_unified_core_title</item>

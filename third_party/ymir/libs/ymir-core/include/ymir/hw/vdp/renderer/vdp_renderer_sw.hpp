@@ -81,15 +81,15 @@ public:
 
     /// @brief Enables or disables a dedicated thread to render VDP1 graphics.
     /// @param[in] enable `true` to render VDP1 in a dedicated thread, `false` to render on the caller thread.
-    void EnableThreadedVDP1(bool enable);
+    void EnableThreadedVDP1(bool enable) override;
 
     /// @brief Enables or disables a dedicated thread to render VDP2 graphics.
     /// @param[in] enable `true` to render VDP2 in a dedicated thread, `false` to render on the caller thread.
-    void EnableThreadedVDP2(bool enable);
+    void EnableThreadedVDP2(bool enable) override;
 
     /// @brief Enables or disables a dedicated thread to render deinterlaced graphics.
     /// @param[in] enable `true` to use a dedicated thread for the deinterlacer, `false` to render on the VDP2 thread.
-    void EnableThreadedDeinterlacer(bool enable) {
+    void EnableThreadedDeinterlacer(bool enable) override {
         m_threadedDeinterlacer = enable;
     }
 

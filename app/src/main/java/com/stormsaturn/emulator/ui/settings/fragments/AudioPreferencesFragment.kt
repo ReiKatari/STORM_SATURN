@@ -1,5 +1,7 @@
 package com.stormsaturn.emulator.ui.settings.fragments
 
+import com.stormsaturn.emulator.extensions.setSummarySafe
+
 import android.os.Bundle
 import androidx.preference.ListPreference
 import androidx.preference.Preference
@@ -17,10 +19,10 @@ class AudioPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         setPreferencesFromResource(R.xml.pref_audio, rootKey)
 
         findPreference<SeekBarPreference>("audio_volume")?.let { volumePref ->
-            volumePref.summary = "${volumePref.value.coerceIn(0, 100)}%"
+            volumePref.setSummarySafe("${volumePref.value.coerceIn(0, 100)}%")
             volumePref.setOnPreferenceChangeListener { _, newValue ->
                 val pct = (newValue as? Int)?.coerceIn(0, 100) ?: 100
-                volumePref.summary = "$pct%"
+                volumePref.setSummarySafe("$pct%")
                 true
             }
         }

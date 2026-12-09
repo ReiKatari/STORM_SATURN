@@ -75,6 +75,13 @@ public enum SaturnConsoleSkin
     GoldAnniversary = 29,
     StormAuroraSaturn = 30,
     StvArcadeCabinet = 32,
+    StvVersusCity = 33,
+    StvBlastCity = 34,
+    StvAeroCity = 35,
+    StvRadiantShmup = 36,
+    StvDieHardCab = 37,
+    StvTitanClearPcb = 38,
+    StvStormCyberCab = 39,
 }
 
 public enum SaturnButtonTheme
@@ -197,7 +204,7 @@ public sealed class SaturnSettings
     public bool RbgCompute { get; set; } = true;
     public bool FastCd { get; set; } = true;
     public bool StormCompilerEnabled { get; set; } = true;
-    public SaturnCompilerMode CompilerMode { get; set; } = SaturnCompilerMode.Supercharged;
+    public SaturnCompilerMode CompilerMode { get; set; } = SaturnCompilerMode.Auto;
     public int JitCacheMb { get; set; } = 128;
     public SaturnPerfMode PerformanceMode { get; set; } = SaturnPerfMode.Auto;
     public int Sh2OverclockPct { get; set; } = 100;

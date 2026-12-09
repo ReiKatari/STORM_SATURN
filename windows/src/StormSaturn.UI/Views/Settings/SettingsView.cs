@@ -264,32 +264,43 @@ public sealed class SettingsView : Grid
             SaturnCompilerMode.Off => LocalizationService.T("CompModeDescOff"),
             SaturnCompilerMode.Balanced => LocalizationService.T("CompModeDescBalanced"),
             SaturnCompilerMode.Supercharged => LocalizationService.T("CompModeDescTurbo"),
-            _ => LocalizationService.T("CompModeDescMax"),
+            SaturnCompilerMode.Maximum => LocalizationService.T("CompModeDescMax"),
+            _ => LocalizationService.T("CompModeDescAuto"),
         };
 
-        int effCompilerIdx = s.StormCompilerEnabled
-            ? Math.Clamp((int)s.CompilerMode, 0, 3)
-            : (int)SaturnCompilerMode.Off;
+        SaturnCompilerMode[] compModes =
+        [
+            SaturnCompilerMode.Auto,
+            SaturnCompilerMode.Compatibility,
+            SaturnCompilerMode.Balanced,
+            SaturnCompilerMode.Performance,
+            SaturnCompilerMode.Ultra,
+        ];
+        SaturnCompilerMode effMode = s.StormCompilerEnabled
+            ? s.CompilerMode
+            : SaturnCompilerMode.Compatibility;
+        int effCompilerIdx = Math.Max(0, Array.IndexOf(compModes, effMode));
         var compModeDescText = new TextBlock
         {
-            Text = GetCompilerModeDesc((SaturnCompilerMode)effCompilerIdx),
+            Text = GetCompilerModeDesc(effMode),
             FontSize = 11.5,
             Foreground = StormThemeBrushes.SecondaryText,
             TextWrapping = TextWrapping.Wrap
         };
         engineStack.Children.Add(LabelRow(
-            isRu ? "Режим STORM COMPILER" : "STORM COMPILER Mode",
+            isRu ? "STORM COMPILER" : "STORM COMPILER",
             MakeEnumCombo(
                 [
-                    isRu ? "Отключен (Безопасный интерпретатор)" : "Off (Safe Interpreter)",
-                    isRu ? "Сбалансированный STORM COMPILER JIT" : "Balanced STORM COMPILER JIT",
-                    "STORM TURBO (SH-2 + DSP)",
-                    isRu ? "Максимум (Агрессивный STORM COMPILER)" : "Maximum (Aggressive STORM COMPILER)"
+                    isRu ? "Авто (рекомендуется)" : "Auto (Recommended)",
+                    isRu ? "Совместимость" : "Compatibility",
+                    isRu ? "Сбалансированный" : "Balanced",
+                    isRu ? "Производительность (STORM TURBO)" : "Performance (STORM TURBO)",
+                    isRu ? "Ультра" : "Ultra"
                 ],
                 effCompilerIdx,
                 v =>
                 {
-                    s.CompilerMode = (SaturnCompilerMode)Math.Clamp(v, 0, 3);
+                    s.CompilerMode = compModes[Math.Clamp(v, 0, compModes.Length - 1)];
                     compModeDescText.Text = GetCompilerModeDesc(s.CompilerMode);
                     SyncDerivedEngineSettings(s);
                     SaveNow();
@@ -413,7 +424,9 @@ public sealed class SettingsView : Grid
         {
             SaturnExecutionProfile.PerformanceHW or SaturnExecutionProfile.YmirThreaded => SaturnPerfMode.Performance,
             SaturnExecutionProfile.AccuracySwJit => SaturnPerfMode.Balanced,
-            _ => s.CompilerMode == SaturnCompilerMode.Maximum ? SaturnPerfMode.Performance : SaturnPerfMode.Auto,
+            _ => s.CompilerMode is SaturnCompilerMode.Ultra or SaturnCompilerMode.Performance
+                ? SaturnPerfMode.Performance
+                : SaturnPerfMode.Auto,
         };
     }
 

@@ -42,7 +42,7 @@ public sealed class SaturnLibraryService
 {
     private static readonly string[] s_supportedExts = [".m3u", ".chd", ".cue", ".ccd", ".iso", ".mds", ".mdf", ".zip", ".7z", ".rar"];
     private static readonly HttpClient s_coverHttp = new() { Timeout = TimeSpan.FromSeconds(15) };
-    private static readonly Regex s_discNumberRegex = new(@"\(\s*Disc\s*(\d+)(?:\s*of\s*(\d+))?\s*\)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex s_discNumberRegex = new(@"(?:\(|\[|\b)(?:Disc|Disk|CD|Part|Диск)\s*(\d+)(?:\s*(?:of|/)\s*(\d+))?(?:\)|\]|\b)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private readonly List<SaturnGameRecord> _games = [];
     private readonly object _lock = new();
@@ -321,7 +321,11 @@ public sealed class SaturnLibraryService
         var dm = s_discNumberRegex.Match(rec.FileName);
         if (dm.Success)
         {
-            if (int.TryParse(dm.Groups[1].Value, out int dn)) rec.DiscNumber = Math.Max(1, dn);
+            if (int.TryParse(dm.Groups[1].Value, out int dn))
+            {
+                rec.DiscNumber = Math.Max(1, dn);
+                rec.DiscTotal = Math.Max(rec.DiscTotal, Math.Max(2, rec.DiscNumber));
+            }
             if (dm.Groups[2].Success && int.TryParse(dm.Groups[2].Value, out int dt)) rec.DiscTotal = Math.Max(rec.DiscTotal, dt);
         }
 

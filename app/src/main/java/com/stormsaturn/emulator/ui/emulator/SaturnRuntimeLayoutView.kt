@@ -37,7 +37,7 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
- * STORM DS / STORM 3DS parity runtime touch controller host for STORM SATURN.
+ * STORM SATURN parity runtime touch controller host for STORM SATURN.
  * Instantiates [UILayout] using [ModernDpadView], 6-button [ModernButtonsView],
  * [ModernAnalogStickView], and [ModernSingleButtonView] driven by [ButtonThemeManager].
  */
@@ -59,6 +59,7 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
         fun onDiscSwapClicked()
         fun onToggleAnalogClicked()
         fun onTranslateClicked()
+        fun onScreenshotClicked()
         fun onToggleExtraButtonsChanged(visible: Boolean)
         fun onLockRotationClicked()
         fun onResetClicked()
@@ -75,6 +76,7 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
     private var isSoftInputVisible: Boolean = true
     private var areExtraButtonsVisible: Boolean = false
     private var analogPadActive: Boolean = false
+    private var stvArcadeMode: Boolean = false
     private var rightStickEnabled: Boolean = false
     private var rightStickMapping: RightStickMapping = RightStickMapping.ANALOG_3D
     private var fastForwardActive: Boolean = false
@@ -181,6 +183,22 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
         setLayoutComponentToggleState(LayoutComponent.BUTTON_LOCK_ROTATION, active)
     }
 
+    fun setStvArcadeMode(enabled: Boolean) {
+        if (stvArcadeMode != enabled) {
+            stvArcadeMode = enabled
+            applyStvArcadeModeToViews()
+        }
+    }
+
+    private fun applyStvArcadeModeToViews() {
+        getLayoutComponentViews().forEach { cv ->
+            when (val v = cv.view) {
+                is ModernButtonsView -> v.isStvArcadeMode = stvArcadeMode
+                is ModernSingleButtonView -> v.isStvArcadeMode = stvArcadeMode
+            }
+        }
+    }
+
     fun refreshThemeVisuals() {
         getLayoutComponentViews().forEach { cv ->
             cv.view.invalidate()
@@ -203,6 +221,7 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
                     addPositionedLayoutComponent(PositionedLayoutComponent(rect, LayoutComponent.RIGHT_STICK))
             }
         }
+        applyStvArcadeModeToViews()
         wireTouchListeners()
         syncAllToggleStates()
         applyAlphaAndVisibility()
@@ -410,6 +429,7 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
             listener?.onToggleAnalogClicked()
         })
         wireActionButton(LayoutComponent.BUTTON_TRANSLATE, onTap = { listener?.onTranslateClicked() })
+        wireActionButton(LayoutComponent.BUTTON_SCREENSHOT, onTap = { listener?.onScreenshotClicked() })
         wireActionButton(LayoutComponent.BUTTON_LOCK_ROTATION, onTap = { listener?.onLockRotationClicked() })
         wireActionButton(LayoutComponent.BUTTON_RESET, onTap = { listener?.onResetClicked() })
         wireActionButton(LayoutComponent.BUTTON_TOGGLE_SOFT_INPUT, onTap = {

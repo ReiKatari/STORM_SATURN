@@ -97,21 +97,6 @@ class AboutPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             true
         }
 
-        findPreference<Preference>("credits_beetle")?.setOnPreferenceClickListener {
-            openExternalUrl("https://github.com/libretro/beetle-saturn-libretro")
-            true
-        }
-
-        findPreference<Preference>("credits_yabasanshiro")?.setOnPreferenceClickListener {
-            openExternalUrl("https://github.com/devmiyax/yabause")
-            true
-        }
-
-        findPreference<Preference>("credits_yabause")?.setOnPreferenceClickListener {
-            openExternalUrl("https://yabause.org/")
-            true
-        }
-
         findPreference<Preference>("credits_drivers_vulkan")?.setOnPreferenceClickListener {
             openExternalUrl("https://github.com/bylaws/libadrenotools")
             true
@@ -122,10 +107,7 @@ class AboutPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             showSettingsComposeDialog(ctx) { dismiss ->
                 SettingsConfirmDialogContent(
                     title = getString(R.string.about_credits_libraries_title),
-                    message = "- Ymir (StrikerX3) & Emir (warmenhoven)\n" +
-                        "- Beetle Saturn (Mednafen) & Kronos (FCare)\n" +
-                        "- YabaSanshiro (devmiyax) & Yabause (Libretro)\n" +
-                        "- Khronos Vulkan, OpenGL ES, SPIR-V & PanVK\n" +
+                    message = "- Khronos Vulkan, OpenGL ES, SPIR-V & PanVK\n" +
                         "- Mesa Freedreno / Turnip, malisx2 PanVK & libadrenotools (bylaws)\n" +
                         "- librashader (SnowflakePowered) & Libretro Slang Shaders\n" +
                         "- Google Oboe (AAudio / OpenSL ES Low-Latency Audio)\n" +

@@ -468,25 +468,54 @@ void install_vdp_and_sync_cfg(StormSaturnContext* ctx) {
     }
 
     const auto ccfg = get_compiler_state(ctx);
+    auto resolve_mode = [&](int32_t raw_mode) -> int32_t {
+        if (raw_mode == STORM_COMPILER_AUTO) {
+            if (ctx->perf_mode == STORM_PERF_BATTERY) return STORM_COMPILER_BALANCED;
+            if (ctx->perf_mode == STORM_PERF_PERFORMANCE) return STORM_COMPILER_PERFORMANCE;
+            return STORM_COMPILER_PERFORMANCE;
+        }
+        return std::clamp(raw_mode, static_cast<int32_t>(STORM_COMPILER_COMPATIBILITY),
+                          static_cast<int32_t>(STORM_COMPILER_ULTRA));
+    };
+    const int32_t eff_mode = resolve_mode(ccfg.compiler_mode);
+
     storm::vdp::HwRendererConfig hcfg{};
     hcfg.resolution_scale = rt.stv_active ? 1 : std::clamp(ctx->cfg.resolution_scale, 1, 8);
     hcfg.widescreen_16_9 = rt.stv_active ? false : (ctx->cfg.widescreen_16_9 != 0);
     hcfg.transparent_mesh = (ctx->cfg.transparent_mesh != 0);
     hcfg.deinterlace = (ctx->cfg.deinterlace != 0);
-    hcfg.threaded_vdp = (ctx->cfg.threaded_vdp != 0 && ccfg.threaded_vdp != 0);
+    hcfg.threaded_vdp = (ctx->cfg.threaded_vdp != 0) &&
+                        (ccfg.threaded_vdp != 0 || eff_mode >= STORM_COMPILER_PERFORMANCE);
     rt.vdp_hw->set_hw_config(hcfg);
 
-    s.EnableSH2CacheEmulation(ctx->cfg.sh2_cache_emulation != 0);
+    const bool use_sh2_cache = (eff_mode == STORM_COMPILER_ULTRA)
+                                   ? false
+                                   : (ctx->cfg.sh2_cache_emulation != 0);
+    s.EnableSH2CacheEmulation(use_sh2_cache);
     s.SetSH2ClockFactor(::Ratio::FromPercentage(
         static_cast<uint32_t>(std::clamp(ctx->sh2_overclock_pct, 50, 300))));
 
     uint8_t cd_factor = 2u;
-    if (ccfg.fast_cd >= 2) cd_factor = 8u;
-    else if (ccfg.fast_cd == 1) cd_factor = 4u;
+    if (eff_mode >= STORM_COMPILER_PERFORMANCE || ccfg.fast_cd >= 2) {
+        cd_factor = 8u;
+    } else if (eff_mode == STORM_COMPILER_BALANCED || ccfg.fast_cd == 1) {
+        cd_factor = 4u;
+    }
     s.configuration.cdblock.readSpeedFactor = cd_factor;
-    s.configuration.audio.threadedSCSP = (ccfg.threaded_scsp != 0);
+    s.configuration.audio.threadedSCSP =
+        (ccfg.threaded_scsp != 0) || (eff_mode >= STORM_COMPILER_PERFORMANCE);
 
-    const bool jit_on = ctx->storm_compiler_enabled && (ccfg.compiler_mode != STORM_COMPILER_SAFE_INTERPRETER);
+    const bool jit_on = ctx->storm_compiler_enabled && (eff_mode != STORM_COMPILER_COMPATIBILITY);
+    uint16_t max_block_insns = 64u;
+    switch (eff_mode) {
+        case STORM_COMPILER_COMPATIBILITY: max_block_insns = 32u; break;
+        case STORM_COMPILER_BALANCED:      max_block_insns = 48u; break;
+        case STORM_COMPILER_PERFORMANCE:   max_block_insns = 64u; break;
+        case STORM_COMPILER_ULTRA:         max_block_insns = 96u; break;
+        default:                           max_block_insns = 64u; break;
+    }
+    rt.msh2_jit.set_max_block_insns(max_block_insns);
+    rt.ssh2_jit.set_max_block_insns(max_block_insns);
     rt.msh2_jit.set_enabled(jit_on);
     rt.ssh2_jit.set_enabled(jit_on);
 }
@@ -767,7 +796,7 @@ STORM_SATURN_API const char* storm_saturn_version(void) {
 STORM_SATURN_API StormSaturnContext* storm_saturn_create(void) {
     auto* ctx = new StormSaturnContext();
     storm_saturn_get_default_config(&ctx->cfg);
-    ctx->core_name = "STORM CORE (Ymir C++20)";
+    ctx->core_name = "STORM CORE";
     ctx->core_version = STORM_SATURN_VERSION_STRING;
     ctx->wx_jit_capable = storm::storm_jit_probe_wx_executable();
     ctx->ra = storm::ra_create();
@@ -816,7 +845,7 @@ STORM_SATURN_API void storm_saturn_get_default_config(StormSaturnConfig* out_cfg
     if (!out_cfg) return;
     std::memset(out_cfg, 0, sizeof(*out_cfg));
     out_cfg->core_id = STORM_SATURN_CORE_UNIFIED;
-    out_cfg->resolution_scale = 2;
+    out_cfg->resolution_scale = 1;
     out_cfg->region = STORM_SATURN_REGION_AUTO;
     out_cfg->cartridge = STORM_SATURN_CART_AUTO;
     out_cfg->pad_type_p1 = STORM_SATURN_PAD_STANDARD_6BTN;
@@ -899,7 +928,7 @@ STORM_SATURN_API int storm_saturn_set_compiler_config(
     if (ctx->hardcore_mode && sh2_overclock_pct != 100) return STORM_ERR_HARDCORE_BLOCKED;
     ctx->sh2_overclock_pct = std::clamp(sh2_overclock_pct, 50, 300);
     auto ccfg = storm::get_compiler_state(ctx);
-    ccfg.compiler_mode = compiler_mode;
+    ccfg.compiler_mode = std::clamp(compiler_mode, 0, 4);
     ccfg.cache_mb = std::clamp(cache_mb, 8, 64);
     ccfg.sh2_overclock_pct = ctx->sh2_overclock_pct;
     ccfg.threaded_vdp = threaded_vdp;
@@ -917,8 +946,19 @@ STORM_SATURN_API int storm_saturn_get_compiler_telemetry(StormSaturnContext* ctx
     if (!ctx || !out_buf || out_cap <= 0) return STORM_ERR_INVALID_ARG;
     std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
     const auto st = (ctx->ymir_rt) ? ctx->ymir_rt->msh2_jit.stats() : storm::jit::Sh2JitStats{};
+    const auto ccfg = storm::get_compiler_state(ctx);
+    const char* mode_label = "Auto";
+    switch (ccfg.compiler_mode) {
+        case STORM_COMPILER_COMPATIBILITY: mode_label = "Compatibility"; break;
+        case STORM_COMPILER_BALANCED:      mode_label = "Balanced"; break;
+        case STORM_COMPILER_PERFORMANCE:   mode_label = "Performance"; break;
+        case STORM_COMPILER_ULTRA:         mode_label = "Ultra"; break;
+        case STORM_COMPILER_AUTO:
+        default:                           mode_label = "Auto"; break;
+    }
     std::snprintf(out_buf, static_cast<size_t>(out_cap),
-                  "STORM CORE (Ymir C++20) | SH2-A64 JIT:%s (%llu blks, %llu ops) | Scale:%dx | OC:%d%% | BIOS:%s",
+                  "STORM CORE | STORM COMPILER:%s | SH2-A64 JIT:%s (%llu blks, %llu ops) | Scale:%dx | OC:%d%% | BIOS:%s",
+                  mode_label,
                   st.active ? "ON" : "SW",
                   static_cast<unsigned long long>(st.blocks_compiled),
                   static_cast<unsigned long long>(st.insns_translated),
@@ -943,7 +983,7 @@ STORM_SATURN_API int storm_saturn_vk_configure_driver(int32_t mode, const char* 
 STORM_SATURN_API int storm_saturn_is_core_available(const char* cores_dir, int core_id) {
     (void)cores_dir;
     (void)core_id;
-    return 1; // Built-in unified Ymir C++20 STORM CORE is always available
+    return 1; // Built-in unified STORM CORE is always available
 }
 
 STORM_SATURN_API int storm_saturn_get_core_info(const char* cores_dir, int core_id,
@@ -952,7 +992,7 @@ STORM_SATURN_API int storm_saturn_get_core_info(const char* cores_dir, int core_
                                                  int* out_hw_render) {
     (void)cores_dir;
     (void)core_id;
-    if (out_name && name_cap > 0) std::snprintf(out_name, static_cast<size_t>(name_cap), "STORM CORE (Ymir C++20)");
+    if (out_name && name_cap > 0) std::snprintf(out_name, static_cast<size_t>(name_cap), "STORM CORE");
     if (out_version && ver_cap > 0) std::snprintf(out_version, static_cast<size_t>(ver_cap), "%s", STORM_SATURN_VERSION_STRING);
     if (out_hw_render) *out_hw_render = 1;
     return STORM_OK;
@@ -982,7 +1022,7 @@ STORM_SATURN_API int storm_saturn_load_game(StormSaturnContext* ctx, const char*
 
         storm_saturn_inspect_disc(active_disc.c_str(), &ctx->disc_info);
         ctx->disc_info.active_core_id = STORM_SATURN_CORE_UNIFIED;
-        std::snprintf(ctx->disc_info.active_core_name, sizeof(ctx->disc_info.active_core_name), "STORM CORE (Ymir C++20)");
+        std::snprintf(ctx->disc_info.active_core_name, sizeof(ctx->disc_info.active_core_name), "STORM CORE");
         std::snprintf(ctx->disc_info.active_core_version, sizeof(ctx->disc_info.active_core_version), "%s", STORM_SATURN_VERSION_STRING);
 
         auto sat = std::make_unique<ymir::Saturn>();
@@ -1096,9 +1136,10 @@ STORM_SATURN_API int storm_saturn_load_game(StormSaturnContext* ctx, const char*
         storm::install_vdp_and_sync_cfg(ctx);
 
         // Initialize Native ARM64 SH-2 JIT + HLE BIOS hooks on both SH-2s
-        const size_t jit_mb = std::clamp<size_t>(static_cast<size_t>(ccfg.cache_mb / 4), 8u, 32u);
+        const size_t jit_mb = std::clamp<size_t>(static_cast<size_t>(ccfg.cache_mb / 2), 8u, 32u);
+        const size_t ssh2_jit_mb = std::clamp<size_t>(static_cast<size_t>(ccfg.cache_mb / 4), 4u, 16u);
         ctx->ymir_rt->msh2_jit.init(s, jit_mb);
-        ctx->ymir_rt->ssh2_jit.init(s, 8u);
+        ctx->ymir_rt->ssh2_jit.init(s, ssh2_jit_mb);
         if (ctx->ymir_rt->stv_active && ctx->ymir_rt->stv) {
             if (ctx->ymir_rt->stv->GameBank() == 0u) {
                 ctx->ymir_rt->msh2_jit.set_stv_rom(ctx->ymir_rt->stv->RomData(), ctx->ymir_rt->stv->RomSize());

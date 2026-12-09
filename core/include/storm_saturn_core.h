@@ -20,7 +20,7 @@ extern "C" {
   #define STORM_SATURN_API __attribute__((visibility("default")))
 #endif
 
-#define STORM_SATURN_VERSION_STRING "2.0.6"
+#define STORM_SATURN_VERSION_STRING "2.0.8"
 #define STORM_SATURN_CORE_VERSION STORM_SATURN_VERSION_STRING
 
 /* Sega Saturn Controller Buttons Bitmask */
@@ -63,15 +63,22 @@ typedef enum StormSaturnExecProfile {
     STORM_SATURN_EXEC_AUTO_HYBRID     = 0,
     STORM_SATURN_EXEC_PERFORMANCE_HW  = 1,
     STORM_SATURN_EXEC_ACCURACY_SW_JIT = 2,
+    STORM_SATURN_EXEC_STORM_THREADED  = 3,
     STORM_SATURN_EXEC_YMIR_THREADED   = 3,
 } StormSaturnExecProfile;
 
-/* STORM Compiler Modes */
+/* STORM Compiler Modes (5 unified profiles) */
 typedef enum StormCompilerMode {
-    STORM_COMPILER_SAFE_INTERPRETER = 0,
-    STORM_COMPILER_BALANCED_JIT     = 1,
-    STORM_COMPILER_TURBO_COMPILER   = 2,
-    STORM_COMPILER_EXTREME_OVERCLOCK = 3,
+    STORM_COMPILER_COMPATIBILITY     = 0,
+    STORM_COMPILER_BALANCED          = 1,
+    STORM_COMPILER_PERFORMANCE       = 2,
+    STORM_COMPILER_ULTRA             = 3,
+    STORM_COMPILER_AUTO              = 4,
+    /* Backward-compatible aliases */
+    STORM_COMPILER_SAFE_INTERPRETER  = STORM_COMPILER_COMPATIBILITY,
+    STORM_COMPILER_BALANCED_JIT      = STORM_COMPILER_BALANCED,
+    STORM_COMPILER_TURBO_COMPILER    = STORM_COMPILER_PERFORMANCE,
+    STORM_COMPILER_EXTREME_OVERCLOCK = STORM_COMPILER_ULTRA,
 } StormCompilerMode;
 
 /* Saturn Expansion Cartridges */

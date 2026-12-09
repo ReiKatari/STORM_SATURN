@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import com.stormsaturn.emulator.domain.model.Point
+import com.stormsaturn.emulator.domain.model.SaturnConsoleSystem
 import com.stormsaturn.emulator.domain.model.Rect
 import com.stormsaturn.emulator.domain.model.layout.Insets
 import com.stormsaturn.emulator.domain.model.layout.LayoutComponent
@@ -60,12 +61,13 @@ class UILayoutProvider(private val defaultLayoutProvider: DefaultLayoutProvider)
 
     private val _currentLayoutConfiguration = MutableStateFlow<LayoutConfiguration?>(null)
     private val skinLayoutVersion = MutableStateFlow(0)
+    private val currentConsoleSystem = MutableStateFlow(SaturnConsoleSystem.SEGA_SATURN)
 
-    val currentLayout = combine(_currentLayoutConfiguration, currentLayoutVariant, skinLayoutVersion) { layoutConfiguration, variant, _ ->
+    val currentLayout = combine(_currentLayoutConfiguration, currentLayoutVariant, skinLayoutVersion, currentConsoleSystem) { layoutConfiguration, variant, _, consoleSystem ->
         if (layoutConfiguration == null || variant == null) {
             null
         } else {
-            variant to getOptimalLayoutForVariant(layoutConfiguration, variant)
+            variant to getOptimalLayoutForVariant(layoutConfiguration, variant, consoleSystem)
         }
     }
 
@@ -97,30 +99,44 @@ class UILayoutProvider(private val defaultLayoutProvider: DefaultLayoutProvider)
         skinLayoutVersion.value += 1
     }
 
-    private fun getOptimalLayoutForVariant(layoutConfiguration: LayoutConfiguration, variant: UILayoutVariant): UILayout {
+    fun updateConsoleSystem(consoleSystem: SaturnConsoleSystem) {
+        currentConsoleSystem.value = consoleSystem
+    }
+
+    private fun getOptimalLayoutForVariant(
+        layoutConfiguration: LayoutConfiguration,
+        variant: UILayoutVariant,
+        consoleSystem: SaturnConsoleSystem = SaturnConsoleSystem.SEGA_SATURN,
+    ): UILayout {
+        if (consoleSystem == SaturnConsoleSystem.SEGA_STV &&
+            layoutConfiguration.type == LayoutConfiguration.LayoutType.DEFAULT
+        ) {
+            return defaultLayoutProvider.buildDefaultLayout(variant, layoutConfiguration.id, consoleSystem)
+        }
+
         val exactLayoutMatch = layoutConfiguration.layoutVariants[variant]
         if (exactLayoutMatch != null) {
-            return populateLayoutIfRequired(exactLayoutMatch, variant)
+            return populateLayoutIfRequired(exactLayoutMatch, variant, consoleSystem)
         }
 
         val bestLayoutVariant = findSimilarLayoutVariant(layoutConfiguration, variant)
         if (bestLayoutVariant != null) {
-            return populateLayoutIfRequired(bestLayoutVariant, variant)
+            return populateLayoutIfRequired(bestLayoutVariant, variant, consoleSystem)
         }
 
-        return defaultLayoutProvider.buildDefaultLayout(variant, layoutConfiguration.id)
+        return defaultLayoutProvider.buildDefaultLayout(variant, layoutConfiguration.id, consoleSystem)
     }
 
     /**
      * Populates the given [layout] with default components if they were not placed by the user.
      */
-    private fun populateLayoutIfRequired(layout: UILayout, variant: UILayoutVariant): UILayout {
+    private fun populateLayoutIfRequired(layout: UILayout, variant: UILayoutVariant, consoleSystem: SaturnConsoleSystem = SaturnConsoleSystem.SEGA_SATURN): UILayout {
         val mainScreenRequiresDefaultLayout = layout.mainScreenLayout.components.isNullOrEmpty()
         val secondaryScreenRequiresDefaultLayout = layout.secondaryScreenLayout.components.isNullOrEmpty() && variant.displays.secondaryScreenDisplay != null
         val requiresDefaultLayout = mainScreenRequiresDefaultLayout || secondaryScreenRequiresDefaultLayout
 
         val baseLayout = if (requiresDefaultLayout) {
-            val defaultLayout = defaultLayoutProvider.buildDefaultLayout(variant, _currentLayoutConfiguration.value?.id)
+            val defaultLayout = defaultLayoutProvider.buildDefaultLayout(variant, _currentLayoutConfiguration.value?.id, consoleSystem)
             val mainScreenLayout = if (mainScreenRequiresDefaultLayout) {
                 layout.mainScreenLayout.copy(components = defaultLayout.mainScreenLayout.components)
             } else {
@@ -155,7 +171,7 @@ class UILayoutProvider(private val defaultLayoutProvider: DefaultLayoutProvider)
             val hasScreens = mainComponents?.any { it.isScreen() } == true
             val hasButtons = mainComponents?.any { !it.isScreen() } == true
             if (requiresDefaultLayout && hasScreens && !hasButtons) {
-                val defaultLayout = defaultLayoutProvider.buildDefaultLayout(variant, _currentLayoutConfiguration.value?.id)
+                val defaultLayout = defaultLayoutProvider.buildDefaultLayout(variant, _currentLayoutConfiguration.value?.id, consoleSystem)
                 val defaultButtons = defaultLayout.mainScreenLayout.components?.filter { !it.isScreen() } ?: emptyList()
                 val mergedComponents = (mainComponents ?: emptyList()) + defaultButtons
                 resultLayout = resultLayout.copy(

@@ -1,5 +1,7 @@
 package com.stormsaturn.emulator.ui.settings.fragments
 
+import com.stormsaturn.emulator.extensions.setSummarySafe
+
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
@@ -133,7 +135,7 @@ class CheatsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
             val (games, cheats) = viewModel.getDatabaseStats()
             val lastUpdatedMs = viewModel.getDatabaseLastUpdatedMs()
             if (!isAdded) return@launch
-            cheatsEnabledPref.summary = if (games > 0 && cheats > 0) {
+            cheatsEnabledPref.setSummarySafe(if (games > 0 && cheats > 0) {
                 if (lastUpdatedMs > 0L) {
                     val formattedDate = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
                         .format(Date(lastUpdatedMs))
@@ -143,7 +145,7 @@ class CheatsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
                 }
             } else {
                 getString(R.string.cheats_db_status_empty)
-            }
+            })
         }
     }
 

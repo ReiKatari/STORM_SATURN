@@ -1,5 +1,7 @@
 package com.stormsaturn.emulator.ui.settings.fragments
 
+import com.stormsaturn.emulator.extensions.setSummarySafe
+
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -261,7 +263,7 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
         val hiddenCount = store.getHiddenItems().size
         val hasCustom = store.getCustomOrder().isNotEmpty()
         val orderStr = getString(if (hasCustom) R.string.v793_general_order_custom else R.string.v793_general_order_default)
-        pref.summary = getString(R.string.v793_general_pause_summary_fmt, hiddenCount, orderStr)
+        pref.setSummarySafe(getString(R.string.v793_general_pause_summary_fmt, hiddenCount, orderStr))
     }
 
     private fun showSnapshotsDialog() {
@@ -468,13 +470,13 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
         val period = sp.getInt("rewind_period", 5).coerceIn(1, 60)
         val rawWindow = sp.getInt("rewind_window", 60)
         val window = (if (rawWindow in 1..9) rawWindow * 10 else rawWindow).coerceIn(10, 300)
-        pref.summary = if (isEnabled) {
+        pref.setSummarySafe(if (isEnabled) {
             val periodStr = getString(R.string.seconds_short, period)
             val windowStr = getString(R.string.seconds_short, window)
             getString(R.string.v820_rewind_summary_enabled_fmt, periodStr, windowStr)
         } else {
             getString(R.string.v820_rewind_summary_disabled)
-        }
+        })
     }
 
     override fun getTitle() = getString(R.string.category_general)
@@ -488,7 +490,7 @@ class GeneralPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentT
 
                 val rootJson = org.json.JSONObject()
                 rootJson.put("app", "STORM SATURN")
-                val vName = (runCatching { appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName }.getOrNull() ?: "2.0.6").removePrefix("v").removePrefix("V")
+                val vName = (runCatching { appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName }.getOrNull() ?: "2.0.8").removePrefix("v").removePrefix("V")
                 rootJson.put("version", vName)
                 rootJson.put("timestamp", System.currentTimeMillis())
 

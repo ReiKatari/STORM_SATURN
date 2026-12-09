@@ -64,7 +64,7 @@
   },
   {
     "id": "storm_lcd_gba_grid",
-    "name": "LCD GBA Grid",
+    "name": "LCD Retro Grid",
     "group": "handheld",
     "category": "handheld",
     "presetPath": "lcd-gba-grid.slangp",
@@ -84,7 +84,7 @@
   },
   {
     "id": "storm_lcd_3ds",
-    "name": "LCD Stereoscopic Grid",
+    "name": "LCD Subpixel Grid",
     "group": "handheld",
     "category": "handheld",
     "presetPath": "lcd-3ds.slangp",

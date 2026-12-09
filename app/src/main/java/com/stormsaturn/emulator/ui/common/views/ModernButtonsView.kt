@@ -15,7 +15,7 @@ import kotlin.math.min
 
 /**
  * 6-button Sega Saturn arc cluster view ("X Y Z" upper row, "A B C" lower row)
- * styled identically to STORM DS / STORM 3DS 3D beveled controls with live press glow and scale.
+ * styled identically to STORM SATURN 3D beveled controls with live press glow and scale.
  */
 class ModernButtonsView @JvmOverloads constructor(
     context: Context,
@@ -81,7 +81,15 @@ class ModernButtonsView @JvmOverloads constructor(
         val ny: Float,
     )
 
-    private val buttons = listOf(
+    var isStvArcadeMode: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
+    private val saturnButtons = listOf(
         SaturnFaceButton(Input.X, "X", 0.19f, 0.27f),
         SaturnFaceButton(Input.Y, "Y", 0.50f, 0.21f),
         SaturnFaceButton(Input.Z, "Z", 0.81f, 0.27f),
@@ -89,6 +97,17 @@ class ModernButtonsView @JvmOverloads constructor(
         SaturnFaceButton(Input.B, "B", 0.50f, 0.67f),
         SaturnFaceButton(Input.C, "C", 0.81f, 0.74f),
     )
+
+    private val stvArcadeButtons = listOf(
+        SaturnFaceButton(Input.X, "4", 0.28f, 0.27f),
+        SaturnFaceButton(Input.Y, "5", 0.62f, 0.23f),
+        SaturnFaceButton(Input.A, "1", 0.19f, 0.74f),
+        SaturnFaceButton(Input.B, "2", 0.50f, 0.68f),
+        SaturnFaceButton(Input.C, "3", 0.81f, 0.74f),
+    )
+
+    private val buttons: List<SaturnFaceButton>
+        get() = if (isStvArcadeMode) stvArcadeButtons else saturnButtons
 
     private var pressedInputs: Set<Input> = emptySet()
     private val buttonScales = mutableMapOf<Input, Float>()

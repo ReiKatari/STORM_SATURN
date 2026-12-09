@@ -1,5 +1,7 @@
 package com.stormsaturn.emulator.ui.settings.fragments
 
+import com.stormsaturn.emulator.extensions.setSummarySafe
+
 import android.content.Intent
 import android.os.Bundle
 import androidx.preference.ListPreference
@@ -90,11 +92,17 @@ class SystemPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
 
         val execPref = findPreference<ListPreference>("saturn_exec_profile")
         execPref?.let { pref ->
-            updateExecProfileSummary(pref, pref.value ?: "auto")
+            val currentExec = if (pref.value == "ymir_threaded") {
+                pref.value = "storm_threaded"
+                "storm_threaded"
+            } else {
+                pref.value ?: "auto"
+            }
+            updateExecProfileSummary(pref, currentExec)
             pref.setOnPreferenceChangeListener { p, newValue ->
                 val profile = newValue as? String ?: "auto"
                 prefs.edit().putString("saturn_core_engine", "unified").apply()
-                if (profile == "ymir_threaded") {
+                if (profile == "storm_threaded" || profile == "ymir_threaded") {
                     findPreference<SwitchPreference>("saturn_threaded_vdp")?.isChecked = true
                     findPreference<SwitchPreference>("saturn_threaded_scsp")?.isChecked = true
                 }
@@ -105,10 +113,10 @@ class SystemPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
 
         val jitCachePref = findPreference<SeekBarPreference>("storm_jit_cache_mb")
         jitCachePref?.let { pref ->
-            pref.summary = getString(R.string.storm_jit_cache_mb_summary, pref.value.coerceIn(32, 256))
+            pref.setSummarySafe(getString(R.string.storm_jit_cache_mb_summary, pref.value.coerceIn(32, 256)))
             pref.setOnPreferenceChangeListener { p, newValue ->
                 val mb = (newValue as? Int)?.coerceIn(32, 256) ?: 64
-                p.summary = getString(R.string.storm_jit_cache_mb_summary, mb)
+                p.setSummarySafe(getString(R.string.storm_jit_cache_mb_summary, mb))
                 true
             }
         }
@@ -120,16 +128,21 @@ class SystemPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
 
         val compilerModePref = findPreference<ListPreference>("storm_compiler_mode")
         compilerModePref?.let { pref ->
-            updateCompilerModeSummary(pref, pref.value ?: "2")
+            val normalizedInitial = normalizeCompilerMode(pref.value)
+            if (pref.value != normalizedInitial) {
+                pref.value = normalizedInitial
+            }
+            updateCompilerModeSummary(pref, normalizedInitial)
             pref.setOnPreferenceChangeListener { p, newValue ->
-                val mode = newValue as? String ?: "2"
+                val mode = normalizeCompilerMode(newValue as? String)
                 val hardcore = prefs.getBoolean("ra_hardcore_enabled", false)
-                val effectiveMode = if (hardcore && mode == "3") "2" else mode
-                val enableCompiler = effectiveMode != "0"
+                val effectiveMode = if (hardcore && mode == "ultra") "performance" else mode
+                val enableCompiler = effectiveMode != "compatibility"
                 val perfMode = when (effectiveMode) {
-                    "0" -> "battery"
-                    "1" -> "balanced"
-                    else -> "performance"
+                    "compatibility" -> "battery"
+                    "balanced" -> "balanced"
+                    "performance", "ultra" -> "performance"
+                    else -> "auto"
                 }
                 prefs.edit()
                     .putBoolean("enable_storm_compiler", enableCompiler)
@@ -139,9 +152,9 @@ class SystemPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
                     pp.value = perfMode
                     updatePerfModeSummary(pp, perfMode)
                 }
-                if (hardcore && mode == "3") {
-                    pref.value = "2"
-                    updateCompilerModeSummary(pref, "2")
+                if (hardcore && mode == "ultra") {
+                    pref.value = "performance"
+                    updateCompilerModeSummary(pref, "performance")
                     return@setOnPreferenceChangeListener false
                 }
                 updateCompilerModeSummary(p as ListPreference, effectiveMode)
@@ -158,6 +171,15 @@ class SystemPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
                 true
             }
         }
+    }
+
+    private fun normalizeCompilerMode(raw: String?): String = when (raw?.trim()?.lowercase()) {
+        "0", "compatibility", "safe" -> "compatibility"
+        "1", "balanced" -> "balanced"
+        "2", "performance", "turbo" -> "performance"
+        "3", "ultra", "extreme" -> "ultra"
+        "auto", null, "" -> "auto"
+        else -> "auto"
     }
 
     private fun safeListEntry(pref: ListPreference, value: String): String {
@@ -179,11 +201,12 @@ class SystemPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
     }
 
     private fun updateExecProfileSummary(pref: ListPreference, value: String) {
-        val entry = safeListEntry(pref, value)
-        val descRes = when (value) {
+        val normalized = if (value == "ymir_threaded") "storm_threaded" else value
+        val entry = safeListEntry(pref, normalized)
+        val descRes = when (normalized) {
             "hw_upscale" -> R.string.storm_exec_profile_desc_hw_upscale
             "max_accuracy" -> R.string.storm_exec_profile_desc_max_accuracy
-            "ymir_threaded" -> R.string.storm_exec_profile_desc_ymir_threaded
+            "storm_threaded" -> R.string.storm_exec_profile_desc_ymir_threaded
             else -> R.string.storm_exec_profile_desc_auto_hybrid
         }
         val text = "$entry\n${getString(descRes)}"
@@ -191,12 +214,14 @@ class SystemPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
     }
 
     private fun updateCompilerModeSummary(pref: ListPreference, value: String) {
-        val entry = safeListEntry(pref, value)
-        val descRes = when (value) {
-            "0" -> R.string.storm_compiler_mode_desc_safe
-            "1" -> R.string.storm_compiler_mode_desc_balanced
-            "3" -> R.string.storm_compiler_mode_desc_extreme
-            else -> R.string.storm_compiler_mode_desc_turbo
+        val normalized = normalizeCompilerMode(value)
+        val entry = safeListEntry(pref, normalized)
+        val descRes = when (normalized) {
+            "compatibility" -> R.string.storm_compiler_mode_desc_compatibility
+            "balanced" -> R.string.storm_compiler_mode_desc_balanced
+            "performance" -> R.string.storm_compiler_mode_desc_performance
+            "ultra" -> R.string.storm_compiler_mode_desc_ultra
+            else -> R.string.storm_compiler_mode_desc_auto
         }
         val text = "$entry\n${getString(descRes)}"
         pref.summaryProvider = Preference.SummaryProvider<ListPreference> { text }
@@ -233,8 +258,9 @@ class SystemPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
         }
 
         findPreference<ListPreference>("storm_compiler_mode")?.let { modePref ->
-            if (hardcore && modePref.value == "3") {
-                modePref.value = "2"
+            if (hardcore && normalizeCompilerMode(modePref.value) == "ultra") {
+                modePref.value = "performance"
+                updateCompilerModeSummary(modePref, "performance")
             }
         }
     }

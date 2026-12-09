@@ -65,14 +65,8 @@
     <string name="saturn_boxart_download_summary">Fetch official Sega Saturn covers from Libretro Thumbnails</string>
     <string name="saturn_clear_rom_cache_summary">Rebuild disc index and IP.BIN metadata cache</string>
     <string name="saturn_about_github_summary">https://github.com/ReiKatari/STORM_SATURN</string>
-    <string name="saturn_credits_ymir_title">Ymir &amp; Emir</string>
-    <string name="saturn_credits_ymir_summary">高精度 C++20 世嘉土星模拟核心（StrikerX3, warmenhoven）</string>
-    <string name="saturn_credits_beetle_title">Beetle Saturn (Mednafen)</string>
-    <string name="saturn_credits_beetle_summary">Reference-grade Sega Saturn emulation &amp; RetroAchievements support</string>
-    <string name="saturn_credits_yabasanshiro_title">YabaSanshiro (devmiyax)</string>
-    <string name="saturn_credits_yabasanshiro_summary">Hardware-accelerated Sega Saturn GLES renderer by devmiyax</string>
-    <string name="saturn_credits_yabause_title">Yabause &amp; Libretro</string>
-    <string name="saturn_credits_yabause_summary">Classic open-source Sega Saturn emulator &amp; HLE foundation</string>
+    <string name="saturn_credits_ymir_title">C++20 Hardware Architecture</string>
+    <string name="saturn_credits_ymir_summary">高精度 C++20 世嘉土星与 ST-V 模拟引擎，支持 AArch64 SH-2 JIT</string>
     <string name="saturn_credits_libraries_summary">librashader, rcheevos 12.5.0, Oboe, libchdr, Zstd, Adrenotools, Jetpack Compose</string>
     <string name="saturn_renderer_software">Software</string>
     <string name="saturn_filter_nearest">Nearest (Sharp Pixels)</string>
@@ -280,14 +274,14 @@
     <string name="video_ai_scale_4x">4x (1024x768 - HD)</string>
     <string name="video_ai_scale_8x">8x (2048x1536 - Ultra HD)</string>
     <string name="video_res_1x_native">1x 原生分辨率 (400x240)</string>
-    <string name="video_skin_type_aqua_blue">Nintendo 3DS（水波蓝）</string>
+    <string name="video_skin_type_aqua_blue">Sega Saturn（水波蓝）</string>
     <string name="video_skin_type_aurora">STORM 极光（自动主题）</string>
-    <string name="video_skin_type_cosmo_black">Nintendo 3DS（宇宙黑）</string>
-    <string name="video_skin_type_flare_red">Nintendo 3DS（火焰红）</string>
-    <string name="video_skin_type_galaxy">New Nintendo 3DS XL（银河限定版）</string>
-    <string name="video_skin_type_hyrule_gold">New Nintendo 3DS XL（海拉鲁金）</string>
-    <string name="video_skin_type_obsidian_pro">STORM 3DS 黑曜石 Pro</string>
-    <string name="video_skin_type_snes">New Nintendo 3DS XL（SNES 限定版）</string>
+    <string name="video_skin_type_cosmo_black">Sega Saturn（宇宙黑）</string>
+    <string name="video_skin_type_flare_red">Sega Saturn（火焰红）</string>
+    <string name="video_skin_type_galaxy">Sega Saturn（银河限定版）</string>
+    <string name="video_skin_type_hyrule_gold">Sega Saturn（黄金纪念版）</string>
+    <string name="video_skin_type_obsidian_pro">STORM SATURN 黑曜石 Pro</string>
+    <string name="video_skin_type_snes">Sega Saturn（经典复古版）</string>
     <string name="video_vulkan_3d_depth_mode_cardboard_vr">Cardboard VR</string>
     <string name="video_vulkan_3d_depth_mode_interlaced">隔行扫描</string>
     <string name="video_vulkan_3d_depth_mode_reverse_interlaced">反向隔行扫描</string>
@@ -462,7 +456,7 @@
     <string name="storm_exec_profile_desc_max_accuracy">严格同步 SH-2、VDP1/VDP2 与 SCU 时序，实现最高兼容性。</string>
     <string name="storm_exec_profile_desc_ymir_threaded">多核 CPU 专用多线程 VDP 与 SCSP 执行，实现最低帧延迟。</string>
     <string name="storm_compiler_mode_desc_safe">仅使用解释器而不进行动态重编译；稳定性最高且保障 RetroAchievements 安全。</string>
-    <string name="storm_compiler_mode_desc_balanced">带安全内存校验的标准 STORM COMPILER SH-2 JIT 代码块。</string>
+    <string name="storm_compiler_mode_desc_balanced">均衡的 ARM64 SH-2 JIT 编译块，兼顾内存安全校验与 4x 光驱读取。</string>
     <string name="storm_compiler_mode_desc_turbo">STORM TURBO：双 SH-2 + DSP 代码块编译，具备高速缓存与更高吞吐量。</string>
     <string name="storm_compiler_mode_desc_extreme">针对大型 3D 游戏的激进 STORM COMPILER 优化（Hardcore RA 模式下锁定）。</string>
     <string name="storm_compiler_mode_turbo">STORM TURBO</string>
@@ -513,4 +507,13 @@
     <string name="saturn_screen_geometry_reset">重置大小与位置</string>
     <string name="input_keep_hotkeys_on_gamepad_title">连接手柄时保留快捷键</string>
     <string name="input_keep_hotkeys_on_gamepad_summary">连接手柄自动隐藏触控按键时仍保留暂停与快捷键按钮</string>
+
+    <string name="storm_compiler_mode_auto">自动（推荐）</string>
+    <string name="storm_compiler_mode_compatibility">兼容模式</string>
+    <string name="storm_compiler_mode_performance">性能模式 (STORM TURBO)</string>
+    <string name="storm_compiler_mode_ultra">极致模式</string>
+    <string name="storm_compiler_mode_desc_auto">根据当前设备自动选择最佳 SH-2 JIT 块大小、缓存和光驱读取倍速。</string>
+    <string name="storm_compiler_mode_desc_compatibility">纯解释器执行，不启用动态重编译；最高时序精度与稳定性。</string>
+    <string name="storm_compiler_mode_desc_performance">STORM TURBO：双 SH-2 ARM64 JIT、多线程 VDP1 + SCSP、高速缓存与 8x 光驱。</string>
+    <string name="storm_compiler_mode_desc_ultra">最大 JIT 编译块、快速 SH-2 缓存、多线程 SCSP 与 8x 光驱（Hardcore RA 禁用）。</string>
 </resources>

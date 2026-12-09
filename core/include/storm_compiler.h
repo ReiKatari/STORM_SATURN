@@ -22,13 +22,14 @@ STORM_SATURN_API void storm_jit_clear_icache(void* ptr, size_t size);
 STORM_SATURN_API void storm_jit_set_cache_budget_mb(int32_t cache_mb);
 STORM_SATURN_API size_t storm_jit_current_allocated_bytes();
 STORM_SATURN_API bool storm_test_sh2_smc_invalidation();
+STORM_SATURN_API bool storm_test_sh2_jit_semantics();
 
 /**
  * Extended per-context STORM Compiler & Unified Core configuration.
  */
 struct CompilerConfig {
     int32_t console_model = STORM_SATURN_CONSOLE_SEGA_SATURN;
-    int32_t compiler_mode = STORM_COMPILER_BALANCED_JIT;
+    int32_t compiler_mode = STORM_COMPILER_AUTO;
     int32_t cache_mb = 64;
     int32_t sh2_overclock_pct = 100;
     int32_t threaded_vdp = 1;

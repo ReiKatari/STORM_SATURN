@@ -688,16 +688,64 @@ class GameTranslationOverlayView @JvmOverloads constructor(
             // Center vertical divider
             canvas.drawLine(floatBtnX, panelRect.top + 8f * density, floatBtnX, panelRect.bottom - 8f * density, floatBtnDividerPaint)
 
-            // Left Action: TR (Translate / Lasso)
+            // Left Action: Unified Vector Translate Glyph (A <-> Wen)
             val leftCx = floatBtnX - halfW / 2f
-            val textY = floatBtnY - (floatBtnTextPaint.descent() + floatBtnTextPaint.ascent()) / 2f
-            canvas.drawText("TR", leftCx, textY, floatBtnTextPaint)
+            val glyphSize = min(halfW, halfH * 2f) * 0.56f
+            drawModernTranslateGlyph(canvas, leftCx, floatBtnY, glyphSize, floatBtnTextPaint.color)
 
             // Right Action: LOG (Dialogue Backlog)
             val rightCx = floatBtnX + halfW / 2f
             val logTextY = floatBtnY - (floatBtnBacklogTextPaint.descent() + floatBtnBacklogTextPaint.ascent()) / 2f
             canvas.drawText("LOG", rightCx, logTextY, floatBtnBacklogTextPaint)
         }
+    }
+
+    private fun drawModernTranslateGlyph(canvas: Canvas, cx: Float, cy: Float, size: Float, tintColor: Int) {
+        val left = cx - size * 0.5f
+        val top = cy - size * 0.5f
+        fun px(nx: Float) = left + nx * size
+        fun py(ny: Float) = top + ny * size
+
+        val mainPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = tintColor
+            strokeWidth = (size * 0.088f).coerceIn(2.0f, 3.8f)
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        val arrowPaint = Paint(mainPaint).apply {
+            strokeWidth = (mainPaint.strokeWidth * 0.80f).coerceAtLeast(1.6f)
+            alpha = (Color.alpha(tintColor) * 0.85f).toInt().coerceIn(0, 255)
+        }
+        val glyphPath = Path().apply {
+            moveTo(px(0.28f), py(0.11f))
+            lineTo(px(0.28f), py(0.20f))
+            moveTo(px(0.10f), py(0.21f))
+            lineTo(px(0.46f), py(0.21f))
+            moveTo(px(0.39f), py(0.21f))
+            quadTo(px(0.35f), py(0.36f), px(0.14f), py(0.47f))
+            moveTo(px(0.19f), py(0.26f))
+            quadTo(px(0.25f), py(0.38f), px(0.44f), py(0.47f))
+            moveTo(px(0.55f), py(0.88f))
+            lineTo(px(0.71f), py(0.48f))
+            lineTo(px(0.87f), py(0.88f))
+            moveTo(px(0.60f), py(0.75f))
+            lineTo(px(0.82f), py(0.75f))
+        }
+        val swapPath = Path().apply {
+            moveTo(px(0.56f), py(0.17f))
+            quadTo(px(0.78f), py(0.17f), px(0.81f), py(0.39f))
+            moveTo(px(0.73f), py(0.34f))
+            lineTo(px(0.81f), py(0.40f))
+            lineTo(px(0.86f), py(0.31f))
+            moveTo(px(0.44f), py(0.83f))
+            quadTo(px(0.22f), py(0.83f), px(0.19f), py(0.61f))
+            moveTo(px(0.27f), py(0.66f))
+            lineTo(px(0.19f), py(0.60f))
+            lineTo(px(0.14f), py(0.69f))
+        }
+        canvas.drawPath(glyphPath, mainPaint)
+        canvas.drawPath(swapPath, arrowPaint)
     }
 
     var onFloatingButtonLongClickListener: (() -> Unit)? = null

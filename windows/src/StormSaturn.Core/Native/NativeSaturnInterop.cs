@@ -53,10 +53,14 @@ public enum SaturnExecutionProfile : int
 
 public enum SaturnCompilerMode : int
 {
-    Off          = 0,
-    Balanced     = 1,
-    Supercharged = 2,
-    Maximum      = 3,
+    Off           = 0,
+    Compatibility = 0,
+    Balanced      = 1,
+    Supercharged  = 2,
+    Performance   = 2,
+    Maximum       = 3,
+    Ultra         = 3,
+    Auto          = 4,
 }
 
 public enum SaturnPlatformKind : int

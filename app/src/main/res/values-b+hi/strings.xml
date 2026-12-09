@@ -1,20 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="about_app_description">Android के लिए Vulkan 3D, RetroArch शेडर और RetroAchievements के साथ STORM SATURN (STORM CORE कोर द्वारा संचालित) का उच्च-प्रदर्शन फ़ोर्क।</string>
-    <string name="about_app_summary">STORM SATURN, STORM CORE, लेखक और ओपन सोर्स लाइसेंस</string>
+    <string name="about_app_description">Android के लिए उच्च-प्रदर्शन Sega Saturn और ST-V एमुलेटर - STORM CORE, STORM COMPILER SH-2 JIT, librashader और RetroAchievements 12.5.0 द्वारा संचालित।</string>
+    <string name="about_app_summary">STORM CORE, STORM COMPILER, librashader, Vulkan ड्राइवर और लाइसेंस</string>
     <string name="about_app_title">ऐप के बारे में</string>
-    <string name="about_credits_azahar_summary">High-accuracy C++20 Sega Saturn emulation cores (StrikerX3, warmenhoven)</string>
-    <string name="about_credits_azahar_title">Ymir &amp; Emir</string>
-    <string name="about_credits_borked3ds_summary">devmiyax - hardware-accelerated Sega Saturn GLES3 renderer and speed optimizations</string>
-    <string name="about_credits_borked3ds_title">YabaSanshiro</string>
-    <string name="about_credits_citra_mmj_summary">Mednafen and Libretro team - reference-grade Sega Saturn emulation and RetroAchievements support</string>
-    <string name="about_credits_citra_mmj_title">Beetle Saturn (Mednafen)</string>
     <string name="about_credits_drivers_vulkan_summary">Khronos Group (Vulkan, OpenGL ES, SPIR-V), Mesa Freedreno / Turnip, malisx2 PanVK और bylaws (libadrenotools कस्टम ड्राइवर लोडर)</string>
     <string name="about_credits_drivers_vulkan_title">Vulkan, Mesa Turnip, PanVK और libadrenotools</string>
-    <string name="about_credits_libraries_summary">Ymir, Emir, Beetle Saturn, Kronos, YabaSanshiro, Yabause, librashader, rcheevos 12.5.0, Oboe, libchdr, Zstd, libadrenotools, Jetpack Compose, ML Kit</string>
+    <string name="about_credits_libraries_summary">librashader, rcheevos 12.5.0, Oboe, libchdr, Zstd, libadrenotools, Jetpack Compose, ML Kit</string>
     <string name="about_credits_libraries_title">ओपन सोर्स लाइब्रेरी और टूल</string>
     <string name="about_credits_title">श्रेय और आभार</string>
-    <string name="about_fork_info_summary">Built on Ymir, Emir, Beetle Saturn, Kronos, YabaSanshiro and Yabause cores with STORM UI Android, librashader, rcheevos 12.5.0, libadrenotools and Jetpack Compose.</string>
+    <string name="about_fork_info_summary">STORM CORE और STORM COMPILER पर आधारित, STORM UI Android, librashader, rcheevos 12.5.0 और libadrenotools के साथ।</string>
     <string name="about_fork_info_title">Architecture: Multi-Core Saturn Engine + STORM UI</string>
     <string name="about_github_summary">https://github.com/ReiKatari/STORM_SATURN</string>
     <string name="about_github_title">STORM SATURN रिपॉजिटरी</string>
@@ -439,7 +433,7 @@
     <string name="enable_retroachievements_summary">अपना खाता लॉग इन रखें, लेकिन अक्षम रहने पर उपलब्धि रनटाइम और प्रोफ़ाइल गतिविधि छोड़ दें</string>
     <string name="enable_rich_presence">Rich Presence सक्षम करें</string>
     <string name="enable_sound">ध्वनि सक्षम करें</string>
-    <string name="enable_storm_compiler">STORM COMPILER सक्षम करें</string>
+    <string name="enable_storm_compiler">STORM COMPILER (SH-2 JIT)</string>
     <string name="enable_storm_compiler_summary">तेज़ मेमोरी डिकोड पाइपलाइन के साथ एकीकृत STORM CORE डायनामिक रीकंपाइलर (ARM64 और x64)</string>
     <string name="enabled_cheats">सक्षम चीट्स</string>
     <string name="enhancement_active_notification">सक्रिय: %1$s</string>
@@ -1453,15 +1447,9 @@
     <string name="saturn_core_engine_title">Saturn Emulation Core</string>
     <string name="saturn_core_yabasanshiro">STORM CORE (Hardware 3D Profile)</string>
     <string name="saturn_core_yabause">STORM CORE (Legacy HLE Profile)</string>
-    <string name="saturn_credits_beetle_summary">Reference-grade Sega Saturn emulation &amp; RetroAchievements support</string>
-    <string name="saturn_credits_beetle_title">Beetle Saturn (Mednafen)</string>
     <string name="saturn_credits_libraries_summary">librashader, rcheevos 12.5.0, Oboe, libchdr, Zstd, Adrenotools, Jetpack Compose</string>
-    <string name="saturn_credits_yabasanshiro_summary">Hardware-accelerated Sega Saturn GLES renderer by devmiyax</string>
-    <string name="saturn_credits_yabasanshiro_title">YabaSanshiro (devmiyax)</string>
-    <string name="saturn_credits_yabause_summary">Classic open-source Sega Saturn emulator &amp; HLE foundation</string>
-    <string name="saturn_credits_yabause_title">Yabause &amp; Libretro</string>
-    <string name="saturn_credits_ymir_summary">High-accuracy C++20 Sega Saturn emulation cores (StrikerX3, warmenhoven)</string>
-    <string name="saturn_credits_ymir_title">Ymir &amp; Emir</string>
+    <string name="saturn_credits_ymir_summary">AArch64 SH-2 JIT के साथ उच्च-सटीकता C++20 Sega Saturn और ST-V इम्यूलेशन इंजन</string>
+    <string name="saturn_credits_ymir_title">C++20 Hardware Architecture</string>
     <string name="saturn_deinterlace_summary">Smooth interlaced 480i Saturn video output</string>
     <string name="saturn_deinterlace_title">Deinterlacing</string>
     <string name="saturn_depth_3d_convergence_title">3D Depth Convergence</string>
@@ -1895,14 +1883,14 @@
     <string name="storm_backup_export_summary">Export JSON, full folder backup or .stormlayout</string>
     <string name="storm_backup_export_title">Backup &amp; Export Settings / Layouts</string>
     <string name="storm_compiler_cat">STORM COMPILER &amp; Performance</string>
-    <string name="storm_compiler_mode_balanced">संतुलित (SIMD + पहचान)</string>
-    <string name="storm_compiler_mode_desc_balanced">Standard STORM COMPILER SH-2 JIT blocks with safe memory checks and high compatibility.</string>
+    <string name="storm_compiler_mode_balanced">संतुलित</string>
+    <string name="storm_compiler_mode_desc_balanced">सुरक्षित मेमोरी जांच और 4x CD गति के साथ संतुलित ARM64 SH-2 JIT ब्लॉक।</string>
     <string name="storm_compiler_mode_desc_extreme">Aggressive STORM COMPILER speculative optimization for demanding 3D titles (locked in Hardcore RA).</string>
     <string name="storm_compiler_mode_desc_safe">Interpreter-only execution without dynamic recompilation; maximum stability and RetroAchievements safety.</string>
     <string name="storm_compiler_mode_desc_turbo">STORM TURBO dual SH-2 + DSP block compilation with fast memory caching and boosted throughput.</string>
     <string name="storm_compiler_mode_extreme">Extreme Overclock</string>
     <string name="storm_compiler_mode_safe">Safe Interpreter</string>
-    <string name="storm_compiler_mode_title">STORM COMPILER मोड</string>
+    <string name="storm_compiler_mode_title">STORM COMPILER</string>
     <string name="storm_compiler_mode_turbo">STORM TURBO</string>
     <string name="storm_compiler_summary">Enables threaded VDP, dynarec acceleration, fast PanVK flags, and low-latency frame scheduling</string>
     <string name="storm_compiler_title">STORM COMPILER Engine</string>
@@ -1928,7 +1916,7 @@
     <string name="storm_perf_performance">Maximum Performance</string>
     <string name="storm_rbg_compute_summary">Accelerate VDP2 rotation background layers on GPU compute</string>
     <string name="storm_rbg_compute_title">RBG0 Compute Shader Acceleration</string>
-    <string name="storm_unified_core_summary">JIT कंपाइलर, हार्डवेयर VDP1/VDP2 और सटीक टाइमिंग के साथ एकीकृत STORM SATURN इंजन</string>
+    <string name="storm_unified_core_summary">ARM64 SH-2 JIT, HW VDP1/VDP2 1x-8x और 16:9 वाइडस्क्रीन के साथ एकीकृत C++20 इंजन</string>
     <string name="storm_unified_core_title">STORM CORE</string>
     <string name="stormsaturn_fgs_channel_name">STORM SATURN Emulation</string>
     <string name="stormsaturn_fgs_paused">Sega Saturn Session Paused</string>
@@ -2883,14 +2871,14 @@ Import a Gateway (.txt) file or sync the built-in Saturn cheat database.</string
     <string name="video_retroarch_shader_update_available">एक अपडेट उपलब्ध है। अभी डाउनलोड करें?</string>
     <string name="video_retroarch_shader_waiting_network">कनेक्शन की प्रतीक्षा है</string>
     <string name="video_setting_cannot_change_ingame">गेम के दौरान नहीं बदला जा सकता</string>
-    <string name="video_skin_type_aqua_blue">Nintendo 3DS (Aqua Blue)</string>
+    <string name="video_skin_type_aqua_blue">Sega Saturn (Aqua Blue)</string>
     <string name="video_skin_type_aurora">STORM AURORA (Auto Theme)</string>
-    <string name="video_skin_type_cosmo_black">Nintendo 3DS (Cosmo Black)</string>
-    <string name="video_skin_type_flare_red">Nintendo 3DS (Flare Red)</string>
-    <string name="video_skin_type_galaxy">New Nintendo 3DS XL (Galaxy Edition)</string>
-    <string name="video_skin_type_hyrule_gold">New Nintendo 3DS XL (Hyrule Gold)</string>
-    <string name="video_skin_type_obsidian_pro">STORM 3DS Obsidian Pro</string>
-    <string name="video_skin_type_snes">New Nintendo 3DS XL (SNES Edition)</string>
+    <string name="video_skin_type_cosmo_black">Sega Saturn (Cosmo Black)</string>
+    <string name="video_skin_type_flare_red">Sega Saturn (Flare Red)</string>
+    <string name="video_skin_type_galaxy">Sega Saturn (Galaxy Edition)</string>
+    <string name="video_skin_type_hyrule_gold">Sega Saturn (Gold Edition)</string>
+    <string name="video_skin_type_obsidian_pro">STORM SATURN Obsidian Pro</string>
+    <string name="video_skin_type_snes">Sega Saturn (Classic Retro Edition)</string>
     <string name="video_vulkan_3d_depth_mode_anaglyph">स्टीरियोस्कोपिक 3D एनाग्लिफ़ (लाल / सियान)</string>
     <string name="video_vulkan_3d_depth_mode_cardboard_vr">Cardboard VR</string>
     <string name="video_vulkan_3d_depth_mode_gyro">जायरोस्कोपिक 3D पैरालैक्स (विंडो गहराई)</string>
@@ -3057,4 +3045,13 @@ Import a Gateway (.txt) file or sync the built-in Saturn cheat database.</string
     <string name="right_stick_map_camera">कैमरा (X-Y-Z)</string>
     <string name="right_stick_map_lr">L / R ट्रिगर</string>
     <string name="right_stick_map_dpad">डी-पैड दिशाएं</string>
+
+    <string name="storm_compiler_mode_auto">ऑटो (अनुशंसित)</string>
+    <string name="storm_compiler_mode_compatibility">संगतता</string>
+    <string name="storm_compiler_mode_performance">प्रदर्शन (STORM TURBO)</string>
+    <string name="storm_compiler_mode_ultra">अल्ट्रा</string>
+    <string name="storm_compiler_mode_desc_auto">डिवाइस के लिए सर्वश्रेष्ठ SH-2 JIT, CD गति और कैश प्रोफाइल स्वचालित चुनता है।</string>
+    <string name="storm_compiler_mode_desc_compatibility">बिना डायनेमिक रीकंपाइलेशन के शुद्ध इंटरप्रेटर निष्पादन; अधिकतम स्थिरता।</string>
+    <string name="storm_compiler_mode_desc_performance">STORM TURBO: Dual SH-2 ARM64 JIT, थ्रेडेड VDP1 + SCSP, फास्ट कैश और 8x CD।</string>
+    <string name="storm_compiler_mode_desc_ultra">अधिकतम JIT ब्लॉक, फास्ट SH-2 कैश, थ्रेडेड SCSP और 8x CD (Hardcore RA में अवरुद्ध)।</string>
 </resources>

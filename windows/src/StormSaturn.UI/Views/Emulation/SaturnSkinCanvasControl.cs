@@ -86,6 +86,13 @@ public sealed class SaturnSkinCanvasControl : Control
         new(SaturnConsoleSkin.GoldAnniversary, "30th Anniversary Gold", SKColor.Parse("#ECC94B"), SKColor.Parse("#9A6B12"), SKColor.Parse("#FEF08A"), SKColor.Parse("#17130A"), SKColor.Parse("#FEF08A"), SKColor.Parse("#78350F"), SKColor.Parse("#FEFCE8"), SKColor.Parse("#FEF08A"), SKColor.Parse("#22C55E"), SaturnShellForm.Model1Oval, false, true, "SATURN GOLD"),
         new(SaturnConsoleSkin.StormAuroraSaturn, "STORM AURORA SATURN", SKColor.Parse("#12142B"), SKColor.Parse("#050712"), SKColor.Parse("#00F0FF"), SKColor.Parse("#070914"), SKColor.Parse("#00F0FF"), SKColor.Parse("#A855F7"), SKColor.Parse("#E0F2FE"), SKColor.Parse("#00F0FF"), SKColor.Parse("#A855F7"), SaturnShellForm.Aurora, false, false, "STORM SATURN"),
         new(SaturnConsoleSkin.StvArcadeCabinet, "ST-V ARCADE", SKColor.Parse("#1E293B"), SKColor.Parse("#090D16"), SKColor.Parse("#F59E0B"), SKColor.Parse("#0B0F19"), SKColor.Parse("#F59E0B"), SKColor.Parse("#06B6D4"), SKColor.Parse("#FEF3C7"), SKColor.Parse("#22C55E"), SKColor.Parse("#F59E0B"), SaturnShellForm.ArcadeStv, false, true, "ST-V ARCADE"),
+        new(SaturnConsoleSkin.StvVersusCity, "Sega Versus City Cabinet", SKColor.Parse("#E2E8F0"), SKColor.Parse("#94A3B8"), SKColor.Parse("#2563EB"), SKColor.Parse("#0F172A"), SKColor.Parse("#2563EB"), SKColor.Parse("#F59E0B"), SKColor.Parse("#F8FAFC"), SKColor.Parse("#22C55E"), SKColor.Parse("#F59E0B"), SaturnShellForm.ArcadeStv, false, false, "VERSUS CITY"),
+        new(SaturnConsoleSkin.StvBlastCity, "Sega Blast City Cabinet", SKColor.Parse("#F1F5F9"), SKColor.Parse("#CBD5E1"), SKColor.Parse("#06B6D4"), SKColor.Parse("#0F172A"), SKColor.Parse("#06B6D4"), SKColor.Parse("#EC4899"), SKColor.Parse("#F8FAFC"), SKColor.Parse("#22C55E"), SKColor.Parse("#EC4899"), SaturnShellForm.ArcadeStv, false, false, "BLAST CITY"),
+        new(SaturnConsoleSkin.StvAeroCity, "Sega Aero City Classic", SKColor.Parse("#94A3B8"), SKColor.Parse("#475569"), SKColor.Parse("#3B82F6"), SKColor.Parse("#111827"), SKColor.Parse("#38BDF8"), SKColor.Parse("#FACC15"), SKColor.Parse("#F1F5F9"), SKColor.Parse("#38BDF8"), SKColor.Parse("#FACC15"), SaturnShellForm.ArcadeStv, false, true, "AERO CITY"),
+        new(SaturnConsoleSkin.StvRadiantShmup, "ST-V Radiant Arcade", SKColor.Parse("#27272A"), SKColor.Parse("#111114"), SKColor.Parse("#EF4444"), SKColor.Parse("#09090B"), SKColor.Parse("#EF4444"), SKColor.Parse("#FACC15"), SKColor.Parse("#FEF2F2"), SKColor.Parse("#EF4444"), SKColor.Parse("#FACC15"), SaturnShellForm.ArcadeStv, false, true, "ST-V SHMUP"),
+        new(SaturnConsoleSkin.StvDieHardCab, "ST-V Die Hard Arcade", SKColor.Parse("#1E293B"), SKColor.Parse("#0B1120"), SKColor.Parse("#F59E0B"), SKColor.Parse("#070A12"), SKColor.Parse("#F59E0B"), SKColor.Parse("#EF4444"), SKColor.Parse("#FEF3C7"), SKColor.Parse("#22C55E"), SKColor.Parse("#F59E0B"), SaturnShellForm.ArcadeStv, false, false, "ST-V ARCADE"),
+        new(SaturnConsoleSkin.StvTitanClearPcb, "Sega ST-V Titan Clear PCB", SKColor.Parse("#0F4C3A"), SKColor.Parse("#06291F"), SKColor.Parse("#10B981"), SKColor.Parse("#041913"), SKColor.Parse("#34D399"), SKColor.Parse("#FACC15"), SKColor.Parse("#ECFDF5"), SKColor.Parse("#34D399"), SKColor.Parse("#FACC15"), SaturnShellForm.TranslucentSkeleton, true, false, "ST-V TITAN PCB"),
+        new(SaturnConsoleSkin.StvStormCyberCab, "STORM ST-V CYBER CAB", SKColor.Parse("#1B1035"), SKColor.Parse("#090514"), SKColor.Parse("#00E5FF"), SKColor.Parse("#06030D"), SKColor.Parse("#00E5FF"), SKColor.Parse("#EC4899"), SKColor.Parse("#E0F2FE"), SKColor.Parse("#00E5FF"), SKColor.Parse("#EC4899"), SaturnShellForm.Aurora, false, false, "STORM ST-V"),
     ];
 
     public static IReadOnlyList<SaturnSkinPalette> GetSkinsForPlatform(SaturnPlatformKind plat) => plat switch
@@ -93,10 +100,24 @@ public sealed class SaturnSkinCanvasControl : Control
         SaturnPlatformKind.SegaStv => AllSkins.Where(s =>
             s.Skin is SaturnConsoleSkin.StvArcadeCabinet
                 or SaturnConsoleSkin.SegaAgeArcadeStv
+                or SaturnConsoleSkin.StvVersusCity
+                or SaturnConsoleSkin.StvBlastCity
+                or SaturnConsoleSkin.StvAeroCity
+                or SaturnConsoleSkin.StvRadiantShmup
+                or SaturnConsoleSkin.StvDieHardCab
+                or SaturnConsoleSkin.StvTitanClearPcb
+                or SaturnConsoleSkin.StvStormCyberCab
                 or SaturnConsoleSkin.StormAuroraSaturn
                 or SaturnConsoleSkin.OledObsidian).ToList(),
         _ => AllSkins.Where(s =>
-            s.Skin is not SaturnConsoleSkin.StvArcadeCabinet).ToList(),
+            s.Skin is not SaturnConsoleSkin.StvArcadeCabinet
+                and not SaturnConsoleSkin.StvVersusCity
+                and not SaturnConsoleSkin.StvBlastCity
+                and not SaturnConsoleSkin.StvAeroCity
+                and not SaturnConsoleSkin.StvRadiantShmup
+                and not SaturnConsoleSkin.StvDieHardCab
+                and not SaturnConsoleSkin.StvTitanClearPcb
+                and not SaturnConsoleSkin.StvStormCyberCab).ToList(),
     };
 
     public static SaturnSkinPalette GetPalette(SaturnConsoleSkin skin)

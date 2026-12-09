@@ -1,5 +1,7 @@
 package com.stormsaturn.emulator.ui.settings.fragments
 
+import com.stormsaturn.emulator.extensions.setSummarySafe
+
 import android.content.Intent
 import android.os.Bundle
 import android.view.InputDevice
@@ -46,10 +48,10 @@ class InputPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
 
         findPreference<SeekBarPreference>("input_opacity")?.let { opPref ->
             val currentOpacity = (opPref.sharedPreferences?.getInt("input_opacity", opPref.value) ?: opPref.value).coerceIn(15, 100)
-            opPref.summary = "$currentOpacity%"
+            opPref.setSummarySafe("$currentOpacity%")
             opPref.setOnPreferenceChangeListener { _, newValue ->
                 val v = (newValue as? Int ?: opPref.value).coerceIn(15, 100)
-                opPref.summary = "$v%"
+                opPref.setSummarySafe("$v%")
                 opPref.sharedPreferences?.edit()?.putInt("soft_input_opacity", v)?.apply()
                 true
             }
@@ -61,7 +63,7 @@ class InputPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             vibrationStrengthPreference?.isVisible = false
         } else {
             vibrationStrengthPreference?.isVisible = touchVibratePreference?.isChecked ?: true
-            vibrationStrengthPreference?.summary = "${vibrationStrengthPreference?.value ?: 30}%"
+            vibrationStrengthPreference?.setSummarySafe("${vibrationStrengthPreference?.value ?: 30}%")
             touchVibratePreference?.setOnPreferenceChangeListener { _, newValue ->
                 vibrationStrengthPreference?.isVisible = (newValue as? Boolean) == true
                 true
@@ -70,7 +72,7 @@ class InputPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
 
         vibrationStrengthPreference?.setOnPreferenceChangeListener { _, newValue ->
             val strength = newValue as? Int ?: vibrationStrengthPreference.value
-            vibrationStrengthPreference.summary = "$strength%"
+            vibrationStrengthPreference.setSummarySafe("$strength%")
             vibrator.performTouchHapticFeedback(strength)
             true
         }
@@ -145,10 +147,10 @@ class InputPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         }
 
         findPreference<SeekBarPreference>("input_gamepad_analog_deadzone")?.let { dzPref ->
-            dzPref.summary = getString(R.string.input_gamepad_analog_deadzone_summary, dzPref.value.coerceIn(5, 40))
+            dzPref.setSummarySafe(getString(R.string.input_gamepad_analog_deadzone_summary, dzPref.value.coerceIn(5, 40)))
             dzPref.setOnPreferenceChangeListener { pref, newValue ->
                 val pct = (newValue as? Int)?.coerceIn(5, 40) ?: 15
-                pref.summary = getString(R.string.input_gamepad_analog_deadzone_summary, pct)
+                pref.setSummarySafe(getString(R.string.input_gamepad_analog_deadzone_summary, pct))
                 true
             }
         }
@@ -228,9 +230,9 @@ class InputPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         }
         val defaultSummary = getString(R.string.key_mapping_summary)
         if (controllerNames.isNotEmpty()) {
-            keyMappingPreference.summary = "$defaultSummary\n${getString(R.string.v780_connected_controllers_format, controllerNames.joinToString(", "))}"
+            keyMappingPreference.setSummarySafe("$defaultSummary\n${getString(R.string.v780_connected_controllers_format, controllerNames.joinToString(", "))}")
         } else {
-            keyMappingPreference.summary = defaultSummary
+            keyMappingPreference.setSummarySafe(defaultSummary)
         }
     }
 }

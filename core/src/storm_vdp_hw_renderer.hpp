@@ -95,6 +95,12 @@ public:
     void VDP2EndFrame() override;
 
     void UpdateEnabledLayers() override { sw_->UpdateEnabledLayers(); }
+    void EnableThreadedVDP1(bool enable) override {
+        const bool hw_upscale = (cfg_.resolution_scale > 1 || cfg_.widescreen_16_9);
+        sw_->EnableThreadedVDP1(enable && !hw_upscale);
+    }
+    void EnableThreadedVDP2(bool enable) override { (void)enable; sw_->EnableThreadedVDP2(false); }
+    void EnableThreadedDeinterlacer(bool enable) override { (void)enable; sw_->EnableThreadedDeinterlacer(false); }
     void DumpExtraVDP1Framebuffers(std::ostream& out) const override { sw_->DumpExtraVDP1Framebuffers(out); }
 
 protected:

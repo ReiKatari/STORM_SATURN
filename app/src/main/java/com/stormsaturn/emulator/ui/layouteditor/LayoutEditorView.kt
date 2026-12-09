@@ -890,6 +890,7 @@ class LayoutEditorView(context: Context, attrs: AttributeSet?) : LayoutView(cont
             LayoutComponent.BUTTON_QUICK_LOAD -> Input.QUICK_LOAD
             LayoutComponent.BUTTON_REWIND -> Input.REWIND
             LayoutComponent.BUTTON_TRANSLATE -> Input.TRANSLATE
+            LayoutComponent.BUTTON_SCREENSHOT -> Input.TAKE_SCREENSHOT
             LayoutComponent.BUTTON_TOGGLE_SOFT_INPUT -> Input.TOGGLE_SOFT_INPUT
             LayoutComponent.BUTTON_LOCK_ROTATION -> Input.LOCK_ROTATION
             LayoutComponent.BUTTON_TOGGLE_EXTRA_BUTTONS -> Input.TOGGLE_EXTRA_BUTTONS

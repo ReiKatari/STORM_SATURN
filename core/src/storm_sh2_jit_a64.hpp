@@ -69,7 +69,7 @@ struct Sh2CompiledBlock {
 
 class Sh2JitEngine {
 public:
-    Sh2JitEngine() = default;
+    Sh2JitEngine();
     ~Sh2JitEngine();
 
     Sh2JitEngine(const Sh2JitEngine&) = delete;
@@ -81,6 +81,10 @@ public:
 
     void set_enabled(bool enabled) { enabled_ = enabled; }
     bool is_enabled() const { return enabled_ && available_; }
+    void set_max_block_insns(uint16_t max_insns) {
+        max_block_insns_ = (max_insns < 16u) ? 16u : (max_insns > 128u ? 128u : max_insns);
+    }
+    uint16_t max_block_insns() const { return max_block_insns_; }
 
     void flush_all();
     uint64_t run(ymir::sh2::SH2& sh2, uint64_t max_cycles);
@@ -111,15 +115,16 @@ private:
     bool enabled_ = true;
     bool available_ = false;
     bool dual_wx_ = false;
+    uint16_t max_block_insns_ = 64u;
 
     void* exec_base_ = nullptr;
     void* rw_base_ = nullptr;
     size_t cache_bytes_ = 0;
     size_t write_offset_ = 0;
 
-    std::array<const uint8_t*, kFastPages> fast_r_{};
-    std::array<uint8_t*, kFastPages> fast_w_{};
-    std::array<Sh2CompiledBlock, kL1Slots> l1_cache_{};
+    std::vector<const uint8_t*> fast_r_;
+    std::vector<uint8_t*> fast_w_;
+    std::vector<Sh2CompiledBlock> l1_cache_;
 
     Sh2JitStats stats_{};
 };

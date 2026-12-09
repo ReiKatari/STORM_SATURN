@@ -191,7 +191,8 @@ private fun RomConfigContent(
     val inputModeOptions = stringArrayResource(R.array.rom_input_mode_options)
 
     fun execProfileLabel(value: String): String {
-        val idx = execProfileValues.indexOfFirst { it.equals(value, ignoreCase = true) }
+        val normalized = if (value.equals("ymir_threaded", ignoreCase = true)) "storm_threaded" else value
+        val idx = execProfileValues.indexOfFirst { it.equals(normalized, ignoreCase = true) }
         return execProfileOptions.getOrNull(idx) ?: execProfileOptions.firstOrNull().orEmpty()
     }
 
@@ -444,7 +445,7 @@ private fun RomConfigContent(
                                 } else {
                                     prefs.edit().putString(romExecProfilePrefKey, chosen).apply()
                                     onConfigUpdate(RomConfigUpdateEvent.CoreEngineUpdate(SaturnCoreEngine.UNIFIED))
-                                    if (chosen == "ymir_threaded" || chosen == "hw_upscale") {
+                                    if (chosen == "storm_threaded" || chosen == "ymir_threaded" || chosen == "hw_upscale") {
                                         onConfigUpdate(RomConfigUpdateEvent.ThreadedVdpUpdate(true))
                                     }
                                 }

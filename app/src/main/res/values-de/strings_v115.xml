@@ -58,10 +58,10 @@
     <string name="storage_volume_usb">USB OTG</string>
     <string name="storage_volumes_quick_summary">Internen Speicher, MicroSD oder USB OTG wählen</string>
     <string name="storage_volumes_quick_title">Speicherlaufwerke</string>
-    <string name="storm_compiler_mode_balanced">Ausgewogen (SIMD + Erkennung)</string>
+    <string name="storm_compiler_mode_balanced">Ausgewogen</string>
     <string name="storm_compiler_mode_extreme">Extreme Overclock</string>
     <string name="storm_compiler_mode_safe">Safe Interpreter</string>
-    <string name="storm_compiler_mode_title">STORM COMPILER-Modus</string>
+    <string name="storm_compiler_mode_title">STORM COMPILER</string>
     <string name="storm_exec_profile_auto_hybrid">Auto Hybrid (Balanced)</string>
     <string name="storm_exec_profile_hw_upscale">Performance + 3D Upscale (HW)</string>
     <string name="storm_exec_profile_max_accuracy">Maximum Accuracy (SW+JIT)</string>
@@ -72,7 +72,7 @@
     <string name="storm_jit_cache_mb_title">STORM JIT Code Cache</string>
     <string name="storm_rbg_compute_summary">Accelerate VDP2 rotation background layers on GPU compute</string>
     <string name="storm_rbg_compute_title">RBG0 Compute Shader Acceleration</string>
-    <string name="storm_unified_core_summary">Vereinheitlichte STORM SATURN Engine mit JIT-Compiler, Hardware-VDP1/VDP2 und präzisem Timing</string>
+    <string name="storm_unified_core_summary">Vereinheitlichte native C++20-Engine mit ARM64 SH-2 JIT, HW VDP1/VDP2 1x-8x und 16:9</string>
     <string name="video_frame_gen_enable_confirm">Aktivieren</string>
     <string name="video_frame_gen_warning_message">Die optische Zwischenbildberechnung verdoppelt die Bildrate auf 120-Hz-Displays, fügt jedoch ca. ~16.7 ms Eingabeverzögerung hinzu.</string>
     <string name="video_frame_gen_warning_title">Frame Generation aktivieren?</string>

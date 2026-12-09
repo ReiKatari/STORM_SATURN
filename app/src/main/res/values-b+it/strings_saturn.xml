@@ -65,14 +65,8 @@
     <string name="saturn_boxart_download_summary">Fetch official Sega Saturn covers from Libretro Thumbnails</string>
     <string name="saturn_clear_rom_cache_summary">Rebuild disc index and IP.BIN metadata cache</string>
     <string name="saturn_about_github_summary">https://github.com/ReiKatari/STORM_SATURN</string>
-    <string name="saturn_credits_ymir_title">Ymir &amp; Emir</string>
-    <string name="saturn_credits_ymir_summary">Core C++20 ad alta precisione per Sega Saturn (StrikerX3, warmenhoven)</string>
-    <string name="saturn_credits_beetle_title">Beetle Saturn (Mednafen)</string>
-    <string name="saturn_credits_beetle_summary">Reference-grade Sega Saturn emulation &amp; RetroAchievements support</string>
-    <string name="saturn_credits_yabasanshiro_title">YabaSanshiro (devmiyax)</string>
-    <string name="saturn_credits_yabasanshiro_summary">Hardware-accelerated Sega Saturn GLES renderer by devmiyax</string>
-    <string name="saturn_credits_yabause_title">Yabause &amp; Libretro</string>
-    <string name="saturn_credits_yabause_summary">Classic open-source Sega Saturn emulator &amp; HLE foundation</string>
+    <string name="saturn_credits_ymir_title">C++20 Hardware Architecture</string>
+    <string name="saturn_credits_ymir_summary">Motore di emulazione Sega Saturn e ST-V C++20 ad alta precisione con AArch64 SH-2 JIT</string>
     <string name="saturn_credits_libraries_summary">librashader, rcheevos 12.5.0, Oboe, libchdr, Zstd, Adrenotools, Jetpack Compose</string>
     <string name="saturn_renderer_software">Software</string>
     <string name="saturn_filter_nearest">Nearest (Sharp Pixels)</string>
@@ -280,14 +274,14 @@
     <string name="video_ai_scale_4x">4x (1024x768 - HD)</string>
     <string name="video_ai_scale_8x">8x (2048x1536 - Ultra HD)</string>
     <string name="video_res_1x_native">1x nativo (400x240)</string>
-    <string name="video_skin_type_aqua_blue">Nintendo 3DS (Aqua Blue)</string>
+    <string name="video_skin_type_aqua_blue">Sega Saturn (Aqua Blue)</string>
     <string name="video_skin_type_aurora">STORM AURORA (Tema automatico)</string>
-    <string name="video_skin_type_cosmo_black">Nintendo 3DS (Cosmo Black)</string>
-    <string name="video_skin_type_flare_red">Nintendo 3DS (Flare Red)</string>
-    <string name="video_skin_type_galaxy">New Nintendo 3DS XL (Galaxy Edition)</string>
-    <string name="video_skin_type_hyrule_gold">New Nintendo 3DS XL (Hyrule Gold)</string>
-    <string name="video_skin_type_obsidian_pro">STORM 3DS Obsidian Pro</string>
-    <string name="video_skin_type_snes">New Nintendo 3DS XL (SNES Edition)</string>
+    <string name="video_skin_type_cosmo_black">Sega Saturn (Cosmo Black)</string>
+    <string name="video_skin_type_flare_red">Sega Saturn (Flare Red)</string>
+    <string name="video_skin_type_galaxy">Sega Saturn (Galaxy Edition)</string>
+    <string name="video_skin_type_hyrule_gold">Sega Saturn (Gold Edition)</string>
+    <string name="video_skin_type_obsidian_pro">STORM SATURN Obsidian Pro</string>
+    <string name="video_skin_type_snes">Sega Saturn (Classic Retro Edition)</string>
     <string name="video_vulkan_3d_depth_mode_cardboard_vr">Cardboard VR</string>
     <string name="video_vulkan_3d_depth_mode_interlaced">Interlacciato</string>
     <string name="video_vulkan_3d_depth_mode_reverse_interlaced">Interlacciato inverso</string>
@@ -462,7 +456,7 @@
     <string name="storm_exec_profile_desc_max_accuracy">Sincronizzazione rigorosa di SH-2, VDP1/VDP2 e SCU per la massima compatibilità.</string>
     <string name="storm_exec_profile_desc_ymir_threaded">Esecuzione multithread di VDP e SCSP per la minima latenza dei fotogrammi.</string>
     <string name="storm_compiler_mode_desc_safe">Solo interprete senza ricompilazione dinamica; massima stabilità e sicurezza RetroAchievements.</string>
-    <string name="storm_compiler_mode_desc_balanced">Blocchi JIT STORM COMPILER SH-2 standard con controlli di memoria sicuri.</string>
+    <string name="storm_compiler_mode_desc_balanced">Blocchi ARM64 SH-2 JIT bilanciati con controlli di memoria sicuri e lettura CD 4x.</string>
     <string name="storm_compiler_mode_desc_turbo">STORM TURBO: compilazione Dual SH-2 + DSP con cache rapida e prestazioni elevate.</string>
     <string name="storm_compiler_mode_desc_extreme">Ottimizzazione aggressiva STORM COMPILER per giochi 3D impegnativi (bloccata in Hardcore RA).</string>
     <string name="storm_compiler_mode_turbo">STORM TURBO</string>
@@ -513,4 +507,13 @@
     <string name="saturn_screen_geometry_reset">Ripristina dimensione e posizione</string>
     <string name="input_keep_hotkeys_on_gamepad_title">Mantieni tasti rapidi con gamepad</string>
     <string name="input_keep_hotkeys_on_gamepad_summary">Mantieni visibili pausa e tasti rapidi quando il gamepad nasconde i controlli touch</string>
+
+    <string name="storm_compiler_mode_auto">Automatico (Consigliato)</string>
+    <string name="storm_compiler_mode_compatibility">Compatibilità</string>
+    <string name="storm_compiler_mode_performance">Prestazioni (STORM TURBO)</string>
+    <string name="storm_compiler_mode_ultra">Ultra</string>
+    <string name="storm_compiler_mode_desc_auto">Seleziona automaticamente il profilo SH-2 JIT, cache e velocità CD ottimale per il dispositivo.</string>
+    <string name="storm_compiler_mode_desc_compatibility">Solo interprete senza ricompilazione dinamica; massima precisione di timing e stabilità.</string>
+    <string name="storm_compiler_mode_desc_performance">STORM TURBO: Dual SH-2 ARM64 JIT, VDP1 + SCSP multithread, cache veloce e CD 8x.</string>
+    <string name="storm_compiler_mode_desc_ultra">Blocchi JIT massimi, cache SH-2 veloce, SCSP multithread e CD 8x (bloccato in Hardcore RA).</string>
 </resources>

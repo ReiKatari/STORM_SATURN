@@ -41,13 +41,19 @@ object NativeSaturnCore {
     const val EXEC_AUTO_HYBRID = 0
     const val EXEC_PERFORMANCE_HW = 1
     const val EXEC_ACCURACY_SW_JIT = 2
-    const val EXEC_YMIR_THREADED = 3
+    const val EXEC_STORM_THREADED = 3
+    const val EXEC_YMIR_THREADED = EXEC_STORM_THREADED
 
     // STORM Compiler Modes matching storm_saturn_core.h
-    const val COMPILER_SAFE_INTERPRETER = 0
-    const val COMPILER_BALANCED_JIT = 1
-    const val COMPILER_TURBO_COMPILER = 2
-    const val COMPILER_EXTREME_OVERCLOCK = 3
+    const val COMPILER_COMPATIBILITY = 0
+    const val COMPILER_BALANCED = 1
+    const val COMPILER_PERFORMANCE = 2
+    const val COMPILER_ULTRA = 3
+    const val COMPILER_AUTO = 4
+    const val COMPILER_SAFE_INTERPRETER = COMPILER_COMPATIBILITY
+    const val COMPILER_BALANCED_JIT = COMPILER_BALANCED
+    const val COMPILER_TURBO_COMPILER = COMPILER_PERFORMANCE
+    const val COMPILER_EXTREME_OVERCLOCK = COMPILER_ULTRA
 
     // Key bitmasks matching storm_saturn_core.h
     const val KEY_UP = 1 shl 0

@@ -59,8 +59,8 @@ open class SaturnRomFileProcessor(
             regionCode = resolvedRegionCode,
             region = resolvedRegion,
             format = format,
-            discNumber = inspected?.discNum ?: 1,
-            discCount = inspected?.discTotal ?: 1,
+            discNumber = resolveDiscNumber(inspected?.discNum, rawFileName),
+            discCount = resolveDiscCount(inspected?.discTotal, inspected?.discNum, rawFileName),
             recommendedCartridge = inspected?.recCart ?: SaturnCartridge.AUTO,
             supports3dPad = inspected?.supports3d ?: false,
             isTranslatedRus = isRus,
@@ -223,19 +223,27 @@ open class SaturnRomFileProcessor(
         if (fields.size < 12) return null
 
         val rawRegion = fields[4].trim().uppercase(Locale.US)
+        val hasJ = rawRegion.contains("J") || rawRegion.contains("JPN")
+        val hasU = rawRegion.contains("U") || rawRegion.contains("USA")
+        val hasE = rawRegion.contains("E") || rawRegion.contains("EUR") || rawRegion.contains("PAL")
+        val hasK = rawRegion.contains("K") || rawRegion.contains("T")
+        val regionCount = listOf(hasJ, hasU, hasE).count { it }
+        val isWorldHeader = rawRegion == "WW" || rawRegion == "W" || rawRegion.contains("WORLD") || regionCount >= 2
         val region = when {
-            rawRegion.contains("J") || rawRegion.contains("JPN") -> SaturnRegion.JAPAN
-            rawRegion.contains("U") || rawRegion.contains("USA") -> SaturnRegion.NORTH_AMERICA
-            rawRegion.contains("E") || rawRegion.contains("EUR") || rawRegion.contains("PAL") -> SaturnRegion.EUROPE
-            rawRegion.contains("K") || rawRegion.contains("T") -> SaturnRegion.TAIWAN_KOREA
+            isWorldHeader -> SaturnRegion.AUTO
+            hasJ -> SaturnRegion.JAPAN
+            hasU -> SaturnRegion.NORTH_AMERICA
+            hasE -> SaturnRegion.EUROPE
+            hasK -> SaturnRegion.TAIWAN_KOREA
             else -> SaturnRegion.AUTO
         }
-        val regionCode = when (region) {
-            SaturnRegion.JAPAN -> "JPN"
-            SaturnRegion.NORTH_AMERICA -> "USA"
-            SaturnRegion.EUROPE -> "EUR"
-            SaturnRegion.TAIWAN_KOREA -> "KOR"
-            SaturnRegion.AUTO -> rawRegion.take(3)
+        val regionCode = when {
+            isWorldHeader -> "WW"
+            region == SaturnRegion.JAPAN -> "JPN"
+            region == SaturnRegion.NORTH_AMERICA -> "USA"
+            region == SaturnRegion.EUROPE -> "EUR"
+            region == SaturnRegion.TAIWAN_KOREA -> "KOR"
+            else -> rawRegion.take(3)
         }
         val discNum = fields[7].toIntOrNull()?.coerceAtLeast(1) ?: 1
         val discTotal = fields[8].toIntOrNull()?.coerceAtLeast(discNum) ?: discNum
@@ -311,6 +319,36 @@ open class SaturnRomFileProcessor(
         }
 
         /** Extracts normalized region badge code and [SaturnRegion] from bracket/paren tags in a filename. */
+        private val DISC_INFO_REGEX = Regex(
+            """(?i)(?:\(|\[|\b)(?:disc|disk|cd|part|диск)\s*([0-9]{1,2})(?:\s*(?:of|/)\s*([0-9]{1,2}))?(?:\)|\]|\b)|(?:\(|\[|\b)side\s*([a-d])(?:\)|\]|\b)""",
+        )
+
+        fun extractDiscInfoFromText(text: String): Pair<Int, Int>? {
+            val m = DISC_INFO_REGEX.find(text) ?: return null
+            val num = m.groupValues.getOrNull(1)?.toIntOrNull()?.coerceAtLeast(1)
+            val total = m.groupValues.getOrNull(2)?.toIntOrNull()?.coerceAtLeast(num ?: 1)
+            if (num != null) {
+                return num to (total ?: maxOf(num, 2))
+            }
+            val side = m.groupValues.getOrNull(3)?.trim()?.uppercase(Locale.US)?.firstOrNull()
+            if (side != null && side in 'A'..'D') {
+                val sideNum = (side - 'A') + 1
+                return sideNum to maxOf(sideNum, 2)
+            }
+            return null
+        }
+
+        fun resolveDiscNumber(inspectedNum: Int?, fileName: String): Int {
+            val parsed = extractDiscInfoFromText(fileName)
+            if (inspectedNum != null && inspectedNum > 1) return inspectedNum
+            return parsed?.first ?: (inspectedNum ?: 1)
+        }
+
+        fun resolveDiscCount(inspectedTotal: Int?, inspectedNum: Int?, fileName: String): Int {
+            val parsed = extractDiscInfoFromText(fileName)
+            return maxOf(inspectedTotal ?: 1, inspectedNum ?: 1, parsed?.second ?: 1, parsed?.first ?: 1)
+        }
+
         fun extractRegionFromText(text: String): Pair<String, SaturnRegion> {
             for (match in TAG_CONTENT_REGEX.findAll(text)) {
                 val content = match.groupValues[1]
@@ -320,6 +358,7 @@ open class SaturnRomFileProcessor(
                         "US", "USA", "AMERICA" -> return "USA" to SaturnRegion.NORTH_AMERICA
                         "EU", "EUR", "EUROPE", "PAL", "UK" -> return "EUR" to SaturnRegion.EUROPE
                         "KR", "KOR", "KOREA", "TW", "TAIWAN" -> return "KOR" to SaturnRegion.TAIWAN_KOREA
+                        "WW", "WLD", "WORLD", "GLOBAL", "W" -> return "WW" to SaturnRegion.AUTO
                     }
                 }
             }

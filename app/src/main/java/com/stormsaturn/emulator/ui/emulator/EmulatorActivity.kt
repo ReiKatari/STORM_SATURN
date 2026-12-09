@@ -288,6 +288,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     private var showRamCheatDialog by mutableStateOf(false)
     private var showScreenLayoutOverlay by mutableStateOf(false)
     private var showAchievementsDialog by mutableStateOf(false)
+    private var showExternalPickerDialog by mutableStateOf(false)
     private var padTypeP1State by mutableStateOf(SaturnPadType.STANDARD_6BTN)
     private var fastForwardMultiplierState by mutableStateOf(-1f)
     private var availableLayoutsState by mutableStateOf<List<LayoutConfiguration>>(emptyList())
@@ -546,6 +547,8 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
 
             override fun onTranslateClicked() = triggerScreenTranslation()
 
+            override fun onScreenshotClicked() = performTakeScreenshot()
+
             override fun onToggleAnalogClicked() = viewModel.toggleAnalogPad()
 
             override fun onToggleExtraButtonsChanged(visible: Boolean) = Unit
@@ -719,6 +722,9 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     }
 
     private fun setupComposeLayers(rom: Rom) {
+        val activeConsoleSys = resolveActiveSystem(rom)
+        uiLayoutProvider.updateConsoleSystem(activeConsoleSys)
+        binding.viewLayoutControls.setStvArcadeMode(activeConsoleSys == SaturnConsoleSystem.SEGA_STV)
         binding.layoutConsoleSkin.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
         binding.layoutConsoleSkin.setContent {
             StormTheme {
@@ -779,24 +785,22 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                     mutableStateOf(settingsRepository.isExtendedPauseMenuEnabled())
                 }
 
+                val anyChildModalOpen = showDiscSwapDialog ||
+                    showSlotsDialog ||
+                    showRamCheatDialog ||
+                    showScreenLayoutOverlay ||
+                    showAchievementsDialog ||
+                    showExternalPickerDialog
+
                 LaunchedEffect(
                     pauseMenuVisible,
-                    showDiscSwapDialog,
-                    showSlotsDialog,
-                    showRamCheatDialog,
-                    showScreenLayoutOverlay,
-                    showAchievementsDialog,
+                    anyChildModalOpen,
                 ) {
-                    val suppressed = pauseMenuVisible ||
-                        showDiscSwapDialog ||
-                        showSlotsDialog ||
-                        showRamCheatDialog ||
-                        showScreenLayoutOverlay ||
-                        showAchievementsDialog
+                    val suppressed = pauseMenuVisible || anyChildModalOpen
                     translatorManager?.setTemporarilySuppressedByModal(suppressed)
                 }
 
-                if (pauseMenuVisible) {
+                if (pauseMenuVisible && !anyChildModalOpen) {
                     val nowMs = System.currentTimeMillis()
                     val elapsedSessionMs = if (sessionStartMs > 0L) (nowMs - sessionStartMs).coerceAtLeast(0L) else 0L
                     SaturnPauseMenuOverlay(
@@ -879,11 +883,14 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                             viewModel.updateDepth3dStrength(s, cfg?.fsrMode ?: 0, isEffectiveFrameGen(cfg))
                         },
                         onOpenSkinPicker = {
+                            showExternalPickerDialog = true
                             SaturnSkinPickerDialog.show(this@EmulatorActivity, settingsRepository)
+                                .setOnDismissListener { showExternalPickerDialog = false }
                         },
                         onOpenButtonThemePicker = {
                             val currentTheme = PreferenceManager.getDefaultSharedPreferences(this@EmulatorActivity)
                                 .getString("button_color_theme", "saturn_model2_jp")
+                            showExternalPickerDialog = true
                             showButtonColorThemePickerDialog(this@EmulatorActivity, currentTheme) { key ->
                                 PreferenceManager.getDefaultSharedPreferences(this@EmulatorActivity)
                                     .edit()
@@ -891,7 +898,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                                     .apply()
                                 ButtonThemeManager.init(this@EmulatorActivity)
                                 binding.viewLayoutControls.refreshThemeVisuals()
-                            }
+                            }.setOnDismissListener { showExternalPickerDialog = false }
                         },
                         onOpenCheatsAndRam = { openSubOverlayFromPause { showRamCheatDialog = true } },
                         onToggleTranslator = {
@@ -953,6 +960,11 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                             }
                         },
                         onDismiss = { closeSubOverlayAndMaybeReopenPause { showDiscSwapDialog = false } },
+                        onResumeGame = {
+                            reopenPauseAfterSubOverlay = false
+                            showDiscSwapDialog = false
+                            setEmulationPaused(false)
+                        },
                     )
                 }
 
@@ -981,7 +993,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                     )
                 }
 
-                if (showScreenLayoutOverlay) {
+                if (showScreenLayoutOverlay && !showExternalPickerDialog) {
                     SaturnScreenLayoutOverlay(
                         currentAspectRatio = activeConfig?.aspectRatio ?: settingsRepository.getSaturnAspectRatio(),
                         currentOrientationLock = AppThemeManager.getOrientationLock(this@EmulatorActivity),
@@ -1011,11 +1023,14 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                             layoutEditorLauncher.launch(Intent(this@EmulatorActivity, LayoutListActivity::class.java))
                         },
                         onOpenSkinPicker = {
+                            showExternalPickerDialog = true
                             SaturnSkinPickerDialog.show(this@EmulatorActivity, settingsRepository)
+                                .setOnDismissListener { showExternalPickerDialog = false }
                         },
                         onOpenButtonThemePicker = {
                             val currentTheme = PreferenceManager.getDefaultSharedPreferences(this@EmulatorActivity)
                                 .getString("button_color_theme", "saturn_model2_jp")
+                            showExternalPickerDialog = true
                             showButtonColorThemePickerDialog(this@EmulatorActivity, currentTheme) { key ->
                                 PreferenceManager.getDefaultSharedPreferences(this@EmulatorActivity)
                                     .edit()
@@ -1023,17 +1038,18 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                                     .apply()
                                 ButtonThemeManager.init(this@EmulatorActivity)
                                 binding.viewLayoutControls.refreshThemeVisuals()
-                            }
+                            }.setOnDismissListener { showExternalPickerDialog = false }
                         },
                         onDismiss = { closeSubOverlayAndMaybeReopenPause { showScreenLayoutOverlay = false } },
                         onOpenBezelPicker = {
+                            showExternalPickerDialog = true
                             com.stormsaturn.emulator.ui.emulator.skin.SaturnBezelPickerDialog.show(
                                 context = this@EmulatorActivity,
                                 activeSystem = resolveActiveSystem(rom),
                                 onImportBezel = {
                                     bezelImportLauncher.launch(arrayOf("image/png", "image/webp", "image/jpeg", "application/octet-stream", "*/*"))
                                 },
-                            )
+                            ).setOnDismissListener { showExternalPickerDialog = false }
                         },
                         onResumeGame = {
                             reopenPauseAfterSubOverlay = false
@@ -1888,11 +1904,17 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         val execProfileInt = when (settingsRepository.getExecProfile().trim().lowercase(Locale.ROOT)) {
             "hw_upscale" -> NativeSaturnCore.EXEC_PERFORMANCE_HW
             "max_accuracy" -> NativeSaturnCore.EXEC_ACCURACY_SW_JIT
-            "ymir_threaded" -> NativeSaturnCore.EXEC_YMIR_THREADED
+            "storm_threaded", "ymir_threaded" -> NativeSaturnCore.EXEC_STORM_THREADED
             else -> NativeSaturnCore.EXEC_AUTO_HYBRID
         }
-        val compilerModeInt = settingsRepository.getStormCompilerMode().toIntOrNull()?.coerceIn(0, 3)
-            ?: if (config.stormCompilerEnabled) NativeSaturnCore.COMPILER_TURBO_COMPILER else NativeSaturnCore.COMPILER_SAFE_INTERPRETER
+        val compilerModeInt = when (settingsRepository.getStormCompilerMode().trim().lowercase(Locale.ROOT)) {
+            "0", "compatibility", "safe" -> NativeSaturnCore.COMPILER_COMPATIBILITY
+            "1", "balanced" -> NativeSaturnCore.COMPILER_BALANCED
+            "2", "performance", "turbo" -> NativeSaturnCore.COMPILER_PERFORMANCE
+            "3", "ultra", "extreme" -> NativeSaturnCore.COMPILER_ULTRA
+            "auto" -> NativeSaturnCore.COMPILER_AUTO
+            else -> if (config.stormCompilerEnabled) NativeSaturnCore.COMPILER_AUTO else NativeSaturnCore.COMPILER_COMPATIBILITY
+        }
         runCatching {
             NativeSaturnCore.nativeSetCompilerConfig(
                 handle = handle,

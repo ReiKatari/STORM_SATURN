@@ -1,5 +1,7 @@
 package com.stormsaturn.emulator.ui.settings.fragments
 
+import com.stormsaturn.emulator.extensions.setSummarySafe
+
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
@@ -79,7 +81,7 @@ abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
             pref.summaryProvider = Preference.SummaryProvider<ListPreference> { lockedText }
         } else {
             pref.summaryProvider = null
-            pref.summary = lockedText
+            pref.setSummarySafe(lockedText)
         }
     }
 

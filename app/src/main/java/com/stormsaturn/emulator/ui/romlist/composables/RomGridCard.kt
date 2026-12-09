@@ -190,7 +190,10 @@ fun RomGridCard(
             resolveRomConsoleSystem(context, rom)
         }
         val platformColor = saturnPlatformColor(consoleSystem)
-        val hwTags = remember(rom.recommendedCartridge, rom.supports3dPad, rom.discCount) {
+        val discBadge = remember(rom.fileName, rom.name, rom.config.customName, rom.discNumber, rom.discCount) {
+            resolveRomDiscBadge(rom) ?: if (rom.discCount > 1) "Disc ${rom.discNumber.coerceAtLeast(1)}" else null
+        }
+        val hwTags = remember(rom.recommendedCartridge, rom.supports3dPad) {
             buildList {
                 when (rom.recommendedCartridge) {
                     SaturnCartridge.RAM_4MB -> add("4MB RAM")
@@ -199,7 +202,6 @@ fun RomGridCard(
                     else -> Unit
                 }
                 if (rom.supports3dPad) add("3D PAD")
-                if (rom.discCount > 1) add("${rom.discCount}-DISC")
             }
         }
 
@@ -266,6 +268,20 @@ fun RomGridCard(
                             flag = regionBadge.first,
                             code = regionBadge.second,
                         )
+                    }
+                }
+                if (discBadge != null) {
+                    StormCoverPlatformPill(
+                        text = discBadge,
+                        accentColor = Color(0xE60891B2),
+                    )
+                }
+                if (hwTags.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        hwTags.take(2).forEach { tag -> CoverHardwareChip(tag) }
                     }
                 }
                 if (modLabel != null) {
@@ -376,14 +392,18 @@ fun RomGridCard(
                 }
             }
         } else {
-            if (hwTags.isNotEmpty()) {
+            // Hardware tags (except disc badge which already renders top-left)
+            val footerTags = remember(hwTags, discBadge) {
+                if (discBadge != null) hwTags.filterNot { it == discBadge } else hwTags
+            }
+            if (footerTags.isNotEmpty()) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(start = 7.dp, end = 7.dp, bottom = 7.dp),
                 ) {
-                    hwTags.take(2).forEach { tag -> CoverHardwareChip(tag) }
+                    footerTags.take(2).forEach { tag -> CoverHardwareChip(tag) }
                 }
             }
         }

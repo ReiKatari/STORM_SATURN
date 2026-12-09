@@ -488,7 +488,9 @@ class FileSystemRomsRepository(
                 } else {
                     existing
                 }
-                if (baseExisting.retroAchievementsHash.isBlank() || baseExisting.productId.isBlank() || baseExisting.regionCode.isBlank()) {
+                val parsedDiscFromName = com.stormsaturn.emulator.common.romprocessors.SaturnRomFileProcessor.extractDiscInfoFromText(name)
+                val needsDiscRefresh = parsedDiscFromName != null && (baseExisting.discCount <= 1 || baseExisting.discNumber != parsedDiscFromName.first)
+                if (baseExisting.retroAchievementsHash.isBlank() || baseExisting.productId.isBlank() || baseExisting.regionCode.isBlank() || needsDiscRefresh) {
                     val processor = romFileProcessorFactory.getRomFileProcessorForFileExtension(ext)
                     val refreshed = processor?.getRomFromUri(child.uri, rootTreeUri)
                     if (refreshed != null) {
@@ -498,6 +500,16 @@ class FileSystemRomsRepository(
                                 productId = baseExisting.productId.ifBlank { refreshed.productId },
                                 regionCode = baseExisting.regionCode.ifBlank { refreshed.regionCode },
                                 region = if (baseExisting.region == SaturnRegion.AUTO) refreshed.region else baseExisting.region,
+                                discNumber = if (baseExisting.discNumber <= 1 && refreshed.discNumber > 1) refreshed.discNumber else (parsedDiscFromName?.first ?: baseExisting.discNumber),
+                                discCount = maxOf(baseExisting.discCount, refreshed.discCount, parsedDiscFromName?.second ?: 1),
+                            )
+                        )
+                        continue
+                    } else if (parsedDiscFromName != null) {
+                        out.add(
+                            baseExisting.copy(
+                                discNumber = if (baseExisting.discNumber <= 1) parsedDiscFromName.first else baseExisting.discNumber,
+                                discCount = maxOf(baseExisting.discCount, parsedDiscFromName.second),
                             )
                         )
                         continue

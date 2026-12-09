@@ -369,7 +369,13 @@ fun SaturnPauseMenuOverlay(
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-            ) { onResume() }
+            ) {
+                when {
+                    showCustomizer -> showCustomizer = false
+                    confirmingOption != null -> confirmingOption = null
+                    else -> onResume()
+                }
+            }
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown &&
                     (event.key == Key.ButtonB || event.key == Key.Back || event.key == Key.Escape)
@@ -386,6 +392,7 @@ fun SaturnPauseMenuOverlay(
             },
         contentAlignment = if (isLandscape) Alignment.Center else Alignment.BottomCenter,
     ) {
+        if (!showCustomizer && confirmingOption == null) {
         Column(
             modifier = Modifier
                 .widthIn(max = panelMaxWidth)
@@ -825,6 +832,7 @@ fun SaturnPauseMenuOverlay(
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 )
             }
+        }
         }
 
         if (showCustomizer) {

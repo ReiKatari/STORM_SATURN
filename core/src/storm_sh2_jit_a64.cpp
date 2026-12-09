@@ -169,6 +169,12 @@ public:
     void add_x_imm(uint32_t xd, uint32_t xn, uint32_t imm12) {
         emit(0x91000000u | ((imm12 & 0xFFFu) << 10u) | ((xn & 31u) << 5u) | (xd & 31u));
     }
+    void add_x(uint32_t xd, uint32_t xn, uint32_t xm) {
+        emit(0x8B000000u | ((xm & 31u) << 16u) | ((xn & 31u) << 5u) | (xd & 31u));
+    }
+    void sub_x(uint32_t xd, uint32_t xn, uint32_t xm) {
+        emit(0xCB000000u | ((xm & 31u) << 16u) | ((xn & 31u) << 5u) | (xd & 31u));
+    }
     void and_w(uint32_t wd, uint32_t wn, uint32_t wm) {
         emit(0x0A000000u | ((wm & 31u) << 16u) | ((wn & 31u) << 5u) | (wd & 31u));
     }
@@ -533,6 +539,11 @@ bool Sh2JitEngine::is_block_valid(Sh2CompiledBlock& blk, uint32_t start_pc,
     return true;
 }
 
+Sh2JitEngine::Sh2JitEngine()
+    : fast_r_(kFastPages, nullptr)
+    , fast_w_(kFastPages, nullptr)
+    , l1_cache_(kL1Slots) {}
+
 Sh2JitEngine::~Sh2JitEngine() {
     shutdown();
 }
@@ -547,8 +558,8 @@ void Sh2JitEngine::init(ymir::Saturn& saturn, size_t cache_mb) {
     }
 
     // Populate 4 KiB FastMem host pointer map over 128 MiB masked address space
-    fast_r_.fill(nullptr);
-    fast_w_.fill(nullptr);
+    if (fast_r_.size() != kFastPages) fast_r_.assign(kFastPages, nullptr); else std::fill(fast_r_.begin(), fast_r_.end(), nullptr);
+    if (fast_w_.size() != kFastPages) fast_w_.assign(kFastPages, nullptr); else std::fill(fast_w_.begin(), fast_w_.end(), nullptr);
 
     // 0x00000000..0x0007FFFF: 512 KiB IPL ROM (read-only)
     for (uint32_t addr = 0; addr < 0x00080000u; addr += 4096u) {
@@ -643,8 +654,8 @@ void Sh2JitEngine::shutdown() {
     cache_bytes_ = 0;
     write_offset_ = 0;
     available_ = false;
-    fast_r_.fill(nullptr);
-    fast_w_.fill(nullptr);
+    if (fast_r_.size() != kFastPages) fast_r_.assign(kFastPages, nullptr); else std::fill(fast_r_.begin(), fast_r_.end(), nullptr);
+    if (fast_w_.size() != kFastPages) fast_w_.assign(kFastPages, nullptr); else std::fill(fast_w_.begin(), fast_w_.end(), nullptr);
     for (auto& slot : l1_cache_) {
         slot = {};
     }
@@ -714,6 +725,32 @@ static bool emit_single_sh2_insn(A64Emitter& a, uint16_t op, uint32_t cur_pc,
         }
         if (!in_delay_slot && op == 0x000Bu) { // RTS
             a.load_pr(a.kNext);
+            ends_block = true;
+            has_delay_slot = true;
+            branch_cycles = 2;
+            return true;
+        }
+        if (op == 0x0019u) { // DIV0U (M=0, Q=0, T=0)
+            a.load_sr(0);
+            a.mov_imm32(1, ~0x301u);
+            a.and_w(0, 0, 1);
+            a.store_sr(0);
+            return true;
+        }
+        if (!in_delay_slot && (op & 0x00FFu) == 0x0003u) { // BSRF Rm
+            a.mov_imm32(1, cur_pc + 4u);
+            a.store_pr(1);
+            a.load_r(0, n);
+            a.add_w(a.kNext, 0, 1);
+            ends_block = true;
+            has_delay_slot = true;
+            branch_cycles = 2;
+            return true;
+        }
+        if (!in_delay_slot && (op & 0x00FFu) == 0x0023u) { // BRAF Rm
+            a.load_r(0, n);
+            a.mov_imm32(1, cur_pc + 4u);
+            a.add_w(a.kNext, 0, 1);
             ends_block = true;
             has_delay_slot = true;
             branch_cycles = 2;
@@ -806,11 +843,27 @@ static bool emit_single_sh2_insn(A64Emitter& a, uint16_t op, uint32_t cur_pc,
         }
         case 0x4: case 0x5: case 0x6: { // MOV.B/W/L Rm, @-Rn
             const int sz = (op & 3u) == 0 ? 1 : (op & 3u) == 1 ? 2 : 4;
+            // Load Rm BEFORE overwriting Rn so Rm == Rn writes original pre-decrement value
+            a.load_r(1, m);
             a.load_r(0, n);
             a.sub_w_imm(0, 0, static_cast<uint32_t>(sz));
             a.store_r(0, n);
-            a.load_r(1, m);
             a.emit_mem_write(sz);
+            return true;
+        }
+        case 0x7: { // DIV0S Rm, Rn
+            a.load_r(0, m);
+            a.lsr_w_imm(0, 0, 31);          // W0 = M
+            a.load_r(1, n);
+            a.lsr_w_imm(1, 1, 31);          // W1 = Q
+            a.eor_w(2, 0, 1);               // W2 = T = M ^ Q
+            a.load_sr(3);
+            a.mov_imm32(4, ~0x301u);
+            a.and_w(3, 3, 4);
+            a.orr_w(3, 3, 2);
+            a.orr_w_lsl(3, 3, 1, 8);
+            a.orr_w_lsl(3, 3, 0, 9);
+            a.store_sr(3);
             return true;
         }
         case 0x8: { // TST Rm, Rn
@@ -838,6 +891,14 @@ static bool emit_single_sh2_insn(A64Emitter& a, uint16_t op, uint32_t cur_pc,
             a.load_r(0, n);
             a.load_r(1, m);
             a.orr_w(0, 0, 1);
+            a.store_r(0, n);
+            return true;
+        }
+        case 0xD: { // XTRCT Rm, Rn
+            a.load_r(0, n);
+            a.load_r(1, m);
+            a.lsr_w_imm(0, 0, 16);
+            a.orr_w_lsl(0, 0, 1, 16);
             a.store_r(0, n);
             return true;
         }
@@ -881,6 +942,41 @@ static bool emit_single_sh2_insn(A64Emitter& a, uint16_t op, uint32_t cur_pc,
             a.set_t_from_cond(c);
             return true;
         }
+        case 0x4: { // DIV1 Rm, Rn
+            a.load_r(0, n);
+            a.load_sr(2);
+            a.lsr_w_imm(3, 0, 31);          // W3 = Q_init
+            a.and_w_1(4, 2);                // W4 = oldT
+            a.lsl_w_imm(0, 0, 1);
+            a.orr_w(0, 0, 4);               // W0 = prevVal = (R[n] << 1) | oldT
+            if (m == n) {
+                a.mov_w(1, 0);
+            } else {
+                a.load_r(1, m);
+            }
+            a.ubfx_w(4, 2, 8, 1);           // W4 = oldQ
+            a.ubfx_w(5, 2, 9, 1);           // W5 = M
+            a.eor_w(6, 4, 5);               // W6 = oldQ ^ M (0=sub, 1=add)
+            a.sub_w(7, 0, 1);
+            a.cmp_w(7, 0);
+            a.cset_w(8, A64Emitter::HI);
+            a.add_w(9, 0, 1);
+            a.cmp_w(9, 0);
+            a.cset_w(10, A64Emitter::CC);
+            a.cmp_w_0(6);
+            a.csel_w(7, 7, 9, A64Emitter::EQ);
+            a.csel_w(8, 8, 10, A64Emitter::EQ);
+            a.store_r(7, n);
+            a.eor_w(3, 3, 8);               // W3 = Q_init ^ wrap
+            a.eor_w(4, 3, 5);               // W4 = Q_new = Q_init ^ wrap ^ M
+            a.eor_w_1(3, 3);                // W3 = T_new = !(Q_init ^ wrap)
+            a.mov_imm32(0, ~0x101u);
+            a.and_w(2, 2, 0);
+            a.orr_w(2, 2, 3);
+            a.orr_w_lsl(2, 2, 4, 8);
+            a.store_sr(2);
+            return true;
+        }
         case 0x5: { // DMULU.L Rm, Rn
             a.load_r(0, n);
             a.load_r(1, m);
@@ -908,11 +1004,55 @@ static bool emit_single_sh2_insn(A64Emitter& a, uint16_t op, uint32_t cur_pc,
             a.store_r(0, n);
             return true;
         }
+        case 0xA: { // SUBC Rm, Rn
+            a.load_r(0, n);
+            a.load_r(1, m);
+            a.load_sr(2);
+            a.and_w_1(3, 2);
+            a.sub_x(0, 0, 1);
+            a.sub_x(0, 0, 3);
+            a.store_r(0, n);
+            a.lsr_x_imm(1, 0, 63);
+            a.bic_w_1(2, 2);
+            a.orr_w(2, 2, 1);
+            a.store_sr(2);
+            return true;
+        }
+        case 0xB: { // SUBV Rm, Rn
+            a.load_r(0, n);
+            a.load_r(1, m);
+            a.subs_w(0, 0, 1);
+            a.store_r(0, n);
+            a.set_t_from_cond(A64Emitter::VS);
+            return true;
+        }
         case 0xC: { // ADD Rm, Rn
             a.load_r(0, n);
             a.load_r(1, m);
             a.add_w(0, 0, 1);
             a.store_r(0, n);
+            return true;
+        }
+        case 0xE: { // ADDC Rm, Rn
+            a.load_r(0, n);
+            a.load_r(1, m);
+            a.load_sr(2);
+            a.and_w_1(3, 2);
+            a.add_x(0, 0, 1);
+            a.add_x(0, 0, 3);
+            a.store_r(0, n);
+            a.lsr_x_imm(1, 0, 32);
+            a.bic_w_1(2, 2);
+            a.orr_w(2, 2, 1);
+            a.store_sr(2);
+            return true;
+        }
+        case 0xF: { // ADDV Rm, Rn
+            a.load_r(0, n);
+            a.load_r(1, m);
+            a.adds_w(0, 0, 1);
+            a.store_r(0, n);
+            a.set_t_from_cond(A64Emitter::VS);
             return true;
         }
         default:
@@ -938,7 +1078,8 @@ static bool emit_single_sh2_insn(A64Emitter& a, uint16_t op, uint32_t cur_pc,
             return true;
         }
         switch (low8) {
-        case 0x00u: { // SHLL Rn (shifts MSB into T)
+        case 0x00u: // SHLL Rn (shifts MSB into T)
+        case 0x20u: { // SHAL Rn (identical to SHLL)
             a.load_r(0, n);
             a.lsr_w_imm(1, 0, 31);
             a.lsl_w_imm(0, 0, 1);
@@ -955,6 +1096,54 @@ static bool emit_single_sh2_insn(A64Emitter& a, uint16_t op, uint32_t cur_pc,
             a.lsr_w_imm(0, 0, 1);
             a.store_r(0, n);
             a.load_sr(2);
+            a.bic_w_1(2, 2);
+            a.orr_w(2, 2, 1);
+            a.store_sr(2);
+            return true;
+        }
+        case 0x04u: { // ROTL Rn
+            a.load_r(0, n);
+            a.lsr_w_imm(1, 0, 31);
+            a.ror_w_imm(0, 0, 31);
+            a.store_r(0, n);
+            a.load_sr(2);
+            a.bic_w_1(2, 2);
+            a.orr_w(2, 2, 1);
+            a.store_sr(2);
+            return true;
+        }
+        case 0x05u: { // ROTR Rn
+            a.load_r(0, n);
+            a.and_w_1(1, 0);
+            a.ror_w_imm(0, 0, 1);
+            a.store_r(0, n);
+            a.load_sr(2);
+            a.bic_w_1(2, 2);
+            a.orr_w(2, 2, 1);
+            a.store_sr(2);
+            return true;
+        }
+        case 0x24u: { // ROTCL Rn
+            a.load_r(0, n);
+            a.load_sr(2);
+            a.and_w_1(3, 2);
+            a.lsr_w_imm(1, 0, 31);
+            a.lsl_w_imm(0, 0, 1);
+            a.orr_w(0, 0, 3);
+            a.store_r(0, n);
+            a.bic_w_1(2, 2);
+            a.orr_w(2, 2, 1);
+            a.store_sr(2);
+            return true;
+        }
+        case 0x25u: { // ROTCR Rn
+            a.load_r(0, n);
+            a.load_sr(2);
+            a.and_w_1(3, 2);
+            a.and_w_1(1, 0);
+            a.lsr_w_imm(0, 0, 1);
+            a.orr_w_lsl(0, 0, 3, 31);
+            a.store_r(0, n);
             a.bic_w_1(2, 2);
             a.orr_w(2, 2, 1);
             a.store_sr(2);
@@ -1009,23 +1198,15 @@ static bool emit_single_sh2_insn(A64Emitter& a, uint16_t op, uint32_t cur_pc,
             a.set_t_from_cond(A64Emitter::GT);
             return true;
         }
-        case 0x0Eu: // LDC Rm, SR (safe fast path when not lowering IRQ mask below pending? mask 0x3F3)
+        case 0x0Eu: // LDC Rm, SR -> interpreter fallback so 1-instruction IRQ inhibition is honored
+            return false;
         case 0x1Eu: // LDC Rm, GBR
         case 0x2Eu: // LDC Rm, VBR
         case 0x0Au: // LDS Rm, MACH
         case 0x1Au: // LDS Rm, MACL
         case 0x2Au: { // LDS Rm, PR
             a.load_r(0, n);
-            if (low8 == 0x0Eu) {
-                a.mov_imm32(1, 0x000003F3u);
-                a.and_w(0, 0, 1);
-                a.store_sr(0);
-                // Exit block so any pending IRQ unmasked by SR change can fire on time
-                if (!in_delay_slot) {
-                    a.mov_imm32(a.kNext, cur_pc + 2u);
-                    ends_block = true;
-                }
-            } else if (low8 == 0x1Eu) a.store_gbr(0);
+            if (low8 == 0x1Eu) a.store_gbr(0);
             else if (low8 == 0x2Eu) a.store_vbr(0);
             else if (low8 == 0x0Au) a.store_mach(0);
             else if (low8 == 0x1Au) a.store_macl(0);
@@ -1380,9 +1561,9 @@ bool Sh2JitEngine::compile_block(uint32_t start_pc, Sh2CompiledBlock& out_block)
     };
 
     const uint32_t page_end = (start_pc & ~0xFFFu) + 4096u;
-    constexpr uint16_t kMaxBlockInsns = 48u;
+    const uint16_t max_insns = max_block_insns_;
 
-    while (insns < kMaxBlockInsns && cur_pc + 2u <= page_end) {
+    while (insns < max_insns && cur_pc + 2u <= page_end) {
         const uint8_t* op_ptr = resolve_read_ptr(cur_pc);
         if (!op_ptr) break;
         const uint16_t op = read_be16(op_ptr);
@@ -1659,6 +1840,227 @@ STORM_SATURN_API bool storm_test_sh2_smc_invalidation() {
     bus.Poke<uint16>(code_pc + 2u, 0x0009u);
     if (storm::jit::Sh2JitEngine::is_block_valid(blk, code_pc, epochs, inv) || inv != 2) {
         return false;
+    }
+
+    return true;
+}
+
+STORM_SATURN_API bool storm_test_sh2_jit_semantics() {
+    auto init_sat_cpu = [](ymir::Saturn& sat, uint32_t pc, const std::vector<uint16_t>& ops) {
+        auto& bus = sat.mainBus;
+        auto& sh2 = sat.masterSH2;
+        auto& p = sh2.GetProbe();
+        for (size_t i = 0; i < ops.size(); ++i) {
+            bus.Write<uint16>(pc + static_cast<uint32_t>(i * 2u), ops[i]);
+        }
+        p.PC() = pc;
+        p.SR().u32 = 0x00000000u;
+        p.PR() = 0u;
+        p.MAC().H = 0u;
+        p.MAC().L = 0u;
+        for (uint32_t& reg : p.R()) reg = 0u;
+        p.RefillPipeline();
+    };
+
+    // 1. MOV.B/W/L Rm, @-Rn when Rm == Rn must store the PRE-decrement value
+    {
+        auto sat = std::make_unique<ymir::Saturn>();
+        const uint32_t pc = 0x06004100u;
+        const std::vector<uint16_t> ops = {
+            0x2006u, // MOV.L R0, @-R0
+            0x2115u, // MOV.W R1, @-R1
+            0x2224u, // MOV.B R2, @-R2
+            0x0009u, // NOP
+        };
+        init_sat_cpu(*sat, pc, ops);
+        auto& p = sat->masterSH2.GetProbe();
+        p.R()[0] = 0x06008010u;
+        p.R()[1] = 0x06008020u;
+        p.R()[2] = 0x06008035u;
+        for (int i = 0; i < 3; ++i) {
+            sat->masterSH2.StormInterpreterStep();
+        }
+        if (p.R()[0] != 0x0600800Cu) return false;
+        if (sat->mainBus.Read<uint32>(0x0600800Cu) != 0x06008010u) return false;
+        if (p.R()[1] != 0x0600801Eu) return false;
+        if (sat->mainBus.Read<uint16>(0x0600801Eu) != 0x8020u) return false;
+        if (p.R()[2] != 0x06008034u) return false;
+        if (sat->mainBus.Read<uint8>(0x06008034u) != 0x35u) return false;
+
+#if defined(__aarch64__)
+        auto sat_jit = std::make_unique<ymir::Saturn>();
+        storm::jit::Sh2JitEngine jit;
+        jit.init(*sat_jit, 4u);
+        jit.set_enabled(true);
+        if (jit.is_enabled()) {
+            init_sat_cpu(*sat_jit, pc, ops);
+            auto& jp = sat_jit->masterSH2.GetProbe();
+            jp.R()[0] = 0x06008010u;
+            jp.R()[1] = 0x06008020u;
+            jp.R()[2] = 0x06008035u;
+            sat_jit->mainBus.Write<uint16>(pc + 6u, 0x000Bu); // RTS to terminate block cleanly
+            sat_jit->mainBus.Write<uint16>(pc + 8u, 0x0009u); // NOP delay slot
+            jp.PR() = pc + 10u;
+            jit.run(sat_jit->masterSH2, 16u);
+            if (jp.R()[0] != 0x0600800Cu) return false;
+            if (sat_jit->mainBus.Read<uint32>(0x0600800Cu) != 0x06008010u) return false;
+            if (jp.R()[1] != 0x0600801Eu) return false;
+            if (sat_jit->mainBus.Read<uint16>(0x0600801Eu) != 0x8020u) return false;
+            if (jp.R()[2] != 0x06008034u) return false;
+            if (sat_jit->mainBus.Read<uint8>(0x06008034u) != 0x35u) return false;
+        }
+#endif
+    }
+
+    // 2. LDC Rm, SR must inhibit interrupts for 1 instruction (and force JIT fallback)
+    {
+        auto sat = std::make_unique<ymir::Saturn>();
+        const uint32_t pc = 0x06004200u;
+        const std::vector<uint16_t> ops = {
+            0x400Eu, // LDC R0, SR
+            0x0009u, // NOP
+        };
+        init_sat_cpu(*sat, pc, ops);
+        sat->masterSH2.GetProbe().R()[0] = 0x000000F0u;
+        sat->masterSH2.StormInterpreterStep();
+        if (sat->masterSH2.GetProbe().SR().ILevel != 0xFu) return false;
+        if (sat->masterSH2.StormCanRunJit()) return false;
+
+#if defined(__aarch64__)
+        auto sat_jit = std::make_unique<ymir::Saturn>();
+        storm::jit::Sh2JitEngine jit;
+        jit.init(*sat_jit, 4u);
+        jit.set_enabled(true);
+        if (jit.is_enabled()) {
+            init_sat_cpu(*sat_jit, pc, ops);
+            sat_jit->masterSH2.GetProbe().R()[0] = 0x000000F0u;
+            const uint64_t cyc = jit.run(sat_jit->masterSH2, 16u);
+            if (cyc != 0u || jit.stats().fallbacks == 0u) return false;
+        }
+#endif
+    }
+
+    // 3. Newly added ALU/Shift/Rotate/XTRCT/DIV/BRAF/BSRF instruction parity check
+    {
+        const uint32_t pc = 0x06004300u;
+        const std::vector<uint16_t> ops = {
+            0x4108u, // SHLL2 R1
+            0x4109u, // SHLR2 R1
+            0x4218u, // SHLL8 R2
+            0x4219u, // SHLR8 R2
+            0x4328u, // SHLL16 R3
+            0x4329u, // SHLR16 R3
+            0x4420u, // SHAL R4
+            0x4504u, // ROTL R5
+            0x4505u, // ROTR R5
+            0x4624u, // ROTCL R6
+            0x4725u, // ROTCR R7
+            0x389Eu, // ADDC R9, R8
+            0x3ABFu, // ADDV R11, R10
+            0x3CDAu, // SUBC R13, R12
+            0x3E7Bu, // SUBV R7, R14
+            0x212Du, // XTRCT R2, R1
+            0x0019u, // DIV0U
+            0x2AB7u, // DIV0S R11, R10
+            0x3A24u, // DIV1 R2, R10
+            0x0009u, // NOP
+        };
+
+        auto run_case = [&](ymir::Saturn& s, bool use_jit) -> bool {
+            init_sat_cpu(s, pc, ops);
+            auto& p = s.masterSH2.GetProbe();
+            p.SR().u32 = 0x00000001u; // T = 1
+            p.R()[1]  = 0x12345678u;
+            p.R()[2]  = 0x89ABCDEFu;
+            p.R()[3]  = 0xCAFEBABEu;
+            p.R()[4]  = 0x80000001u;
+            p.R()[5]  = 0x80000003u;
+            p.R()[6]  = 0x40000001u;
+            p.R()[7]  = 0x00000003u; // LSB=1 so ROTCR sets SR.T=1 before ADDC
+            p.R()[8]  = 0xFFFFFFFFu;
+            p.R()[9]  = 0x00000001u;
+            p.R()[10] = 0x7FFFFFF0u;
+            p.R()[11] = 0x00000020u;
+            p.R()[12] = 0x00000000u;
+            p.R()[13] = 0x00000001u;
+            p.R()[14] = 0x80000000u;
+
+            if (use_jit) {
+#if defined(__aarch64__)
+                storm::jit::Sh2JitEngine jit;
+                jit.init(s, 4u);
+                jit.set_enabled(true);
+                if (!jit.is_enabled()) return false;
+                s.mainBus.Write<uint16>(pc + static_cast<uint32_t>(ops.size() * 2u), 0x000Bu); // RTS
+                s.mainBus.Write<uint16>(pc + static_cast<uint32_t>((ops.size() + 1u) * 2u), 0x0009u);
+                p.PR() = pc + 0x100u;
+                jit.run(s.masterSH2, 64u);
+                return jit.stats().blocks_compiled > 0u;
+#else
+                return false;
+#endif
+            } else {
+                for (size_t i = 0; i < ops.size(); ++i) {
+                    s.masterSH2.StormInterpreterStep();
+                }
+                return true;
+            }
+        };
+
+        auto sat_ref = std::make_unique<ymir::Saturn>();
+        if (!run_case(*sat_ref, false)) return false;
+        const auto& rp = sat_ref->masterSH2.GetProbe();
+        // Verify interpreter expected values (sanity check on XTRCT/ADDC/ADDV/SUBC)
+        if (rp.R()[3] != 0x0000BABEu) return false; // SHLL16+SHLR16 clears high 16 bits
+        if (rp.R()[8] != 0x00000001u) return false; // 0xFFFFFFFF + 1 + T(1) == 1
+
+#if defined(__aarch64__)
+        auto sat_jit = std::make_unique<ymir::Saturn>();
+        if (!run_case(*sat_jit, true)) return false;
+        const auto& jp = sat_jit->masterSH2.GetProbe();
+        for (int i = 0; i < 16; ++i) {
+            if (jp.R()[i] != rp.R()[i]) return false;
+        }
+        if ((jp.SR().u32 & 0x3F3u) != (rp.SR().u32 & 0x3F3u)) return false;
+#endif
+    }
+
+    // 4. BRAF / BSRF delay-slot target calculation
+    {
+        const uint32_t pc = 0x06004400u;
+        const std::vector<uint16_t> ops = {
+            0x0103u, // BSRF R1 -> PR = pc + 4, target = pc + 4 + R1
+            0x7204u, // ADD #4, R2 (delay slot)
+            0x0009u, // NOP (skipped)
+            0x0009u, // target at pc + 4 + 4
+        };
+        auto sat = std::make_unique<ymir::Saturn>();
+        init_sat_cpu(*sat, pc, ops);
+        auto& p = sat->masterSH2.GetProbe();
+        p.R()[1] = 4u;
+        sat->masterSH2.StormInterpreterStep(); // executes BSRF R1 (enters delay slot)
+        sat->masterSH2.StormInterpreterStep(); // executes ADD #4, R2 in delay slot -> jumps to pc+8
+        if (p.PR() != pc + 4u) return false;
+        if (p.PC() != pc + 8u) return false;
+        if (p.R()[2] != 4u) return false;
+
+#if defined(__aarch64__)
+        auto sat_jit = std::make_unique<ymir::Saturn>();
+        storm::jit::Sh2JitEngine jit;
+        jit.init(*sat_jit, 4u);
+        jit.set_enabled(true);
+        if (jit.is_enabled()) {
+            init_sat_cpu(*sat_jit, pc, ops);
+            sat_jit->mainBus.Write<uint16>(pc + 8u, 0x0223u); // BRAF R2 (relative from pc+12)
+            sat_jit->mainBus.Write<uint16>(pc + 10u, 0x7301u); // ADD #1, R3 (delay slot)
+            auto& jp = sat_jit->masterSH2.GetProbe();
+            jp.R()[1] = 4u;
+            jit.run(sat_jit->masterSH2, 16u);
+            if (jp.PR() != pc + 4u) return false;
+            if (jp.R()[2] != 4u || jp.R()[3] != 1u) return false;
+            if (jp.PC() != (pc + 12u + 4u)) return false;
+        }
+#endif
     }
 
     return true;

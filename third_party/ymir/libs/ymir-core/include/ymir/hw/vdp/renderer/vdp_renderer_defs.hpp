@@ -13,6 +13,7 @@ namespace ymir::vdp {
 enum class VDPRendererType {
     Null,
     Software,
+    Custom,
 #if YMIR_PLATFORM_HAS_DIRECT3D
     Direct3D12,
 #endif
@@ -25,6 +26,7 @@ inline std::string_view GetRendererName(VDPRendererType type) {
     switch (type) {
     case VDPRendererType::Null: return "Null";
     case VDPRendererType::Software: return "Software";
+    case VDPRendererType::Custom: return "Custom";
 #if YMIR_PLATFORM_HAS_DIRECT3D
     case VDPRendererType::Direct3D12: return "Direct3D 12";
 #endif
@@ -36,6 +38,7 @@ inline std::string_view GetRendererName(VDPRendererType type) {
 inline constexpr VDPRendererType kRendererTypes[] = {
     VDPRendererType::Null,
     VDPRendererType::Software,
+    VDPRendererType::Custom,
 #if YMIR_PLATFORM_HAS_DIRECT3D
     VDPRendererType::Direct3D12,
 #endif
@@ -68,6 +71,11 @@ namespace detail {
     template <>
     struct VDPRendererTypeMeta<VDPRendererType::Software> {
         using type = SoftwareVDPRenderer;
+    };
+
+    template <>
+    struct VDPRendererTypeMeta<VDPRendererType::Custom> {
+        using type = class IVDPRenderer;
     };
 
 #if YMIR_PLATFORM_HAS_DIRECT3D

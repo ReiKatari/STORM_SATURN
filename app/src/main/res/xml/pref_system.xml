@@ -27,7 +27,7 @@
             app:iconSpaceReserved="false"
             android:entries="@array/storm_compiler_mode_options"
             android:entryValues="@array/storm_compiler_mode_values"
-            android:defaultValue="2" />
+            android:defaultValue="auto" />
 
         <SeekBarPreference
             android:key="storm_jit_cache_mb"

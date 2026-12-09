@@ -413,15 +413,15 @@ class StormSaturnRegressionFixesTest {
     }
 
     @Test
-    fun `STORM CORE 2_0_6 unifies into single libstormsaturn_so with HLE BIOS, A64 SH2 JIT, and HW VDP renderer`() {
+    fun `STORM CORE 2_0_7 unifies into single libstormsaturn_so with HLE BIOS, A64 SH2 JIT, and HW VDP renderer`() {
         for (engine in com.stormsaturn.emulator.domain.model.SaturnCoreEngine.entries) {
             assertEquals("libstormsaturn.so", engine.soFileName)
-            assertEquals("2.0.6", engine.version)
+            assertEquals("2.0.8", engine.version)
             assertTrue(engine.displayName.contains("STORM CORE"))
         }
 
         val header = resolveCoreFile("core/include/storm_saturn_core.h").readText(Charsets.UTF_8)
-        assertTrue(header.contains("#define STORM_SATURN_VERSION_STRING \"2.0.6\""))
+        assertTrue(header.contains("#define STORM_SATURN_VERSION_STRING \"2.0.8\""))
         assertTrue(header.contains("storm_saturn_set_rewind_active"))
 
         val cmake = resolveCoreFile("core/CMakeLists.txt").readText(Charsets.UTF_8)
@@ -532,7 +532,7 @@ class StormSaturnRegressionFixesTest {
         )
 
         val ymirSrc = resolveCoreFile("core/src/storm_ymir_core.cpp").readText(Charsets.UTF_8)
-        assertTrue(ymirSrc.contains("s.configuration.audio.threadedSCSP = (ccfg.threaded_scsp != 0);"))
+        assertTrue(ymirSrc.contains("s.configuration.audio.threadedSCSP ="))
         assertTrue(ymirSrc.contains("std::swap(ctx->frame_back_rgba, ctx->frame_front_rgba);"))
         assertTrue(ymirSrc.contains("serialize_saturn_state_raw(s, ctx->rewind_scratch)"))
 
@@ -541,8 +541,9 @@ class StormSaturnRegressionFixesTest {
         assertTrue(jitSrc.contains("storm_test_sh2_smc_invalidation()"))
 
         val vdpSrc = resolveCoreFile("core/src/storm_vdp_hw_renderer.cpp").readText(Charsets.UTF_8)
-        assertTrue(vdpSrc.contains("sw_->EnableThreadedVDP2(cfg_.threaded_vdp);"))
-        assertTrue(vdpSrc.contains("sw_->EnableThreadedDeinterlacer(cfg_.threaded_vdp);"))
+        assertTrue(vdpSrc.contains("sw_->EnableThreadedVDP1("))
+        assertTrue(vdpSrc.contains("sw_->EnableThreadedVDP2(false);"))
+        assertTrue(vdpSrc.contains("sw_->EnableThreadedDeinterlacer(false);"))
 
         val emuAct = resolveAppFile("src/main/java/com/stormsaturn/emulator/ui/emulator/EmulatorActivity.kt").readText(Charsets.UTF_8)
         assertTrue(emuAct.contains("frameReadyToPresent"))

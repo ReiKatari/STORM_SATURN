@@ -787,7 +787,7 @@ public sealed class SaturnLibraryView : Grid
                 wrap.Children.Add(MakeBadge(reg, "#2563EB"));
             }
         }
-        if (s.ShowMultiDiscBadge && game.IsMultiDisc) wrap.Children.Add(MakeBadge(LocalizationService.FormatDiscsBadge(game.DiscTotal), "#06B6D4"));
+        if (s.ShowMultiDiscBadge && game.IsMultiDisc) wrap.Children.Add(MakeBadge($"Disc {game.DiscNumber}", "#06B6D4"));
         if (s.ShowRaBadge && (!string.IsNullOrWhiteSpace(game.RaHash) || game.RaGameId > 0)) wrap.Children.Add(MakeBadge("RA", "#EAB308"));
         string? modTag = RomModTagExtractor.PrimaryModTag(game);
         if (!string.IsNullOrEmpty(modTag))

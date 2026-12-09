@@ -141,13 +141,32 @@ fun romPlatformLabel(rom: Rom, context: Context? = null): String {
 }
 
 fun resolveRomRegionBadge(rom: Rom): Pair<String, String>? {
-    when (rom.regionCode.uppercase()) {
-        "JPN" -> return "🇯🇵" to "JPN"
-        "USA" -> return "🇺🇸" to "USA"
-        "EUR" -> return "🇪🇺" to "EUR"
-        "KOR" -> return "🇰🇷" to "KOR"
+    val lastSeg = runCatching { rom.uri.lastPathSegment }.getOrNull().orEmpty()
+    return resolveRegionBadgeFromMetadata(
+        regionCode = rom.regionCode,
+        candidates = listOf(rom.fileName, rom.name, lastSeg),
+    )
+}
+
+internal fun resolveRegionBadgeFromMetadata(
+    regionCode: String,
+    candidates: List<String>,
+): Pair<String, String>? {
+    when (regionCode.trim().uppercase()) {
+        "JPN", "JP", "JAPAN" -> return "🇯🇵" to "JPN"
+        "USA", "US", "AMERICA" -> return "🇺🇸" to "USA"
+        "EUR", "EU", "EUROPE", "PAL" -> return "🇪🇺" to "EUR"
+        "KOR", "KR", "KOREA" -> return "🇰🇷" to "KOR"
+        "TWN", "TW", "TAIWAN" -> return "🇹🇼" to "TWN"
+        "RUS", "RU", "RUSSIA" -> return "🇷🇺" to "RUS"
+        "CHN", "CN", "CHINA" -> return "🇨🇳" to "CHN"
+        "GER", "DE", "GERMANY" -> return "🇩🇪" to "GER"
+        "FRA", "FR", "FRANCE" -> return "🇫🇷" to "FRA"
+        "ITA", "IT", "ITALY" -> return "🇮🇹" to "ITA"
+        "SPA", "ES", "SPAIN" -> return "🇪🇸" to "SPA"
+        "AUS", "AU", "AUSTRALIA" -> return "🇦🇺" to "AUS"
+        "WW", "WORLD", "WLD", "GLOBAL", "W" -> return "🌐" to "World"
     }
-    val candidates = listOf(rom.fileName, rom.name, rom.uri.lastPathSegment.orEmpty())
     for (raw in candidates) {
         val s = raw.uppercase()
         if (s.containsAny("(USA", "[USA", " (U)", " [U]", "(US)", "[US]", " USA.", " USA ", "_USA_", "-USA-", "(USA,", "[USA,", "(EN,JA,FR,DE,ES,IT)", "(EN,ES)", "(EN,FR)")) {
@@ -183,11 +202,47 @@ fun resolveRomRegionBadge(rom: Rom): Pair<String, String>? {
         if (s.containsAny("(AUSTRALIA", "[AUSTRALIA", "(AUS", "[AUS", " (AU)", " [AU]")) {
             return "🇦🇺" to "AUS"
         }
-        if (s.containsAny("(WORLD", "[WORLD", "(GLOBAL", "[GLOBAL", "(WLD", "[WLD", " (W)", " [W]")) {
-            return "🌐" to "WW"
+        if (s.containsAny("(WORLD", "[WORLD", "(GLOBAL", "[GLOBAL", "(WLD", "[WLD", " (W)", " [W]", "(WW", "[WW", " WW.", " WW ")) {
+            return "🌐" to "World"
         }
     }
-    return "🌐" to "WW"
+    return "🌐" to "World"
+}
+
+private val DiscBadgeRegex = Regex(
+    """(?i)(?:\(|\[|\b)(?:disc|disk|cd|part|диск)\s*([0-9]{1,2})(?:\s*(?:of|/)\s*[0-9]{1,2})?(?:\)|\]|\b)|(?:\(|\[|\b)side\s*([a-dA-D0-9])(?:\)|\]|\b)""",
+)
+
+fun resolveRomDiscBadge(rom: Rom): String? {
+    val candidates = listOfNotNull(
+        rom.fileName,
+        rom.name,
+        rom.config.customName,
+        runCatching { rom.uri.lastPathSegment }.getOrNull(),
+    )
+    return resolveDiscBadgeFromMetadata(
+        discNumber = rom.discNumber,
+        isMultiDisc = rom.isMultiDisc,
+        candidates = candidates,
+    )
+}
+
+internal fun resolveDiscBadgeFromMetadata(
+    discNumber: Int,
+    isMultiDisc: Boolean,
+    candidates: List<String>,
+): String? {
+    for (raw in candidates) {
+        val m = DiscBadgeRegex.find(raw) ?: continue
+        val num = m.groupValues.getOrNull(1)?.toIntOrNull()?.takeIf { it >= 1 }
+        if (num != null) return "Disc $num"
+        val side = m.groupValues.getOrNull(2)?.takeIf { it.isNotBlank() }?.uppercase()
+        if (side != null) return "Side $side"
+    }
+    if (isMultiDisc || discNumber > 1) {
+        return "Disc ${discNumber.coerceAtLeast(1)}"
+    }
+    return null
 }
 
 private fun String.containsAny(vararg terms: String): Boolean {

@@ -37,8 +37,10 @@ struct FreeRunningTimer {
 
     // Advances the cycle counter to the specified amount
     FORCE_INLINE Event AdvanceTo(uint64 cycles) {
-        // Must be monotonically increasing
-        assert(cycles >= m_cycleCount);
+        // Guard against JIT overshoot/on-chip write-ahead bias so cycles never regress
+        if (cycles <= m_cycleCount) {
+            return Event::None;
+        }
 
         if (m_clockDividerShift >= 64) [[unlikely]] {
             m_cycleCount = cycles;

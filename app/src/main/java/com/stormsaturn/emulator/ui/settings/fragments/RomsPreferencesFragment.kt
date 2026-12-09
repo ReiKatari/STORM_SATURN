@@ -1,5 +1,7 @@
 package com.stormsaturn.emulator.ui.settings.fragments
 
+import com.stormsaturn.emulator.extensions.setSummarySafe
+
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
@@ -180,11 +182,11 @@ class RomsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
             val folderName = decoded.substringAfterLast(':').substringAfterLast('/').ifBlank { decoded }
             folderName.takeIf { it.isNotBlank() }
         }
-        pref.summary = if (names.isEmpty()) {
+        pref.setSummarySafe(if (names.isEmpty()) {
             getString(R.string.v820_rom_search_dirs_empty)
         } else {
             names.joinToString(", ")
-        }
+        })
     }
 
     private fun updateRaCoversSummary() {
@@ -199,11 +201,11 @@ class RomsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
         } else {
             getString(R.string.v820_ra_covers_fallback_icon_only)
         }
-        pref.summary = if (isRaSignedIn) {
+        pref.setSummarySafe(if (isRaSignedIn) {
             getString(R.string.v820_ra_covers_summary_signed_in, fallbackTarget)
         } else {
             getString(R.string.v820_ra_covers_summary_not_signed_in, fallbackTarget)
-        }
+        })
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -213,8 +215,8 @@ class RomsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
                 viewModel.romCacheSize.collect {
                     val cacheSizeRepresentation = SizeUtils.getBestSizeStringRepresentation(requireContext(), it)
                     val summaryStr = getString(R.string.cache_size, cacheSizeRepresentation)
-                    clearRomCachePreference?.summary = summaryStr
-                    findPreference<Preference>("clear_rom_cache")?.summary = summaryStr
+                    clearRomCachePreference?.setSummarySafe(summaryStr)
+                    findPreference<Preference>("clear_rom_cache")?.setSummarySafe(summaryStr)
                 }
             }
         }

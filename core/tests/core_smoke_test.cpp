@@ -18,11 +18,11 @@
     } while (0)
 
 int main() {
-    // 1. Version check (must be "2.0.6", strictly no 'v' prefix)
+    // 1. Version check (must be "2.0.8", strictly no 'v' prefix)
     const char* ver = storm_saturn_version();
     CHECK(ver != nullptr);
     CHECK(ver[0] != 'v' && ver[0] != 'V');
-    CHECK(std::strcmp(ver, "2.0.6") == 0);
+    CHECK(std::strcmp(ver, "2.0.8") == 0);
     std::printf("[OK] Version: %s\n", ver);
 
     // 2. Context lifecycle & default config roundtrip
@@ -32,7 +32,7 @@ int main() {
     StormSaturnConfig cfg{};
     storm_saturn_get_default_config(&cfg);
     CHECK(cfg.core_id == STORM_SATURN_CORE_UNIFIED);
-    CHECK(cfg.resolution_scale == 2);
+    CHECK(cfg.resolution_scale == 1);
     CHECK(cfg.overscan_crop == 1);
     CHECK(cfg.rewind_buffer_mb == 64);
     CHECK(cfg.rewind_interval == 30);
@@ -49,7 +49,7 @@ int main() {
     CHECK(storm_saturn_set_console_model(ctx, STORM_SATURN_CONSOLE_SEGA_STV) == STORM_OK);
     CHECK(storm_saturn_set_compiler_config(
               ctx,
-              STORM_COMPILER_TURBO_COMPILER,
+              STORM_COMPILER_PERFORMANCE,
               128,
               150,
               1,
@@ -60,7 +60,8 @@ int main() {
     char telemetry[256]{};
     CHECK(storm_saturn_get_compiler_telemetry(ctx, telemetry, sizeof(telemetry)) == STORM_OK);
     CHECK(telemetry[0] != '\0');
-    CHECK(std::strstr(telemetry, "STORM CORE (Ymir C++20)") != nullptr);
+    CHECK(std::strstr(telemetry, "STORM CORE") != nullptr);
+    CHECK(std::strstr(telemetry, "STORM COMPILER:Performance") != nullptr);
     CHECK(std::strstr(telemetry, "OC:150%") != nullptr);
     CHECK(storm_saturn_vk_configure_driver(0, "", "", "") == STORM_OK);
     storm_saturn_set_keys(ctx, 0, STORM_SATURN_KEY_A | STORM_SATURN_KEY_START);
@@ -70,6 +71,7 @@ int main() {
     // 2c. W^X Executable Memory Allocator, SH-2 SMC Dirty-Page Invalidation & Unified Fallback Planner
     CHECK(storm::storm_jit_probe_wx_executable());
     CHECK(storm::storm_test_sh2_smc_invalidation());
+    CHECK(storm::storm_test_sh2_jit_semantics());
     unsigned exec_mode = 0;
     void* rw_ptr = nullptr;
     void* rx_ptr = storm::storm_jit_exec_mem_alloc(4096, &exec_mode, &rw_ptr);

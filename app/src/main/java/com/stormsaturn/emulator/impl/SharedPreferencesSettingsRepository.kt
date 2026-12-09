@@ -233,6 +233,24 @@ class SharedPreferencesSettingsRepository(
                     }
                 }
             }
+            if (!preferences.getBoolean("migrated_saturn_res_207", false)) {
+                val curRes = preferences.getString("video_internal_resolution", null)
+                if (curRes == null || curRes == "2") {
+                    putString("video_internal_resolution", "1")
+                }
+                putBoolean("migrated_saturn_res_207", true)
+            }
+            if (preferences.contains("storm_compiler_mode")) {
+                when (preferences.getString("storm_compiler_mode", null)?.trim()?.lowercase()) {
+                    "0" -> putString("storm_compiler_mode", "compatibility")
+                    "1" -> putString("storm_compiler_mode", "balanced")
+                    "2" -> putString("storm_compiler_mode", "auto")
+                    "3" -> putString("storm_compiler_mode", "ultra")
+                }
+            }
+            if (preferences.getString("saturn_exec_profile", null) == "ymir_threaded") {
+                putString("saturn_exec_profile", "storm_threaded")
+            }
             if (!preferences.getBoolean("saturn_pad_type_migrated_1153", false)) {
                 if (preferences.getString("saturn_pad_type_p1", "0") == SaturnPadType.CONTROL_PAD_3D.nativeId.toString()) {
                     putString("saturn_pad_type_p1", SaturnPadType.STANDARD_6BTN.nativeId.toString())
@@ -1035,8 +1053,16 @@ class SharedPreferencesSettingsRepository(
         preferences.edit { putString("saturn_console_model", model) }
     }
 
-    override fun getStormCompilerMode(): String =
-        preferences.getString("storm_compiler_mode", "2") ?: "2"
+    override fun getStormCompilerMode(): String = when (
+        val raw = preferences.getString("storm_compiler_mode", "auto")?.trim()?.lowercase() ?: "auto"
+    ) {
+        "0", "compatibility", "safe" -> "compatibility"
+        "1", "balanced" -> "balanced"
+        "2", "performance", "turbo" -> "performance"
+        "3", "ultra", "extreme" -> "ultra"
+        "auto" -> "auto"
+        else -> raw
+    }
 
     fun setStormCompilerMode(mode: String) {
         preferences.edit { putString("storm_compiler_mode", mode) }
@@ -1107,6 +1133,13 @@ class SharedPreferencesSettingsRepository(
 
     override fun isTurboMacrosEnabled(): Boolean =
         readBooleanWithFallback("input_turbo_macros_enabled", "turbo_macros_enabled", true)
+    override fun isTranslatorFloatingButtonEnabled(): Boolean =
+        preferences.getBoolean("translator_show_floating_button", false)
+
+    override fun setTranslatorFloatingButtonEnabled(enabled: Boolean) {
+        preferences.edit { putBoolean("translator_show_floating_button", enabled) }
+    }
+
     override fun isExtendedPauseMenuEnabled(): Boolean =
         readBooleanWithFallback("extended_pause_menu_enabled", "extended_pause_menu", false)
     override fun setExtendedPauseMenuEnabled(enabled: Boolean) {

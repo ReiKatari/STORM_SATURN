@@ -401,75 +401,55 @@ std::string format_compiler_telemetry(int32_t active_core_id,
                                       const CompilerConfig& cfg,
                                       bool wx_jit_capable,
                                       bool game_loaded) {
+    const int32_t eff_mode = (cfg.compiler_mode == STORM_COMPILER_AUTO)
+                                 ? STORM_COMPILER_PERFORMANCE
+                                 : std::clamp(cfg.compiler_mode,
+                                              static_cast<int32_t>(STORM_COMPILER_COMPATIBILITY),
+                                              static_cast<int32_t>(STORM_COMPILER_ULTRA));
     const bool jit_allowed = cfg.storm_compiler_enabled &&
-                             cfg.compiler_mode != STORM_COMPILER_SAFE_INTERPRETER &&
+                             eff_mode != STORM_COMPILER_COMPATIBILITY &&
                              wx_jit_capable;
-    const bool turbo = (cfg.compiler_mode >= STORM_COMPILER_TURBO_COMPILER);
-    const char* cd_tag = (cfg.fast_cd || turbo) ? "8x CD"
-                       : (cfg.compiler_mode == STORM_COMPILER_BALANCED_JIT ? "4x CD" : "2x CD");
-
-    std::string out;
-    switch (active_core_id) {
-        case STORM_SATURN_CORE_BEETLE: {
-            out = jit_allowed ? "Beetle JIT | SH2+SCSP+SCU JIT" : "Beetle Interpreter";
-            if (cfg.compiler_mode == STORM_COMPILER_SAFE_INTERPRETER || !jit_allowed) {
-                out += " | Full Cache";
-            } else if (cfg.compiler_mode == STORM_COMPILER_BALANCED_JIT) {
-                out += " | Data Cache";
-            } else {
-                out += " | Fast Cache";
-            }
-            out += " | ";
-            out += cd_tag;
-            break;
-        }
-        case STORM_SATURN_CORE_EMIR: {
-            out = cfg.threaded_vdp ? "STORM Threaded" : "STORM Sync";
-            if (cfg.threaded_vdp && cfg.threaded_scsp) {
-                out += " | VDP1+VDP2+SCSP";
-            } else if (cfg.threaded_vdp) {
-                out += " | VDP1+VDP2";
-            } else if (cfg.threaded_scsp) {
-                out += " | SCSP";
-            }
-            if (!cfg.hardcore_mode && cfg.sh2_overclock_pct != 100) {
-                out += " | ";
-                out += ymir_nearest_clock_str(cfg.sh2_overclock_pct);
-                out += "% SH2";
-            }
-            out += " | ";
-            out += cd_tag;
-            break;
-        }
-        case STORM_SATURN_CORE_YABASANSHIRO: {
-            out = jit_allowed ? "YabaSanshiro Dynarec" : "YabaSanshiro Interpreter";
-            if (cfg.rbg_compute) out += " | RBG Compute";
-            if (cfg.threaded_vdp) out += " | MT VDP";
-            break;
-        }
-        case STORM_SATURN_CORE_KRONOS: {
-            out = "Kronos OpenGL";
-            if (cfg.console_model == STORM_SATURN_CONSOLE_SEGA_STV) {
-                out += " | ST-V Arcade";
-            } else if (cfg.rbg_compute) {
-                out += " | Compute";
-            }
-            if (cfg.threaded_vdp) out += " | MT";
-            break;
-        }
-        case STORM_SATURN_CORE_YABAUSE: {
-            out = "Yabause SW";
-            out += cfg.threaded_vdp ? (turbo ? " | 4 Threads" : " | 2 Threads") : " | 1 Thread";
-            break;
-        }
-        default: {
-            out = "Unified Auto";
-            if (jit_allowed) out += " | JIT Ready";
-            break;
-        }
+    const bool high_speed = (eff_mode >= STORM_COMPILER_PERFORMANCE);
+    const char* mode_tag = "Auto";
+    switch (cfg.compiler_mode) {
+        case STORM_COMPILER_COMPATIBILITY: mode_tag = "Compatibility"; break;
+        case STORM_COMPILER_BALANCED:      mode_tag = "Balanced"; break;
+        case STORM_COMPILER_PERFORMANCE:   mode_tag = "Performance"; break;
+        case STORM_COMPILER_ULTRA:         mode_tag = "Ultra"; break;
+        case STORM_COMPILER_AUTO:
+        default:                           mode_tag = "Auto"; break;
     }
-    if (cfg.console_model == STORM_SATURN_CONSOLE_SEGA_STV &&
-        active_core_id != STORM_SATURN_CORE_KRONOS) {
+    const char* cd_tag = (cfg.fast_cd >= 2 || high_speed) ? "8x CD"
+                       : (eff_mode == STORM_COMPILER_BALANCED || cfg.fast_cd == 1 ? "4x CD" : "2x CD");
+
+    std::string out = std::string("STORM CORE | ") + mode_tag;
+    if (jit_allowed) {
+        out += " | SH-2 JIT";
+    } else {
+        out += " | Interpreter";
+    }
+    if (eff_mode == STORM_COMPILER_COMPATIBILITY || !jit_allowed) {
+        out += " | Full Cache";
+    } else if (eff_mode == STORM_COMPILER_BALANCED) {
+        out += " | Data Cache";
+    } else {
+        out += " | Fast Cache";
+    }
+    if (cfg.threaded_vdp && cfg.threaded_scsp) {
+        out += " | VDP1+SCSP";
+    } else if (cfg.threaded_vdp) {
+        out += " | VDP1 MT";
+    } else if (cfg.threaded_scsp) {
+        out += " | SCSP MT";
+    }
+    if (!cfg.hardcore_mode && cfg.sh2_overclock_pct != 100) {
+        out += " | ";
+        out += ymir_nearest_clock_str(cfg.sh2_overclock_pct);
+        out += "% SH2";
+    }
+    out += " | ";
+    out += cd_tag;
+    if (cfg.console_model == STORM_SATURN_CONSOLE_SEGA_STV) {
         out += " | ST-V";
     }
     if (!game_loaded && active_core_id == STORM_SATURN_CORE_UNIFIED) {

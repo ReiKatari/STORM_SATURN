@@ -82,6 +82,7 @@ public sealed class SaturnTouchOverlayControl : Control
     private float _scale = 1.0f;
     private bool _showButtons = true;
     private bool _showShoulders = true;
+    private bool _isStvArcade = false;
     private Rect _viewportRect;
     private uint _visualMask;
     private uint _pointerMask;
@@ -113,7 +114,7 @@ public sealed class SaturnTouchOverlayControl : Control
         float scale,
         bool showButtons,
         Rect viewportRect,
-        bool showShoulders = true)
+        bool showShoulders = true, bool isStvArcade = false)
     {
         _theme = theme;
         _bezelStyle = bezelStyle;
@@ -122,8 +123,9 @@ public sealed class SaturnTouchOverlayControl : Control
         _scale = Math.Clamp(scale, 0.5f, 2.0f);
         _showButtons = showButtons;
         _showShoulders = showShoulders;
+        _isStvArcade = isStvArcade;
         _viewportRect = viewportRect;
-        _hitboxes = ComputeHitboxes((int)Bounds.Width, (int)Bounds.Height, _scale, _showButtons, _showShoulders);
+        _hitboxes = ComputeHitboxes((int)Bounds.Width, (int)Bounds.Height, _scale, _showButtons, _showShoulders, _isStvArcade);
         InvalidateVisual();
     }
 
@@ -182,7 +184,7 @@ public sealed class SaturnTouchOverlayControl : Control
         return (new Point(dpadCx, cy), dpadR);
     }
 
-    public static List<SaturnTouchHitbox> ComputeHitboxes(int w, int h, float scale, bool showButtons, bool showShoulders = true)
+    public static List<SaturnTouchHitbox> ComputeHitboxes(int w, int h, float scale, bool showButtons, bool showShoulders = true, bool isStvArcade = false)
     {
         var list = new List<SaturnTouchHitbox>();
         if (!showButtons || w < 140 || h < 140) return list;
@@ -207,21 +209,40 @@ public sealed class SaturnTouchOverlayControl : Control
         double topY = cy - btnR * 1.15;
         double botY = cy + btnR * 1.15;
 
-        list.Add(new(SaturnKeyMask.X, new Rect(rightCx - gapX - btnR, topY - btnR + 4, btnR * 2, btnR * 2), "X"));
-        list.Add(new(SaturnKeyMask.Y, new Rect(rightCx - btnR, topY - btnR - 2, btnR * 2, btnR * 2), "Y"));
-        list.Add(new(SaturnKeyMask.Z, new Rect(rightCx + gapX - btnR, topY - btnR + 4, btnR * 2, btnR * 2), "Z"));
+        if (isStvArcade)
+        {
+            list.Add(new(SaturnKeyMask.X, new Rect(rightCx - gapX * 0.55 - btnR, topY - btnR + 2, btnR * 2, btnR * 2), "4"));
+            list.Add(new(SaturnKeyMask.Y, new Rect(rightCx + gapX * 0.55 - btnR, topY - btnR + 2, btnR * 2, btnR * 2), "5"));
+            list.Add(new(SaturnKeyMask.A, new Rect(rightCx - gapX - btnR, botY - btnR + 2, btnR * 2, btnR * 2), "1"));
+            list.Add(new(SaturnKeyMask.B, new Rect(rightCx - btnR, botY - btnR - 3, btnR * 2, btnR * 2), "2"));
+            list.Add(new(SaturnKeyMask.C, new Rect(rightCx + gapX - btnR, botY - btnR + 2, btnR * 2, btnR * 2), "3"));
+        }
+        else
+        {
+            list.Add(new(SaturnKeyMask.X, new Rect(rightCx - gapX - btnR, topY - btnR + 4, btnR * 2, btnR * 2), "X"));
+            list.Add(new(SaturnKeyMask.Y, new Rect(rightCx - btnR, topY - btnR - 2, btnR * 2, btnR * 2), "Y"));
+            list.Add(new(SaturnKeyMask.Z, new Rect(rightCx + gapX - btnR, topY - btnR + 4, btnR * 2, btnR * 2), "Z"));
 
-        list.Add(new(SaturnKeyMask.A, new Rect(rightCx - gapX - btnR, botY - btnR + 2, btnR * 2, btnR * 2), "A"));
-        list.Add(new(SaturnKeyMask.B, new Rect(rightCx - btnR, botY - btnR - 3, btnR * 2, btnR * 2), "B"));
-        list.Add(new(SaturnKeyMask.C, new Rect(rightCx + gapX - btnR, botY - btnR + 2, btnR * 2, btnR * 2), "C"));
+            list.Add(new(SaturnKeyMask.A, new Rect(rightCx - gapX - btnR, botY - btnR + 2, btnR * 2, btnR * 2), "A"));
+            list.Add(new(SaturnKeyMask.B, new Rect(rightCx - btnR, botY - btnR - 3, btnR * 2, btnR * 2), "B"));
+            list.Add(new(SaturnKeyMask.C, new Rect(rightCx + gapX - btnR, botY - btnR + 2, btnR * 2, btnR * 2), "C"));
+        }
 
-        // Start in center-bottom
+        // Start (1P in ST-V) + Coin in center-bottom
         double pillW = Math.Clamp(64 * s, 48, 88);
         double pillH = Math.Clamp(20 * s, 16, 26);
-        list.Add(new(SaturnKeyMask.Start, new Rect(w * 0.5 - pillW * 0.5, h - pillH - 12, pillW, pillH), "START"));
+        if (isStvArcade)
+        {
+            list.Add(new(SaturnKeyMask.L, new Rect(w * 0.5 - pillW - 6, h - pillH - 12, pillW, pillH), "COIN"));
+            list.Add(new(SaturnKeyMask.Start, new Rect(w * 0.5 + 6, h - pillH - 12, pillW, pillH), "1P"));
+        }
+        else
+        {
+            list.Add(new(SaturnKeyMask.Start, new Rect(w * 0.5 - pillW * 0.5, h - pillH - 12, pillW, pillH), "START"));
+        }
 
-        // L & R triggers above deck
-        if (showShoulders)
+        // L & R triggers above deck (Saturn only; hidden for ST-V arcade)
+        if (showShoulders && !isStvArcade)
         {
             double trigW = Math.Clamp(72 * s, 52, 96);
             double trigH = Math.Clamp(24 * s, 18, 30);
@@ -236,7 +257,7 @@ public sealed class SaturnTouchOverlayControl : Control
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
-        _hitboxes = ComputeHitboxes((int)e.NewSize.Width, (int)e.NewSize.Height, _scale, _showButtons, _showShoulders);
+        _hitboxes = ComputeHitboxes((int)e.NewSize.Width, (int)e.NewSize.Height, _scale, _showButtons, _showShoulders, _isStvArcade);
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)

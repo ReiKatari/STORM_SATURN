@@ -23,6 +23,7 @@ enum class LayoutComponent(val matchingInputs: List<Input>) {
     BUTTON_QUICK_LOAD(listOf(Input.QUICK_LOAD)),
     BUTTON_REWIND(listOf(Input.REWIND)),
     BUTTON_TRANSLATE(listOf(Input.TRANSLATE)),
+    BUTTON_SCREENSHOT(listOf(Input.TAKE_SCREENSHOT)),
     BUTTON_TOGGLE_EXTRA_BUTTONS(listOf(Input.TOGGLE_EXTRA_BUTTONS)),
     BUTTON_LOCK_ROTATION(listOf(Input.LOCK_ROTATION)),
     BUTTON_TOGGLE_ANALOG_STICK(listOf(Input.TOGGLE_ANALOG_STICK));

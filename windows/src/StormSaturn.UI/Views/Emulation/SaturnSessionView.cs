@@ -660,7 +660,7 @@ public sealed class SaturnSessionView : Grid
         _skinCanvas.UpdateSkin(effSkin, vp, s.SkinNightDimming, activeBezel, s.BezelBrightness, activePlat);
         bool gpConn = StormSaturnUiState.Instance.Emulator.Gamepad.IsConnected;
         bool effectiveTouch = s.ShowTouchControls && s.ShowTouchOverlay && !(s.HideTouchOnGamepad && gpConn);
-        _touchOverlay.Configure(s.ButtonTheme, s.BezelStyle, s.PadTypeP1, s.OverlayOpacity, s.OverlayScale, effectiveTouch, vp, prof.ShowShoulders);
+        _touchOverlay.Configure(s.ButtonTheme, s.BezelStyle, s.PadTypeP1, s.OverlayOpacity, s.OverlayScale, effectiveTouch, vp, prof.ShowShoulders, activePlat == SaturnPlatformKind.SegaStv);
 
         if (!string.IsNullOrEmpty(activeBezel))
         {
@@ -681,9 +681,12 @@ public sealed class SaturnSessionView : Grid
         var activePlat = s.GetActiveConsolePlatform(st.SelectedGame?.PlatformKind);
         var prof = s.GetOverlayProfileForPlatform(activePlat);
         var cur = SaturnSkinCanvasControl.GetEffectiveSkin(s, prof, isFullscreen: false);
-        int totalSkins = SaturnSkinCanvasControl.AllSkins.Count + 1;
-        int next = ((int)cur + 1) % totalSkins;
-        s.SetConsoleSkinAcrossProfiles((SaturnConsoleSkin)next, activePlat);
+        var platSkins = SaturnSkinCanvasControl.GetSkinsForPlatform(activePlat);
+        var cycleList = new List<SaturnConsoleSkin>(platSkins.Count + 1) { SaturnConsoleSkin.None };
+        foreach (var p in platSkins) cycleList.Add(p.Skin);
+        int idx = cycleList.IndexOf(cur);
+        var nextSkin = cycleList[(idx + 1) % cycleList.Count];
+        s.SetConsoleSkinAcrossProfiles(nextSkin, activePlat);
         st.NotifySkinOrOverlayChanged();
     }
 

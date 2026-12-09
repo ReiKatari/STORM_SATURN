@@ -56,3 +56,4 @@ third_party/cores/android_x86_64/
 *.cer
 storm_signing.properties
 storm_git_token.env
+WORK/

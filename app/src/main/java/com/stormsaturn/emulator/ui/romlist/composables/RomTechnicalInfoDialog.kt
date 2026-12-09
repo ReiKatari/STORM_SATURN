@@ -113,7 +113,11 @@ fun RomTechnicalInfoDialog(
         if (rom.isMultiDisc) "$fmt (${rom.discNumber}/${rom.discCount})" else fmt
     }
     val regionStr = remember(rom.regionCode, rom.region) {
-        rom.regionCode.ifBlank { rom.region.displayName }
+        when (rom.regionCode.trim().uppercase(Locale.US)) {
+            "WW", "WORLD", "WLD", "GLOBAL" -> "World (WW)"
+            "" -> rom.region.displayName
+            else -> rom.regionCode
+        }
     }
     val pad3dStr = if (rom.supports3dPad) {
         stringResource(R.string.saturn_tech_3d_pad_supported)

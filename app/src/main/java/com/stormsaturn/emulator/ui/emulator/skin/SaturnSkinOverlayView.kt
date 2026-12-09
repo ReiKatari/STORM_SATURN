@@ -103,6 +103,13 @@ enum class SaturnSkinTheme(
     CRT_TRINITRON_PVM("crt_trinitron_pvm", R.string.saturn_skin_name_pvm, "Trinitron PVM Studio Monitor"),
     ASTRO_CITY_ARCADE("astro_city_arcade", R.string.saturn_skin_name_astro, "Sega Astro City Cabinet", SaturnSkinCategory.STV),
     NEW_ASTRO_CITY_LIME("new_astro_city_lime", R.string.saturn_skin_name_new_astro, "Sega New Astro City Lime", SaturnSkinCategory.STV),
+    STV_VERSUS_CITY("stv_versus_city", R.string.saturn_skin_name_stv_versus, "Sega Versus City Cabinet", SaturnSkinCategory.STV),
+    STV_BLAST_CITY("stv_blast_city", R.string.saturn_skin_name_stv_blast, "Sega Blast City Cabinet", SaturnSkinCategory.STV),
+    STV_AERO_CITY("stv_aero_city", R.string.saturn_skin_name_stv_aero, "Sega Aero City Classic", SaturnSkinCategory.STV),
+    STV_RADIANT_SHMUP("stv_radiant_shmup", R.string.saturn_skin_name_stv_radiant, "ST-V Radiant Arcade Edition", SaturnSkinCategory.STV),
+    STV_DIE_HARD_CAB("stv_die_hard_cab", R.string.saturn_skin_name_stv_diehard, "ST-V Die Hard Arcade Cabinet", SaturnSkinCategory.STV),
+    STV_TITAN_MOTHERBOARD("stv_titan_pcb", R.string.saturn_skin_name_stv_pcb, "Sega ST-V Titan Clear PCB", SaturnSkinCategory.STV),
+    STV_STORM_CYBER_CAB("stv_storm_cyber_cab", R.string.saturn_skin_name_stv_cyber, "STORM ST-V CYBER CAB", SaturnSkinCategory.STV),
     MINIMAL_GLASS("minimal_glass", R.string.saturn_skin_name_glass, "Minimal Frosted Glass");
 
     fun localizedName(context: Context): String =
@@ -147,6 +154,13 @@ private fun resolveBrandText(theme: SaturnSkinTheme): String = when (theme) {
     SaturnSkinTheme.STV_ARCADE_CAB -> "ST-V TITAN"
     SaturnSkinTheme.ASTRO_CITY_ARCADE,
     SaturnSkinTheme.NEW_ASTRO_CITY_LIME -> "ASTRO CITY"
+    SaturnSkinTheme.STV_VERSUS_CITY -> "VERSUS CITY"
+    SaturnSkinTheme.STV_BLAST_CITY -> "BLAST CITY"
+    SaturnSkinTheme.STV_AERO_CITY -> "AERO CITY"
+    SaturnSkinTheme.STV_RADIANT_SHMUP -> "ST-V SHMUP"
+    SaturnSkinTheme.STV_DIE_HARD_CAB -> "ST-V ARCADE"
+    SaturnSkinTheme.STV_TITAN_MOTHERBOARD -> "ST-V TITAN PCB"
+    SaturnSkinTheme.STV_STORM_CYBER_CAB -> "STORM ST-V"
     SaturnSkinTheme.AURORA_AUTO_THEME -> "STORM SATURN"
     else -> "SEGA SATURN"
 }
@@ -294,6 +308,39 @@ private fun paletteFor(
         Color(0xFF84CC16), Color(0xFFEC4899), Color(0xFF65A30D), SaturnHardwareStyle.ARCADE_CAB,
         screenRim = Color(0xFF1E293B),
         innerBevelDark = Color(0x55334155),
+    )
+    SaturnSkinTheme.STV_VERSUS_CITY -> SaturnSkinPalette(
+        Color(0xFFE2E8F0), Color(0xFF94A3B8), Color(0xFF2563EB), Color(0xFFFFFFFF),
+        Color(0xFF2563EB), Color(0xFFF59E0B), Color(0xFF1D4ED8), SaturnHardwareStyle.ARCADE_CAB,
+        screenRim = Color(0xFF1E293B),
+        innerBevelDark = Color(0x55334155),
+    )
+    SaturnSkinTheme.STV_BLAST_CITY -> SaturnSkinPalette(
+        Color(0xFFF1F5F9), Color(0xFFCBD5E1), Color(0xFF06B6D4), Color(0xFFFFFFFF),
+        Color(0xFF06B6D4), Color(0xFFEC4899), Color(0xFF0891B2), SaturnHardwareStyle.ARCADE_CAB,
+        screenRim = Color(0xFF0F172A),
+        innerBevelDark = Color(0x55334155),
+    )
+    SaturnSkinTheme.STV_AERO_CITY -> SaturnSkinPalette(
+        Color(0xFF94A3B8), Color(0xFF475569), Color(0xFF3B82F6), Color(0xFFE2E8F0),
+        Color(0xFF38BDF8), Color(0xFFFACC15), Color(0xFF1E40AF), SaturnHardwareStyle.ARCADE_CAB,
+    )
+    SaturnSkinTheme.STV_RADIANT_SHMUP -> SaturnSkinPalette(
+        Color(0xFF27272A), Color(0xFF111114), Color(0xFFEF4444), Color(0xFFFCA5A5),
+        Color(0xFFEF4444), Color(0xFFFACC15), Color(0xFF991B1B), SaturnHardwareStyle.ARCADE_CAB,
+    )
+    SaturnSkinTheme.STV_DIE_HARD_CAB -> SaturnSkinPalette(
+        Color(0xFF1E293B), Color(0xFF0B1120), Color(0xFFF59E0B), Color(0xFFFDE68A),
+        Color(0xFFF59E0B), Color(0xFFEF4444), Color(0xFFB45309), SaturnHardwareStyle.ARCADE_CAB,
+    )
+    SaturnSkinTheme.STV_TITAN_MOTHERBOARD -> SaturnSkinPalette(
+        Color(0xFF0F4C3A), Color(0xFF06291F), Color(0xFF10B981), Color(0xFFD1FAE5),
+        Color(0xFF34D399), Color(0xFFFACC15), Color(0xFF047857), SaturnHardwareStyle.SKELETON_CLEAR,
+        translucentAlpha = 0.84f,
+    )
+    SaturnSkinTheme.STV_STORM_CYBER_CAB -> SaturnSkinPalette(
+        Color(0xFF1B1035), Color(0xFF090514), Color(0xFF00E5FF), Color(0xFFF472B6),
+        Color(0xFF00E5FF), Color(0xFFEC4899), Color(0xFF6D28D9), SaturnHardwareStyle.AURORA_PRO,
     )
     SaturnSkinTheme.MINIMAL_GLASS -> SaturnSkinPalette(
         Color(0xFF1E293B), Color(0xFF0B1120), Color(0xFF38BDF8), Color(0xFFE2E8F0),

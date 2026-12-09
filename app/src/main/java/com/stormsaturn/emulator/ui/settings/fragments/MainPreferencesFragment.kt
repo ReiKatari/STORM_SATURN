@@ -1,5 +1,7 @@
 package com.stormsaturn.emulator.ui.settings.fragments
 
+import com.stormsaturn.emulator.extensions.setSummarySafe
+
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.Menu
@@ -84,7 +86,7 @@ class MainPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
                 else R.string.v793_summary_submenu_default
             )
 
-            pref.summary = "$formattedTheme • $formattedAccent • $pauseStatus"
+            pref.setSummarySafe("$formattedTheme • $formattedAccent • $pauseStatus")
         }
 
         // 2. ROMs
@@ -98,13 +100,13 @@ class MainPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
                 prefs.getBoolean("rom_ra_covers_enabled", true) ||
                 prefs.getBoolean("rom_ra_badges_enabled", true)
             val coversStatus = "${getString(R.string.menu_covers_and_badges)}: ${getString(if (coversOn) R.string.on else R.string.off)}"
-            pref.summary = if (dirs.isNotEmpty()) {
+            pref.setSummarySafe(if (dirs.isNotEmpty()) {
                 val count = dirs.size
                 val foldersStr = resources.getQuantityString(R.plurals.v780_rom_folders_count, count, count)
                 "$foldersStr • $modeStr • $styleStr • $coversStatus"
             } else {
                 "$modeStr • $styleStr • $coversStatus"
-            }
+            })
         }
 
         // 3. Save files
@@ -119,7 +121,7 @@ class MainPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
                 if (periodic) add(getString(R.string.v793_summary_interval_save))
                 if (isEmpty()) add(getString(R.string.v793_summary_standard_mode))
             }.joinToString(" • ")
-            pref.summary = saveSummary
+            pref.setSummarySafe(saveSummary)
         }
 
         // 4. System (STORM Unified Core, Region, Cartridge)
@@ -132,7 +134,7 @@ class MainPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
             val cart = rawCart?.toIntOrNull()?.let {
                 com.stormsaturn.emulator.domain.model.SaturnCartridge.fromNativeId(it)
             } ?: com.stormsaturn.emulator.domain.model.SaturnCartridge.fromStringCode(rawCart)
-            pref.summary = "$coreName • ${region.code} • ${cart.localizedName(context)}"
+            pref.setSummarySafe("$coreName • ${region.code} • ${cart.localizedName(context)}")
         }
 
         // 5. Video (renderer, resolution scale, filtering, console skin)
@@ -145,19 +147,19 @@ class MainPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
             val bezelEnabled = prefs.getBoolean("image_bezel_enabled", false)
             val skinEnabled = prefs.getBoolean("console_skin_enabled", false)
             val skinStr = "${getString(R.string.v793_summary_skin)}: ${getString(if (bezelEnabled || skinEnabled) R.string.on else R.string.off)}"
-            pref.summary = "$rendererName • ${resolution}x • $filterLocalized • $skinStr"
+            pref.setSummarySafe("$rendererName • ${resolution}x • $filterLocalized • $skinStr")
         }
 
         // 6. Audio (volume, interpolation)
         findPreference<Preference>("settings_home_audio")?.let { pref ->
             val enabled = prefs.getBoolean("sound_enabled", true)
             if (!enabled) {
-                pref.summary = getString(R.string.off)
+                pref.setSummarySafe(getString(R.string.off))
             } else {
                 val vol = prefs.getInt("audio_volume", 100).coerceIn(0, 100)
                 val interp = prefs.getString("audio_interpolation", "linear") ?: "linear"
                 val interpName = getLocalizedEntry(interp, R.array.audio_interpolation_values, R.array.audio_interpolation_options)
-                pref.summary = "${getString(R.string.volume)}: $vol% • $interpName"
+                pref.setSummarySafe("${getString(R.string.volume)}: $vol% • $interpName")
             }
         }
 
@@ -173,7 +175,7 @@ class MainPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
                 hapticStr,
                 gyroStr
             )
-            pref.summary = inputParts.joinToString(" • ")
+            pref.setSummarySafe(inputParts.joinToString(" • "))
         }
 
         // 8. RetroAchievements (account and Hardcore/Softcore status)
@@ -181,14 +183,14 @@ class MainPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
             val enabled = prefs.getBoolean("ra_enabled", true)
             val username = prefs.getString("ra_username", "") ?: ""
             val hardcore = prefs.getBoolean("ra_hardcore_enabled", false)
-            pref.summary = if (enabled && username.isNotEmpty()) {
+            pref.setSummarySafe(if (enabled && username.isNotEmpty()) {
                 val mode = getString(if (hardcore) R.string.ra_mode_hardcore else R.string.ra_mode_softcore)
                 "$username • $mode • RA Online"
             } else if (enabled) {
                 getString(R.string.v793_ra_login_required)
             } else {
                 getString(R.string.v793_ra_not_connected)
-            }
+            })
         }
 
         // 9. Cheats (cheat engine status and Action Replay database)
@@ -196,7 +198,7 @@ class MainPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
             val enabled = prefs.getBoolean("cheats_enabled", true)
             val statusStr = "${getString(R.string.v793_summary_cheat_engine)}: ${getString(if (enabled) R.string.on else R.string.off)}"
             val dbStr = getString(R.string.v793_summary_cheat_db)
-            pref.summary = "$statusStr • $dbStr"
+            pref.setSummarySafe("$statusStr • $dbStr")
         }
 
         // 10. Translator (active OCR, LLM/Offline translator and TTS voice engine)
@@ -212,16 +214,16 @@ class MainPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
             }
             val tts = prefs.getBoolean("translator_tts_enabled", false)
             val ttsStr = "${getString(R.string.v793_summary_tts)}: ${getString(if (tts) R.string.on else R.string.off)}"
-            pref.summary = if (enabled) {
+            pref.setSummarySafe(if (enabled) {
                 "${getString(R.string.v793_status_enabled)} (→ $targetLang) • $engineName • $ttsStr"
             } else {
                 getString(R.string.retro_achievements_disabled)
-            }
+            })
         }
 
-        // 11. About (STORM SATURN 2.0.6 - Android version - CPU ABI - Device model - RAM)
+        // 11. About (STORM SATURN 2.0.8 - Android version - CPU ABI - Device model - RAM)
         findPreference<Preference>("settings_home_about")?.let { pref ->
-            val vName = (runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "2.0.6")
+            val vName = (runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "2.0.8")
                 .removePrefix("v").removePrefix("V")
             val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
             val model = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}".trim()
@@ -232,7 +234,7 @@ class MainPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
             val totalRamGb = memInfo.totalMem / (1024 * 1024 * 1024.0)
             val ramStr = String.format(java.util.Locale.getDefault(), getString(R.string.pref_ram_gb_format), totalRamGb)
 
-            pref.summary = "STORM SATURN $vName • Android ${android.os.Build.VERSION.RELEASE} • $abi • $model • $ramStr"
+            pref.setSummarySafe("STORM SATURN $vName • Android ${android.os.Build.VERSION.RELEASE} • $abi • $model • $ramStr")
         }
     }
 
