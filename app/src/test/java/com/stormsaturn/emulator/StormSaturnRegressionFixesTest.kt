@@ -416,12 +416,12 @@ class StormSaturnRegressionFixesTest {
     fun `STORM CORE 2_0_7 unifies into single libstormsaturn_so with HLE BIOS, A64 SH2 JIT, and HW VDP renderer`() {
         for (engine in com.stormsaturn.emulator.domain.model.SaturnCoreEngine.entries) {
             assertEquals("libstormsaturn.so", engine.soFileName)
-            assertEquals("2.0.8", engine.version)
+            assertEquals("2.0.10", engine.version)
             assertTrue(engine.displayName.contains("STORM CORE"))
         }
 
         val header = resolveCoreFile("core/include/storm_saturn_core.h").readText(Charsets.UTF_8)
-        assertTrue(header.contains("#define STORM_SATURN_VERSION_STRING \"2.0.8\""))
+        assertTrue(header.contains("#define STORM_SATURN_VERSION_STRING \"2.0.10\""))
         assertTrue(header.contains("storm_saturn_set_rewind_active"))
 
         val cmake = resolveCoreFile("core/CMakeLists.txt").readText(Charsets.UTF_8)

@@ -205,6 +205,9 @@ static void compute_viewport(int surf_w, int surf_h, int frame_w, int frame_h, f
             int scaled_w = g_custom_vp_w;
             int scaled_h = g_custom_vp_h;
             if (g_custom_vp_root_w > 0 && g_custom_vp_root_h > 0 &&
+                ((g_custom_vp_root_w > g_custom_vp_root_h) != (surf_w > surf_h))) {
+                scaled_w = 0;
+            } else if (g_custom_vp_root_w > 0 && g_custom_vp_root_h > 0 &&
                 (g_custom_vp_root_w != surf_w || g_custom_vp_root_h != surf_h)) {
                 const double sx = static_cast<double>(surf_w) / static_cast<double>(g_custom_vp_root_w);
                 const double sy = static_cast<double>(surf_h) / static_cast<double>(g_custom_vp_root_h);
@@ -213,11 +216,13 @@ static void compute_viewport(int surf_w, int surf_h, int frame_w, int frame_h, f
                 scaled_w = static_cast<int>(std::lround(static_cast<double>(g_custom_vp_w) * sx));
                 scaled_h = static_cast<int>(std::lround(static_cast<double>(g_custom_vp_h) * sy));
             }
-            out_x = std::clamp(scaled_x, 0, surf_w - 1);
-            out_y = std::clamp(scaled_y, 0, surf_h - 1);
-            out_w = std::clamp(scaled_w, 1, surf_w - out_x);
-            out_h = std::clamp(scaled_h, 1, surf_h - out_y);
-            return;
+            if (scaled_w > 0) {
+                out_x = std::clamp(scaled_x, 0, surf_w - 1);
+                out_y = std::clamp(scaled_y, 0, surf_h - 1);
+                out_w = std::clamp(scaled_w, 1, surf_w - out_x);
+                out_h = std::clamp(scaled_h, 1, surf_h - out_y);
+                return;
+            }
         }
     }
 
@@ -1010,10 +1015,13 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVkRender(JNIEnv*, jobj
     std::lock_guard<std::mutex> frame_lock(g_vk_frame_mu);
 
     int sw = 0, sh = 0;
-    if (!storm::vk_get_extent(sw, sh) || sw <= 0 || sh <= 0) {
+    {
         std::lock_guard<std::mutex> lock(g_vk_surf_mu);
         sw = g_vk_surface_w;
         sh = g_vk_surface_h;
+    }
+    if (sw <= 0 || sh <= 0) {
+        storm::vk_get_extent(sw, sh);
     }
 
     int fw = 0, fh = 0;

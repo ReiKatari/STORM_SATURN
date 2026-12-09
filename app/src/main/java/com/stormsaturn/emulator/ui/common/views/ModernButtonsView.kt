@@ -141,7 +141,7 @@ class ModernButtonsView @JvmOverloads constructor(
     }
 
     private fun computeLayout(w: Float, h: Float): Pair<Float, List<Triple<SaturnFaceButton, Float, Float>>> {
-        val baseRadius = (min(w / 3.3f, h / 2.25f) * 0.44f * buttonInnerScale).coerceAtLeast(12f)
+        val baseRadius = (min(w / 3.3f, h / 2.25f) * 0.46f * buttonInnerScale).coerceAtLeast(14f)
         val cx = w / 2f
         val cy = h / 2f
         val list = buttons.map { b ->

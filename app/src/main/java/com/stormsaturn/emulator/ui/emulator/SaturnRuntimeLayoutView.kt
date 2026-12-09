@@ -303,15 +303,26 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
                 isGameplayCore -> isSoftInputVisible && !hideGameplayButtons
                 isUtilityCore -> !hideAllControls
                 else -> !hideAllControls &&
-                    areExtraButtonsVisible &&
+                    (areExtraButtonsVisible || (hideGameplayByGamepad && keepHotkeysOnGamepad)) &&
                     (isSoftInputVisible || (hideGameplayByGamepad && keepHotkeysOnGamepad)) &&
                     softInputBehaviour != SoftInputBehaviour.ALWAYS_INVISIBLE
             }
-            cv.view.isVisible = shouldShow
-            cv.view.alpha = if (comp == LayoutComponent.BUTTON_PAUSE || comp == LayoutComponent.BUTTON_TOGGLE_EXTRA_BUTTONS) {
+            val targetAlpha = if (comp == LayoutComponent.BUTTON_PAUSE || comp == LayoutComponent.BUTTON_TOGGLE_EXTRA_BUTTONS) {
                 inputAlpha.coerceAtLeast(0.75f)
             } else {
                 inputAlpha
+            }
+            cv.view.animate().cancel()
+            if (shouldShow) {
+                if (!cv.view.isVisible) {
+                    cv.view.alpha = 0f
+                    cv.view.isVisible = true
+                }
+                cv.view.animate().alpha(targetAlpha).setDuration(180L).start()
+            } else if (cv.view.isVisible) {
+                cv.view.animate().alpha(0f).setDuration(180L).withEndAction {
+                    cv.view.isVisible = false
+                }.start()
             }
         }
     }

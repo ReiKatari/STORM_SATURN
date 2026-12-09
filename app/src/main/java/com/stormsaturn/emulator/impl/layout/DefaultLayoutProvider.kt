@@ -229,9 +229,9 @@ class DefaultLayoutProvider(
         val narrow = availableWidth < dp(380f)
         val compact = availableHeight < dp(250f)
 
-        var dpadSize = dp(if (narrow || compact) 124f else 140f)
-        var faceButtonsWidth = dp(if (narrow || compact) 162f else 180f)
-        var faceButtonsHeight = dp(if (narrow || compact) 114f else 128f)
+        var dpadSize = dp(if (narrow || compact) 132f else 140f)
+        var faceButtonsWidth = dp(if (narrow || compact) 168f else 180f)
+        var faceButtonsHeight = dp(if (narrow || compact) 122f else 130f)
         val minPairGap = dp(8f)
         if (dpadSize + faceButtonsWidth + minPairGap > availableWidth) {
             val scale = (availableWidth - minPairGap).toFloat() / (dpadSize + faceButtonsWidth).coerceAtLeast(1)
@@ -373,10 +373,10 @@ class DefaultLayoutProvider(
         val centerX = safeLeft + (width - safeLeft - safeRight) / 2
         val bottomAnchor = height - safeBottom
 
-        val compactHeight = (bottomAnchor - safeTop) < dp(350f)
-        val dpadSize = dp(if (compactHeight) 118f else 132f)
-        val faceButtonsWidth = dp(if (compactHeight) 156f else 174f)
-        val faceButtonsHeight = dp(if (compactHeight) 112f else 124f)
+        val compactHeight = (bottomAnchor - safeTop) < dp(320f)
+        val dpadSize = dp(if (compactHeight) 120f else 134f)
+        val faceButtonsWidth = dp(if (compactHeight) 158f else 174f)
+        val faceButtonsHeight = dp(if (compactHeight) 114f else 126f)
 
         val lrWidth = dp(72f)
         val lrHeight = dp(36f)
@@ -471,10 +471,10 @@ class DefaultLayoutProvider(
         val centerX = safeLeft + (width - safeLeft - safeRight) / 2
         val bottomAnchor = height - safeBottom
 
-        val compactHeight = (bottomAnchor - safeTop) < dp(350f)
-        val dpadSize = dp(if (compactHeight) 118f else 132f)
-        val faceButtonsWidth = dp(if (compactHeight) 154f else 170f)
-        val faceButtonsHeight = dp(if (compactHeight) 110f else 122f)
+        val compactHeight = (bottomAnchor - safeTop) < dp(320f)
+        val dpadSize = dp(if (compactHeight) 120f else 134f)
+        val faceButtonsWidth = dp(if (compactHeight) 156f else 172f)
+        val faceButtonsHeight = dp(if (compactHeight) 112f else 124f)
 
         val coinWidth = dp(68f)
         val coinHeight = dp(32f)

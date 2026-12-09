@@ -28,7 +28,7 @@ object SgwApiClient {
         "https://storm-games.world",
     )
 
-    private const val USER_AGENT = "STORM-SATURN/2.0.8 (Android)"
+    private const val USER_AGENT = "STORM-SATURN/2.0.10 (Android)"
     private const val CACHE_TTL_MS = 10 * 60_000L
 
     private val REGION_TOKEN_REGEX = Regex("""[\[\(]([A-Za-z\s]{2,24}(?:[,/+][A-Za-z\s]{2,24})*)[\]\)]""")
@@ -154,7 +154,7 @@ object SgwApiClient {
     }
 
     fun resolveAbsoluteUrl(urlOrPath: String, host: String = PRIMARY_HOSTS.first()): String {
-        val trimmed = urlOrPath.trim()
+        val trimmed = urlOrPath.trim().replace(" ", "%20")
         if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) {
             return trimmed
         }

@@ -112,7 +112,7 @@ class BoxArtRepository @Inject constructor(
         private const val INDEX_MAX_AGE_MS = 30L * 24 * 60 * 60 * 1000
         private const val NO_MATCH = "-"
         private const val INDEX_RETRY_BACKOFF_MS = 10L * 60 * 1000
-        private const val COVER_USER_AGENT = "STORM_SATURN/2.0.8"
+        private const val COVER_USER_AGENT = "STORM_SATURN/2.0.10"
 
         private val STV_SHORTNAME_ALIASES = mapOf(
             "colmns97" to "Columns '97",

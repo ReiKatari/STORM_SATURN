@@ -1388,9 +1388,10 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             val rawBounds = if (config.fillFullscreen) {
                 Rect(0, 0, totalW, totalH)
             } else {
-                binding.viewLayoutControls.getSaturnScreenRect()
-                    ?: currentScreenBounds
-                    ?: Rect(0, 0, totalW, totalH)
+                val screenRect = binding.viewLayoutControls.getSaturnScreenRect()
+                val validOrientation = screenRect != null &&
+                    !((totalW > totalH) && screenRect.x == 0 && screenRect.width == totalW && screenRect.height < totalH / 2)
+                if (validOrientation) screenRect!! else Rect(0, 0, totalW, totalH)
             }
 
             val wantWideExpand = totalW > totalH && (
