@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mp_mode_local_multi">Local (Multi-mando)</string>
+    <string name="mp_mode_lan_net">Red local (LAN)</string>
+    <string name="mp_mode_internet_relay">Internet (Codigo de sala)</string>
+    <string name="mp_mode_local_over_internet">Local por Internet</string>
+    <string name="mp_role_host">Crear sala</string>
+    <string name="mp_role_join">Unirse a sala</string>
+    <string name="mp_room_code_label">Codigo de sala</string>
+    <string name="mp_btn_generate_code">Nuevo codigo</string>
+    <string name="mp_btn_scan_rooms">Buscar salas</string>
+    <string name="mp_rooms_list_title">Salas encontradas</string>
+    <string name="mp_rooms_empty">No se encontraron salas activas.</string>
+    <string name="mp_error_connect">Error de conexion. Revisa el codigo o la red.</string>
+    <string name="mp_status_active_fmt">Activo: %1$s (%2$s)</string>
+</resources>

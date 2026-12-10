@@ -50,8 +50,8 @@ public sealed class SkinsGalleryView : Grid
         hGrid.Children.Add(titleCol);
 
         _tabsRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-        AddSystemTab(0, "Saturn");
-        AddSystemTab(1, "ST-V");
+        AddSystemTab(0, "Sega Saturn");
+        AddSystemTab(1, "Sega ST-V");
         hGrid.Children.Add(_tabsRow);
         Grid.SetColumn(_tabsRow, 1);
 
@@ -180,7 +180,7 @@ public sealed class SkinsGalleryView : Grid
         var skinStack = new StackPanel { Spacing = 10 };
         skinStack.Children.Add(new TextBlock
         {
-            Text = $"{LocalizationService.T("SkinsGalleryShells")} [{plat switch { SaturnPlatformKind.SegaStv => "ST-V", _ => "Saturn" }}]",
+            Text = $"{LocalizationService.T("SkinsGalleryShells")} [{plat.FullDisplayName()}]",
             FontSize = 12,
             FontWeight = FontWeight.Bold,
             Foreground = StormThemeBrushes.Accent

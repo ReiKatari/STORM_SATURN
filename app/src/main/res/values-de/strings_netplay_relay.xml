@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mp_mode_local_multi">Lokal (Mehrere Controller)</string>
+    <string name="mp_mode_lan_net">Lokales Netzwerk (LAN)</string>
+    <string name="mp_mode_internet_relay">Internet (Raumcode)</string>
+    <string name="mp_mode_local_over_internet">Lokal ueber Internet</string>
+    <string name="mp_role_host">Raum erstellen</string>
+    <string name="mp_role_join">Raum beitreten</string>
+    <string name="mp_room_code_label">Raumcode</string>
+    <string name="mp_btn_generate_code">Neuer Code</string>
+    <string name="mp_btn_scan_rooms">Raeume suchen</string>
+    <string name="mp_rooms_list_title">Gefundene Raeume</string>
+    <string name="mp_rooms_empty">Noch keine aktiven Raeume gefunden.</string>
+    <string name="mp_error_connect">Verbindung fehlgeschlagen. Raumcode oder Netz pruefen.</string>
+    <string name="mp_status_active_fmt">Aktiv: %1$s (%2$s)</string>
+</resources>

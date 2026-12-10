@@ -67,6 +67,28 @@ public enum SaturnPlatformKind : int
 {
     SegaSaturn    = 0,
     SegaStv       = 2,
+    VSaturn       = 3,
+    HiSaturn      = 4,
+}
+
+public static class SaturnPlatformExtensions
+{
+    public static string LinkedGroup(this SaturnPlatformKind p) => p switch
+    {
+        SaturnPlatformKind.SegaStv => "stv_arcade",
+        _ => "saturn_family",
+    };
+
+    public static bool MatchesLinkedGroup(this SaturnPlatformKind a, SaturnPlatformKind b) =>
+        a == b || a.LinkedGroup() == b.LinkedGroup();
+
+    public static string FullDisplayName(this SaturnPlatformKind p) => p switch
+    {
+        SaturnPlatformKind.SegaStv => "Sega ST-V",
+        SaturnPlatformKind.VSaturn => "JVC Victor V-Saturn",
+        SaturnPlatformKind.HiSaturn => "Hitachi Hi-Saturn",
+        _ => "Sega Saturn",
+    };
 }
 
 public enum SaturnCartridge : int
@@ -117,11 +139,12 @@ public enum SaturnVideoFilter : int
 
 public enum SaturnFsrQuality : int
 {
-    UltraQuality = 0,
-    Quality      = 1,
-    Balanced     = 2,
-    Performance  = 3,
-    Custom       = 4,
+    NativeAA         = 0,
+    SuperQuality     = 1,
+    Quality          = 2,
+    Balanced         = 3,
+    Performance      = 4,
+    UltraPerformance = 5,
 }
 
 public enum Saturn3DMode : int
@@ -296,6 +319,74 @@ public unsafe struct StormSaturnRaEvent
         fixed (byte* p = formatted) return StormSaturnDiscInfo.ReadFixedUtf8(p, 64);
     }
 }
+
+public enum StormNetplayMode : int
+{
+    None           = 0,
+    Local          = 1,
+    LanHost        = 2,
+    LanClient      = 3,
+    InternetHost   = 4,
+    InternetClient = 5,
+    LocalNetHost   = 6,
+    LocalNetClient = 7,
+}
+
+[StructLayout(LayoutKind.Sequential)]
+public unsafe struct StormNetplayStatus
+{
+    public int mode;
+    public int active;
+    public int connected;
+    public int player_slot;
+    public int player_count;
+    public int ping_ms;
+    public ulong tx_packets;
+    public ulong rx_packets;
+    public fixed byte room_code[64];
+    public fixed byte status_text[64];
+
+    public readonly string GetRoomCode() { fixed (byte* p = room_code) return StormSaturnDiscInfo.ReadFixedUtf8(p, 64); }
+    public readonly string GetStatusText() { fixed (byte* p = status_text) return StormSaturnDiscInfo.ReadFixedUtf8(p, 64); }
+}
+
+[StructLayout(LayoutKind.Sequential)]
+public unsafe struct StormNetplayLanRoom
+{
+    public fixed byte host_ip[64];
+    public ushort port;
+    public fixed byte room_name[64];
+    public fixed byte emulator[32];
+    public fixed byte game_title[128];
+    public int player_count;
+
+    public readonly string GetHostIp() { fixed (byte* p = host_ip) return StormSaturnDiscInfo.ReadFixedUtf8(p, 64); }
+    public readonly string GetRoomName() { fixed (byte* p = room_name) return StormSaturnDiscInfo.ReadFixedUtf8(p, 64); }
+    public readonly string GetEmulator() { fixed (byte* p = emulator) return StormSaturnDiscInfo.ReadFixedUtf8(p, 32); }
+    public readonly string GetGameTitle() { fixed (byte* p = game_title) return StormSaturnDiscInfo.ReadFixedUtf8(p, 128); }
+}
+
+public sealed record SaturnNetplayRoomInfo(
+    string HostIp,
+    ushort Port,
+    string RoomName,
+    string Emulator,
+    string GameTitle,
+    int PlayerCount
+);
+
+public sealed record SaturnNetplayStatusInfo(
+    StormNetplayMode Mode,
+    bool Active,
+    bool Connected,
+    int PlayerSlot,
+    int PlayerCount,
+    int PingMs,
+    ulong TxPackets,
+    ulong RxPackets,
+    string RoomCode,
+    string StatusText
+);
 
 /// <summary>
 /// Complete P/Invoke bindings for storm_saturn_core.dll matching core/include/storm_saturn_core.h 1:1.
@@ -869,5 +960,186 @@ public static unsafe partial class NativeSaturnInterop
         url = StormSaturnDiscInfo.ReadFixedUtf8(pu, 1024);
         postBody = StormSaturnDiscInfo.ReadFixedUtf8(pp, 2048);
         return !string.IsNullOrWhiteSpace(url);
+    }
+
+    // Unified Netplay (Local / LAN / Internet / Local-over-Internet)
+    [LibraryImport(DllName, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int storm_saturn_netplay_start_local(nint ctx, string game_title);
+
+    [LibraryImport(DllName, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int storm_saturn_netplay_start_lan_host(nint ctx, string game_title, string room_name, ushort tcp_port);
+
+    [LibraryImport(DllName, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int storm_saturn_netplay_start_lan_client(nint ctx, string host_ip, ushort tcp_port);
+
+    [LibraryImport(DllName, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int storm_saturn_netplay_start_internet(
+        nint ctx,
+        int mode,
+        string room_code,
+        int player_slot,
+        string game_title,
+        nint relay_cb,
+        nint user_data);
+
+    [LibraryImport(DllName)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int storm_saturn_netplay_discover_lan(StormNetplayLanRoom* out_rooms, int max_rooms, int timeout_ms);
+
+    [LibraryImport(DllName)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int storm_saturn_netplay_push_relay_packet(
+        nint ctx,
+        uint frame,
+        ushort channel,
+        byte player_slot,
+        byte flags,
+        byte* payload,
+        ushort payload_len);
+
+    [LibraryImport(DllName)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int storm_saturn_netplay_get_status(nint ctx, StormNetplayStatus* out_status);
+
+    [LibraryImport(DllName)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void storm_saturn_netplay_stop(nint ctx);
+
+    [LibraryImport(DllName)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int storm_saturn_netplay_send_input(nint ctx, uint frame, byte player_slot, uint pad_mask);
+
+    [LibraryImport(DllName)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int storm_saturn_netplay_poll_input(nint ctx, uint* out_frame, byte* out_player_slot, uint* out_pad_mask);
+
+    [LibraryImport(DllName)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int storm_saturn_netplay_set_relay_info(nint ctx, int player_count, int ping_ms);
+
+    public static bool HasNetplayApi => HasExport("storm_saturn_netplay_start_local");
+
+    public static int NetplayStartLocal(nint ctx, string gameTitle)
+    {
+        if (ctx == nint.Zero || !IsAvailable || !HasNetplayApi) return StormErrGeneric;
+        return storm_saturn_netplay_start_local(ctx, gameTitle ?? string.Empty);
+    }
+
+    public static int NetplayStartLanHost(nint ctx, string gameTitle, string roomName, ushort tcpPort = 54325)
+    {
+        if (ctx == nint.Zero || !IsAvailable || !HasNetplayApi) return StormErrGeneric;
+        return storm_saturn_netplay_start_lan_host(ctx, gameTitle ?? string.Empty, roomName ?? string.Empty, tcpPort);
+    }
+
+    public static int NetplayStartLanClient(nint ctx, string hostIp, ushort tcpPort = 54325)
+    {
+        if (ctx == nint.Zero || !IsAvailable || !HasNetplayApi) return StormErrGeneric;
+        return storm_saturn_netplay_start_lan_client(ctx, hostIp ?? "127.0.0.1", tcpPort);
+    }
+
+    public static int NetplayStartInternet(
+        nint ctx,
+        StormNetplayMode mode,
+        string roomCode,
+        int playerSlot,
+        string gameTitle,
+        nint relayCallbackPtr = 0,
+        nint userData = 0)
+    {
+        if (ctx == nint.Zero || !IsAvailable || !HasNetplayApi) return StormErrGeneric;
+        return storm_saturn_netplay_start_internet(
+            ctx,
+            (int)mode,
+            roomCode ?? string.Empty,
+            playerSlot,
+            gameTitle ?? string.Empty,
+            relayCallbackPtr,
+            userData);
+    }
+
+    public static List<SaturnNetplayRoomInfo> NetplayDiscoverLan(int timeoutMs = 600)
+    {
+        var list = new List<SaturnNetplayRoomInfo>();
+        if (!IsAvailable || !HasExport("storm_saturn_netplay_discover_lan")) return list;
+        const int maxRooms = 16;
+        StormNetplayLanRoom* rooms = stackalloc StormNetplayLanRoom[maxRooms];
+        int count = storm_saturn_netplay_discover_lan(rooms, maxRooms, timeoutMs);
+        for (int i = 0; i < count && i < maxRooms; i++)
+        {
+            list.Add(new SaturnNetplayRoomInfo(
+                rooms[i].GetHostIp(),
+                rooms[i].port,
+                rooms[i].GetRoomName(),
+                rooms[i].GetEmulator(),
+                rooms[i].GetGameTitle(),
+                rooms[i].player_count));
+        }
+        return list;
+    }
+
+    public static int NetplayPushRelayPacket(nint ctx, uint frame, ushort channel, byte playerSlot, byte flags, ReadOnlySpan<byte> payload)
+    {
+        if (ctx == nint.Zero || !IsAvailable || !HasExport("storm_saturn_netplay_push_relay_packet")) return StormErrGeneric;
+        fixed (byte* ptr = payload)
+        {
+            ushort len = (ushort)Math.Min(payload.Length, 60000);
+            return storm_saturn_netplay_push_relay_packet(ctx, frame, channel, playerSlot, flags, ptr, len);
+        }
+    }
+
+    public static int NetplaySendInput(nint ctx, uint frame, byte playerSlot, uint padMask)
+    {
+        if (ctx == nint.Zero || !IsAvailable || !HasExport("storm_saturn_netplay_send_input")) return StormErrGeneric;
+        return storm_saturn_netplay_send_input(ctx, frame, playerSlot, padMask);
+    }
+
+    public static bool NetplayPollInput(nint ctx, out uint frame, out byte playerSlot, out uint padMask)
+    {
+        frame = 0;
+        playerSlot = 0;
+        padMask = 0;
+        if (ctx == nint.Zero || !IsAvailable || !HasExport("storm_saturn_netplay_poll_input")) return false;
+        uint f = 0;
+        byte s = 0;
+        uint m = 0;
+        if (storm_saturn_netplay_poll_input(ctx, &f, &s, &m) == 0) return false;
+        frame = f;
+        playerSlot = s;
+        padMask = m;
+        return true;
+    }
+
+    public static int NetplaySetRelayInfo(nint ctx, int playerCount, int pingMs)
+    {
+        if (ctx == nint.Zero || !IsAvailable || !HasExport("storm_saturn_netplay_set_relay_info")) return StormErrGeneric;
+        return storm_saturn_netplay_set_relay_info(ctx, playerCount, pingMs);
+    }
+
+    public static SaturnNetplayStatusInfo? NetplayGetStatus(nint ctx)
+    {
+        if (ctx == nint.Zero || !IsAvailable || !HasExport("storm_saturn_netplay_get_status")) return null;
+        StormNetplayStatus st = default;
+        if (storm_saturn_netplay_get_status(ctx, &st) != 0) return null;
+        return new SaturnNetplayStatusInfo(
+            (StormNetplayMode)st.mode,
+            st.active != 0,
+            st.connected != 0,
+            st.player_slot,
+            st.player_count,
+            st.ping_ms,
+            st.tx_packets,
+            st.rx_packets,
+            st.GetRoomCode(),
+            st.GetStatusText());
+    }
+
+    public static void NetplayStop(nint ctx)
+    {
+        if (ctx == nint.Zero || !IsAvailable || !HasExport("storm_saturn_netplay_stop")) return;
+        storm_saturn_netplay_stop(ctx);
     }
 }

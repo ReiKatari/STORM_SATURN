@@ -1283,7 +1283,9 @@ private fun EmptyState(
                 when (filter) {
                     RomFilter.ALL -> stringResource(R.string.no_roms_found)
                     RomFilter.FAVORITES -> stringResource(R.string.rom_no_favorites)
-                    RomFilter.SATURN_ONLY -> stringResource(R.string.saturn_filter_saturn_empty)
+                    RomFilter.SATURN_ONLY,
+                    RomFilter.VSATURN_ONLY,
+                    RomFilter.HISATURN_ONLY -> stringResource(R.string.saturn_filter_saturn_empty)
                     RomFilter.STV_ONLY -> stringResource(R.string.saturn_filter_stv_empty)
                     RomFilter.MULTI_DISC -> stringResource(R.string.saturn_filter_multi_disc_empty)
                     RomFilter.TRANSLATED_RUS -> stringResource(R.string.saturn_filter_translated_rus_empty)

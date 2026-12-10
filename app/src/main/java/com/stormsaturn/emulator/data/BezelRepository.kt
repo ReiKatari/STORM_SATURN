@@ -22,6 +22,7 @@ data class ImageBezelDef(
     val variantStyle: String,
     val title: String,
     val assetFile: String,
+    val portraitAssetFile: String = "",
     val cutLeft: Int,
     val cutTop: Int,
     val cutRight: Int,
@@ -29,6 +30,12 @@ data class ImageBezelDef(
     val canvasW: Int,
     val canvasH: Int,
     val accentHex: String = "#38BDF8",
+    val portraitCutLeft: Int = 0,
+    val portraitCutTop: Int = 0,
+    val portraitCutRight: Int = 0,
+    val portraitCutBottom: Int = 0,
+    val portraitCanvasW: Int = 1080,
+    val portraitCanvasH: Int = 2400,
     val isCustom: Boolean = false,
 ) {
     val storageId: String
@@ -98,6 +105,13 @@ object BezelRepository {
                             variantStyle = obj.optString("variantStyle", "hardware_pillars"),
                             title = obj.optString("title", obj.optString("id")),
                             assetFile = obj.optString("assetFile"),
+                        portraitAssetFile = obj.optString("portraitAssetFile", ""),
+                        portraitCutLeft = obj.optInt("portraitCutLeft", 0),
+                        portraitCutTop = obj.optInt("portraitCutTop", 0),
+                        portraitCutRight = obj.optInt("portraitCutRight", 0),
+                        portraitCutBottom = obj.optInt("portraitCutBottom", 0),
+                        portraitCanvasW = obj.optInt("portraitCanvasW", 1080),
+                        portraitCanvasH = obj.optInt("portraitCanvasH", 2400),
                             cutLeft = obj.optInt("cutLeft", 170),
                             cutTop = obj.optInt("cutTop", 10),
                             cutRight = obj.optInt("cutRight", 1110),
@@ -183,6 +197,26 @@ object BezelRepository {
         }
         val defaultId = defaultBezelIdForSystem(system)
         return findByIdOrKey(context, defaultId) ?: loadCatalog(context).firstOrNull()
+    }
+
+
+    fun loadBezelBitmapForOrientation(context: Context, keyOrStorageId: String, isPortrait: Boolean): Bitmap? {
+        if (isPortrait) {
+            val def = findByIdOrKey(context, keyOrStorageId)
+            val pFile = def?.portraitAssetFile
+            if (!pFile.isNullOrBlank()) {
+                val ck = "port_${keyOrStorageId}"
+                bitmapCache.get(ck)?.takeIf { !it.isRecycled }?.let { return it }
+                val bmp = runCatching {
+                    context.assets.open(pFile).use { BitmapFactory.decodeStream(it) }
+                }.getOrNull()
+                if (bmp != null) {
+                    bitmapCache.put(ck, bmp)
+                    return bmp
+                }
+            }
+        }
+        return loadBezelBitmap(context, findByIdOrKey(context, keyOrStorageId))
     }
 
     fun loadBezelBitmap(context: Context, def: ImageBezelDef?): Bitmap? {

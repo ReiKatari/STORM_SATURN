@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mp_mode_local_multi">Local (Multi-manettes)</string>
+    <string name="mp_mode_lan_net">Reseau local (LAN)</string>
+    <string name="mp_mode_internet_relay">Internet (Code de salle)</string>
+    <string name="mp_mode_local_over_internet">Local via Internet</string>
+    <string name="mp_role_host">Creer un salon</string>
+    <string name="mp_role_join">Rejoindre un salon</string>
+    <string name="mp_room_code_label">Code du salon</string>
+    <string name="mp_btn_generate_code">Nouveau code</string>
+    <string name="mp_btn_scan_rooms">Rechercher</string>
+    <string name="mp_rooms_list_title">Salons trouves</string>
+    <string name="mp_rooms_empty">Aucun salon actif trouve.</string>
+    <string name="mp_error_connect">Echec de connexion. Verifiez le code ou le reseau.</string>
+    <string name="mp_status_active_fmt">Actif : %1$s (%2$s)</string>
+</resources>

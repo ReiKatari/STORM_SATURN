@@ -129,6 +129,34 @@ object SgwGameUpdateChecker {
         )
     }
 
+    private data class RemoteTargetKey(
+        val platform: SgwPlatform,
+        val targetIdKey: String,
+        val isTranslated: Boolean,
+        val translationReleaseId: Int,
+    )
+
+    private data class PendingSaturnUpdate(
+        val info: SgwGameUpdateInfo,
+        val score: Int,
+        val trackedIdMatch: Boolean,
+    )
+
+    private fun remoteTargetKey(item: SgwStoreItem): RemoteTargetKey {
+        val translated = item.hasRussian
+        val targetIdKey = if (item.gameId > 0) {
+            "id:${item.gameId}"
+        } else {
+            "title:${SgwVersionComparator.normalizeGameTitle(item.title)}"
+        }
+        return RemoteTargetKey(
+            platform = item.platform,
+            targetIdKey = targetIdKey,
+            isTranslated = translated,
+            translationReleaseId = if (translated) (item.latestTranslation?.id ?: 0) else 0,
+        )
+    }
+
     internal fun matchSnapshotsToCatalog(
         snapshots: List<LocalRomSnapshot>,
         storeItems: List<SgwStoreItem>,
@@ -140,6 +168,8 @@ object SgwGameUpdateChecker {
         val installedRecordByItemKey = LinkedHashMap<String, SgwInstalledRecord>()
         val updatesByItemKey = LinkedHashMap<String, SgwGameUpdateInfo>()
         val updatesByRomUri = LinkedHashMap<String, SgwGameUpdateInfo>()
+        val upToDateTargets = HashSet<RemoteTargetKey>()
+        val pendingUpdatesByTarget = LinkedHashMap<RemoteTargetKey, MutableList<PendingSaturnUpdate>>()
 
         val trackedByUri = trackedAll.associateBy { it.romUri }
         val trackedByFileName = trackedAll.associateBy { it.fileName.lowercase() }
@@ -331,14 +361,29 @@ object SgwGameUpdateChecker {
                 if (tracked != null) {
                     installedRecordByItemKey.putIfAbsent(bestInstalledItem.key, tracked)
                 }
+                upToDateTargets.add(remoteTargetKey(bestInstalledItem))
             }
 
             if (bestUpdateInfo != null) {
-                val targetKey = bestUpdateInfo.storeItem.key
-                installedSnapshotByItemKey.remove(targetKey)
-                updatesByItemKey[targetKey] = bestUpdateInfo
-                updatesByRomUri[uriStr] = bestUpdateInfo
+                val targetKey = remoteTargetKey(bestUpdateInfo.storeItem)
+                val trackedIdMatch = tracked != null && tracked.gameId > 0 && tracked.gameId == bestUpdateInfo.storeItem.gameId
+                pendingUpdatesByTarget.getOrPut(targetKey) { ArrayList(2) }
+                    .add(PendingSaturnUpdate(bestUpdateInfo, bestUpdateScore, trackedIdMatch))
             }
+        }
+
+        for ((targetKey, candidates) in pendingUpdatesByTarget) {
+            if (targetKey in upToDateTargets) continue
+            val chosen = candidates.maxWithOrNull { a, b ->
+                val idCmp = a.trackedIdMatch.compareTo(b.trackedIdMatch)
+                if (idCmp != 0) return@maxWithOrNull idCmp
+                val scoreCmp = a.score.compareTo(b.score)
+                if (scoreCmp != 0) return@maxWithOrNull scoreCmp
+                SgwVersionComparator.compareVersions(a.info.currentVersion, b.info.currentVersion)
+            }?.info ?: continue
+            installedSnapshotByItemKey.remove(chosen.storeItem.key)
+            updatesByItemKey[chosen.storeItem.key] = chosen
+            updatesByRomUri[chosen.romUri] = chosen
         }
 
         return SgwSnapshotMatchResult(

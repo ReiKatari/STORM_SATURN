@@ -681,14 +681,14 @@ class SharedPreferencesSettingsRepository(
     }
 
     override fun getFsrQualityMode(): SaturnFsrQuality =
-        SaturnFsrQuality.fromPreference(preferences.getString("video_fsr_quality_mode", "0"))
+        SaturnFsrQuality.fromPreference(preferences.getString("video_fsr_quality_mode", "1"))
 
     override fun setFsrQualityMode(quality: SaturnFsrQuality) {
         preferences.edit { putString("video_fsr_quality_mode", quality.prefValue) }
     }
 
     override fun getFsrSharpness(): Int =
-        preferences.getInt("video_fsr_sharpness", 50).coerceIn(0, 100)
+        preferences.getInt("video_fsr_sharpness", 30).coerceIn(0, 100)
 
     override fun setFsrSharpness(percent: Int) {
         preferences.edit { putInt("video_fsr_sharpness", percent.coerceIn(0, 100)) }

@@ -482,9 +482,8 @@ public sealed class SettingsView : Grid
         void RefreshFsrRows()
         {
             bool isFsr = s.VideoFilter is SaturnVideoFilter.Fsr1 or SaturnVideoFilter.Fsr3;
-            bool isCustom = s.FsrQualityMode == SaturnFsrQuality.Custom;
             if (fsrQualityRow != null) fsrQualityRow.IsVisible = isFsr;
-            if (fsrSharpRow != null) fsrSharpRow.IsVisible = isFsr && isCustom;
+            if (fsrSharpRow != null) fsrSharpRow.IsVisible = isFsr;
         }
 
         sp.Children.Add(LabelRow(LocalizationService.T("LblVideoFilter"), MakeEnumCombo(
@@ -503,14 +502,15 @@ public sealed class SettingsView : Grid
 
         fsrQualityRow = LabelRow(LocalizationService.T("LblFsrQuality"), MakeEnumCombo(
             [
-                LocalizationService.T("FsrUltraQuality"),
+                LocalizationService.T("FsrNativeAa"),
+                LocalizationService.T("FsrSuperQuality"),
                 LocalizationService.T("FsrQuality"),
                 LocalizationService.T("FsrBalanced"),
                 LocalizationService.T("FsrPerf"),
-                LocalizationService.T("FsrCustom")
+                LocalizationService.T("FsrUltraPerf")
             ],
-            Math.Clamp((int)s.FsrQualityMode, 0, 4),
-            v => { s.FsrQualityMode = (SaturnFsrQuality)Math.Clamp(v, 0, 4); RefreshFsrRows(); SaveNow(); }));
+            Math.Clamp((int)s.FsrQualityMode, 0, 5),
+            v => { s.FsrQualityMode = (SaturnFsrQuality)Math.Clamp(v, 0, 5); RefreshFsrRows(); SaveNow(); }));
         sp.Children.Add(fsrQualityRow);
 
         fsrSharpRow = MakeSliderRow(LocalizationService.T("LblFsrSharpness"), s.FsrSharpness, 0, 100, "%", v => { s.FsrSharpness = v; SaveNow(); });

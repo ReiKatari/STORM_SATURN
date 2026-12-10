@@ -423,6 +423,8 @@ class StormSaturnParityRegressionTest {
                 RomFilter.UNPLAYED,
                 RomFilter.HAS_SAVES,
                 RomFilter.SATURN_ONLY,
+                RomFilter.VSATURN_ONLY,
+                RomFilter.HISATURN_ONLY,
                 RomFilter.STV_ONLY,
                 RomFilter.MULTI_DISC,
                 RomFilter.TRANSLATED_RUS,

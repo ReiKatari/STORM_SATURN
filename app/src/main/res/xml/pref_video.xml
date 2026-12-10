@@ -154,7 +154,7 @@
             app:iconSpaceReserved="false"
             android:entries="@array/video_fsr_quality_options"
             android:entryValues="@array/video_fsr_quality_values"
-            android:defaultValue="0" />
+            android:defaultValue="1" />
 
         <SeekBarPreference
             android:key="video_fsr_sharpness"
@@ -162,7 +162,7 @@
             app:iconSpaceReserved="false"
             app:min="0"
             android:max="100"
-            android:defaultValue="50"
+            android:defaultValue="30"
             app:showSeekBarValue="true" />
 
         <SwitchPreference

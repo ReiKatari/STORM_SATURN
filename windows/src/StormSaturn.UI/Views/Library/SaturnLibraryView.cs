@@ -145,6 +145,8 @@ public sealed class SaturnLibraryView : Grid
         AddFilterChip(SaturnLibraryFilter.RetroAchievements, AuroraIconKind.TrophyCrown, "FilterRA", Color.Parse("#FACC15"));
         AddFilterChip(SaturnLibraryFilter.RussianTranslations, AuroraIconKind.LanguageWorld, "FilterRus", Color.Parse("#10B981"));
         AddFilterChip(SaturnLibraryFilter.SegaSaturn, AuroraIconKind.RomCartridge, "FilterPlatformSaturn", Color.Parse("#3B82F6"));
+        AddFilterChip(SaturnLibraryFilter.VSaturn, AuroraIconKind.RomCartridge, "JVC Victor V-Saturn", Color.Parse("#6366F1"));
+        AddFilterChip(SaturnLibraryFilter.HiSaturn, AuroraIconKind.RomCartridge, "Hitachi Hi-Saturn", Color.Parse("#8B5CF6"));
         AddFilterChip(SaturnLibraryFilter.SegaStv, AuroraIconKind.RomCartridge, "FilterPlatformStv", Color.Parse("#0891B2"));
         barGrid.Children.Add(_chipsPanel);
 
@@ -788,7 +790,7 @@ public sealed class SaturnLibraryView : Grid
             }
         }
         if (s.ShowMultiDiscBadge && game.IsMultiDisc) wrap.Children.Add(MakeBadge($"Disc {game.DiscNumber}", "#06B6D4"));
-        if (s.ShowRaBadge && (!string.IsNullOrWhiteSpace(game.RaHash) || game.RaGameId > 0)) wrap.Children.Add(MakeBadge("RA", "#EAB308"));
+        if (s.ShowRaBadge && (!string.IsNullOrWhiteSpace(game.RaHash) || game.RaGameId > 0)) wrap.Children.Add(MakeBadge("RetroAchievements", "#EAB308"));
         string? modTag = RomModTagExtractor.PrimaryModTag(game);
         if (!string.IsNullOrEmpty(modTag))
         {

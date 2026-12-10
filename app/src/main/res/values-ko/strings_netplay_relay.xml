@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mp_mode_local_multi">로컬 (멀티 컨트롤러)</string>
+    <string name="mp_mode_lan_net">로컬 네트워크 (LAN)</string>
+    <string name="mp_mode_internet_relay">인터넷 (방 코드)</string>
+    <string name="mp_mode_local_over_internet">인터넷 경유 로컬 연결</string>
+    <string name="mp_role_host">방 만들기</string>
+    <string name="mp_role_join">방 참가</string>
+    <string name="mp_room_code_label">방 코드</string>
+    <string name="mp_btn_generate_code">새 코드</string>
+    <string name="mp_btn_scan_rooms">방 검색</string>
+    <string name="mp_rooms_list_title">검색된 방</string>
+    <string name="mp_rooms_empty">활성화된 방을 아직 찾지 못했습니다.</string>
+    <string name="mp_error_connect">연결 실패. 방 코드 또는 네트워크를 확인하세요.</string>
+    <string name="mp_status_active_fmt">연결됨: %1$s (%2$s)</string>
+</resources>

@@ -806,6 +806,7 @@ STORM_SATURN_API StormSaturnContext* storm_saturn_create(void) {
 
 STORM_SATURN_API void storm_saturn_destroy(StormSaturnContext* ctx) {
     if (!ctx) return;
+    ctx->netplay.stop();
     storm_saturn_unload_game(ctx);
     {
         std::lock_guard<std::recursive_mutex> lock(ctx->core_mu);
@@ -1379,10 +1380,7 @@ STORM_SATURN_API int storm_saturn_copy_frame(StormSaturnContext* ctx, uint32_t* 
         const uint32_t* srow = &ctx->frame_front_rgba[static_cast<size_t>(y) * ctx->front_w];
         uint32_t* drow = dst + static_cast<size_t>(y) * stride;
         if (pixel_format == STORM_PIXEL_FORMAT_BGRA8888) {
-            for (int x = 0; x < ctx->front_w; ++x) {
-                const uint32_t p = srow[x];
-                drow[x] = (p & 0xFF00FF00u) | ((p & 0x00FF0000u) >> 16u) | ((p & 0x000000FFu) << 16u);
-            }
+            storm::storm_saturn_swizzle_rgba_to_bgra(srow, drow, ctx->front_w, true);
         } else {
             std::memcpy(drow, srow, static_cast<size_t>(ctx->front_w) * sizeof(uint32_t));
         }
@@ -1694,6 +1692,132 @@ STORM_SATURN_API int storm_saturn_set_hardcore_mode(StormSaturnContext* ctx, int
 
 STORM_SATURN_API int storm_saturn_get_hardcore_mode(const StormSaturnContext* ctx) {
     return (ctx && ctx->hardcore_mode) ? 1 : 0;
+}
+
+
+/* ==================== Step B2 Netplay & SIMD C API ==================== */
+
+STORM_SATURN_API int storm_saturn_netplay_start_local(StormSaturnContext* ctx, const char* game_title) {
+    if (!ctx) return -1;
+    return ctx->netplay.start_local_loopback("STORM SATURN", game_title ? game_title : "") ? 0 : -1;
+}
+
+STORM_SATURN_API int storm_saturn_netplay_start_lan_host(StormSaturnContext* ctx, const char* game_title, const char* room_name, uint16_t tcp_port) {
+    if (!ctx) return -1;
+    const uint16_t port = (tcp_port == 0) ? 54325 : tcp_port;
+    return ctx->netplay.start_lan_host("STORM SATURN", game_title ? game_title : "", room_name ? room_name : "", port) ? 0 : -1;
+}
+
+STORM_SATURN_API int storm_saturn_netplay_start_lan_client(StormSaturnContext* ctx, const char* host_ip, uint16_t tcp_port) {
+    if (!ctx) return -1;
+    const uint16_t port = (tcp_port == 0) ? 54325 : tcp_port;
+    return ctx->netplay.start_lan_client(host_ip ? host_ip : "127.0.0.1", port) ? 0 : -1;
+}
+
+STORM_SATURN_API int storm_saturn_netplay_start_internet(StormSaturnContext* ctx, int mode, const char* room_code, int player_slot,
+                                        const char* game_title, StormNetplayRelaySendCallback relay_cb, void* user_data) {
+    if (!ctx) return -1;
+    storm::StormNetplayTransport::RelaySendFn fn = nullptr;
+    if (relay_cb) {
+        fn = [relay_cb, user_data](const std::string& code, const storm::StormMpPacket& pkt) -> bool {
+            const uint8_t* ptr = pkt.payload.empty() ? nullptr : pkt.payload.data();
+            const uint16_t len = static_cast<uint16_t>(std::min<size_t>(pkt.payload.size(), 60000u));
+            return relay_cb(code.c_str(), pkt.frame, pkt.channel, pkt.player_slot, pkt.flags, ptr, len, user_data) != 0;
+        };
+    }
+    return ctx->netplay.start_internet_room(mode, room_code ? room_code : "", player_slot,
+                                            "STORM SATURN", game_title ? game_title : "", std::move(fn)) ? 0 : -1;
+}
+
+STORM_SATURN_API int storm_saturn_netplay_discover_lan(StormNetplayLanRoom* out_rooms, int max_rooms, int timeout_ms) {
+    if (!out_rooms || max_rooms <= 0) return 0;
+    auto rooms = storm::StormNetplayTransport::discover_lan_rooms(timeout_ms);
+    const int n = static_cast<int>(std::min<size_t>(rooms.size(), static_cast<size_t>(max_rooms)));
+    for (int i = 0; i < n; ++i) {
+        std::memset(&out_rooms[i], 0, sizeof(StormNetplayLanRoom));
+        std::snprintf(out_rooms[i].host_ip, sizeof(out_rooms[i].host_ip), "%s", rooms[i].host_ip.c_str());
+        out_rooms[i].port = rooms[i].port;
+        std::snprintf(out_rooms[i].room_name, sizeof(out_rooms[i].room_name), "%s", rooms[i].room_name.c_str());
+        std::snprintf(out_rooms[i].emulator, sizeof(out_rooms[i].emulator), "%s", rooms[i].emulator.c_str());
+        std::snprintf(out_rooms[i].game_title, sizeof(out_rooms[i].game_title), "%s", rooms[i].game_title.c_str());
+        out_rooms[i].player_count = rooms[i].player_count;
+    }
+    return n;
+}
+
+STORM_SATURN_API int storm_saturn_netplay_push_relay_packet(StormSaturnContext* ctx, uint32_t frame, uint16_t channel, uint8_t player_slot,
+                                           uint8_t flags, const uint8_t* payload, uint16_t payload_len) {
+    if (!ctx) return -1;
+    storm::StormMpPacket pkt{};
+    pkt.frame = frame;
+    pkt.channel = channel;
+    pkt.player_slot = player_slot;
+    pkt.flags = flags;
+    if (payload && payload_len > 0) {
+        pkt.payload.assign(payload, payload + payload_len);
+    }
+    ctx->netplay.push_incoming_relay_packet(pkt);
+    return 0;
+}
+
+STORM_SATURN_API int storm_saturn_netplay_get_status(const StormSaturnContext* ctx, StormNetplayStatus* out_status) {
+    if (!ctx || !out_status) return -1;
+    storm::StormMpStatus st = ctx->netplay.get_status();
+    std::memset(out_status, 0, sizeof(StormNetplayStatus));
+    out_status->mode = st.mode;
+    out_status->active = st.active ? 1 : 0;
+    out_status->connected = st.connected ? 1 : 0;
+    out_status->player_slot = st.player_slot;
+    out_status->player_count = st.player_count;
+    out_status->ping_ms = st.ping_ms;
+    out_status->tx_packets = st.tx_packets;
+    out_status->rx_packets = st.rx_packets;
+    std::snprintf(out_status->room_code, sizeof(out_status->room_code), "%s", st.room_code.c_str());
+    std::snprintf(out_status->status_text, sizeof(out_status->status_text), "%s", st.status_text.c_str());
+    return 0;
+}
+
+STORM_SATURN_API void storm_saturn_netplay_stop(StormSaturnContext* ctx) {
+    if (!ctx) return;
+    ctx->netplay.stop();
+}
+
+STORM_SATURN_API int storm_saturn_netplay_send_input(StormSaturnContext* ctx, uint32_t frame, uint8_t player_slot, uint32_t pad_mask) {
+    if (!ctx) return -1;
+    return ctx->netplay.send_input_state(frame, player_slot, pad_mask) ? 0 : -1;
+}
+
+STORM_SATURN_API int storm_saturn_netplay_poll_input(StormSaturnContext* ctx, uint32_t* out_frame, uint8_t* out_player_slot, uint32_t* out_pad_mask) {
+    if (!ctx) return 0;
+    uint32_t f = 0;
+    uint8_t s = 0;
+    uint32_t m = 0;
+    if (!ctx->netplay.poll_remote_input(f, s, m)) return 0;
+    if (out_frame) *out_frame = f;
+    if (out_player_slot) *out_player_slot = s;
+    if (out_pad_mask) *out_pad_mask = m;
+    return 1;
+}
+
+STORM_SATURN_API int storm_saturn_netplay_set_relay_info(StormSaturnContext* ctx, int player_count, int ping_ms) {
+    if (!ctx) return -1;
+    ctx->netplay.set_relay_player_count(player_count, ping_ms);
+    return 0;
+}
+
+STORM_SATURN_API const char* storm_saturn_b2_detect_simd(int* out_hw_simd) {
+    bool hw = false;
+    const char* name = storm::storm_saturn_detect_simd_backend(&hw);
+    if (out_hw_simd) *out_hw_simd = hw ? 1 : 0;
+    return name;
+}
+
+STORM_SATURN_API void storm_saturn_b2_swizzle_rgba_to_bgra(const uint32_t* src, uint32_t* dst, int count, int use_simd) {
+    storm::storm_saturn_swizzle_rgba_to_bgra(src, dst, count, use_simd != 0);
+}
+
+STORM_SATURN_API void storm_saturn_b2_upscale_nearest(const uint32_t* src, int sw, int sh, int scale, uint32_t* dst, int dst_stride_px, int use_simd) {
+    storm::storm_saturn_upscale_nearest(src, sw, sh, scale, dst, dst_stride_px, use_simd != 0);
 }
 
 } // extern "C"

@@ -114,6 +114,7 @@ public sealed class StormSaturnUiState
                 {
                     SelectGame(Library.AllGames[0]);
                 }
+                RecomputeLibraryUpdates();
                 StateChanged?.Invoke();
             });
         };
@@ -452,6 +453,23 @@ public sealed class StormSaturnUiState
     {
         if (game == null || string.IsNullOrWhiteSpace(game.FilePath)) return null;
         return AvailableGameUpdates.TryGetValue(game.FilePath, out var info) ? info : null;
+    }
+
+    public void RecomputeLibraryUpdates()
+    {
+        if (StoreGames.Count == 0)
+        {
+            AvailableGameUpdates = new Dictionary<string, SgwSaturnUpdateInfo>(StringComparer.OrdinalIgnoreCase);
+            InstalledCatalogGamesById = new Dictionary<int, SaturnGameRecord>();
+            UpdatesByCatalogGameId = new Dictionary<int, SgwSaturnUpdateInfo>();
+            GameUpdatesChanged?.Invoke();
+            return;
+        }
+        var matched = StoreService.MatchLibraryToCatalog(Library.AllGames, StoreGames);
+        AvailableGameUpdates = matched.UpdatesByFilePath;
+        InstalledCatalogGamesById = matched.InstalledByGameId;
+        UpdatesByCatalogGameId = matched.UpdatesByGameId;
+        GameUpdatesChanged?.Invoke();
     }
 
     public async Task RefreshStoreAndUpdatesAsync(bool forceRefresh = false, CancellationToken ct = default)

@@ -28,7 +28,9 @@ public enum SgwPlatformFilter
 {
     All = 0,
     Saturn = 1,
+    VSaturn = 2,
     Stv = 3,
+    HiSaturn = 4,
 }
 
 public sealed class SgwTranslationReleaseInfo
@@ -177,7 +179,7 @@ public sealed class SgwStoreService
 
     public static bool MatchesPlatform(SgwSaturnItem item, SgwPlatformFilter filter) => filter switch
     {
-        SgwPlatformFilter.Saturn => item.PlatformId == SaturnPlatformId,
+        SgwPlatformFilter.Saturn or SgwPlatformFilter.VSaturn or SgwPlatformFilter.HiSaturn => item.PlatformId == SaturnPlatformId,
         SgwPlatformFilter.Stv => item.PlatformId == StvPlatformId,
         _ => true,
     };
@@ -726,6 +728,16 @@ public sealed class SgwStoreService
         IReadOnlyDictionary<int, SgwSaturnUpdateInfo> UpdatesByGameId
     );
 
+    private static string BuildRemoteTargetKey(SgwSaturnItem item)
+    {
+        bool isTrans = item.IsRussianTranslation || item.IsTranslationRelease;
+        string idKey = item.GameId > 0
+            ? $"id:{item.GameId}"
+            : $"title:{NormalizeTitleKey(item.Title)}";
+        int relId = isTrans ? item.TranslationReleaseId : 0;
+        return $"{item.PlatformId}|{idKey}|{isTrans}|{relId}";
+    }
+
     public SgwLibraryMatchResult MatchLibraryToCatalog(
         IReadOnlyList<SaturnGameRecord> library,
         IReadOnlyList<SgwSaturnItem> catalog)
@@ -739,6 +751,9 @@ public sealed class SgwStoreService
         }
 
         var metaMap = LoadInstalledMetaMap();
+        var upToDateTargets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var pendingByTarget = new Dictionary<string, List<(SgwSaturnUpdateInfo Info, int Score, bool IdMatch)>>(StringComparer.OrdinalIgnoreCase);
+
         foreach (var game in library)
         {
             if (string.IsNullOrWhiteSpace(game.FilePath)) continue;
@@ -782,6 +797,7 @@ public sealed class SgwStoreService
             int bestInstalledScore = int.MinValue;
             SgwSaturnUpdateInfo? bestUpdate = null;
             int bestUpdateScore = int.MinValue;
+            bool bestUpdateIdMatch = false;
 
             foreach (var item in compatible)
             {
@@ -892,6 +908,7 @@ public sealed class SgwStoreService
                     {
                         bestUpdateScore = uScore;
                         bestUpdate = upd;
+                        bestUpdateIdMatch = idMatch;
                     }
                     continue;
                 }
@@ -929,15 +946,49 @@ public sealed class SgwStoreService
             if (bestInstalled != null && bestInstalled.GameId > 0)
             {
                 installedByGameId.TryAdd(bestInstalled.GameId, game);
+                upToDateTargets.Add(BuildRemoteTargetKey(bestInstalled));
             }
             if (bestUpdate != null)
             {
-                installedByGameId.Remove(bestUpdate.RemoteGame.GameId);
-                updatesByFilePath[game.FilePath] = bestUpdate;
-                if (bestUpdate.RemoteGame.GameId > 0)
+                string targetKey = BuildRemoteTargetKey(bestUpdate.RemoteGame);
+                if (!pendingByTarget.TryGetValue(targetKey, out var list))
                 {
-                    updatesByGameId[bestUpdate.RemoteGame.GameId] = bestUpdate;
+                    list = new List<(SgwSaturnUpdateInfo, int, bool)>(2);
+                    pendingByTarget[targetKey] = list;
                 }
+                list.Add((bestUpdate, bestUpdateScore, bestUpdateIdMatch));
+            }
+        }
+
+        foreach (var kv in pendingByTarget)
+        {
+            if (upToDateTargets.Contains(kv.Key) || kv.Value.Count == 0) continue;
+            var chosen = kv.Value[0];
+            for (int i = 1; i < kv.Value.Count; i++)
+            {
+                var cand = kv.Value[i];
+                if (cand.IdMatch != chosen.IdMatch)
+                {
+                    if (cand.IdMatch) chosen = cand;
+                    continue;
+                }
+                if (cand.Score != chosen.Score)
+                {
+                    if (cand.Score > chosen.Score) chosen = cand;
+                    continue;
+                }
+                if (TryCompareVersions(cand.Info.LocalVersion, chosen.Info.LocalVersion, out int verCmp) && verCmp > 0)
+                {
+                    chosen = cand;
+                }
+            }
+
+            var chosenUpd = chosen.Info;
+            installedByGameId.Remove(chosenUpd.RemoteGame.GameId);
+            updatesByFilePath[chosenUpd.LocalGame.FilePath] = chosenUpd;
+            if (chosenUpd.RemoteGame.GameId > 0)
+            {
+                updatesByGameId[chosenUpd.RemoteGame.GameId] = chosenUpd;
             }
         }
 

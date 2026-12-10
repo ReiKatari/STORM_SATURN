@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mp_mode_local_multi">Lokal (Multi-Kontroler)</string>
+    <string name="mp_mode_lan_net">Jaringan Lokal (LAN)</string>
+    <string name="mp_mode_internet_relay">Internet (Kode Ruang)</string>
+    <string name="mp_mode_local_over_internet">Lokal lewat Internet</string>
+    <string name="mp_role_host">Buat Ruang</string>
+    <string name="mp_role_join">Gabung Ruang</string>
+    <string name="mp_room_code_label">Kode Ruang</string>
+    <string name="mp_btn_generate_code">Kode Baru</string>
+    <string name="mp_btn_scan_rooms">Cari Ruang</string>
+    <string name="mp_rooms_list_title">Ruang Ditemukan</string>
+    <string name="mp_rooms_empty">Belum ada ruang aktif ditemukan.</string>
+    <string name="mp_error_connect">Koneksi gagal. Periksa kode ruang atau jaringan.</string>
+    <string name="mp_status_active_fmt">Aktif: %1$s (%2$s)</string>
+</resources>

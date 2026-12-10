@@ -73,7 +73,7 @@ object SgwApiClient {
         var lastError: Throwable? = null
         var overviewJsonCache: String? = null
 
-        for (platform in SgwPlatform.entries) {
+        for (platform in SgwPlatform.entries.filter { it.queryApi && it.platformId > 0 }) {
             runCatching {
                 val gamesJson = fetchWithCache(
                     cacheFile = File(context.cacheDir, "sgw_saturn_games_${platform.platformId}.json"),

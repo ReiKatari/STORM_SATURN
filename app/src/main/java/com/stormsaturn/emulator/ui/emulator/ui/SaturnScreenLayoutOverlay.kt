@@ -151,8 +151,8 @@ fun SaturnScreenLayoutOverlay(
 
     fun applyFallbackPostProcess(mode: SaturnDepth3dMode, strength: Int) {
         val fsrMode = (prefs.getString("video_fsr_mode", "0")?.toIntOrNull() ?: 0).coerceIn(0, 2)
-        val fsrQuality = SaturnFsrQuality.fromPreference(prefs.getString("video_fsr_quality_mode", "0"))
-        val fsrSharpness = prefs.getInt("video_fsr_sharpness", 50).coerceIn(0, 100)
+        val fsrQuality = SaturnFsrQuality.fromPreference(prefs.getString("video_fsr_quality_mode", "1"))
+        val fsrSharpness = prefs.getInt("video_fsr_sharpness", 30).coerceIn(0, 100)
         val frameGen = prefs.getBoolean("video_frame_gen", false)
         runCatching {
             NativeSaturnCore.nativeSetPostProcess(

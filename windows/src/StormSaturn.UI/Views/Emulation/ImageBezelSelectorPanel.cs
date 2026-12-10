@@ -115,8 +115,8 @@ public static class ImageBezelSelectorPanel
             var sysRow = new WrapPanel { Orientation = Orientation.Horizontal };
             (SaturnPlatformKind Plat, string Label, Color Accent)[] tabs =
             [
-                (SaturnPlatformKind.SegaSaturn, "Saturn", Color.Parse("#3B82F6")),
-                (SaturnPlatformKind.SegaStv, "ST-V", Color.Parse("#EC4899")),
+                (SaturnPlatformKind.SegaSaturn, "Sega Saturn", Color.Parse("#3B82F6")),
+                (SaturnPlatformKind.SegaStv, "Sega ST-V", Color.Parse("#EC4899")),
             ];
             foreach (var tab in tabs)
             {

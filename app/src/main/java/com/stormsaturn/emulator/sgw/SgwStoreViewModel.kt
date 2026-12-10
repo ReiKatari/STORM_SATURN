@@ -25,6 +25,8 @@ import javax.inject.Inject
 enum class SgwStoreTab {
     ALL,
     SATURN,
+    VSATURN,
+    HISATURN,
     STV,
     TRANSLATIONS,
     UPDATES,
@@ -91,6 +93,7 @@ class SgwStoreViewModel @Inject constructor(
         romsRepository.getRoms(),
         activeDownload,
         statusMessage,
+        SgwInstalledIndexStore.revisionFlow,
     ) { values: Array<Any?> ->
         @Suppress("UNCHECKED_CAST")
         val catalog = values[0] as List<SgwStoreItem>
@@ -110,18 +113,20 @@ class SgwStoreViewModel @Inject constructor(
         val localByUri = localRoms.associateBy { it.uri.toString() }
 
         val allCount = catalog.size
-        val saturnCount = catalog.count { it.platform == SgwPlatform.SATURN }
-        val stvCount = catalog.count { it.platform == SgwPlatform.STV }
+        val saturnCount = catalog.count { it.platform.matchesFilter(SgwPlatform.SATURN) }
+        val stvCount = catalog.count { it.platform.matchesFilter(SgwPlatform.STV) }
         val translationsCount = catalog.count { it.hasRussian }
-        val updatesListAll = matchResult.updatesByRomUri.values.toList()
+        val updatesListAll = matchResult.updatesByRomUri.values.distinctBy { it.storeItem.key }
         val updatesCount = updatesListAll.size
 
         val normQuery = query.trim().lowercase()
         val filteredItems = catalog.filter { item ->
             val matchesFilter = when (activeFilter) {
                 SgwStoreTab.ALL -> true
-                SgwStoreTab.SATURN -> item.platform == SgwPlatform.SATURN
-                SgwStoreTab.STV -> item.platform == SgwPlatform.STV
+                SgwStoreTab.SATURN -> item.platform.matchesFilter(SgwPlatform.SATURN)
+                SgwStoreTab.VSATURN -> item.platform.matchesFilter(SgwPlatform.V_SATURN)
+                SgwStoreTab.HISATURN -> item.platform.matchesFilter(SgwPlatform.HI_SATURN)
+                SgwStoreTab.STV -> item.platform.matchesFilter(SgwPlatform.STV)
                 SgwStoreTab.TRANSLATIONS -> item.hasRussian
                 SgwStoreTab.UPDATES -> matchResult.updatesByItemKey.containsKey(item.key)
             }
@@ -211,8 +216,21 @@ class SgwStoreViewModel @Inject constructor(
             item.platformSlug.lowercase().contains(normQuery)
     }
 
+    fun onResume() {
+        romsRepository.rescanRoms()
+        viewModelScope.launch(Dispatchers.IO) {
+            SgwInstalledIndexStore.pruneMissingEntries(context)
+        }
+    }
+
     fun refreshCatalog(forceRefresh: Boolean = true) {
+        if (forceRefresh) {
+            romsRepository.rescanRoms()
+        }
         viewModelScope.launch {
+            kotlinx.coroutines.withContext(Dispatchers.IO) {
+                SgwInstalledIndexStore.pruneMissingEntries(context)
+            }
             isLoading.value = true
             errorMessage.value = null
             runCatching {

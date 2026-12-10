@@ -32,9 +32,11 @@ public sealed class SgwStoreView : Grid
     {
         All = 0,
         Saturn = 1,
+        VSaturn = 2,
         Stv = 3,
         Translations = 4,
         Updates = 5,
+        HiSaturn = 6,
     }
 
     private enum StatusFilter
@@ -75,6 +77,10 @@ public sealed class SgwStoreView : Grid
     private readonly TextBlock _tabAllLabel = new() { FontSize = 11.5, FontWeight = FontWeight.Bold };
     private readonly Border _tabSaturnBtn;
     private readonly TextBlock _tabSaturnLabel = new() { FontSize = 11.5, FontWeight = FontWeight.Bold };
+    private readonly Border _tabVSaturnBtn;
+    private readonly TextBlock _tabVSaturnLabel = new() { FontSize = 11.5, FontWeight = FontWeight.Bold };
+    private readonly Border _tabHiSaturnBtn;
+    private readonly TextBlock _tabHiSaturnLabel = new() { FontSize = 11.5, FontWeight = FontWeight.Bold };
     private readonly Border _tabStvBtn;
     private readonly TextBlock _tabStvLabel = new() { FontSize = 11.5, FontWeight = FontWeight.Bold };
     private readonly Border _tabTranslationsBtn;
@@ -133,6 +139,8 @@ public sealed class SgwStoreView : Grid
 
         _tabAllBtn = CreateTabButton(_tabAllLabel, () => SelectTab(StoreTab.All));
         _tabSaturnBtn = CreateTabButton(_tabSaturnLabel, () => SelectTab(StoreTab.Saturn));
+        _tabVSaturnBtn = CreateTabButton(_tabVSaturnLabel, () => SelectTab(StoreTab.VSaturn));
+        _tabHiSaturnBtn = CreateTabButton(_tabHiSaturnLabel, () => SelectTab(StoreTab.HiSaturn));
         _tabStvBtn = CreateTabButton(_tabStvLabel, () => SelectTab(StoreTab.Stv));
         _tabTranslationsBtn = CreateTabButton(_tabTranslationsLabel, () => SelectTab(StoreTab.Translations));
         _tabUpdatesBtn = CreateTabButton(_tabUpdatesLabel, () => SelectTab(StoreTab.Updates));
@@ -141,7 +149,7 @@ public sealed class SgwStoreView : Grid
         {
             Orientation = Orientation.Horizontal,
             VerticalAlignment = VerticalAlignment.Center,
-            Children = { _tabAllBtn, _tabSaturnBtn, _tabStvBtn, _tabTranslationsBtn, _tabUpdatesBtn }
+            Children = { _tabAllBtn, _tabSaturnBtn, _tabVSaturnBtn, _tabHiSaturnBtn, _tabStvBtn, _tabTranslationsBtn, _tabUpdatesBtn }
         };
 
         var searchSortRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 10 };
@@ -476,12 +484,16 @@ public sealed class SgwStoreView : Grid
 
         _tabAllLabel.Text = $"{LocalizationService.T("SgwTabAllPlatforms")} ({allCount})";
         _tabSaturnLabel.Text = $"Sega Saturn ({saturnCount})";
+        _tabVSaturnLabel.Text = $"JVC Victor V-Saturn ({saturnCount})";
+        _tabHiSaturnLabel.Text = $"Hitachi Hi-Saturn ({saturnCount})";
         _tabStvLabel.Text = $"Sega ST-V ({stvCount})";
         _tabTranslationsLabel.Text = $"{LocalizationService.T("SgwTabTranslations")} ({transCount})";
         _tabUpdatesLabel.Text = LocalizationService.F("SgwTabUpdatesFmt", updatesCount);
 
         StyleTab(_tabAllBtn, _tabAllLabel, _activeTab == StoreTab.All);
         StyleTab(_tabSaturnBtn, _tabSaturnLabel, _activeTab == StoreTab.Saturn);
+        StyleTab(_tabVSaturnBtn, _tabVSaturnLabel, _activeTab == StoreTab.VSaturn);
+        StyleTab(_tabHiSaturnBtn, _tabHiSaturnLabel, _activeTab == StoreTab.HiSaturn);
         StyleTab(_tabStvBtn, _tabStvLabel, _activeTab == StoreTab.Stv);
         StyleTab(_tabTranslationsBtn, _tabTranslationsLabel, _activeTab == StoreTab.Translations);
         StyleTab(_tabUpdatesBtn, _tabUpdatesLabel, _activeTab == StoreTab.Updates);
@@ -537,13 +549,16 @@ public sealed class SgwStoreView : Grid
 
         if (_activeTab == StoreTab.Updates)
         {
-            var updList = updatesByPath.Values.Where(u =>
-                (string.IsNullOrEmpty(q) ||
-                 u.LocalGame.GetDisplayTitle().Contains(q, StringComparison.OrdinalIgnoreCase) ||
-                 MatchesQuery(u.RemoteGame, q)) &&
-                MatchesStatusFilter(u.RemoteGame, installedByGameId, updatesByGameId) &&
-                MatchesRegionFilter(u.RemoteGame)
-            ).ToList();
+            var updList = updatesByPath.Values
+                .GroupBy(u => $"{u.RemoteGame.PlatformId}|{u.RemoteGame.GameId}|{u.RemoteGame.IsRussianTranslation}|{u.RemoteGame.TranslationReleaseId}")
+                .Select(g => g.First())
+                .Where(u =>
+                    (string.IsNullOrEmpty(q) ||
+                     u.LocalGame.GetDisplayTitle().Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                     MatchesQuery(u.RemoteGame, q)) &&
+                    MatchesStatusFilter(u.RemoteGame, installedByGameId, updatesByGameId) &&
+                    MatchesRegionFilter(u.RemoteGame)
+                ).ToList();
 
             _statusText.Text = LocalizationService.F("SgwCountSummary", updList.Count, updatesByPath.Count);
             if (updList.Count == 0)
@@ -571,6 +586,8 @@ public sealed class SgwStoreView : Grid
         var filtered = items.Where(item =>
         {
             if (_activeTab == StoreTab.Saturn && !SgwStoreService.MatchesPlatform(item, SgwPlatformFilter.Saturn)) return false;
+            if (_activeTab == StoreTab.VSaturn && !SgwStoreService.MatchesPlatform(item, SgwPlatformFilter.VSaturn)) return false;
+            if (_activeTab == StoreTab.HiSaturn && !SgwStoreService.MatchesPlatform(item, SgwPlatformFilter.HiSaturn)) return false;
             if (_activeTab == StoreTab.Stv && !SgwStoreService.MatchesPlatform(item, SgwPlatformFilter.Stv)) return false;
             if (_activeTab == StoreTab.Translations && !item.IsRussianTranslation && !item.IsTranslationRelease) return false;
             if (!MatchesStatusFilter(item, installedByGameId, updatesByGameId)) return false;
@@ -729,7 +746,7 @@ public sealed class SgwStoreView : Grid
         }
         if (item.HasRetroAchievements)
         {
-            badgesWrap.Children.Add(MakeBadge("RA", "#EAB308"));
+            badgesWrap.Children.Add(MakeBadge("RetroAchievements", "#EAB308"));
         }
 
         // Serial / Title-ID copy pill

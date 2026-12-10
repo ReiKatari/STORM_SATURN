@@ -1141,8 +1141,8 @@ public:
                                      VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
                     pp_history_.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
                 }
-                float jx = (halton_seq(fsr3_frame_idx_ + 1, 2) - 0.5f) * 0.5f;
-                float jy = (halton_seq(fsr3_frame_idx_ + 1, 3) - 0.5f) * 0.5f;
+                float jx = (halton_seq((fsr3_frame_idx_ & 15) + 1, 2) - 0.5f) * 0.5f;
+                float jy = (halton_seq((fsr3_frame_idx_ & 15) + 1, 3) - 0.5f) * 0.5f;
                 VkPushConstants pc_temp{};
                 pc_temp.p0[0] = static_cast<float>(active_w);
                 pc_temp.p0[1] = static_cast<float>(active_h);
@@ -1177,7 +1177,7 @@ public:
                                  VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
                 pp_history_.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
                 fsr3_history_valid_ = true;
-                fsr3_frame_idx_ = (fsr3_frame_idx_ + 1) & 31;
+                fsr3_frame_idx_ = (fsr3_frame_idx_ + 1) & 15;
 
                 VkPushConstants pc_rcas{};
                 pc_rcas.p0[0] = 1.0f / static_cast<float>(st_w);

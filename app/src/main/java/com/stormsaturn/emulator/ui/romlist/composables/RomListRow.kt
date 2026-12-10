@@ -253,7 +253,7 @@ fun RomListRow(
                                 )
                                 Spacer(Modifier.width(1.5.dp))
                                 Text(
-                                    text = "RA",
+                                    text = "RetroAchievements",
                                     style = TextStyle(
                                         fontSize = 7.5.sp,
                                         fontWeight = FontWeight.ExtraBold,

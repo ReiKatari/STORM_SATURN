@@ -1,6 +1,7 @@
 package com.stormsaturn.emulator.sgw
 
 import android.content.Context
+import android.net.Uri
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -56,6 +57,37 @@ object SgwInstalledIndexStore {
             val filtered = readListLocked(context).filterNot { it.romUri == romUri }
             writeListLocked(context, filtered)
             _revisionFlow.value = _revisionFlow.value + 1L
+        }
+    }
+
+    fun pruneMissingEntries(context: Context) {
+        val all = synchronized(lock) { readListLocked(context) }
+        if (all.isEmpty()) return
+        val missingUris = all.map { it.romUri }.filterNot { doesUriExist(context, it) }.toSet()
+        if (missingUris.isEmpty()) return
+        synchronized(lock) {
+            val current = readListLocked(context)
+            val filtered = current.filterNot { it.romUri in missingUris }
+            if (filtered.size != current.size) {
+                writeListLocked(context, filtered)
+                _revisionFlow.value = _revisionFlow.value + 1L
+            }
+        }
+    }
+
+    private fun doesUriExist(context: Context, uriStr: String): Boolean {
+        if (uriStr.isBlank()) return false
+        val uri = runCatching { Uri.parse(uriStr) }.getOrNull() ?: return false
+        val scheme = uri.scheme
+        if (scheme == "file" || scheme == null) {
+            val path = uri.path ?: return false
+            val f = File(path)
+            return f.exists() && f.isFile && f.length() > 0L
+        }
+        return try {
+            context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize > 0L } ?: false
+        } catch (_: Throwable) {
+            false
         }
     }
 

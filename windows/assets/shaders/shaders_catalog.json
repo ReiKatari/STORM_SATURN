@@ -1,5 +1,15 @@
 [
   {
+    "id": "storm_fsr31_super_quality",
+    "name": "AMD FSR 3.1 (Super Quality 80%)",
+    "group": "upscaling",
+    "category": "upscaling",
+    "presetPath": "fsr31-super-quality.slangp",
+    "passes": 2,
+    "featured": true,
+    "format": "slangp"
+  },
+  {
     "id": "dot_glsl",
     "name": "Dot Matrix (dot.glsl)",
     "group": "handheld",

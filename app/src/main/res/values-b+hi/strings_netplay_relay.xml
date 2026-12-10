@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mp_mode_local_multi">लोकल (मल्टी-कंट्रोलर)</string>
+    <string name="mp_mode_lan_net">लोकल नेटवर्क (LAN)</string>
+    <string name="mp_mode_internet_relay">इंटरनेट (रूम कोड)</string>
+    <string name="mp_mode_local_over_internet">इंटरनेट पर लोकल लिंक</string>
+    <string name="mp_role_host">रूम बनाएं</string>
+    <string name="mp_role_join">रूम जॉइन करें</string>
+    <string name="mp_room_code_label">रूम कोड</string>
+    <string name="mp_btn_generate_code">नया कोड</string>
+    <string name="mp_btn_scan_rooms">रूम खोजें</string>
+    <string name="mp_rooms_list_title">मिले हुए रूम</string>
+    <string name="mp_rooms_empty">अभी कोई सक्रिय रूम नहीं मिला।</string>
+    <string name="mp_error_connect">कनेक्शन विफल। रूम कोड या नेटवर्क जांचें।</string>
+    <string name="mp_status_active_fmt">सक्रिय: %1$s (%2$s)</string>
+</resources>

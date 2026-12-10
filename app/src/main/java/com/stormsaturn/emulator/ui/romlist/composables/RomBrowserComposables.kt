@@ -370,6 +370,8 @@ fun FilterChipsRow(
         RomFilter.UNPLAYED to R.string.rom_filter_unplayed,
         RomFilter.HAS_SAVES to R.string.rom_filter_has_saves,
         RomFilter.SATURN_ONLY to R.string.saturn_filter_saturn,
+        RomFilter.VSATURN_ONLY to null,
+        RomFilter.HISATURN_ONLY to null,
         RomFilter.STV_ONLY to R.string.saturn_filter_stv,
         RomFilter.MULTI_DISC to R.string.saturn_filter_multi_disc,
         RomFilter.TRANSLATED_RUS to R.string.saturn_filter_translated_rus,
@@ -382,18 +384,20 @@ fun FilterChipsRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(items, key = { (filter, _) -> filter.name }) { (filter, label) ->
-            val titleText = stringResource(label)
+            val titleText = if (label != null) stringResource(label) else filter.targetSystem?.displayName.orEmpty()
             val displayText = when (filter) {
                 RomFilter.ALL -> "🎮 $titleText"
                 RomFilter.FAVORITES -> "★ $titleText"
                 RomFilter.RECENTLY_PLAYED -> "🕒 $titleText"
                 RomFilter.UNPLAYED -> "✨ $titleText"
                 RomFilter.HAS_SAVES -> "💾 $titleText"
-                RomFilter.SATURN_ONLY -> "🎮 $titleText"
+                RomFilter.SATURN_ONLY,
+                RomFilter.VSATURN_ONLY,
+                RomFilter.HISATURN_ONLY -> "🎮 $titleText"
                 RomFilter.STV_ONLY -> "🕹️ $titleText"
                 RomFilter.MULTI_DISC -> "💿 $titleText"
                 RomFilter.TRANSLATED_RUS -> "🇷🇺 $titleText"
-                RomFilter.WITH_RETRO_ACHIEVEMENTS -> "🏆 RA"
+                RomFilter.WITH_RETRO_ACHIEVEMENTS -> "🏆 $titleText"
             }
             val isSelected = if (filter == RomFilter.ALL) {
                 selected == RomFilter.ALL && !hasActiveModFilter

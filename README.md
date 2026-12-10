@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/ReiKatari/STORM_SATURN">GitHub Repository</a> -
-  <a href="https://github.com/ReiKatari/STORM_SATURN/releases/tag/1.15.0">Релиз STORM SATURN 1.15.0</a> -
+  <a href="https://github.com/ReiKatari/STORM_SATURN/releases/tag/2.1.0">Релиз STORM SATURN 1.15.0</a> -
   <a href="https://stormgamesworld.ru/programs?repo=STORM_SATURN">Страница на STORM GAMES WORLD</a>
 </p>
 

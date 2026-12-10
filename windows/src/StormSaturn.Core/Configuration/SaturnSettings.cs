@@ -222,8 +222,8 @@ public sealed class SaturnSettings
     public bool EnableLibrashader { get; set; } = false;
     public string ShaderPassFilter { get; set; } = "default"; // "default", "nearest", "linear"
     public int ShaderPassScale { get; set; } = 0; // 0 = default, 1..5 = 1x..5x
-    public int FsrSharpness { get; set; } = 50;
-    public SaturnFsrQuality FsrQualityMode { get; set; } = SaturnFsrQuality.UltraQuality;
+    public int FsrSharpness { get; set; } = 30;
+    public SaturnFsrQuality FsrQualityMode { get; set; } = SaturnFsrQuality.SuperQuality;
     public bool FrameGeneration { get; set; } = false;
     public Saturn3DMode Depth3DMode { get; set; } = Saturn3DMode.Off;
     public int Depth3DStrength { get; set; } = 45;
@@ -495,11 +495,7 @@ public sealed class SaturnGameRecord
     public bool IsMultiDisc => DiscTotal > 1;
 
     [JsonIgnore]
-    public string PlatformBadgeText => PlatformKind switch
-    {
-        SaturnPlatformKind.SegaStv => "ST-V",
-        _ => "SATURN",
-    };
+    public string PlatformBadgeText => PlatformKind.FullDisplayName();
 
     [JsonIgnore]
     public string RegionBadgeCode => Region switch

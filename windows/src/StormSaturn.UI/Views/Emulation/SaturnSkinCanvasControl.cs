@@ -495,11 +495,7 @@ public sealed class SaturnSkinCanvasControl : Control
         _ => "SEGA SATURN",
     };
 
-    private static string GetPlatformShortTag(SaturnPlatformKind platform) => platform switch
-    {
-        SaturnPlatformKind.SegaStv => "ST-V",
-        _ => "SATURN",
-    };
+    private static string GetPlatformShortTag(SaturnPlatformKind platform) => platform.FullDisplayName();
 
     private static void DrawArtisticBezel(
         SKCanvas canvas,

@@ -111,9 +111,13 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
                         .edit()
                         .putBoolean(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ENABLED, true)
                         .putString(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ID, imported.storageId)
+                        .putBoolean("console_skin_enabled", false)
                         .apply()
                     findPreference<SwitchPreference>("image_bezel_enabled")?.isChecked = true
+                    findPreference<SwitchPreference>("console_skin_enabled")?.isChecked = false
                     updateImageBezelPickerState(true)
+                    updateConsoleSkinPickerState(false)
+                    syncSkinBezelInterlockSummaries(bezelEnabled = true, skinEnabled = false)
                     Toast.makeText(ctx, getString(R.string.saturn_image_bezel_imported_fmt, imported.title), Toast.LENGTH_SHORT).show()
                 } else {
                     Toast.makeText(ctx, R.string.saturn_image_bezel_import_failed, Toast.LENGTH_SHORT).show()
@@ -129,11 +133,29 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
                 val enabled = sp.getBoolean("image_bezel_enabled", false)
                 findPreference<SwitchPreference>("image_bezel_enabled")?.isChecked = enabled
                 updateImageBezelPickerState(enabled)
+                if (enabled && sp.getBoolean("console_skin_enabled", false)) {
+                    sp.edit().putBoolean("console_skin_enabled", false).apply()
+                    findPreference<SwitchPreference>("console_skin_enabled")?.isChecked = false
+                    updateConsoleSkinPickerState(false)
+                }
+                syncSkinBezelInterlockSummaries(
+                    bezelEnabled = enabled,
+                    skinEnabled = if (enabled) false else sp.getBoolean("console_skin_enabled", false),
+                )
             }
             "console_skin_enabled" -> {
                 val enabled = sp.getBoolean("console_skin_enabled", false)
                 findPreference<SwitchPreference>("console_skin_enabled")?.isChecked = enabled
                 updateConsoleSkinPickerState(enabled)
+                if (enabled && sp.getBoolean("image_bezel_enabled", false)) {
+                    sp.edit().putBoolean("image_bezel_enabled", false).apply()
+                    findPreference<SwitchPreference>("image_bezel_enabled")?.isChecked = false
+                    updateImageBezelPickerState(false)
+                }
+                syncSkinBezelInterlockSummaries(
+                    bezelEnabled = if (enabled) false else sp.getBoolean("image_bezel_enabled", false),
+                    skinEnabled = enabled,
+                )
             }
             "vulkan_driver_mode", "selected_vulkan_driver_id", "installed_vulkan_drivers_json" -> {
                 val rendererValue = findPreference<ListPreference>("video_renderer")?.value
@@ -226,10 +248,12 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         }
         fsrQualityPref?.setOnPreferenceChangeListener { _, newValue ->
             val mappedSharpness = when ((newValue as? String)?.trim()) {
-                "0" -> 25
-                "1" -> 50
-                "2" -> 65
-                "3" -> 80
+                "0" -> 15
+                "1" -> 30
+                "2" -> 50
+                "3" -> 65
+                "4" -> 80
+                "5" -> 90
                 else -> null
             }
             if (mappedSharpness != null) {
@@ -323,15 +347,33 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         // Vulkan Driver Center (exact 5-item STORM DS parity)
         setupVulkanDriverPreferences(rendererPref?.value)
 
-        // Artistic image bezels (OFF by default) + Console 3D skin (OFF by default) & HUD
+        // Artistic image bezels (OFF by default) + Console 3D skin (OFF by default), mutually exclusive
         val bezelEnabledPref = findPreference<SwitchPreference>("image_bezel_enabled")
         val bezelPickerPref = findPreference<Preference>("image_bezel_picker")
-        val initialBezelEnabled = preferenceManager.sharedPreferences?.getBoolean("image_bezel_enabled", false) ?: false
+        val skinEnabledPref = findPreference<SwitchPreference>("console_skin_enabled")
+        val skinPickerPref = findPreference<Preference>("console_skin_picker")
+        var initialSkinEnabled = preferenceManager.sharedPreferences?.getBoolean("console_skin_enabled", false) ?: false
+        var initialBezelEnabled = preferenceManager.sharedPreferences?.getBoolean("image_bezel_enabled", false) ?: false
+        if (initialSkinEnabled && initialBezelEnabled) {
+            initialBezelEnabled = false
+            preferenceManager.sharedPreferences?.edit()?.putBoolean("image_bezel_enabled", false)?.apply()
+        }
         bezelEnabledPref?.isChecked = initialBezelEnabled
         updateImageBezelPickerState(initialBezelEnabled)
         bezelEnabledPref?.setOnPreferenceChangeListener { _, newValue ->
             val enabled = newValue as? Boolean ?: false
+            if (enabled) {
+                if (skinEnabledPref?.isChecked == true) {
+                    skinEnabledPref.isChecked = false
+                    preferenceManager.sharedPreferences?.edit()?.putBoolean("console_skin_enabled", false)?.apply()
+                }
+                updateConsoleSkinPickerState(false)
+            }
             updateImageBezelPickerState(enabled)
+            syncSkinBezelInterlockSummaries(
+                bezelEnabled = enabled,
+                skinEnabled = if (enabled) false else (skinEnabledPref?.isChecked == true),
+            )
             true
         }
         bezelPickerPref?.setOnPreferenceClickListener {
@@ -345,16 +387,25 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         }
 
         // Console skin & HUD
-        val skinEnabledPref = findPreference<SwitchPreference>("console_skin_enabled")
-        val skinPickerPref = findPreference<Preference>("console_skin_picker")
-        val initialSkinEnabled = preferenceManager.sharedPreferences?.getBoolean("console_skin_enabled", false) ?: false
         skinEnabledPref?.isChecked = initialSkinEnabled
         updateConsoleSkinPickerState(initialSkinEnabled)
         skinEnabledPref?.setOnPreferenceChangeListener { _, newValue ->
             val enabled = newValue as? Boolean ?: false
+            if (enabled) {
+                if (bezelEnabledPref?.isChecked == true) {
+                    bezelEnabledPref.isChecked = false
+                    preferenceManager.sharedPreferences?.edit()?.putBoolean("image_bezel_enabled", false)?.apply()
+                }
+                updateImageBezelPickerState(false)
+            }
             updateConsoleSkinPickerState(enabled)
+            syncSkinBezelInterlockSummaries(
+                bezelEnabled = if (enabled) false else (bezelEnabledPref?.isChecked == true),
+                skinEnabled = enabled,
+            )
             true
         }
+        syncSkinBezelInterlockSummaries(bezelEnabled = initialBezelEnabled, skinEnabled = initialSkinEnabled)
         skinPickerPref?.setOnPreferenceClickListener {
             SaturnSkinPickerDialog.show(requireContext(), settingsRepository)
             true
@@ -416,12 +467,18 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         }
         PreferenceManager.getDefaultSharedPreferences(ctx).registerOnSharedPreferenceChangeListener(prefChangeListener)
         updateRetroArchShaderSummary()
-        val bezelEnabled = PreferenceManager.getDefaultSharedPreferences(ctx).getBoolean("image_bezel_enabled", false)
+        val sp = PreferenceManager.getDefaultSharedPreferences(ctx)
+        val skinEnabled = sp.getBoolean("console_skin_enabled", false)
+        var bezelEnabled = sp.getBoolean("image_bezel_enabled", false)
+        if (skinEnabled && bezelEnabled) {
+            bezelEnabled = false
+            sp.edit().putBoolean("image_bezel_enabled", false).apply()
+        }
         findPreference<SwitchPreference>("image_bezel_enabled")?.isChecked = bezelEnabled
         updateImageBezelPickerState(bezelEnabled)
-        val skinEnabled = PreferenceManager.getDefaultSharedPreferences(ctx).getBoolean("console_skin_enabled", false)
         findPreference<SwitchPreference>("console_skin_enabled")?.isChecked = skinEnabled
         updateConsoleSkinPickerState(skinEnabled)
+        syncSkinBezelInterlockSummaries(bezelEnabled = bezelEnabled, skinEnabled = skinEnabled)
         val rendererValue = findPreference<ListPreference>("video_renderer")?.value
         updateVulkanDriverCategoryState(rendererValue)
         updateFsrVisibility(findPreference<ListPreference>("video_fsr_mode")?.value, rendererValue)
@@ -465,6 +522,24 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
                 ctx.getString(R.string.off)
             })
         }
+    }
+
+    private fun syncSkinBezelInterlockSummaries(bezelEnabled: Boolean, skinEnabled: Boolean) {
+        val ctx = context ?: return
+        findPreference<SwitchPreference>("image_bezel_enabled")?.setSummarySafe(
+            if (skinEnabled) {
+                ctx.getString(R.string.video_interlock_locked_by_skin)
+            } else {
+                ctx.getString(R.string.saturn_image_bezel_enable_summary)
+            },
+        )
+        findPreference<SwitchPreference>("console_skin_enabled")?.setSummarySafe(
+            if (bezelEnabled) {
+                ctx.getString(R.string.video_interlock_locked_by_bezel)
+            } else {
+                ctx.getString(R.string.saturn_skin_enable_3d_summary)
+            },
+        )
     }
 
     private fun fmtConv(raw: Int): String {
@@ -848,14 +923,14 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             else -> "2"
         }
         val fsrQualityValue = when (presetIndex) {
-            2 -> "0"
-            1 -> "1"
-            else -> "2"
+            2 -> "1"
+            1 -> "2"
+            else -> "3"
         }
         val fsrSharpnessValue = when (presetIndex) {
-            2 -> 25
+            2 -> 30
             1 -> 50
-            else -> 50
+            else -> 65
         }
 
         preferenceManager.sharedPreferences?.edit()?.apply {
@@ -893,8 +968,8 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             putBoolean("saturn_transparent_mesh", true)
             putInt("saturn_overscan_crop", 0)
             putString("video_fsr_mode", "0")
-            putString("video_fsr_quality_mode", "0")
-            putInt("video_fsr_sharpness", 50)
+            putString("video_fsr_quality_mode", "1")
+            putInt("video_fsr_sharpness", 30)
             putBoolean("video_frame_gen", false)
             putString("video_depth_3d_mode", "0")
             putInt("video_depth_3d_strength", 35)
@@ -922,10 +997,10 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         findPreference<SwitchPreference>("saturn_transparent_mesh")?.isChecked = true
         findPreference<SeekBarPreference>("saturn_overscan_crop")?.value = 0
         findPreference<ListPreference>("video_fsr_mode")?.value = "0"
-        findPreference<ListPreference>("video_fsr_quality_mode")?.value = "0"
+        findPreference<ListPreference>("video_fsr_quality_mode")?.value = "1"
         findPreference<SeekBarPreference>("video_fsr_sharpness")?.let {
-            it.value = 50
-            it.setSummarySafe(getString(R.string.video_fsr_sharpness_summary, 50))
+            it.value = 30
+            it.setSummarySafe(getString(R.string.video_fsr_sharpness_summary, 30))
         }
         findPreference<SwitchPreference>("video_frame_gen")?.isChecked = false
         findPreference<ListPreference>("video_depth_3d_mode")?.value = "0"

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mp_mode_local_multi">Locale (Multi-controller)</string>
+    <string name="mp_mode_lan_net">Rete locale (LAN)</string>
+    <string name="mp_mode_internet_relay">Internet (Codice stanza)</string>
+    <string name="mp_mode_local_over_internet">Locale via Internet</string>
+    <string name="mp_role_host">Crea stanza</string>
+    <string name="mp_role_join">Unisciti</string>
+    <string name="mp_room_code_label">Codice stanza</string>
+    <string name="mp_btn_generate_code">Nuovo codice</string>
+    <string name="mp_btn_scan_rooms">Cerca stanze</string>
+    <string name="mp_rooms_list_title">Stanze trovate</string>
+    <string name="mp_rooms_empty">Nessuna stanza attiva trovata.</string>
+    <string name="mp_error_connect">Connessione non riuscita. Controlla il codice o la rete.</string>
+    <string name="mp_status_active_fmt">Attivo: %1$s (%2$s)</string>
+</resources>

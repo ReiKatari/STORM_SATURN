@@ -128,7 +128,10 @@ private fun SaturnSkinPickerContent(
                         checked = skinEnabled,
                         onCheckedChange = {
                             skinEnabled = it
-                            prefs.edit().putBoolean("console_skin_enabled", it).apply()
+                            prefs.edit().apply {
+                                putBoolean("console_skin_enabled", it)
+                                if (it) putBoolean(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ENABLED, false)
+                            }.apply()
                         },
                     )
                 }
@@ -220,7 +223,10 @@ private fun SaturnSkinPickerContent(
                                 settingsRepository.setSelectedSkinTheme(theme.key)
                                 val enable = theme != SaturnSkinTheme.NONE
                                 skinEnabled = enable
-                                prefs.edit().putBoolean("console_skin_enabled", enable).apply()
+                                prefs.edit().apply {
+                                    putBoolean("console_skin_enabled", enable)
+                                    if (enable) putBoolean(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ENABLED, false)
+                                }.apply()
                             }
                             .padding(8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mp_mode_local_multi">ローカル (マルチコントローラー)</string>
+    <string name="mp_mode_lan_net">ローカルネットワーク (LAN)</string>
+    <string name="mp_mode_internet_relay">インターネット (ルームコード)</string>
+    <string name="mp_mode_local_over_internet">インターネット経由ローカル通信</string>
+    <string name="mp_role_host">ルーム作成</string>
+    <string name="mp_role_join">ルーム参加</string>
+    <string name="mp_room_code_label">ルームコード</string>
+    <string name="mp_btn_generate_code">新規コード</string>
+    <string name="mp_btn_scan_rooms">ルーム検索</string>
+    <string name="mp_rooms_list_title">見つかったルーム</string>
+    <string name="mp_rooms_empty">有効なルームがまだ見つかりません。</string>
+    <string name="mp_error_connect">接続に失敗しました。コードまたは通信を確認してください。</string>
+    <string name="mp_status_active_fmt">接続中: %1$s (%2$s)</string>
+</resources>

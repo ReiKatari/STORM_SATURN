@@ -2,6 +2,7 @@
 #define STORM_SATURN_INTERNAL_HPP
 
 #include "storm_saturn_core.h"
+#include "storm_netplay_transport.hpp"
 #include "libretro.h"
 
 #include <atomic>
@@ -330,6 +331,8 @@ struct StormSaturnContext {
     storm::YmirRuntime* ymir_rt = nullptr;
     bool hle_bios_active = false;
     bool wx_jit_capable = false;
+    storm::StormNetplayTransport netplay{};
+    storm::StormTripleBuffer<std::vector<uint32_t>> b2_triple_buf{};
 };
 
 #endif // STORM_SATURN_INTERNAL_HPP

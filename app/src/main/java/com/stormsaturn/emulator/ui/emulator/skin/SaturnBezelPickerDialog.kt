@@ -156,6 +156,7 @@ private fun SaturnBezelPickerContent(
         prefs.edit()
             .putBoolean(BezelRepository.PREF_IMAGE_BEZEL_ENABLED, true)
             .putString(BezelRepository.PREF_IMAGE_BEZEL_ID, id)
+            .putBoolean("console_skin_enabled", false)
             .apply()
     }
 
@@ -193,7 +194,10 @@ private fun SaturnBezelPickerContent(
                         checked = bezelEnabled,
                         onCheckedChange = { enabled ->
                             bezelEnabled = enabled
-                            prefs.edit().putBoolean(BezelRepository.PREF_IMAGE_BEZEL_ENABLED, enabled).apply()
+                            prefs.edit().apply {
+                                putBoolean(BezelRepository.PREF_IMAGE_BEZEL_ENABLED, enabled)
+                                if (enabled) putBoolean("console_skin_enabled", false)
+                            }.apply()
                         },
                     )
                 }

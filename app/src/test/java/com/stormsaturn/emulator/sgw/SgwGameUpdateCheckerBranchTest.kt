@@ -312,4 +312,71 @@ class SgwGameUpdateCheckerBranchTest {
         assertEquals(setOf("game_1805"), res.installedSnapshotByItemKey.keys)
         assertTrue(res.updatesByRomUri.isEmpty())
     }
+
+    @Test
+    fun `two duplicate local copies of same game produce only one update card`() {
+        val catalog = buildLiveCatalogFixture()
+        val copy1 = makeSnap(
+            fileName = "folder1/Albert Odyssey - Legend of Eldean (1997) [US] [MOD - M. RUS] (1.0 - T-12705H - A98B9873) (1G+1M).chd",
+            productId = "T-12705H",
+            region = SaturnRegion.NORTH_AMERICA,
+            isTranslatedRus = true,
+            fileSizeBytes = 360000000L,
+        ).copy(uriString = "content://roms/folder1/albert.chd")
+        val copy2 = makeSnap(
+            fileName = "folder2/Albert Odyssey - Legend of Eldean (1997) [US] [MOD - M. RUS] (1.0 - T-12705H - A98B9873) (1G+1M).chd",
+            productId = "T-12705H",
+            region = SaturnRegion.NORTH_AMERICA,
+            isTranslatedRus = true,
+            fileSizeBytes = 360000000L,
+        ).copy(uriString = "content://roms/folder2/albert.chd")
+
+        val res = SgwGameUpdateChecker.matchSnapshotsToCatalog(listOf(copy1, copy2), catalog)
+        assertEquals(1, res.updatesByRomUri.size)
+        assertEquals(1, res.updatesByItemKey.size)
+        assertEquals("game_3496", res.updatesByItemKey.keys.first())
+    }
+
+    @Test
+    fun `one outdated copy and one up to date copy produce zero update cards and keep installed status`() {
+        val catalog = buildLiveCatalogFixture()
+        val oldCopy = makeSnap(
+            fileName = "folder1/Albert Odyssey - Legend of Eldean (1997) [US] [MOD - M. RUS] (1.0 - T-12705H - A98B9873) (1G+1M).chd",
+            productId = "T-12705H",
+            region = SaturnRegion.NORTH_AMERICA,
+            isTranslatedRus = true,
+            fileSizeBytes = 360000000L,
+        ).copy(uriString = "content://roms/folder1/albert_old.chd")
+        val currentCopy = makeSnap(
+            fileName = "folder2/Albert Odyssey - Legend of Eldean (1997) [US] [MOD - M. RUS] (1.0 - T-12705H - A98B9873) (1G+1M).chd",
+            productId = "T-12705H",
+            region = SaturnRegion.NORTH_AMERICA,
+            isTranslatedRus = true,
+            fileSizeBytes = 372598946L,
+        ).copy(uriString = "content://roms/folder2/albert_cur.chd")
+
+        val res = SgwGameUpdateChecker.matchSnapshotsToCatalog(listOf(oldCopy, currentCopy), catalog)
+        assertTrue(res.updatesByRomUri.isEmpty())
+        assertTrue(res.updatesByItemKey.isEmpty())
+        assertEquals(setOf("game_3496"), res.installedSnapshotByItemKey.keys)
+    }
+
+    @Test
+    fun `removing local snapshot clears installed and update status`() {
+        val catalog = buildLiveCatalogFixture()
+        val currentCopy = makeSnap(
+            fileName = "Albert Odyssey - Legend of Eldean (1997) [US] [MOD - M. RUS] (1.0 - T-12705H - A98B9873) (1G+1M).chd",
+            productId = "T-12705H",
+            region = SaturnRegion.NORTH_AMERICA,
+            isTranslatedRus = true,
+            fileSizeBytes = 372598946L,
+        )
+
+        val before = SgwGameUpdateChecker.matchSnapshotsToCatalog(listOf(currentCopy), catalog)
+        assertEquals(setOf("game_3496"), before.installedSnapshotByItemKey.keys)
+
+        val after = SgwGameUpdateChecker.matchSnapshotsToCatalog(emptyList(), catalog)
+        assertTrue(after.installedSnapshotByItemKey.isEmpty())
+        assertTrue(after.updatesByRomUri.isEmpty())
+    }
 }

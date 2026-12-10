@@ -784,10 +784,11 @@
         <item>@string/video_fsr_mode_fsr3</item>
     </string-array>
     <string-array name="video_fsr_quality_options">
-        <item>@string/video_fsr_quality_ultra</item>
-        <item>@string/video_fsr_quality_quality</item>
-        <item>@string/video_fsr_quality_balanced</item>
-        <item>@string/video_fsr_quality_performance</item>
-        <item>@string/video_fsr_quality_custom</item>
+        <item>@string/vid_fsr_q_native</item>
+        <item>@string/vid_fsr_q_super</item>
+        <item>@string/vid_fsr_q_quality</item>
+        <item>@string/vid_fsr_q_balanced</item>
+        <item>@string/vid_fsr_q_performance</item>
+        <item>@string/vid_fsr_q_ultra_perf</item>
     </string-array>
 </resources>

@@ -463,8 +463,10 @@ uniform sampler2D u_prev_tex;
 uniform sampler2D u_history_tex;
 uniform vec2 u_src_size;
 uniform vec2 u_inv_src_size;
+uniform vec2 u_inv_stage_size;
 uniform vec2 u_jitter;
 uniform float u_reset_history;
+uniform float u_ghosting;
 in vec2 v_uv;
 out vec4 frag_color;
 
@@ -498,17 +500,25 @@ vec3 clip_aabb(vec3 aabb_min, vec3 aabb_max, vec3 hist) {
 }
 
 void main() {
-    vec2 jittered_uv = clamp(v_uv + u_jitter * u_inv_src_size, vec2(0.0), vec2(1.0));
-    vec2 pos = jittered_uv * u_src_size;
-    vec2 tex_center = (floor(pos) + 0.5) * u_inv_src_size;
-    vec2 d = clamp(pos - (floor(pos) + 0.5), vec2(-0.5), vec2(0.5));
+    vec2 p = v_uv * u_src_size + u_jitter;
+    vec2 pf = floor(p - 0.5) + 0.5;
+    vec2 d = p - pf;
+    vec2 tex_center = clamp(pf * u_inv_src_size, vec2(0.0), vec2(1.0));
 
-    vec3 s_c = texture(u_tex, clamp(tex_center, vec2(0.0), vec2(1.0))).rgb;
-    vec3 s_l = texture(u_tex, clamp(tex_center + vec2(-u_inv_src_size.x, 0.0), vec2(0.0), vec2(1.0))).rgb;
-    vec3 s_r = texture(u_tex, clamp(tex_center + vec2( u_inv_src_size.x, 0.0), vec2(0.0), vec2(1.0))).rgb;
-    vec3 s_u = texture(u_tex, clamp(tex_center + vec2(0.0, -u_inv_src_size.y), vec2(0.0), vec2(1.0))).rgb;
-    vec3 s_d = texture(u_tex, clamp(tex_center + vec2(0.0,  u_inv_src_size.y), vec2(0.0), vec2(1.0))).rgb;
+    vec3 s_c  = texture(u_tex, tex_center).rgb;
+    vec3 s_l  = texture(u_tex, clamp(tex_center + vec2(-u_inv_src_size.x, 0.0), vec2(0.0), vec2(1.0))).rgb;
+    vec3 s_r  = texture(u_tex, clamp(tex_center + vec2( u_inv_src_size.x, 0.0), vec2(0.0), vec2(1.0))).rgb;
+    vec3 s_u  = texture(u_tex, clamp(tex_center + vec2(0.0, -u_inv_src_size.y), vec2(0.0), vec2(1.0))).rgb;
+    vec3 s_d  = texture(u_tex, clamp(tex_center + vec2(0.0,  u_inv_src_size.y), vec2(0.0), vec2(1.0))).rgb;
+    vec3 s_lu = texture(u_tex, clamp(tex_center + vec2(-u_inv_src_size.x, -u_inv_src_size.y), vec2(0.0), vec2(1.0))).rgb;
+    vec3 s_ru = texture(u_tex, clamp(tex_center + vec2( u_inv_src_size.x, -u_inv_src_size.y), vec2(0.0), vec2(1.0))).rgb;
+    vec3 s_ld = texture(u_tex, clamp(tex_center + vec2(-u_inv_src_size.x,  u_inv_src_size.y), vec2(0.0), vec2(1.0))).rgb;
+    vec3 s_rd = texture(u_tex, clamp(tex_center + vec2( u_inv_src_size.x,  u_inv_src_size.y), vec2(0.0), vec2(1.0))).rgb;
+
     vec3 p_c = texture(u_prev_tex, clamp(v_uv, vec2(0.0), vec2(1.0))).rgb;
+    if (u_ghosting > 0.001) {
+        s_c = mix(s_c, p_c, clamp(u_ghosting * 0.55, 0.0, 0.65));
+    }
 
     vec3 wx = vec3(0.5 * d.x * (d.x - 1.0), 1.0 - d.x * d.x, 0.5 * d.x * (d.x + 1.0));
     vec3 wy = vec3(0.5 * d.y * (d.y - 1.0), 1.0 - d.y * d.y, 0.5 * d.y * (d.y + 1.0));
@@ -521,25 +531,31 @@ void main() {
         return;
     }
 
-    vec3 ycc_c = rgb_to_ycocg(s_c);
-    vec3 ycc_l = rgb_to_ycocg(s_l);
-    vec3 ycc_r = rgb_to_ycocg(s_r);
-    vec3 ycc_u = rgb_to_ycocg(s_u);
-    vec3 ycc_d = rgb_to_ycocg(s_d);
-    vec3 m1 = ycc_c + ycc_l + ycc_r + ycc_u + ycc_d;
-    vec3 m2 = ycc_c * ycc_c + ycc_l * ycc_l + ycc_r * ycc_r + ycc_u * ycc_u + ycc_d * ycc_d;
-    vec3 mu = m1 * 0.2;
-    vec3 sigma = sqrt(max(m2 * 0.2 - mu * mu, vec3(0.0)));
-    vec3 aabb_min = mu - 1.25 * sigma;
-    vec3 aabb_max = mu + 1.25 * sigma;
+    // FSR 3.1 3x3 YCoCg variance clipping
+    vec3 y0 = rgb_to_ycocg(s_c);
+    vec3 y1 = rgb_to_ycocg(s_l);
+    vec3 y2 = rgb_to_ycocg(s_r);
+    vec3 y3 = rgb_to_ycocg(s_u);
+    vec3 y4 = rgb_to_ycocg(s_d);
+    vec3 y5 = rgb_to_ycocg(s_lu);
+    vec3 y6 = rgb_to_ycocg(s_ru);
+    vec3 y7 = rgb_to_ycocg(s_ld);
+    vec3 y8 = rgb_to_ycocg(s_rd);
+    vec3 m1 = y0 + y1 + y2 + y3 + y4 + y5 + y6 + y7 + y8;
+    vec3 m2 = y0*y0 + y1*y1 + y2*y2 + y3*y3 + y4*y4 + y5*y5 + y6*y6 + y7*y7 + y8*y8;
+    vec3 mu = m1 / 9.0;
+    vec3 sigma = sqrt(max(m2 / 9.0 - mu * mu, vec3(0.0)));
+    vec3 aabb_min = mu - 1.15 * sigma;
+    vec3 aabb_max = mu + 1.15 * sigma;
 
+    // Optical flow motion reprojection
     float it = luma(s_c) - luma(p_c);
     vec2 mv = vec2(0.0);
-    if (abs(it) > 0.02) {
+    if (abs(it) > 0.018) {
         float ix = 0.5 * (luma(s_r) - luma(s_l));
         float iy = 0.5 * (luma(s_d) - luma(s_u));
-        float grad2 = ix * ix + iy * iy + 0.004;
-        mv = clamp(vec2(-it * ix, -it * iy) / grad2, vec2(-3.0), vec2(3.0));
+        float grad2 = ix * ix + iy * iy + 0.0035;
+        mv = clamp(vec2(-it * ix, -it * iy) / grad2, vec2(-3.5), vec2(3.5));
     }
 
     vec2 hist_uv = v_uv - mv * u_inv_src_size;
@@ -547,9 +563,18 @@ void main() {
     vec3 hist_rgb = texture(u_history_tex, clamp(hist_uv, vec2(0.0), vec2(1.0))).rgb;
     vec3 hist_clipped = ycocg_to_rgb(clip_aabb(aabb_min, aabb_max, rgb_to_ycocg(hist_rgb)));
 
+    // FSR 3.1 Reactive Mask: suppress temporal smearing on crisp HUD/sprite edges & motion deltas
+    float l_min3 = min(nmin.r, min(nmin.g, nmin.b));
+    float l_max3 = max(nmax.r, max(nmax.g, nmax.b));
+    float local_contrast = l_max3 - l_min3;
+    float chroma_delta = length(s_c - p_c);
+    float reactive_mask = clamp((chroma_delta * 2.4 + local_contrast * 0.30) * 0.85, 0.0, 0.92);
+
     float disocc = luma(abs(current_rgb - hist_rgb));
     float motion_mag = length(mv);
-    float hist_weight = in_bounds ? (0.72 * (1.0 - smoothstep(0.08, 0.35, disocc)) * (1.0 - 0.35 * clamp(motion_mag * 0.25, 0.0, 1.0))) : 0.0;
+    float hist_weight = in_bounds
+        ? (0.76 * (1.0 - smoothstep(0.07, 0.30, disocc)) * (1.0 - 0.35 * clamp(motion_mag * 0.25, 0.0, 1.0)) * (1.0 - reactive_mask))
+        : 0.0;
 
     vec3 out_rgb = mix(current_rgb, hist_clipped, hist_weight);
     frag_color = vec4(clamp(out_rgb, 0.0, 1.0), 1.0);
@@ -937,8 +962,8 @@ public:
             }
 
             if (eff_fsr == 2 && prog_temporal_ && ensure_stage_fbos(st_w, st_h, true)) {
-                float jx = (halton_seq(fsr3_frame_idx_ + 1, 2) - 0.5f) * 0.5f;
-                float jy = (halton_seq(fsr3_frame_idx_ + 1, 3) - 0.5f) * 0.5f;
+                float jx = (halton_seq((fsr3_frame_idx_ & 15) + 1, 2) - 0.5f) * 0.5f;
+                float jy = (halton_seq((fsr3_frame_idx_ & 15) + 1, 3) - 0.5f) * 0.5f;
 
                 glBindFramebuffer(GL_FRAMEBUFFER, fbo_stage1_);
                 glViewport(0, 0, st_w, st_h);
@@ -969,7 +994,7 @@ public:
                 std::swap(fbo_stage1_, fbo_history_);
                 std::swap(tex_stage1_, tex_history_);
                 history_valid_ = true;
-                fsr3_frame_idx_ = (fsr3_frame_idx_ + 1) & 31;
+                fsr3_frame_idx_ = (fsr3_frame_idx_ + 1) & 15;
                 return;
             }
         }

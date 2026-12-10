@@ -9,10 +9,16 @@ enum class SaturnConsoleSystem(
     val prefValue: String,
     val badgeLabel: String,
     val displayName: String,
+    val linkedGroup: String = "saturn_family",
 ) {
-    AUTO(0, "auto", "Saturn", "Auto (Detect from Disc)"),
-    SEGA_SATURN(1, "saturn", "Saturn", "Sega Saturn"),
-    SEGA_STV(3, "stv", "ST-V", "Sega ST-V Arcade");
+    AUTO(0, "auto", "Sega Saturn", "Auto (Detect from Disc)", "saturn_family"),
+    SEGA_SATURN(1, "saturn", "Sega Saturn", "Sega Saturn", "saturn_family"),
+    V_SATURN(2, "vsaturn", "JVC Victor V-Saturn", "JVC Victor V-Saturn", "saturn_family"),
+    HI_SATURN(4, "hisaturn", "Hitachi Hi-Saturn", "Hitachi Hi-Saturn", "saturn_family"),
+    SEGA_STV(3, "stv", "Sega ST-V", "Sega ST-V", "stv_arcade");
+
+    fun matchesLinkedGroup(other: SaturnConsoleSystem): Boolean =
+        this == other || linkedGroup == other.linkedGroup
 
     fun toNativeConsoleModel(): Int = when (this) {
         SEGA_STV -> NativeSaturnCore.CONSOLE_SEGA_STV
@@ -22,20 +28,23 @@ enum class SaturnConsoleSystem(
     fun localizedName(context: Context): String = when (this) {
         AUTO -> context.getString(R.string.saturn_console_auto)
         SEGA_SATURN -> context.getString(R.string.saturn_console_sega_saturn)
+        V_SATURN -> "JVC Victor V-Saturn"
+        HI_SATURN -> "Hitachi Hi-Saturn"
         SEGA_STV -> context.getString(R.string.saturn_console_sega_stv)
     }
 
     companion object {
         fun fromPreference(value: String?): SaturnConsoleSystem {
             val normalized = value?.trim()?.lowercase().orEmpty()
-            if (normalized == "vsaturn" || normalized == "victor_vsaturn") return SEGA_SATURN
+            if (normalized == "vsaturn" || normalized == "victor_vsaturn" || normalized == "v-saturn") return V_SATURN
+            if (normalized == "hisaturn" || normalized == "hi-saturn" || normalized == "hitachi_hisaturn") return HI_SATURN
             return entries.firstOrNull {
                 it.prefValue == normalized || it.name.equals(normalized, ignoreCase = true)
             } ?: AUTO
         }
 
         fun fromNativeId(id: Int?): SaturnConsoleSystem {
-            if (id == 2) return SEGA_SATURN
+            if (id == 2) return V_SATURN
             return entries.firstOrNull { it.nativeId == id } ?: AUTO
         }
 
@@ -56,6 +65,12 @@ enum class SaturnConsoleSystem(
                     format.equals("STV", ignoreCase = true) ||
                     format.equals("ST-V", ignoreCase = true) ||
                     productId.startsWith("STV", ignoreCase = true) -> SEGA_STV
+                combined.contains("v-saturn") ||
+                    combined.contains("vsaturn") ||
+                    combined.contains("victor") -> V_SATURN
+                combined.contains("hi-saturn") ||
+                    combined.contains("hisaturn") ||
+                    combined.contains("hitachi") -> HI_SATURN
                 else -> SEGA_SATURN
             }
         }
@@ -238,28 +253,29 @@ enum class SaturnFsrQuality(
     val defaultSharpnessPct: Int,
     val labelResId: Int,
 ) {
-    ULTRA_QUALITY("0", 0, 25, R.string.video_fsr_quality_ultra),
-    QUALITY("1", 1, 50, R.string.video_fsr_quality_quality),
-    BALANCED("2", 2, 65, R.string.video_fsr_quality_balanced),
-    PERFORMANCE("3", 3, 80, R.string.video_fsr_quality_performance),
-    CUSTOM("4", 1, 50, R.string.video_fsr_quality_custom);
+    NATIVE_AA("0", 0, 15, R.string.vid_fsr_q_native),
+    SUPER_QUALITY("1", 1, 30, R.string.vid_fsr_q_super),
+    QUALITY("2", 2, 50, R.string.vid_fsr_q_quality),
+    BALANCED("3", 3, 65, R.string.vid_fsr_q_balanced),
+    PERFORMANCE("4", 4, 80, R.string.vid_fsr_q_performance),
+    ULTRA_PERFORMANCE("5", 5, 90, R.string.vid_fsr_q_ultra_perf);
 
-    fun effectiveSharpnessFactor(customSharpnessPct: Int): Float {
-        val pct = if (this == CUSTOM) customSharpnessPct else defaultSharpnessPct
-        return pct.coerceIn(0, 100) / 100f
-    }
+    fun effectiveSharpnessFactor(customSharpnessPct: Int): Float =
+        customSharpnessPct.coerceIn(0, 100) / 100f
 
     fun localizedName(context: Context): String = context.getString(labelResId)
 
     companion object {
         fun fromPreference(value: String?): SaturnFsrQuality {
             return when (value?.trim()?.lowercase()) {
-                "0", "ultra_quality" -> ULTRA_QUALITY
-                "1", "quality" -> QUALITY
-                "2", "balanced" -> BALANCED
-                "3", "performance" -> PERFORMANCE
-                "4", "custom" -> CUSTOM
-                else -> ULTRA_QUALITY
+                "0", "native_aa" -> NATIVE_AA
+                "1", "super_quality", "ultra_quality" -> SUPER_QUALITY
+                "2", "quality" -> QUALITY
+                "3", "balanced" -> BALANCED
+                "4", "performance" -> PERFORMANCE
+                "5", "ultra_performance" -> ULTRA_PERFORMANCE
+                "custom" -> SUPER_QUALITY
+                else -> SUPER_QUALITY
             }
         }
     }

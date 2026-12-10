@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mp_mode_local_multi">Локально (2+ геймпада)</string>
+    <string name="mp_mode_lan_net">Локальная сеть (LAN)</string>
+    <string name="mp_mode_internet_relay">Интернет (Код комнаты)</string>
+    <string name="mp_mode_local_over_internet">Локалка через интернет</string>
+    <string name="mp_role_host">Создать комнату</string>
+    <string name="mp_role_join">Войти в комнату</string>
+    <string name="mp_room_code_label">Код комнаты</string>
+    <string name="mp_btn_generate_code">Новый код</string>
+    <string name="mp_btn_scan_rooms">Найти комнаты</string>
+    <string name="mp_rooms_list_title">Найденные комнаты</string>
+    <string name="mp_rooms_empty">Активные комнаты пока не найдены.</string>
+    <string name="mp_error_connect">Ошибка подключения. Проверьте код комнаты или сеть.</string>
+    <string name="mp_status_active_fmt">Активно: %1$s (%2$s)</string>
+</resources>

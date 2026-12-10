@@ -1,4 +1,14 @@
 #include "storm_compiler.h"
+#if defined(__AVX2__)
+#include <immintrin.h>
+#define STORM_HAS_AVX2 1
+#elif defined(__ARM_NEON) || defined(__aarch64__)
+#include <arm_neon.h>
+#define STORM_HAS_NEON 1
+#elif defined(_M_X64) || defined(__x86_64__) || defined(__SSE2__)
+#include <emmintrin.h>
+#define STORM_HAS_SSE2 1
+#endif
 #include "storm_internal.hpp"
 #include "libretro.h"
 
@@ -499,6 +509,209 @@ bool is_stv_disc_or_rom(const char* disc_path, const StormSaturnDiscInfo* disc_i
         }
     }
     return false;
+}
+
+const char* storm_saturn_detect_simd_backend(bool* out_hw_simd) {
+#if defined(__AVX2__)
+    if (out_hw_simd) *out_hw_simd = true;
+    return "x86_64 AVX2";
+#elif defined(__aarch64__)
+    if (out_hw_simd) *out_hw_simd = true;
+    return "ARM64 NEON";
+#elif defined(STORM_HAS_NEON)
+    if (out_hw_simd) *out_hw_simd = true;
+    return "ARM NEON";
+#elif defined(STORM_HAS_SSE2)
+    if (out_hw_simd) *out_hw_simd = true;
+    return "x86_64 SSE2";
+#else
+    if (out_hw_simd) *out_hw_simd = false;
+    return "Scalar";
+#endif
+}
+
+void storm_saturn_swizzle_rgba_to_bgra_scalar(const uint32_t* src, uint32_t* dst, int count) {
+    for (int x = 0; x < count; ++x) {
+        const uint32_t p = src[x];
+        dst[x] = (p & 0xFF00FF00u) | ((p & 0x00FF0000u) >> 16u) | ((p & 0x000000FFu) << 16u);
+    }
+}
+
+void storm_saturn_swizzle_rgba_to_bgra(const uint32_t* src, uint32_t* dst, int count, bool use_simd) {
+    if (!src || !dst || count <= 0) return;
+    int x = 0;
+    if (use_simd) {
+#if defined(__AVX2__)
+        const __m256i shuf = _mm256_setr_epi8(
+            2, 1, 0, 3,  6, 5, 4, 7,  10, 9, 8, 11,  14, 13, 12, 15,
+            2, 1, 0, 3,  6, 5, 4, 7,  10, 9, 8, 11,  14, 13, 12, 15);
+        for (; x + 8 <= count; x += 8) {
+            const __m256i v = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(src + x));
+            _mm256_storeu_si256(reinterpret_cast<__m256i*>(dst + x), _mm256_shuffle_epi8(v, shuf));
+        }
+#elif defined(__ARM_NEON) || defined(__aarch64__)
+        for (; x + 16 <= count; x += 16) {
+            uint8x16x4_t px = vld4q_u8(reinterpret_cast<const uint8_t*>(src + x));
+            uint8x16_t tmp = px.val[0];
+            px.val[0] = px.val[2];
+            px.val[2] = tmp;
+            vst4q_u8(reinterpret_cast<uint8_t*>(dst + x), px);
+        }
+#elif defined(STORM_HAS_SSE2)
+        const __m128i mask_ga = _mm_set1_epi32(static_cast<int>(0xFF00FF00u));
+        const __m128i mask_r  = _mm_set1_epi32(0x000000FF);
+        const __m128i mask_b  = _mm_set1_epi32(0x00FF0000);
+        for (; x + 4 <= count; x += 4) {
+            const __m128i v = _mm_loadu_si128(reinterpret_cast<const __m128i*>(src + x));
+            const __m128i out = _mm_or_si128(
+                _mm_and_si128(v, mask_ga),
+                _mm_or_si128(_mm_slli_epi32(_mm_and_si128(v, mask_r), 16),
+                             _mm_srli_epi32(_mm_and_si128(v, mask_b), 16)));
+            _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + x), out);
+        }
+#endif
+    }
+    if (x < count) {
+        storm_saturn_swizzle_rgba_to_bgra_scalar(src + x, dst + x, count - x);
+    }
+}
+
+void storm_saturn_blit_xrgb8888_to_rgba_scalar(const uint8_t* src, size_t pitch, uint32_t* dst, int w, int h) {
+    if (!src || !dst || w <= 0 || h <= 0) return;
+    for (int y = 0; y < h; ++y) {
+        const uint32_t* srow = reinterpret_cast<const uint32_t*>(src + static_cast<size_t>(y) * pitch);
+        uint32_t* drow = dst + static_cast<size_t>(y) * w;
+        for (int x = 0; x < w; ++x) {
+            const uint32_t p = srow[x];
+            drow[x] = 0xFF000000u | ((p & 0xFFu) << 16) | (p & 0xFF00u) | ((p >> 16) & 0xFFu);
+        }
+    }
+}
+
+void storm_saturn_blit_xrgb8888_to_rgba(const uint8_t* src, size_t pitch, uint32_t* dst, int w, int h, bool use_simd) {
+    if (!src || !dst || w <= 0 || h <= 0) return;
+    if (!use_simd) {
+        storm_saturn_blit_xrgb8888_to_rgba_scalar(src, pitch, dst, w, h);
+        return;
+    }
+    for (int y = 0; y < h; ++y) {
+        const uint32_t* srow = reinterpret_cast<const uint32_t*>(src + static_cast<size_t>(y) * pitch);
+        uint32_t* drow = dst + static_cast<size_t>(y) * w;
+        int x = 0;
+#if defined(__AVX2__)
+        const __m256i shuf = _mm256_setr_epi8(
+            2, 1, 0, 3,  6, 5, 4, 7,  10, 9, 8, 11,  14, 13, 12, 15,
+            2, 1, 0, 3,  6, 5, 4, 7,  10, 9, 8, 11,  14, 13, 12, 15);
+        const __m256i alpha_ff = _mm256_set1_epi32(static_cast<int>(0xFF000000u));
+        for (; x + 8 <= w; x += 8) {
+            const __m256i v = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(srow + x));
+            _mm256_storeu_si256(reinterpret_cast<__m256i*>(drow + x), _mm256_or_si256(_mm256_shuffle_epi8(v, shuf), alpha_ff));
+        }
+#elif defined(__ARM_NEON) || defined(__aarch64__)
+        const uint8x16_t opaque = vdupq_n_u8(0xFFu);
+        for (; x + 16 <= w; x += 16) {
+            uint8x16x4_t px = vld4q_u8(reinterpret_cast<const uint8_t*>(srow + x));
+            uint8x16_t tmp = px.val[0];
+            px.val[0] = px.val[2];
+            px.val[2] = tmp;
+            px.val[3] = opaque;
+            vst4q_u8(reinterpret_cast<uint8_t*>(drow + x), px);
+        }
+#elif defined(STORM_HAS_SSE2)
+        const __m128i mask_g = _mm_set1_epi32(0x0000FF00);
+        const __m128i mask_r = _mm_set1_epi32(0x000000FF);
+        const __m128i mask_b = _mm_set1_epi32(0x00FF0000);
+        const __m128i mask_a = _mm_set1_epi32(static_cast<int>(0xFF000000u));
+        for (; x + 4 <= w; x += 4) {
+            const __m128i v = _mm_loadu_si128(reinterpret_cast<const __m128i*>(srow + x));
+            const __m128i out = _mm_or_si128(
+                _mm_or_si128(mask_a, _mm_and_si128(v, mask_g)),
+                _mm_or_si128(_mm_slli_epi32(_mm_and_si128(v, mask_r), 16),
+                             _mm_srli_epi32(_mm_and_si128(v, mask_b), 16)));
+            _mm_storeu_si128(reinterpret_cast<__m128i*>(drow + x), out);
+        }
+#endif
+        for (; x < w; ++x) {
+            const uint32_t p = srow[x];
+            drow[x] = 0xFF000000u | ((p & 0xFFu) << 16) | (p & 0xFF00u) | ((p >> 16) & 0xFFu);
+        }
+    }
+}
+
+void storm_saturn_upscale_nearest_scalar(const uint32_t* src, int sw, int sh, int scale, uint32_t* dst, int dst_stride_px) {
+    if (!src || !dst || sw <= 0 || sh <= 0 || scale <= 0) return;
+    if (dst_stride_px < sw * scale) dst_stride_px = sw * scale;
+    const size_t row_bytes = static_cast<size_t>(sw * scale) * sizeof(uint32_t);
+    for (int y = 0; y < sh; ++y) {
+        const uint32_t* srow = src + static_cast<size_t>(y) * sw;
+        uint32_t* drow0 = dst + static_cast<size_t>(y * scale) * dst_stride_px;
+        for (int x = 0; x < sw; ++x) {
+            const uint32_t c = srow[x];
+            for (int sx = 0; sx < scale; ++sx) drow0[x * scale + sx] = c;
+        }
+        for (int sy = 1; sy < scale; ++sy) std::memcpy(drow0 + static_cast<size_t>(sy) * dst_stride_px, drow0, row_bytes);
+    }
+}
+
+void storm_saturn_upscale_nearest(const uint32_t* src, int sw, int sh, int scale, uint32_t* dst, int dst_stride_px, bool use_simd) {
+    if (!src || !dst || sw <= 0 || sh <= 0 || scale <= 0) return;
+    if (!use_simd || (scale != 2 && scale != 4)) {
+        storm_saturn_upscale_nearest_scalar(src, sw, sh, scale, dst, dst_stride_px);
+        return;
+    }
+    if (dst_stride_px < sw * scale) dst_stride_px = sw * scale;
+    const size_t row_bytes = static_cast<size_t>(sw * scale) * sizeof(uint32_t);
+    for (int y = 0; y < sh; ++y) {
+        const uint32_t* srow = src + static_cast<size_t>(y) * sw;
+        uint32_t* drow0 = dst + static_cast<size_t>(y * scale) * dst_stride_px;
+        int x = 0;
+        if (scale == 2) {
+#if defined(__AVX2__)
+            for (; x + 8 <= sw; x += 8) {
+                const __m256i v = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(srow + x));
+                const __m256i p = _mm256_permute4x64_epi64(v, 0xD8);
+                _mm256_storeu_si256(reinterpret_cast<__m256i*>(drow0 + x * 2 + 0), _mm256_unpacklo_epi32(p, p));
+                _mm256_storeu_si256(reinterpret_cast<__m256i*>(drow0 + x * 2 + 8), _mm256_unpackhi_epi32(p, p));
+            }
+#elif defined(__ARM_NEON) || defined(__aarch64__)
+            for (; x + 4 <= sw; x += 4) {
+                const uint32x4_t v = vld1q_u32(srow + x);
+                const uint32x4x2_t z = vzipq_u32(v, v);
+                vst1q_u32(drow0 + x * 2 + 0, z.val[0]);
+                vst1q_u32(drow0 + x * 2 + 4, z.val[1]);
+            }
+#elif defined(STORM_HAS_SSE2)
+            for (; x + 4 <= sw; x += 4) {
+                const __m128i v = _mm_loadu_si128(reinterpret_cast<const __m128i*>(srow + x));
+                _mm_storeu_si128(reinterpret_cast<__m128i*>(drow0 + x * 2 + 0), _mm_unpacklo_epi32(v, v));
+                _mm_storeu_si128(reinterpret_cast<__m128i*>(drow0 + x * 2 + 4), _mm_unpackhi_epi32(v, v));
+            }
+#endif
+            for (; x < sw; ++x) {
+                const uint32_t c = srow[x];
+                drow0[x * 2 + 0] = c;
+                drow0[x * 2 + 1] = c;
+            }
+            std::memcpy(drow0 + dst_stride_px, drow0, row_bytes);
+        } else { // scale == 4
+#if defined(__AVX2__)
+            for (; x + 2 <= sw; x += 2) {
+                const __m256i a = _mm256_set1_epi32(static_cast<int>(srow[x]));
+                const __m256i b = _mm256_set1_epi32(static_cast<int>(srow[x + 1]));
+                _mm256_storeu_si256(reinterpret_cast<__m256i*>(drow0 + x * 4), _mm256_permute2x128_si256(a, b, 0x20));
+            }
+#elif defined(__ARM_NEON) || defined(__aarch64__)
+            for (; x < sw; ++x) vst1q_u32(drow0 + x * 4, vdupq_n_u32(srow[x]));
+#elif defined(STORM_HAS_SSE2)
+            for (; x < sw; ++x) _mm_storeu_si128(reinterpret_cast<__m128i*>(drow0 + x * 4), _mm_set1_epi32(static_cast<int>(srow[x])));
+#endif
+            for (; x < sw; ++x) {
+                const uint32_t c = srow[x];
+                drow0[x * 4 + 0] = c; drow0[x * 4 + 1] = c; drow0[x * 4 + 2] = c; drow0[x * 4 + 3] = c;
+            }
+            for (int sy = 1; sy < 4; ++sy) std::memcpy(drow0 + static_cast<size_t>(sy) * dst_stride_px, drow0, row_bytes);
+        }
+    }
 }
 
 } // namespace storm

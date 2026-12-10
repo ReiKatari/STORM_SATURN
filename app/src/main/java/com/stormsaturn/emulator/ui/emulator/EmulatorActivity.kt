@@ -242,6 +242,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                     .edit()
                     .putBoolean(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ENABLED, true)
                     .putString(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ID, imported.storageId)
+                    .putBoolean("console_skin_enabled", false)
                     .apply()
                 Toast.makeText(
                     this@EmulatorActivity,

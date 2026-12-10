@@ -7,12 +7,19 @@ enum class SgwPlatform(
     val displayName: String,
     val slug: String,
     val badgeLabel: String,
+    val linkedGroup: String = "saturn_family",
+    val queryApi: Boolean = true,
 ) {
-    SATURN(246, "Sega Saturn", "saturn", "Saturn"),
-    STV(259, "Sega ST-V", "stv", "ST-V");
+    SATURN(246, "Sega Saturn", "saturn", "Sega Saturn", "saturn_family", true),
+    V_SATURN(0, "JVC Victor V-Saturn", "saturn", "JVC Victor V-Saturn", "saturn_family", false),
+    HI_SATURN(0, "Hitachi Hi-Saturn", "saturn", "Hitachi Hi-Saturn", "saturn_family", false),
+    STV(259, "Sega ST-V", "stv", "Sega ST-V", "stv_arcade", true);
 
     val label: String
         get() = displayName
+
+    fun matchesFilter(filterPlatform: SgwPlatform): Boolean =
+        this == filterPlatform || linkedGroup == filterPlatform.linkedGroup
 
     companion object {
         fun fromPlatformIdOrName(platformId: Int, platformName: String?): SgwPlatform? {
@@ -25,8 +32,14 @@ enum class SgwPlatform(
                 norm.contains("ST-V", ignoreCase = true) ||
                     norm.contains("STV", ignoreCase = true) ||
                     norm.contains("Titan Video", ignoreCase = true) -> STV
+                norm.contains("V-Saturn", ignoreCase = true) ||
+                    norm.contains("VSaturn", ignoreCase = true) ||
+                    norm.contains("Victor", ignoreCase = true) -> V_SATURN
+                norm.contains("Hi-Saturn", ignoreCase = true) ||
+                    norm.contains("HiSaturn", ignoreCase = true) ||
+                    norm.contains("Hitachi", ignoreCase = true) -> HI_SATURN
                 norm.equals("Sega Saturn", ignoreCase = true) ||
-                    (norm.contains("Saturn", ignoreCase = true) && !norm.contains("V-Saturn", ignoreCase = true) && !norm.contains("Android", ignoreCase = true)) -> SATURN
+                    (norm.contains("Saturn", ignoreCase = true) && !norm.contains("Android", ignoreCase = true)) -> SATURN
                 else -> null
             }
         }

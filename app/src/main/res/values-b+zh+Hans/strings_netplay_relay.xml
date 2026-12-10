@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mp_mode_local_multi">本地 (多手柄)</string>
+    <string name="mp_mode_lan_net">局域网 (LAN)</string>
+    <string name="mp_mode_internet_relay">互联网 (房间代码)</string>
+    <string name="mp_mode_local_over_internet">互联网本地联机隧道</string>
+    <string name="mp_role_host">创建房间</string>
+    <string name="mp_role_join">加入房间</string>
+    <string name="mp_room_code_label">房间代码</string>
+    <string name="mp_btn_generate_code">生成代码</string>
+    <string name="mp_btn_scan_rooms">搜索房间</string>
+    <string name="mp_rooms_list_title">已发现房间</string>
+    <string name="mp_rooms_empty">暂未发现活动房间。</string>
+    <string name="mp_error_connect">连接失败，请检查房间代码或网络。</string>
+    <string name="mp_status_active_fmt">已连接: %1$s (%2$s)</string>
+</resources>

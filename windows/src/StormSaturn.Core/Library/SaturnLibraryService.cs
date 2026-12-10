@@ -23,6 +23,8 @@ public enum SaturnLibraryFilter
     RussianTranslations = 7,
     SegaSaturn = 8,
     SegaStv = 10,
+    VSaturn = 11,
+    HiSaturn = 12,
 }
 
 public enum SaturnSortMode
@@ -361,6 +363,18 @@ public sealed class SaturnLibraryService
         {
             return SaturnPlatformKind.SegaStv;
         }
+        if (combined.Contains("V-Saturn", StringComparison.OrdinalIgnoreCase) ||
+            combined.Contains("VSaturn", StringComparison.OrdinalIgnoreCase) ||
+            combined.Contains("Victor", StringComparison.OrdinalIgnoreCase))
+        {
+            return SaturnPlatformKind.VSaturn;
+        }
+        if (combined.Contains("Hi-Saturn", StringComparison.OrdinalIgnoreCase) ||
+            combined.Contains("HiSaturn", StringComparison.OrdinalIgnoreCase) ||
+            combined.Contains("Hitachi", StringComparison.OrdinalIgnoreCase))
+        {
+            return SaturnPlatformKind.HiSaturn;
+        }
         return SaturnPlatformKind.SegaSaturn;
     }
 
@@ -431,8 +445,10 @@ public sealed class SaturnLibraryService
             SaturnLibraryFilter.MultiDisc => q.Where(g => g.IsMultiDisc),
             SaturnLibraryFilter.RetroAchievements => q.Where(g => !string.IsNullOrWhiteSpace(g.RaHash) || g.RaGameId > 0),
             SaturnLibraryFilter.RussianTranslations => q.Where(g => g.IsRussianTranslation),
-            SaturnLibraryFilter.SegaSaturn => q.Where(g => g.PlatformKind == SaturnPlatformKind.SegaSaturn),
-            SaturnLibraryFilter.SegaStv => q.Where(g => g.PlatformKind == SaturnPlatformKind.SegaStv),
+            SaturnLibraryFilter.SegaSaturn => q.Where(g => g.PlatformKind.MatchesLinkedGroup(SaturnPlatformKind.SegaSaturn)),
+            SaturnLibraryFilter.VSaturn => q.Where(g => g.PlatformKind.MatchesLinkedGroup(SaturnPlatformKind.VSaturn)),
+            SaturnLibraryFilter.HiSaturn => q.Where(g => g.PlatformKind.MatchesLinkedGroup(SaturnPlatformKind.HiSaturn)),
+            SaturnLibraryFilter.SegaStv => q.Where(g => g.PlatformKind.MatchesLinkedGroup(SaturnPlatformKind.SegaStv)),
             _ => q,
         };
 

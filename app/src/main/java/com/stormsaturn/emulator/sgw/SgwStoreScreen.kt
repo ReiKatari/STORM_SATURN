@@ -248,8 +248,10 @@ fun SgwStoreScreen(
         } else {
             val raw = when (state.filter) {
                 SgwStoreTab.ALL -> state.allCatalogItems
-                SgwStoreTab.SATURN -> state.allCatalogItems.filter { it.platform == SgwPlatform.SATURN }
-                SgwStoreTab.STV -> state.allCatalogItems.filter { it.platform == SgwPlatform.STV }
+                SgwStoreTab.SATURN -> state.allCatalogItems.filter { it.platform.matchesFilter(SgwPlatform.SATURN) }
+                SgwStoreTab.VSATURN -> state.allCatalogItems.filter { it.platform.matchesFilter(SgwPlatform.V_SATURN) }
+                SgwStoreTab.HISATURN -> state.allCatalogItems.filter { it.platform.matchesFilter(SgwPlatform.HI_SATURN) }
+                SgwStoreTab.STV -> state.allCatalogItems.filter { it.platform.matchesFilter(SgwPlatform.STV) }
                 SgwStoreTab.TRANSLATIONS -> state.allCatalogItems.filter { it.hasRussian }
                 SgwStoreTab.UPDATES -> emptyList()
             }
@@ -343,7 +345,9 @@ fun SgwStoreScreen(
 
     val rawTotalForTab = when (state.filter) {
         SgwStoreTab.ALL -> state.allCount
-        SgwStoreTab.SATURN -> state.saturnCount
+        SgwStoreTab.SATURN,
+        SgwStoreTab.VSATURN,
+        SgwStoreTab.HISATURN -> state.saturnCount
         SgwStoreTab.STV -> state.stvCount
         SgwStoreTab.TRANSLATIONS -> state.translationsCount
         SgwStoreTab.UPDATES -> state.updatesCount
@@ -565,6 +569,8 @@ fun SgwStoreScreen(
             val tabs = listOf(
                 SgwStoreTab.ALL to "${stringResource(R.string.sgw_tab_all_platforms)} (${state.allCount})",
                 SgwStoreTab.SATURN to "${SgwPlatform.SATURN.displayName} (${state.saturnCount})",
+                SgwStoreTab.VSATURN to "${SgwPlatform.V_SATURN.displayName} (${state.saturnCount})",
+                SgwStoreTab.HISATURN to "${SgwPlatform.HI_SATURN.displayName} (${state.saturnCount})",
                 SgwStoreTab.STV to "${SgwPlatform.STV.displayName} (${state.stvCount})",
                 SgwStoreTab.TRANSLATIONS to "${stringResource(R.string.sgw_tab_translations)} (${state.translationsCount})",
                 SgwStoreTab.UPDATES to stringResource(R.string.sgw_tab_updates, state.updatesCount),
@@ -1131,7 +1137,9 @@ private fun SgwListPane(
             if (catalogItems.isEmpty()) {
                 val rawListEmpty = when (state.filter) {
                     SgwStoreTab.ALL -> state.allCatalogItems.isEmpty()
-                    SgwStoreTab.SATURN -> state.saturnCount == 0
+                    SgwStoreTab.SATURN,
+                    SgwStoreTab.VSATURN,
+                    SgwStoreTab.HISATURN -> state.saturnCount == 0
                     SgwStoreTab.STV -> state.stvCount == 0
                     SgwStoreTab.TRANSLATIONS -> state.translationsCount == 0
                     SgwStoreTab.UPDATES -> true

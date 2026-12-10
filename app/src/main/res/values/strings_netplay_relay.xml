@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mp_mode_local_multi">Local (Multi-Controller)</string>
+    <string name="mp_mode_lan_net">Local Network (LAN)</string>
+    <string name="mp_mode_internet_relay">Internet (Room Code)</string>
+    <string name="mp_mode_local_over_internet">Local over Internet</string>
+    <string name="mp_role_host">Host Room</string>
+    <string name="mp_role_join">Join Room</string>
+    <string name="mp_room_code_label">Room Code</string>
+    <string name="mp_btn_generate_code">New Code</string>
+    <string name="mp_btn_scan_rooms">Scan Rooms</string>
+    <string name="mp_rooms_list_title">Discovered Rooms</string>
+    <string name="mp_rooms_empty">No active rooms found yet.</string>
+    <string name="mp_error_connect">Connection failed. Check room code or network.</string>
+    <string name="mp_status_active_fmt">Active: %1$s (%2$s)</string>
+</resources>

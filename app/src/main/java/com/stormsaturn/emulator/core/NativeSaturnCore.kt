@@ -248,4 +248,26 @@ object NativeSaturnCore {
     external fun nativeGlesRender(handle: Long, filterMode: Int, aspectMode: Int)
     external fun nativeSetViewportRect(x: Int, y: Int, width: Int, height: Int, rootWidth: Int, rootHeight: Int)
     external fun nativeGlesDestroy()
+
+    // Unified Netplay (Local / LAN / Internet / Local-over-Internet) matching storm_saturn_core.h
+    const val NETPLAY_MODE_NONE = 0
+    const val NETPLAY_MODE_LOCAL = 1
+    const val NETPLAY_MODE_LAN_HOST = 2
+    const val NETPLAY_MODE_LAN_CLIENT = 3
+    const val NETPLAY_MODE_INTERNET_HOST = 4
+    const val NETPLAY_MODE_INTERNET_CLIENT = 5
+    const val NETPLAY_MODE_LOCAL_NET_HOST = 6
+    const val NETPLAY_MODE_LOCAL_NET_CLIENT = 7
+
+    external fun nativeNetplayStartLocal(handle: Long, gameTitle: String): Int
+    external fun nativeNetplayStartLanHost(handle: Long, gameTitle: String, roomName: String, tcpPort: Int): Int
+    external fun nativeNetplayStartLanClient(handle: Long, hostIp: String, tcpPort: Int): Int
+    external fun nativeNetplayStartInternet(handle: Long, mode: Int, roomCode: String, playerSlot: Int, gameTitle: String): Int
+    external fun nativeNetplayDiscoverLan(timeoutMs: Int): Array<String>
+    external fun nativeNetplayPushRelayPacket(handle: Long, frame: Int, channel: Int, playerSlot: Int, flags: Int, payload: ByteArray?): Int
+    external fun nativeNetplaySendInput(handle: Long, frame: Int, playerSlot: Int, padMask: Int): Int
+    external fun nativeNetplayPollInput(handle: Long): IntArray?
+    external fun nativeNetplaySetRelayInfo(handle: Long, playerCount: Int, pingMs: Int): Int
+    external fun nativeNetplayGetStatus(handle: Long): String
+    external fun nativeNetplayStop(handle: Long)
 }

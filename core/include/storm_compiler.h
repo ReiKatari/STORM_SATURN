@@ -83,6 +83,15 @@ void erase_compiler_state(const StormSaturnContext* ctx);
 // ST-V arcade ROM detection
 bool is_stv_disc_or_rom(const char* disc_path, const StormSaturnDiscInfo* disc_info);
 
+// Step B2 SIMD Pixel Format, Fast-Blit & Nearest Scaling (AVX2 / ARM64 NEON / SSE2 / Scalar)
+STORM_SATURN_API const char* storm_saturn_detect_simd_backend(bool* out_hw_simd = nullptr);
+STORM_SATURN_API void storm_saturn_swizzle_rgba_to_bgra_scalar(const uint32_t* src, uint32_t* dst, int count);
+STORM_SATURN_API void storm_saturn_swizzle_rgba_to_bgra(const uint32_t* src, uint32_t* dst, int count, bool use_simd);
+STORM_SATURN_API void storm_saturn_blit_xrgb8888_to_rgba_scalar(const uint8_t* src, size_t pitch, uint32_t* dst, int w, int h);
+STORM_SATURN_API void storm_saturn_blit_xrgb8888_to_rgba(const uint8_t* src, size_t pitch, uint32_t* dst, int w, int h, bool use_simd);
+STORM_SATURN_API void storm_saturn_upscale_nearest_scalar(const uint32_t* src, int sw, int sh, int scale, uint32_t* dst, int dst_stride_px);
+STORM_SATURN_API void storm_saturn_upscale_nearest(const uint32_t* src, int sw, int sh, int scale, uint32_t* dst, int dst_stride_px, bool use_simd);
+
 } // namespace storm
 
 #endif // STORM_COMPILER_H
