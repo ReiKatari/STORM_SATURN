@@ -435,7 +435,7 @@ object AdrenoVulkanDriverSupport {
         hasKbaseKernel: Boolean = hasMaliKbaseKernel() || hasPanfrostOrPanthorKernel(),
     ): Boolean {
         return maliArch.isSupportedByMalisx2() &&
-            sdkInt >= Build.VERSION_CODES.Q &&
+            sdkInt >= Build.VERSION_CODES.P &&
             is64BitProcess &&
             hasKbaseKernel
     }

@@ -1391,7 +1391,11 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             } else {
                 val screenRect = binding.viewLayoutControls.getSaturnScreenRect()
                 val validOrientation = screenRect != null &&
-                    !((totalW > totalH) && screenRect.x == 0 && screenRect.width == totalW && screenRect.height < totalH / 2)
+                    screenRect.width > 64 && screenRect.height > 64 &&
+                    screenRect.x >= 0 && screenRect.y >= 0 &&
+                    screenRect.x + screenRect.width <= totalW &&
+                    screenRect.y + screenRect.height <= totalH &&
+                    !((totalW > totalH) && (screenRect.height < (totalH * 0.60f).toInt() || (screenRect.x > totalW / 3 && screenRect.y < totalH / 5)))
                 if (validOrientation) screenRect!! else Rect(0, 0, totalW, totalH)
             }
 

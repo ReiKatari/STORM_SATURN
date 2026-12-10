@@ -190,7 +190,8 @@ public:
         uint16_t name_len = rd16_le(&buf_[lh + 26]);
         uint16_t extra_len = rd16_le(&buf_[lh + 28]);
         size_t data_off = lh + 30u + name_len + extra_len;
-        if (data_off + e.comp_size > buf_.size()) return false;
+        if (data_off > buf_.size() || e.comp_size > buf_.size() - data_off) return false;
+        if (e.uncomp_size > 128u * 1024u * 1024u) return false;
 
         if (e.method == 0) {
             out.assign(buf_.begin() + static_cast<std::ptrdiff_t>(data_off),

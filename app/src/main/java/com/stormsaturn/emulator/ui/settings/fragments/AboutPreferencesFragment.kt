@@ -66,10 +66,10 @@ class AboutPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         val glesStr = if (rawGles > 0) "${rawGles ushr 16}.${rawGles and 0xFFFF}" else "?"
         val vkHw = com.stormsaturn.emulator.StormSaturnAndroidInterface.getVulkanGpuInfo()
         val vkApiStr = vkHw?.apiVersion?.takeIf { it.isNotBlank() }
-            ?: if (vulkanSupported) "1.1+" else getString(R.string.v780_diagnostics_vulkan_unsupported)
+            ?: if (vulkanSupported) "1.0+" else getString(R.string.v780_diagnostics_vulkan_unsupported)
 
         findPreference<Preference>("about_copy_diagnostics")?.summary =
-            "${Build.MANUFACTURER} ${Build.MODEL} - Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) - RAM: $ramFormatted - Vulkan: $vkApiStr (min 1.1) - OpenGL ES: $glesStr (min 3.2)"
+            "${Build.MANUFACTURER} ${Build.MODEL} - Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) - RAM: $ramFormatted - Vulkan: $vkApiStr (min 1.0) - OpenGL ES: $glesStr (min 3.2)"
 
         findPreference<Preference>("about_copy_diagnostics")?.setOnPreferenceClickListener {
             val report = StormDeviceSystemInfoReporter.saveUnifiedReport(requireContext())
@@ -78,7 +78,7 @@ class AboutPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
                         "Device: ${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})\n" +
                         "Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n" +
                         "RAM: $ramFormatted\n" +
-                        "Vulkan API: $vkApiStr (min 1.1)\n" +
+                        "Vulkan API: $vkApiStr (min 1.0)\n" +
                         "OpenGL ES: $glesStr (min 3.2)"
                 }
             val cm = requireContext().getSystemService(ClipboardManager::class.java)

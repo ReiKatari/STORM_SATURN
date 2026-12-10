@@ -670,9 +670,9 @@ class OnlineVulkanDriverRepository @Inject constructor(
                     releaseNotes = "Open-source Mesa PanVK Vulkan driver for Arm Mali Bifrost v7, Valhall v9-v11, and 5th-Gen v12/v13 GPUs (BMDHacks malisx2).",
                     assets = listOf(
                         VulkanDriverAsset(
-                            name = "malisx2-panvk-latest.zip",
-                            downloadUrl = "https://github.com/bmdhacks/malisx2/releases/latest/download/malisx2-panvk.zip",
-                            sizeBytes = 0L,
+                            name = "malisx2-0.7.0-7ff78affed.zip",
+                            downloadUrl = "https://github.com/bmdhacks/malisx2/releases/download/v0.7.0/malisx2-0.7.0-7ff78affed.zip",
+                            sizeBytes = 4249412L,
                             mirrorUrls = emptyList(),
                         )
                     ),

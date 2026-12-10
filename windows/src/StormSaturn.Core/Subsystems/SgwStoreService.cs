@@ -235,7 +235,7 @@ public sealed class SgwStoreService
             ConnectCallback = ConnectWithSgwSmartDnsAsync,
         };
         _http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(90) };
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("STORM_SATURN/2.1.1 (Windows; Desktop)");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("STORM_SATURN/2.2.0 (Windows; Desktop)");
     }
 
     private static readonly object s_coverFallbackLock = new();

@@ -2797,7 +2797,7 @@ Import a Gateway (.txt) file or sync the built-in Saturn cheat database.</string
     <string name="video_fsr_quality_ultra">Ultra Quality (3.0x)</string>
     <string name="video_fsr_sharpness_summary">शार्पनिंग तीव्रता: %1$d%%</string>
     <string name="video_fsr_sharpness_title">FSR RCAS तीक्ष्णता</string>
-    <string name="video_gpu_api_info_summary">Vulkan: %1$s (min 1.1) | OpenGL ES: %2$s (min 3.2)</string>
+    <string name="video_gpu_api_info_summary">Vulkan: %1$s (min 1.0) | OpenGL ES: %2$s (min 3.2)</string>
     <string name="video_gpu_api_info_title">Device Graphics API Support</string>
     <string name="video_hacks">वीडियो हैक्स</string>
     <string name="video_hd_textures_summary">textures/&lt;GameID&gt;/ से कस्टम HD/4K टेक्सचर स्वतः लोड करें</string>

@@ -923,6 +923,15 @@ public:
         if (!ready_) return false;
         if (!rgba || w <= 0 || h <= 0 || vp_w <= 0 || vp_h <= 0) return true;
 
+        if (window_) {
+            const int cur_win_w = ANativeWindow_getWidth(window_);
+            const int cur_win_h = ANativeWindow_getHeight(window_);
+            if (cur_win_w > 0 && cur_win_h > 0 &&
+                (static_cast<uint32_t>(cur_win_w) != swap_extent_.width ||
+                 static_cast<uint32_t>(cur_win_h) != swap_extent_.height)) {
+                need_recreate_ = true;
+            }
+        }
         const bool ff_active = (pp_get_fast_forward() > 1.05f);
         if (ff_active != swapchain_ff_active_ && !mailbox_supported_ && immediate_supported_) {
             need_recreate_ = true;
@@ -2010,13 +2019,19 @@ private:
                 ? VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR
                 : caps.currentTransform;
 
-        swap_extent_ = caps.currentExtent;
-        if (swap_extent_.width == 0 || swap_extent_.height == 0 ||
-            swap_extent_.width == UINT32_MAX || pre_transform != caps.currentTransform) {
-            uint32_t win_w = static_cast<uint32_t>(std::max(1, ANativeWindow_getWidth(window_)));
-            uint32_t win_h = static_cast<uint32_t>(std::max(1, ANativeWindow_getHeight(window_)));
-            swap_extent_.width = std::clamp(win_w, caps.minImageExtent.width, std::max(caps.minImageExtent.width, caps.maxImageExtent.width));
-            swap_extent_.height = std::clamp(win_h, caps.minImageExtent.height, std::max(caps.minImageExtent.height, caps.maxImageExtent.height));
+        const uint32_t win_w = static_cast<uint32_t>(std::max(1, ANativeWindow_getWidth(window_)));
+        const uint32_t win_h = static_cast<uint32_t>(std::max(1, ANativeWindow_getHeight(window_)));
+        const bool rot90 = (caps.currentTransform & (VK_SURFACE_TRANSFORM_ROTATE_90_BIT_KHR | VK_SURFACE_TRANSFORM_ROTATE_270_BIT_KHR)) != 0;
+        const bool want_rot_swap = rot90 && (pre_transform == VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR);
+        const uint32_t max_w = std::max(caps.minImageExtent.width, want_rot_swap ? std::max(caps.maxImageExtent.width, caps.maxImageExtent.height) : caps.maxImageExtent.width);
+        const uint32_t max_h = std::max(caps.minImageExtent.height, want_rot_swap ? std::max(caps.maxImageExtent.width, caps.maxImageExtent.height) : caps.maxImageExtent.height);
+        if (pre_transform == caps.currentTransform &&
+            caps.currentExtent.width > 0 && caps.currentExtent.height > 0 &&
+            caps.currentExtent.width != UINT32_MAX && caps.currentExtent.height != UINT32_MAX) {
+            swap_extent_ = caps.currentExtent;
+        } else {
+            swap_extent_.width = std::clamp(win_w, caps.minImageExtent.width, max_w);
+            swap_extent_.height = std::clamp(win_h, caps.minImageExtent.height, max_h);
         }
         surface_w_ = static_cast<int>(swap_extent_.width);
         surface_h_ = static_cast<int>(swap_extent_.height);

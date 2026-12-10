@@ -1048,7 +1048,7 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         val vkFeature = ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_VERSION)
         val vkHw = StormSaturnAndroidInterface.getVulkanGpuInfo()
         val vkVer = vkHw?.apiVersion?.takeIf { it.isNotBlank() }
-            ?: if (vkFeature) "1.1+" else getString(R.string.v780_diagnostics_vulkan_unsupported)
+            ?: if (vkFeature) "1.0+" else getString(R.string.v780_diagnostics_vulkan_unsupported)
         val gpuLabel = vkHw?.deviceName?.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
         pref.setSummarySafe(getString(R.string.video_gpu_api_info_summary, "$vkVer$gpuLabel", glesStr))
     }
