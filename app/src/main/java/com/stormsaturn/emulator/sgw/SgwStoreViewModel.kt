@@ -190,6 +190,8 @@ class SgwStoreViewModel @Inject constructor(
             title = entry.title,
             rawTitle = entry.rawTitle,
             regions = entry.regions,
+            isStv = entry.platform == SgwPlatform.STV,
+            codeName = entry.codeName,
         )
         candidates.addAll(libretro)
         return candidates.toList()
@@ -251,7 +253,13 @@ class SgwStoreViewModel @Inject constructor(
             val resolved = HashMap<String, String>()
             for (item in catalog) {
                 val url = runCatching {
-                    boxArtRepository.resolveCoverForStoreEntry(item.title, item.rawTitle, item.regions)
+                    boxArtRepository.resolveCoverForStoreEntry(
+                        title = item.title,
+                        rawTitle = item.rawTitle,
+                        regions = item.regions,
+                        isStv = item.platform == SgwPlatform.STV,
+                        codeName = item.codeName,
+                    )
                 }.getOrNull()
                 if (!url.isNullOrBlank()) {
                     resolved[item.key] = url

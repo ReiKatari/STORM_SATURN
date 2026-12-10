@@ -746,7 +746,7 @@ public sealed class SgwStoreView : Grid
         }
         if (item.HasRetroAchievements)
         {
-            badgesWrap.Children.Add(MakeBadge("RetroAchievements", "#EAB308"));
+            badgesWrap.Children.Add(MakeBadge("RA", "#EAB308"));
         }
 
         // Serial / Title-ID copy pill

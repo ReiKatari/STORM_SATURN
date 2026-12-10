@@ -416,12 +416,12 @@ class StormSaturnRegressionFixesTest {
     fun `STORM CORE 2_0_7 unifies into single libstormsaturn_so with HLE BIOS, A64 SH2 JIT, and HW VDP renderer`() {
         for (engine in com.stormsaturn.emulator.domain.model.SaturnCoreEngine.entries) {
             assertEquals("libstormsaturn.so", engine.soFileName)
-            assertEquals("2.0.10", engine.version)
+            assertEquals("2.1.1", engine.version)
             assertTrue(engine.displayName.contains("STORM CORE"))
         }
 
         val header = resolveCoreFile("core/include/storm_saturn_core.h").readText(Charsets.UTF_8)
-        assertTrue(header.contains("#define STORM_SATURN_VERSION_STRING \"2.0.10\""))
+        assertTrue(header.contains("#define STORM_SATURN_VERSION_STRING \"2.1.1\""))
         assertTrue(header.contains("storm_saturn_set_rewind_active"))
 
         val cmake = resolveCoreFile("core/CMakeLists.txt").readText(Charsets.UTF_8)
@@ -575,5 +575,37 @@ class StormSaturnRegressionFixesTest {
 
         val emuAct = resolveAppFile("src/main/java/com/stormsaturn/emulator/ui/emulator/EmulatorActivity.kt").readText(Charsets.UTF_8)
         assertTrue(emuAct.contains("nativeSetRewindActive"))
+    }
+
+    @Test
+    fun `v2_1_1 SGW All default, BoxArt sanitization and ST-V MAME-FBNeo mapping, compact RA badge, and version parity hold`() {
+        assertEquals(com.stormsaturn.emulator.sgw.SgwStoreTab.ALL, com.stormsaturn.emulator.sgw.SgwStoreTab.entries.first())
+        assertEquals(com.stormsaturn.emulator.sgw.SgwStoreTab.ALL, com.stormsaturn.emulator.sgw.SgwStoreUiState().filter)
+
+        assertEquals("Puzzle _ Action_ Sand-R", BoxArtRepository.sanitizeLibretroThumbnailName("Puzzle & Action: Sand-R"))
+        assertEquals("A_B_C_D_E_F_G_H", BoxArtRepository.sanitizeLibretroThumbnailName("A&B*C/D:E?F<G>H"))
+
+        val gridCard = resolveAppFile("src/main/java/com/stormsaturn/emulator/ui/romlist/composables/RomGridCard.kt").readText(Charsets.UTF_8)
+        val listRow = resolveAppFile("src/main/java/com/stormsaturn/emulator/ui/romlist/composables/RomListRow.kt").readText(Charsets.UTF_8)
+        val winLib = resolveCoreFile("windows/src/StormSaturn.UI/Views/Library/SaturnLibraryView.cs").readText(Charsets.UTF_8)
+        val winSgw = resolveCoreFile("windows/src/StormSaturn.UI/Views/Sections/SgwStoreView.cs").readText(Charsets.UTF_8)
+        assertFalse(gridCard.contains("text = \"RetroAchievements\""))
+        assertFalse(listRow.contains("text = \"RetroAchievements\""))
+        assertFalse(winLib.contains("MakeBadge(\"RetroAchievements\""))
+        assertFalse(winSgw.contains("MakeBadge(\"RetroAchievements\""))
+        assertTrue(gridCard.contains("text = \"RA\""))
+        assertTrue(listRow.contains("text = \"RA\""))
+        assertTrue(winLib.contains("MakeBadge(\"RA\""))
+        assertTrue(winSgw.contains("MakeBadge(\"RA\""))
+
+        val winLibSvc = resolveCoreFile("windows/src/StormSaturn.Core/Library/SaturnLibraryService.cs").readText(Charsets.UTF_8)
+        assertTrue(winLibSvc.contains("FBNeo%20-%20Arcade%20Games"))
+        assertTrue(winLibSvc.contains("SanitizeLibretroThumbnailName"))
+        assertTrue(winLibSvc.contains("ResolveLibraryCoverFallbackUrls"))
+
+        val boxArtRepo = resolveAppFile("src/main/java/com/stormsaturn/emulator/ui/romlist/boxart/BoxArtRepository.kt").readText(Charsets.UTF_8)
+        assertTrue(boxArtRepo.contains("FBNeo_-_Arcade_Games"))
+        assertTrue(boxArtRepo.contains("FBNeo%20-%20Arcade%20Games"))
+        assertTrue(boxArtRepo.contains("sanitizeLibretroThumbnailName"))
     }
 }

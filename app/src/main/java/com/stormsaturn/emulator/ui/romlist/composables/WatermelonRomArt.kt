@@ -461,9 +461,9 @@ fun WatermelonRomArt(
     }
 
     val effectiveBoxArtUrl = boxArtUrl?.takeIf { it.isNotBlank() } ?: localCachedBoxArtPath?.takeIf { it.isNotBlank() }
-    val alternateUrls = remember(effectiveBoxArtUrl, boxArtRepository) {
+    val alternateUrls = remember(effectiveBoxArtUrl, boxArtRepository, rom.uri) {
         if (effectiveBoxArtUrl != null) {
-            boxArtRepository?.getAlternateCoverUrls(effectiveBoxArtUrl).orEmpty()
+            boxArtRepository?.getAlternateCoverUrls(effectiveBoxArtUrl, rom).orEmpty()
         } else {
             emptyList()
         }

@@ -6,12 +6,12 @@
 
 <p align="center">
   <strong>Android + Windows x64 | STORM Unified Core + STORM Standalone (D3D12) + Beetle Saturn + Kronos + YabaSanshiro + Yabause | Vulkan + OpenGL ES 3.2 + интерфейс STORM</strong><br />
-  Версия <code>1.15.0</code> | <code>Android 10+ & Windows x64</code> | <code>GPL-3.0-or-later</code>
+  Версия <code>2.1.1</code> | <code>Android 10+ & Windows x64</code> | <code>GPL-3.0-or-later</code>
 </p>
 
 <p align="center">
   <a href="https://github.com/ReiKatari/STORM_SATURN">GitHub Repository</a> -
-  <a href="https://github.com/ReiKatari/STORM_SATURN/releases/tag/2.1.0">Релиз STORM SATURN 1.15.0</a> -
+  <a href="https://github.com/ReiKatari/STORM_SATURN/releases/tag/2.1.1">Релиз STORM SATURN 2.1.1</a> -
   <a href="https://stormgamesworld.ru/programs?repo=STORM_SATURN">Страница на STORM GAMES WORLD</a>
 </p>
 
@@ -152,7 +152,7 @@ powershell -ExecutionPolicy Bypass -File .\windows\Build_Installer.ps1
 
 - **Политика конфиденциальности:** [PRIVACY_POLICY.md](PRIVACY_POLICY.md) (строго локальное хранение данных, шифрование токенов через Android Keystore `AES/GCM` и Windows DPAPI, ноль рекламы и телеметрии, полный перечень сетевых узлов).
 - **Лицензии компонентов открытого ПО:** [LICENSES.md](LICENSES.md) (точные версии и лицензии всех 6 ядер Sega Saturn и сторонних библиотек).
-- **Идентификация и соответствие правилам RetroAchievements:** STORM SATURN использует нативную библиотеку `rcheevos 12.5.0` (`RC_CONSOLE_SATURN`), передает собственный уникальный `User-Agent` формата `STORM_SATURN/1.15.0 (<OS>) <Core>/<Ver>` и обеспечивает строгий **Hardcore Gatekeeper** как в нативном C++ коде, так и на уровне пользовательского интерфейса.
+- **Идентификация и соответствие правилам RetroAchievements:** STORM SATURN использует нативную библиотеку `rcheevos 12.5.0` (`RC_CONSOLE_SATURN`), передает собственный уникальный `User-Agent` формата `STORM_SATURN/2.1.1 (<OS>) <Core>/<Ver>` и обеспечивает строгий **Hardcore Gatekeeper** как в нативном C++ коде, так и на уровне пользовательского интерфейса.
 
 ---
 

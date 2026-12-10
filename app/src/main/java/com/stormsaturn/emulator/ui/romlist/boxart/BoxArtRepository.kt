@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
 import com.stormsaturn.emulator.StormSaturnApplication
+import com.stormsaturn.emulator.domain.model.SaturnConsoleSystem
 import com.stormsaturn.emulator.domain.model.SaturnRegion
 import com.stormsaturn.emulator.domain.model.rom.Rom
 import com.stormsaturn.emulator.sgw.SgwApiClient
@@ -105,14 +106,43 @@ class BoxArtRepository @Inject constructor(
         private const val BASE_URL_MAME_GITHUB_SNAPS =
             "https://raw.githubusercontent.com/libretro-thumbnails/MAME/master/Named_Snaps/"
 
+        private const val BASE_URL_FBNEO_JSDELIVR_BOXARTS =
+            "https://cdn.jsdelivr.net/gh/libretro-thumbnails/FBNeo_-_Arcade_Games@master/Named_Boxarts/"
+        private const val BASE_URL_FBNEO_FASTLY_BOXARTS =
+            "https://fastly.jsdelivr.net/gh/libretro-thumbnails/FBNeo_-_Arcade_Games@master/Named_Boxarts/"
+        private const val BASE_URL_FBNEO_BOXARTS =
+            "https://thumbnails.libretro.com/FBNeo%20-%20Arcade%20Games/Named_Boxarts/"
+        private const val BASE_URL_FBNEO_GITHUB_BOXARTS =
+            "https://raw.githubusercontent.com/libretro-thumbnails/FBNeo_-_Arcade_Games/master/Named_Boxarts/"
+
+        private const val BASE_URL_FBNEO_JSDELIVR_TITLES =
+            "https://cdn.jsdelivr.net/gh/libretro-thumbnails/FBNeo_-_Arcade_Games@master/Named_Titles/"
+        private const val BASE_URL_FBNEO_FASTLY_TITLES =
+            "https://fastly.jsdelivr.net/gh/libretro-thumbnails/FBNeo_-_Arcade_Games@master/Named_Titles/"
+        private const val BASE_URL_FBNEO_TITLES =
+            "https://thumbnails.libretro.com/FBNeo%20-%20Arcade%20Games/Named_Titles/"
+        private const val BASE_URL_FBNEO_GITHUB_TITLES =
+            "https://raw.githubusercontent.com/libretro-thumbnails/FBNeo_-_Arcade_Games/master/Named_Titles/"
+
+        private const val BASE_URL_FBNEO_JSDELIVR_SNAPS =
+            "https://cdn.jsdelivr.net/gh/libretro-thumbnails/FBNeo_-_Arcade_Games@master/Named_Snaps/"
+        private const val BASE_URL_FBNEO_FASTLY_SNAPS =
+            "https://fastly.jsdelivr.net/gh/libretro-thumbnails/FBNeo_-_Arcade_Games@master/Named_Snaps/"
+        private const val BASE_URL_FBNEO_SNAPS =
+            "https://thumbnails.libretro.com/FBNeo%20-%20Arcade%20Games/Named_Snaps/"
+        private const val BASE_URL_FBNEO_GITHUB_SNAPS =
+            "https://raw.githubusercontent.com/libretro-thumbnails/FBNeo_-_Arcade_Games/master/Named_Snaps/"
+
         private const val GITHUB_TREE_URL_SATURN =
             "https://api.github.com/repos/libretro-thumbnails/Sega_-_Saturn/git/trees/master?recursive=1"
         private const val GITHUB_TREE_URL_MAME =
             "https://api.github.com/repos/libretro-thumbnails/MAME/git/trees/master?recursive=1"
+        private const val GITHUB_TREE_URL_FBNEO =
+            "https://api.github.com/repos/libretro-thumbnails/FBNeo_-_Arcade_Games/git/trees/master?recursive=1"
         private const val INDEX_MAX_AGE_MS = 30L * 24 * 60 * 60 * 1000
         private const val NO_MATCH = "-"
         private const val INDEX_RETRY_BACKOFF_MS = 10L * 60 * 1000
-        private const val COVER_USER_AGENT = "STORM_SATURN/2.0.10"
+        private const val COVER_USER_AGENT = "STORM_SATURN/2.1.1"
 
         private val STV_SHORTNAME_ALIASES = mapOf(
             "colmns97" to "Columns '97",
@@ -150,6 +180,95 @@ class BoxArtRepository @Inject constructor(
             RegexOption.IGNORE_CASE,
         )
         private val CRC8_REGEX = Regex("""\b([0-9A-Fa-f]{8})\b""")
+        private val LIBRETRO_UNSAFE_CHARS_REGEX = Regex("""[&*/:?<>|\\"]""")
+
+        /** Replaces Libretro thumbnail forbidden filename characters with '_' before URL encoding. */
+        fun sanitizeLibretroThumbnailName(raw: String): String {
+            return LIBRETRO_UNSAFE_CHARS_REGEX.replace(raw.trim(), "_")
+        }
+
+        /** Sanitizes a Libretro thumbnail title and percent-encodes it for CDN/thumbnails.libretro.com paths. */
+        fun encodeLibretroThumbnailTitle(raw: String): String {
+            val san = sanitizeLibretroThumbnailName(raw)
+            if (san.isEmpty()) return ""
+            return Uri.encode(san).replace("+", "%20")
+        }
+
+        /** Builds direct Libretro thumbnail URLs (MAME + FBNeo for Sega ST-V, Sega - Saturn fallback) with sanitized titles. */
+        fun buildDirectLibretroThumbnailUrls(
+            titleCandidates: List<String>,
+            isStv: Boolean = false,
+            preferredRegions: Set<String> = emptySet(),
+        ): List<String> {
+            val expandedNames = buildList {
+                for (cand in titleCandidates) {
+                    val trimmed = cand.trim()
+                    if (trimmed.isBlank()) continue
+                    STV_SHORTNAME_ALIASES[trimmed.lowercase(Locale.ROOT)]?.let { add(it) }
+                    add(trimmed)
+                }
+            }.distinct()
+            if (expandedNames.isEmpty()) return emptyList()
+
+            val regionOrder = when {
+                "US" in preferredRegions -> listOf("(USA)", "(USA, Europe)", "(World)", "(Europe)", "(Japan)")
+                "EU" in preferredRegions -> listOf("(Europe)", "(USA, Europe)", "(World)", "(USA)", "(Japan)")
+                "JP" in preferredRegions -> listOf("(Japan)", "(Japan, USA)", "(World)", "(USA)", "(Europe)")
+                else -> listOf("(USA)", "(Europe)", "(World)", "(Japan)")
+            }
+
+            val out = LinkedHashSet<String>()
+            if (isStv) {
+                val arcadeBases = listOf(
+                    BASE_URL_MAME_JSDELIVR_BOXARTS,
+                    BASE_URL_MAME_BOXARTS,
+                    BASE_URL_FBNEO_JSDELIVR_BOXARTS,
+                    BASE_URL_FBNEO_BOXARTS,
+                    BASE_URL_MAME_JSDELIVR_TITLES,
+                    BASE_URL_MAME_TITLES,
+                    BASE_URL_FBNEO_JSDELIVR_TITLES,
+                    BASE_URL_FBNEO_TITLES,
+                    BASE_URL_MAME_JSDELIVR_SNAPS,
+                    BASE_URL_MAME_SNAPS,
+                    BASE_URL_FBNEO_JSDELIVR_SNAPS,
+                    BASE_URL_FBNEO_SNAPS,
+                )
+                for (name in expandedNames) {
+                    val clean = name.replace(PAREN_OR_BRACKET_REGEX, " ").replace(Regex("""\s+"""), " ").trim()
+                    val encRaw = encodeLibretroThumbnailTitle(name)
+                    val encClean = encodeLibretroThumbnailTitle(clean)
+                    for (base in arcadeBases) {
+                        if (encRaw.isNotEmpty()) out.add("$base$encRaw.png")
+                        if (encClean.isNotEmpty()) {
+                            out.add("$base$encClean.png")
+                            for (reg in regionOrder.take(2)) {
+                                out.add("$base${encodeLibretroThumbnailTitle("$clean $reg")}.png")
+                            }
+                        }
+                    }
+                }
+            }
+
+            for (name in expandedNames) {
+                val clean = name.replace(PAREN_OR_BRACKET_REGEX, " ").replace(Regex("""\s+"""), " ").trim()
+                val encRaw = encodeLibretroThumbnailTitle(name)
+                if (encRaw.isNotEmpty()) {
+                    out.add("${BASE_URL_JSDELIVR_BOXARTS}$encRaw.png")
+                    out.add("${BASE_URL_SATURN_BOXARTS}$encRaw.png")
+                }
+                if (clean.isNotEmpty()) {
+                    for (reg in regionOrder) {
+                        val encReg = encodeLibretroThumbnailTitle("$clean $reg")
+                        out.add("${BASE_URL_JSDELIVR_BOXARTS}$encReg.png")
+                        out.add("${BASE_URL_SATURN_BOXARTS}$encReg.png")
+                    }
+                    val primaryReg = encodeLibretroThumbnailTitle("$clean ${regionOrder.first()}")
+                    out.add("${BASE_URL_JSDELIVR_SNAPS}$primaryReg.png")
+                    out.add("${BASE_URL_SATURN_SNAPS}$primaryReg.png")
+                }
+            }
+            return out.toList()
+        }
 
         /** Normalizes titles for cover matching across Libretro thumbnails and SGW catalog entries. */
         fun normalizeTitle(raw: String): String {
@@ -221,7 +340,7 @@ class BoxArtRepository @Inject constructor(
     private val cacheDir: File
         get() = File(context.filesDir, "covers/boxart").apply { mkdirs() }
     private val indexFile: File
-        get() = File(cacheDir, "saturn_boxarts_index_v3.txt")
+        get() = File(cacheDir, "saturn_boxarts_index_v4.txt")
     private val matchesFile: File
         get() = File(cacheDir, "saturn_matches_v3.json")
     private val sgwWinnersFile: File
@@ -519,12 +638,16 @@ class BoxArtRepository @Inject constructor(
         }
 
         val candidates = extractTitleCandidates(rom.config.customName, rom.fileName, rom.name)
-        val preferMame = rom.format.equals("STV", ignoreCase = true) ||
-            rom.format.equals("ST-V", ignoreCase = true) ||
-            rom.developerName.contains("ST-V", ignoreCase = true)
+        val preferArcade = isStvRom(rom)
         val preferredRegions = extractRomPreferredRegions(rom)
-        val match = findBestMatch(candidates, preferredRegions, entries, preferMame = preferMame)
-        val resolvedUrl = match?.fullUrl?.let(::encodeUrlSpaces) ?: sgwFallback
+        val match = findBestMatch(candidates, preferredRegions, entries, preferMame = preferArcade)
+        val directFallback = if (match == null && sgwFallback == null) {
+            buildDirectLibretroThumbnailUrls(candidates, isStv = preferArcade, preferredRegions = preferredRegions)
+                .firstOrNull { !isCoverUrlFailed(it) }
+        } else {
+            null
+        }
+        val resolvedUrl = match?.fullUrl?.let(::encodeUrlSpaces) ?: sgwFallback ?: directFallback
         if (entries.size < 200 || (resolvedUrl == null && !sgwCatalogLoaded.get())) {
             return@withContext resolvedUrl?.let(BoxArtLookupResult::Found) ?: BoxArtLookupResult.IndexPending
         }
@@ -534,7 +657,38 @@ class BoxArtRepository @Inject constructor(
         if (matchValue == NO_MATCH) BoxArtLookupResult.NotFound else BoxArtLookupResult.Found(matchValue)
     }
 
-    fun getAlternateCoverUrls(url: String): List<String> {
+    private fun isStvRom(rom: Rom): Boolean {
+        if (rom.config.consoleModel == SaturnConsoleSystem.SEGA_STV) return true
+        if (rom.format.equals("STV", ignoreCase = true) || rom.format.equals("ST-V", ignoreCase = true)) return true
+        if (rom.developerName.contains("ST-V", ignoreCase = true) || rom.developerName.contains("TITAN", ignoreCase = true)) return true
+        if (rom.productId.startsWith("STV", ignoreCase = true)) return true
+        val stem = rom.fileName.substringBeforeLast('.').trim().lowercase(Locale.ROOT)
+        if (STV_SHORTNAME_ALIASES.containsKey(stem) || STV_SHORTNAME_ALIASES.containsKey(rom.name.trim().lowercase(Locale.ROOT))) {
+            return true
+        }
+        val uriHint = runCatching { Uri.decode(rom.uri.toString()) }.getOrDefault("")
+        val combined = "${rom.fileName} ${rom.name} $uriHint"
+        return combined.contains("ST-V", ignoreCase = true) || combined.contains("STV", ignoreCase = true)
+    }
+
+    fun findSgwFallbackCover(rom: Rom): String? {
+        return findSgwWinnerForRom(rom) ?: findSgwCatalogCoverForRom(rom)
+    }
+
+    fun getAlternateCoverUrls(url: String, rom: Rom? = null): List<String> {
+        val base = getAlternateCoverUrlsCore(url)
+        if (rom == null) return base
+        val out = LinkedHashSet<String>(base)
+        findSgwFallbackCover(rom)?.let { sgwUrl ->
+            if (!sgwUrl.equals(url, ignoreCase = true)) {
+                out.add(sgwUrl)
+                out.addAll(getAlternateCoverUrlsCore(sgwUrl))
+            }
+        }
+        return out.toList()
+    }
+
+    private fun getAlternateCoverUrlsCore(url: String): List<String> {
         val trimmed = encodeUrlSpaces(url)
         if (trimmed.isBlank() || trimmed.startsWith("file://", ignoreCase = true)) return emptyList()
 
@@ -553,41 +707,60 @@ class BoxArtRepository @Inject constructor(
 
         // Libretro CDN fallback chain: cdn.jsdelivr.net -> fastly.jsdelivr.net -> thumbnails.libretro.com -> raw.githubusercontent.com
         val boxPrefixes = listOf(
+            BASE_URL_SATURN_GITHUB_BOXARTS,
+            BASE_URL_SATURN_BOXARTS,
             BASE_URL_JSDELIVR_BOXARTS,
             BASE_URL_FASTLY_BOXARTS,
-            BASE_URL_SATURN_BOXARTS,
-            BASE_URL_SATURN_GITHUB_BOXARTS,
         )
         val titlePrefixes = listOf(
+            BASE_URL_SATURN_GITHUB_TITLES,
+            BASE_URL_SATURN_TITLES,
             BASE_URL_JSDELIVR_TITLES,
             BASE_URL_FASTLY_TITLES,
-            BASE_URL_SATURN_TITLES,
-            BASE_URL_SATURN_GITHUB_TITLES,
         )
         val snapPrefixes = listOf(
+            BASE_URL_SATURN_GITHUB_SNAPS,
+            BASE_URL_SATURN_SNAPS,
             BASE_URL_JSDELIVR_SNAPS,
             BASE_URL_FASTLY_SNAPS,
-            BASE_URL_SATURN_SNAPS,
-            BASE_URL_SATURN_GITHUB_SNAPS,
         )
 
         val mameBoxPrefixes = listOf(
+            BASE_URL_MAME_GITHUB_BOXARTS,
+            BASE_URL_MAME_BOXARTS,
             BASE_URL_MAME_JSDELIVR_BOXARTS,
             BASE_URL_MAME_FASTLY_BOXARTS,
-            BASE_URL_MAME_BOXARTS,
-            BASE_URL_MAME_GITHUB_BOXARTS,
         )
         val mameTitlePrefixes = listOf(
+            BASE_URL_MAME_GITHUB_TITLES,
+            BASE_URL_MAME_TITLES,
             BASE_URL_MAME_JSDELIVR_TITLES,
             BASE_URL_MAME_FASTLY_TITLES,
-            BASE_URL_MAME_TITLES,
-            BASE_URL_MAME_GITHUB_TITLES,
         )
         val mameSnapPrefixes = listOf(
+            BASE_URL_MAME_GITHUB_SNAPS,
+            BASE_URL_MAME_SNAPS,
             BASE_URL_MAME_JSDELIVR_SNAPS,
             BASE_URL_MAME_FASTLY_SNAPS,
-            BASE_URL_MAME_SNAPS,
-            BASE_URL_MAME_GITHUB_SNAPS,
+        )
+
+        val fbneoBoxPrefixes = listOf(
+            BASE_URL_FBNEO_GITHUB_BOXARTS,
+            BASE_URL_FBNEO_BOXARTS,
+            BASE_URL_FBNEO_JSDELIVR_BOXARTS,
+            BASE_URL_FBNEO_FASTLY_BOXARTS,
+        )
+        val fbneoTitlePrefixes = listOf(
+            BASE_URL_FBNEO_GITHUB_TITLES,
+            BASE_URL_FBNEO_TITLES,
+            BASE_URL_FBNEO_JSDELIVR_TITLES,
+            BASE_URL_FBNEO_FASTLY_TITLES,
+        )
+        val fbneoSnapPrefixes = listOf(
+            BASE_URL_FBNEO_GITHUB_SNAPS,
+            BASE_URL_FBNEO_SNAPS,
+            BASE_URL_FBNEO_JSDELIVR_SNAPS,
+            BASE_URL_FBNEO_FASTLY_SNAPS,
         )
 
         val matchedBox = boxPrefixes.firstOrNull { trimmed.startsWith(it) }
@@ -596,13 +769,19 @@ class BoxArtRepository @Inject constructor(
         val matchedMameBox = mameBoxPrefixes.firstOrNull { trimmed.startsWith(it) }
         val matchedMameTitle = mameTitlePrefixes.firstOrNull { trimmed.startsWith(it) }
         val matchedMameSnap = mameSnapPrefixes.firstOrNull { trimmed.startsWith(it) }
+        val matchedFbneoBox = fbneoBoxPrefixes.firstOrNull { trimmed.startsWith(it) }
+        val matchedFbneoTitle = fbneoTitlePrefixes.firstOrNull { trimmed.startsWith(it) }
+        val matchedFbneoSnap = fbneoSnapPrefixes.firstOrNull { trimmed.startsWith(it) }
         val (kindList, filePart) = when {
             matchedBox != null -> listOf(boxPrefixes, titlePrefixes, snapPrefixes) to trimmed.removePrefix(matchedBox)
             matchedTitle != null -> listOf(titlePrefixes, snapPrefixes, boxPrefixes) to trimmed.removePrefix(matchedTitle)
             matchedSnap != null -> listOf(snapPrefixes, titlePrefixes, boxPrefixes) to trimmed.removePrefix(matchedSnap)
-            matchedMameBox != null -> listOf(mameBoxPrefixes, mameTitlePrefixes, mameSnapPrefixes) to trimmed.removePrefix(matchedMameBox)
-            matchedMameTitle != null -> listOf(mameTitlePrefixes, mameSnapPrefixes, mameBoxPrefixes) to trimmed.removePrefix(matchedMameTitle)
-            matchedMameSnap != null -> listOf(mameSnapPrefixes, mameTitlePrefixes, mameBoxPrefixes) to trimmed.removePrefix(matchedMameSnap)
+            matchedMameBox != null -> listOf(mameBoxPrefixes, fbneoBoxPrefixes, mameTitlePrefixes, fbneoTitlePrefixes, mameSnapPrefixes, fbneoSnapPrefixes) to trimmed.removePrefix(matchedMameBox)
+            matchedMameTitle != null -> listOf(mameTitlePrefixes, fbneoTitlePrefixes, mameSnapPrefixes, fbneoSnapPrefixes, mameBoxPrefixes, fbneoBoxPrefixes) to trimmed.removePrefix(matchedMameTitle)
+            matchedMameSnap != null -> listOf(mameSnapPrefixes, fbneoSnapPrefixes, mameTitlePrefixes, fbneoTitlePrefixes, mameBoxPrefixes, fbneoBoxPrefixes) to trimmed.removePrefix(matchedMameSnap)
+            matchedFbneoBox != null -> listOf(fbneoBoxPrefixes, mameBoxPrefixes, fbneoTitlePrefixes, mameTitlePrefixes, fbneoSnapPrefixes, mameSnapPrefixes) to trimmed.removePrefix(matchedFbneoBox)
+            matchedFbneoTitle != null -> listOf(fbneoTitlePrefixes, mameTitlePrefixes, fbneoSnapPrefixes, mameSnapPrefixes, fbneoBoxPrefixes, mameBoxPrefixes) to trimmed.removePrefix(matchedFbneoTitle)
+            matchedFbneoSnap != null -> listOf(fbneoSnapPrefixes, mameSnapPrefixes, fbneoTitlePrefixes, mameTitlePrefixes, fbneoBoxPrefixes, mameBoxPrefixes) to trimmed.removePrefix(matchedFbneoSnap)
             else -> return emptyList()
         }
 
@@ -622,15 +801,23 @@ class BoxArtRepository @Inject constructor(
         title: String,
         rawTitle: String,
         regions: List<String>,
-    ): String? = resolveCoverCandidatesForStoreEntry(title, rawTitle, regions).firstOrNull()
+        isStv: Boolean = false,
+        codeName: String = "",
+    ): String? = resolveCoverCandidatesForStoreEntry(title, rawTitle, regions, isStv, codeName).firstOrNull()
 
     suspend fun resolveCoverCandidatesForStoreEntry(
         title: String,
         rawTitle: String,
         regions: List<String>,
+        isStv: Boolean = false,
+        codeName: String = "",
     ): List<String> = withContext(Dispatchers.IO) {
-        val entries = indexEntries ?: loadIndex() ?: return@withContext emptyList()
+        val entries = indexEntries ?: loadIndex()
         val rawCandidates = buildList {
+            if (codeName.isNotBlank()) {
+                STV_SHORTNAME_ALIASES[codeName.trim().lowercase(Locale.ROOT)]?.let { add(it) }
+                add(codeName.trim())
+            }
             if (title.isNotBlank()) add(title)
             if (rawTitle.isNotBlank() && rawTitle != title) add(rawTitle)
             listOf(title, rawTitle).forEach { raw ->
@@ -644,11 +831,14 @@ class BoxArtRepository @Inject constructor(
         }.distinct()
         if (rawCandidates.isEmpty()) return@withContext emptyList()
         val preferredRegions = extractRegionsFromTags(regions, "$title $rawTitle")
-        val match = findBestMatch(rawCandidates, preferredRegions, entries) ?: return@withContext emptyList()
+        val match = entries?.let { findBestMatch(rawCandidates, preferredRegions, it, preferMame = isStv) }
         buildList {
-            add(match.fullUrl)
-            addAll(getAlternateCoverUrls(match.fullUrl))
-            match.alternateUrl?.let { add(it) }
+            if (match != null) {
+                add(match.fullUrl)
+                addAll(getAlternateCoverUrls(match.fullUrl))
+                match.alternateUrl?.let { add(it) }
+            }
+            addAll(buildDirectLibretroThumbnailUrls(rawCandidates, isStv = isStv, preferredRegions = preferredRegions))
         }
             .distinct()
             .filterNot(::isCoverUrlFailed)
@@ -1065,8 +1255,10 @@ class BoxArtRepository @Inject constructor(
                 } else {
                     "BOX" to line
                 }
-                val isBox = prefix == "GHBOX" || prefix == "BOX" || prefix == "MAME_GHBOX" || prefix == "MAME_BOX"
-                val isMame = prefix.startsWith("MAME_")
+                val isBox = prefix == "GHBOX" || prefix == "BOX" ||
+                    prefix == "MAME_GHBOX" || prefix == "MAME_BOX" ||
+                    prefix == "FBNEO_GHBOX" || prefix == "FBNEO_BOX"
+                val isMame = prefix.startsWith("MAME_") || prefix.startsWith("FBNEO_")
                 val (baseUrl, altBaseUrl) = when (prefix) {
                     "TITLE" -> BASE_URL_JSDELIVR_TITLES to BASE_URL_SATURN_TITLES
                     "SNAP" -> BASE_URL_JSDELIVR_SNAPS to BASE_URL_SATURN_SNAPS
@@ -1075,6 +1267,10 @@ class BoxArtRepository @Inject constructor(
                     "MAME_SNAP" -> BASE_URL_MAME_JSDELIVR_SNAPS to BASE_URL_MAME_SNAPS
                     "MAME_GHBOX" -> BASE_URL_MAME_JSDELIVR_BOXARTS to BASE_URL_MAME_GITHUB_BOXARTS
                     "MAME_BOX" -> BASE_URL_MAME_JSDELIVR_BOXARTS to BASE_URL_MAME_BOXARTS
+                    "FBNEO_TITLE" -> BASE_URL_FBNEO_JSDELIVR_TITLES to BASE_URL_FBNEO_TITLES
+                    "FBNEO_SNAP" -> BASE_URL_FBNEO_JSDELIVR_SNAPS to BASE_URL_FBNEO_SNAPS
+                    "FBNEO_GHBOX" -> BASE_URL_FBNEO_JSDELIVR_BOXARTS to BASE_URL_FBNEO_GITHUB_BOXARTS
+                    "FBNEO_BOX" -> BASE_URL_FBNEO_JSDELIVR_BOXARTS to BASE_URL_FBNEO_BOXARTS
                     else -> BASE_URL_JSDELIVR_BOXARTS to BASE_URL_SATURN_BOXARTS
                 }
                 val decoded = runCatching { URLDecoder.decode(encoded, "UTF-8") }.getOrDefault(encoded)
@@ -1116,10 +1312,14 @@ class BoxArtRepository @Inject constructor(
             val mameBoxLines = downloadRepoIndex(BASE_URL_MAME_BOXARTS, "MAME_BOX")
             val mameTitleLines = downloadRepoIndex(BASE_URL_MAME_TITLES, "MAME_TITLE")
             val mameSnapLines = downloadRepoIndex(BASE_URL_MAME_SNAPS, "MAME_SNAP")
-            val baseCombined = boxLines + titleLines + snapLines + mameBoxLines + mameTitleLines + mameSnapLines
+            val fbneoBoxLines = downloadRepoIndex(BASE_URL_FBNEO_BOXARTS, "FBNEO_BOX")
+            val fbneoTitleLines = downloadRepoIndex(BASE_URL_FBNEO_TITLES, "FBNEO_TITLE")
+            val fbneoSnapLines = downloadRepoIndex(BASE_URL_FBNEO_SNAPS, "FBNEO_SNAP")
+            val baseCombined = boxLines + titleLines + snapLines + mameBoxLines + mameTitleLines + mameSnapLines + fbneoBoxLines + fbneoTitleLines + fbneoSnapLines
             val saturnGh = if (boxLines.size < 100) downloadGitHubTreeIndex(GITHUB_TREE_URL_SATURN) else emptyList()
             val mameGh = if (mameBoxLines.size < 100) downloadGitHubTreeIndex(GITHUB_TREE_URL_MAME, prefixBase = "MAME_") else emptyList()
-            val combined = (baseCombined + saturnGh + mameGh).distinct()
+            val fbneoGh = if (fbneoBoxLines.size < 100) downloadGitHubTreeIndex(GITHUB_TREE_URL_FBNEO, prefixBase = "FBNEO_") else emptyList()
+            val combined = (baseCombined + saturnGh + mameGh + fbneoGh).distinct()
             if (combined.size < 50) return@runCatching null
             combined.joinToString("\n")
         }.getOrNull()

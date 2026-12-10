@@ -8,6 +8,7 @@ using System.Text.RegularExpressions;
 using StormSaturn.Core.Configuration;
 using StormSaturn.Core.Native;
 using StormSaturn.Core.Paths;
+using StormSaturn.Core.Subsystems;
 
 namespace StormSaturn.Core.Library;
 
@@ -45,6 +46,37 @@ public sealed class SaturnLibraryService
     private static readonly string[] s_supportedExts = [".m3u", ".chd", ".cue", ".ccd", ".iso", ".mds", ".mdf", ".zip", ".7z", ".rar"];
     private static readonly HttpClient s_coverHttp = new() { Timeout = TimeSpan.FromSeconds(15) };
     private static readonly Regex s_discNumberRegex = new(@"(?:\(|\[|\b)(?:Disc|Disk|CD|Part|Диск)\s*(\d+)(?:\s*(?:of|/)\s*(\d+))?(?:\)|\]|\b)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex s_libretroUnsafeChars = new(@"[&*/:?<>|\\""]", RegexOptions.Compiled);
+    private static readonly Dictionary<string, string> s_stvShortnameAliases = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["colmns97"] = "Columns '97",
+        ["puyosun"] = "Puyo Puyo Sun",
+        ["diehard"] = "Die Hard Arcade",
+        ["dnmtdeka"] = "Dynamite Deka",
+        ["shienryu"] = "Shienryu",
+        ["cotton2"] = "Cotton 2",
+        ["cottonbm"] = "Cotton Boomerang",
+        ["bakubaku"] = "Baku Baku Animal",
+        ["vfremix"] = "Virtua Fighter Remix",
+        ["vfkids"] = "Virtua Fighter Kids",
+        ["gaxeduel"] = "Golden Axe - The Duel",
+        ["suikoenb"] = "Suiko Enbu",
+        ["soukyug"] = "Soukyugurentai",
+        ["smleague"] = "Super Major League",
+        ["winterht"] = "Winter Heat",
+        ["hanagumi"] = "Hanagumi Taisen Columns",
+        ["maruchan"] = "Maru-Chan de Goo!",
+        ["groovef"] = "Groove on Fight",
+        ["grdforce"] = "Guardian Force",
+        ["astrass"] = "Astra Superstars",
+        ["sandor"] = "Puzzle & Action: Sand-R",
+        ["znpwfv"] = "Zen Nippon Pro Wrestling Featuring Virtua",
+        ["shanhigw"] = "Shanghai: The Great Wall",
+        ["pblbeach"] = "Pebble Beach - The Great Shot",
+        ["decathlt"] = "Decathlete",
+        ["othellos"] = "Othello Shiyouyo",
+        ["rsgun"] = "Radiant Silvergun",
+    };
 
     private readonly List<SaturnGameRecord> _games = [];
     private readonly object _lock = new();
@@ -535,10 +567,22 @@ public sealed class SaturnLibraryService
         await _coverSemaphore.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            string cleanName = Uri.EscapeDataString(game.GetCleanTitle());
-            string rawName = Uri.EscapeDataString(Path.GetFileNameWithoutExtension(game.FileName));
+            bool isStv = game.PlatformKind == SaturnPlatformKind.SegaStv;
+            string rawStem = Path.GetFileNameWithoutExtension(game.FileName);
+            string cleanTitle = game.GetCleanTitle();
+            string cleanName = EscapeLibretroThumbnailTitle(cleanTitle);
+            string rawName = EscapeLibretroThumbnailTitle(rawStem);
+            string? stvAlias = ResolveStvShortnameAlias(rawStem, cleanTitle, game.Title, game.ProductId);
+            string? stvAliasEsc = !string.IsNullOrWhiteSpace(stvAlias) ? EscapeLibretroThumbnailTitle(stvAlias) : null;
             string regionCode = ResolveCanonicalRegion(game.Region, game.FileName);
-            List<string> candidates = BuildRegionalBoxArtCandidates(cleanName, rawName, regionCode);
+            List<string> candidates = BuildRegionalBoxArtCandidates(cleanName, rawName, regionCode, isStv, stvAliasEsc);
+            foreach (string sgwUrl in SgwStoreService.ResolveLibraryCoverFallbackUrls(game))
+            {
+                if (!candidates.Contains(sgwUrl, StringComparer.OrdinalIgnoreCase))
+                {
+                    candidates.Add(sgwUrl);
+                }
+            }
 
             Directory.CreateDirectory(SaturnPaths.CoversDirectory);
             string key = BuildCoverCacheKey(game, regionCode);
@@ -551,7 +595,7 @@ public sealed class SaturnLibraryService
                     using var resp = await s_coverHttp.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
                     if (!resp.IsSuccessStatusCode) continue;
                     byte[] bytes = await resp.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
-                    if (bytes.Length < 512) continue;
+                    if (bytes.Length < 512 || bytes[0] == '<') continue;
                     await File.WriteAllBytesAsync(dest, bytes, ct).ConfigureAwait(false);
                     game.CoverLocalPath = dest;
                     return dest;
@@ -596,7 +640,57 @@ public sealed class SaturnLibraryService
         return false;
     }
 
-    public static List<string> BuildRegionalBoxArtCandidates(string cleanEscaped, string rawEscaped, string canonicalRegion)
+    public static string SanitizeLibretroThumbnailName(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
+        return s_libretroUnsafeChars.Replace(raw.Trim(), "_");
+    }
+
+    public static string EscapeLibretroThumbnailTitle(string? raw)
+    {
+        string sanitized = SanitizeLibretroThumbnailName(raw);
+        return string.IsNullOrEmpty(sanitized) ? string.Empty : Uri.EscapeDataString(sanitized);
+    }
+
+    public static string? ResolveStvShortnameAlias(params string?[] texts)
+    {
+        foreach (string? raw in texts)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) continue;
+            string key = raw.Trim();
+            if (s_stvShortnameAliases.TryGetValue(key, out string? alias)) return alias;
+            string beforeParen = s_metaTagRegexSafeTrim(key);
+            if (!string.IsNullOrWhiteSpace(beforeParen) && s_stvShortnameAliases.TryGetValue(beforeParen, out alias)) return alias;
+        }
+        return null;
+    }
+
+    private static string s_metaTagRegexSafeTrim(string raw)
+    {
+        int idx = raw.IndexOfAny(['(', '[']);
+        return (idx >= 0 ? raw[..idx] : raw).Trim().TrimEnd('-', '_').Trim();
+    }
+
+    private static string NormalizePreEscapedLibretroTitle(string? escaped)
+    {
+        if (string.IsNullOrWhiteSpace(escaped)) return string.Empty;
+        try
+        {
+            string decoded = Uri.UnescapeDataString(escaped);
+            return EscapeLibretroThumbnailTitle(decoded);
+        }
+        catch
+        {
+            return escaped;
+        }
+    }
+
+    public static List<string> BuildRegionalBoxArtCandidates(
+        string cleanEscaped,
+        string rawEscaped,
+        string canonicalRegion,
+        bool isStv = false,
+        string? stvAliasEscaped = null)
     {
         string[] regionOrder = canonicalRegion switch
         {
@@ -608,18 +702,69 @@ public sealed class SaturnLibraryService
             _ => ["(USA)", "(Europe)", "(Japan)", "(World)"],
         };
 
-        var list = new List<string>(10);
-        if (!string.IsNullOrWhiteSpace(rawEscaped))
+        string cleanNorm = NormalizePreEscapedLibretroTitle(cleanEscaped);
+        string rawNorm = NormalizePreEscapedLibretroTitle(rawEscaped);
+        string aliasNorm = NormalizePreEscapedLibretroTitle(stvAliasEscaped);
+
+        var list = new List<string>(24);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void AddUrl(string url)
         {
-            list.Add($"https://thumbnails.libretro.com/Sega%20-%20Saturn/Named_Boxarts/{rawEscaped}.png");
+            if (seen.Add(url)) list.Add(url);
         }
-        foreach (string reg in regionOrder)
+
+        if (isStv)
         {
-            string regEsc = Uri.EscapeDataString(" " + reg);
-            list.Add($"https://thumbnails.libretro.com/Sega%20-%20Saturn/Named_Boxarts/{cleanEscaped}{regEsc}.png");
+            string[] arcadeSystems = ["MAME", "FBNeo%20-%20Arcade%20Games"];
+            string[] arcadeTypes = ["Named_Boxarts", "Named_Titles", "Named_Snaps"];
+            string[] arcadeNames = new[] { aliasNorm, cleanNorm, rawNorm }
+                .Where(n => !string.IsNullOrWhiteSpace(n))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+
+            foreach (string sys in arcadeSystems)
+            {
+                foreach (string kind in arcadeTypes)
+                {
+                    foreach (string name in arcadeNames)
+                    {
+                        AddUrl($"https://thumbnails.libretro.com/{sys}/{kind}/{name}.png");
+                    }
+                    if (!string.IsNullOrWhiteSpace(cleanNorm))
+                    {
+                        foreach (string reg in regionOrder.Take(3))
+                        {
+                            string regEsc = Uri.EscapeDataString(" " + reg);
+                            AddUrl($"https://thumbnails.libretro.com/{sys}/{kind}/{cleanNorm}{regEsc}.png");
+                        }
+                    }
+                }
+            }
         }
-        string primaryRegEsc = Uri.EscapeDataString(" " + regionOrder[0]);
-        list.Add($"https://thumbnails.libretro.com/Sega%20-%20Saturn/Named_Snaps/{cleanEscaped}{primaryRegEsc}.png");
+
+        if (!string.IsNullOrWhiteSpace(rawNorm))
+        {
+            AddUrl($"https://thumbnails.libretro.com/Sega%20-%20Saturn/Named_Boxarts/{rawNorm}.png");
+        }
+        if (!string.IsNullOrWhiteSpace(aliasNorm))
+        {
+            foreach (string reg in regionOrder)
+            {
+                string regEsc = Uri.EscapeDataString(" " + reg);
+                AddUrl($"https://thumbnails.libretro.com/Sega%20-%20Saturn/Named_Boxarts/{aliasNorm}{regEsc}.png");
+            }
+        }
+        if (!string.IsNullOrWhiteSpace(cleanNorm))
+        {
+            foreach (string reg in regionOrder)
+            {
+                string regEsc = Uri.EscapeDataString(" " + reg);
+                AddUrl($"https://thumbnails.libretro.com/Sega%20-%20Saturn/Named_Boxarts/{cleanNorm}{regEsc}.png");
+            }
+            string primaryRegEsc = Uri.EscapeDataString(" " + regionOrder[0]);
+            AddUrl($"https://thumbnails.libretro.com/Sega%20-%20Saturn/Named_Snaps/{cleanNorm}{primaryRegEsc}.png");
+            AddUrl($"https://thumbnails.libretro.com/Sega%20-%20Saturn/Named_Titles/{cleanNorm}{primaryRegEsc}.png");
+        }
         return list;
     }
 

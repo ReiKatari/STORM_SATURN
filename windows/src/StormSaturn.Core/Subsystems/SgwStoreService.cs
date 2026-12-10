@@ -235,7 +235,140 @@ public sealed class SgwStoreService
             ConnectCallback = ConnectWithSgwSmartDnsAsync,
         };
         _http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(90) };
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("STORM_SATURN/1.15.0 (Windows; Desktop)");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("STORM_SATURN/2.1.1 (Windows; Desktop)");
+    }
+
+    private static readonly object s_coverFallbackLock = new();
+    private static DateTime s_coverCatalogMtimeUtc;
+    private static DateTime s_coverInstalledMtimeUtc;
+    private static Dictionary<int, string> s_coverByGameId = [];
+    private static Dictionary<string, string> s_coverBySerial = new(StringComparer.OrdinalIgnoreCase);
+    private static Dictionary<string, string> s_coverByTitle = new(StringComparer.OrdinalIgnoreCase);
+    private static Dictionary<string, int> s_installedGameIdByPath = new(StringComparer.OrdinalIgnoreCase);
+
+    private static void RefreshLibraryCoverFallbackIndexLocked()
+    {
+        try
+        {
+            if (File.Exists(CatalogCachePath))
+            {
+                DateTime catMtime = File.GetLastWriteTimeUtc(CatalogCachePath);
+                if (catMtime != s_coverCatalogMtimeUtc)
+                {
+                    string json = File.ReadAllText(CatalogCachePath, Encoding.UTF8);
+                    var cache = JsonSerializer.Deserialize(json, SgwSaturnJsonContext.Default.SgwSaturnCatalogCache);
+                    var byId = new Dictionary<int, string>();
+                    var bySerial = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    var byTitle = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    if (cache?.Games != null)
+                    {
+                        foreach (var g in cache.Games)
+                        {
+                            if (string.IsNullOrWhiteSpace(g.CoverUrl)) continue;
+                            string url = g.CoverUrl.Trim();
+                            if (g.GameId > 0) byId.TryAdd(g.GameId, url);
+                            string normSerial = NormalizeSerialKey(g.SerialId);
+                            if (normSerial.Length >= 5) bySerial.TryAdd(normSerial, url);
+                            string hexSerial = ExtractEightHexSerial(g.SerialId, g.OriginalTitle);
+                            if (hexSerial.Length == 8) bySerial.TryAdd(hexSerial, url);
+                            string normTitle = NormalizeTitleKey(g.Title);
+                            if (!string.IsNullOrEmpty(normTitle)) byTitle.TryAdd(normTitle, url);
+                            string normOrig = NormalizeTitleKey(g.OriginalTitle);
+                            if (!string.IsNullOrEmpty(normOrig)) byTitle.TryAdd(normOrig, url);
+                        }
+                    }
+                    s_coverByGameId = byId;
+                    s_coverBySerial = bySerial;
+                    s_coverByTitle = byTitle;
+                    s_coverCatalogMtimeUtc = catMtime;
+                }
+            }
+            if (File.Exists(InstalledMetaPath))
+            {
+                DateTime instMtime = File.GetLastWriteTimeUtc(InstalledMetaPath);
+                if (instMtime != s_coverInstalledMtimeUtc)
+                {
+                    string json = File.ReadAllText(InstalledMetaPath, Encoding.UTF8);
+                    var map = JsonSerializer.Deserialize(json, SgwSaturnJsonContext.Default.DictionaryStringSgwSaturnInstalledMeta);
+                    var byPath = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                    if (map != null)
+                    {
+                        foreach (var kv in map)
+                        {
+                            if (kv.Value.GameId > 0) byPath[kv.Key] = kv.Value.GameId;
+                        }
+                    }
+                    s_installedGameIdByPath = byPath;
+                    s_coverInstalledMtimeUtc = instMtime;
+                }
+            }
+        }
+        catch
+        {
+        }
+    }
+
+    private static IEnumerable<string> ExpandSgwCoverHostMirrors(string rawUrl)
+    {
+        if (string.IsNullOrWhiteSpace(rawUrl)) yield break;
+        string trimmed = rawUrl.Trim().Replace(" ", "%20");
+        yield return trimmed;
+        if (trimmed.StartsWith(PrimaryHost, StringComparison.OrdinalIgnoreCase))
+        {
+            yield return FallbackHost + trimmed[PrimaryHost.Length..];
+        }
+        else if (trimmed.StartsWith(FallbackHost, StringComparison.OrdinalIgnoreCase))
+        {
+            yield return PrimaryHost + trimmed[FallbackHost.Length..];
+        }
+    }
+
+    public static IReadOnlyList<string> ResolveLibraryCoverFallbackUrls(SaturnGameRecord game)
+    {
+        string? matchedCover = null;
+        lock (s_coverFallbackLock)
+        {
+            RefreshLibraryCoverFallbackIndexLocked();
+            if (!string.IsNullOrWhiteSpace(game.FilePath) &&
+                s_installedGameIdByPath.TryGetValue(game.FilePath, out int installedId) &&
+                s_coverByGameId.TryGetValue(installedId, out string? byIdUrl))
+            {
+                matchedCover = byIdUrl;
+            }
+            if (string.IsNullOrEmpty(matchedCover))
+            {
+                string rawSerial = NormalizeSerialKey(game.ProductId);
+                if (rawSerial.Length >= 5 && s_coverBySerial.TryGetValue(rawSerial, out string? bySerialUrl))
+                {
+                    matchedCover = bySerialUrl;
+                }
+            }
+            if (string.IsNullOrEmpty(matchedCover))
+            {
+                string hexSerial = ExtractEightHexSerial(game.FileName, game.Title, game.RaHash);
+                if (hexSerial.Length == 8 && s_coverBySerial.TryGetValue(hexSerial, out string? byHexUrl))
+                {
+                    matchedCover = byHexUrl;
+                }
+            }
+            if (string.IsNullOrEmpty(matchedCover))
+            {
+                string normClean = NormalizeTitleKey(game.GetCleanTitle());
+                if (!string.IsNullOrEmpty(normClean) && s_coverByTitle.TryGetValue(normClean, out string? byTitleUrl))
+                {
+                    matchedCover = byTitleUrl;
+                }
+            }
+            if (string.IsNullOrEmpty(matchedCover))
+            {
+                string normStem = NormalizeTitleKey(Path.GetFileNameWithoutExtension(game.FileName));
+                if (!string.IsNullOrEmpty(normStem) && s_coverByTitle.TryGetValue(normStem, out string? byStemUrl))
+                {
+                    matchedCover = byStemUrl;
+                }
+            }
+        }
+        return string.IsNullOrWhiteSpace(matchedCover) ? [] : ExpandSgwCoverHostMirrors(matchedCover).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     private static async ValueTask<Stream> ConnectWithSgwSmartDnsAsync(
@@ -1492,12 +1625,23 @@ public sealed class SgwStoreService
         var candidates = new List<string>();
         if (!string.IsNullOrWhiteSpace(item.CoverUrl))
         {
-            candidates.Add(item.CoverUrl);
+            candidates.AddRange(ExpandSgwCoverHostMirrors(item.CoverUrl));
         }
-        string cleanTitle = Uri.EscapeDataString(s_bracketTagRegex.Replace(item.Title, string.Empty).Trim());
-        if (!string.IsNullOrWhiteSpace(cleanTitle))
+        bool isStv = item.PlatformId == StvPlatformId;
+        string rawClean = s_bracketTagRegex.Replace(item.Title, string.Empty).Trim();
+        string cleanTitle = SaturnLibraryService.EscapeLibretroThumbnailTitle(rawClean);
+        string? stvAlias = isStv ? SaturnLibraryService.ResolveStvShortnameAlias(item.CodeName, rawClean, item.OriginalTitle) : null;
+        string? stvAliasEsc = !string.IsNullOrWhiteSpace(stvAlias) ? SaturnLibraryService.EscapeLibretroThumbnailTitle(stvAlias) : null;
+        string rawCode = isStv && !string.IsNullOrWhiteSpace(item.CodeName) ? SaturnLibraryService.EscapeLibretroThumbnailTitle(item.CodeName) : string.Empty;
+        if (!string.IsNullOrWhiteSpace(cleanTitle) || !string.IsNullOrWhiteSpace(rawCode) || !string.IsNullOrWhiteSpace(stvAliasEsc))
         {
-            candidates.AddRange(SaturnLibraryService.BuildRegionalBoxArtCandidates(cleanTitle, string.Empty, regionTag));
+            foreach (string u in SaturnLibraryService.BuildRegionalBoxArtCandidates(cleanTitle, rawCode, regionTag, isStv, stvAliasEsc))
+            {
+                if (!candidates.Contains(u, StringComparer.OrdinalIgnoreCase))
+                {
+                    candidates.Add(u);
+                }
+            }
         }
 
         foreach (string url in candidates)

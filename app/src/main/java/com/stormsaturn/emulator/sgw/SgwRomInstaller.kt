@@ -191,7 +191,13 @@ object SgwRomInstaller {
                 runCatching { boxArtRepository?.migrateCover(replacingRom, newRomUri, finalWrittenName) }
             }
             val sgwCover = item.coverUrl?.takeIf { it.isNotBlank() }
-                ?: boxArtRepository?.resolveCoverForStoreEntry(item.title, item.rawTitle, item.regions)
+                ?: boxArtRepository?.resolveCoverForStoreEntry(
+                    title = item.title,
+                    rawTitle = item.rawTitle,
+                    regions = item.regions,
+                    isStv = item.platform == SgwPlatform.STV,
+                    codeName = item.codeName,
+                )
             if (boxArtRepository != null && !sgwCover.isNullOrBlank()) {
                 boxArtRepository.recordSgwCoverWinner(item.key, sgwCover)
                 boxArtRepository.recordSgwCoverWinner(item.title, sgwCover)

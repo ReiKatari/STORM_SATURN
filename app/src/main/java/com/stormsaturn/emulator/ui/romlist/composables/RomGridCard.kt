@@ -339,7 +339,7 @@ fun RomGridCard(
                             )
                             Spacer(Modifier.width(2.dp))
                             Text(
-                                text = "RetroAchievements",
+                                text = "RA",
                                 style = TextStyle(
                                     fontSize = 8.sp,
                                     fontWeight = FontWeight.ExtraBold,

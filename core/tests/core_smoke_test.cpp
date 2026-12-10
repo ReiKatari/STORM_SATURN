@@ -265,11 +265,11 @@ static bool test_b2_optimizations_and_netplay() {
 } // namespace
 
 int main() {
-    // 1. Version check (must be "2.0.10", strictly no 'v' prefix)
+    // 1. Version check (must be "2.1.1", strictly no 'v' prefix)
     const char* ver = storm_saturn_version();
     CHECK(ver != nullptr);
     CHECK(ver[0] != 'v' && ver[0] != 'V');
-    CHECK(std::strcmp(ver, "2.0.10") == 0);
+    CHECK(std::strcmp(ver, "2.1.1") == 0);
     std::printf("[OK] Version: %s\n", ver);
 
     // 2. Context lifecycle & default config roundtrip
