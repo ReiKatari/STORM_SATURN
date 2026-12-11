@@ -1,4 +1,5 @@
 #include "storm_stv_arcade.hpp"
+#include "storm_stv_5881.hpp"
 #include "storm_internal.hpp"
 
 #include <ymir/hw/smpc/smpc.hpp>
@@ -248,6 +249,7 @@ struct StvGameLayout {
     StvRegion region;
     const StvChipRule *rules;
     size_t rule_count;
+    uint32_t crypt_5881_key;
 };
 
 // Standard single-13 + mpr 4MiB slots (0x400000, 0x800000, 0xC00000, 0x1000000, 0x1400000, ...)
@@ -283,10 +285,18 @@ static const StvChipRule kShienryu[] = {
     {"mpr-19439.16", ChipKind::WordSwapPlain, 0xC00000u, 0x400000u},
 };
 static const StvChipRule kCotton2[] = {
-    {"epr-20097.13", ChipKind::ByteOdd13, 0x000001u, 0x200000u},
-    {"mpr-20098.14", ChipKind::WordSwapPlain, 0x400000u, 0x400000u},
-    {"mpr-20099.15", ChipKind::WordSwapPlain, 0x800000u, 0x400000u},
-    {"mpr-20100.16", ChipKind::WordSwapPlain, 0xC00000u, 0x400000u},
+    {"mpr20122.7",   ChipKind::WordSwapPlain, 0x0200000u, 0x200000u},
+    {"mpr20117.2",   ChipKind::WordSwapPlain, 0x0400000u, 0x400000u},
+    {"mpr20118.3",   ChipKind::WordSwapPlain, 0x0800000u, 0x400000u},
+    {"mpr20119.4",   ChipKind::WordSwapPlain, 0x0C00000u, 0x400000u},
+    {"mpr20120.5",   ChipKind::WordSwapPlain, 0x1000000u, 0x400000u},
+    {"mpr20121.6",   ChipKind::WordSwapPlain, 0x1400000u, 0x400000u},
+    {"mpr20116.1",   ChipKind::WordSwapPlain, 0x1800000u, 0x400000u},
+    {"mpr20123.8",   ChipKind::WordSwapPlain, 0x1C00000u, 0x400000u},
+    {"epr-20097.13", ChipKind::ByteOdd13,     0x0000001u, 0x200000u},
+    {"mpr-20098.14", ChipKind::WordSwapPlain, 0x0400000u, 0x400000u},
+    {"mpr-20099.15", ChipKind::WordSwapPlain, 0x0800000u, 0x400000u},
+    {"mpr-20100.16", ChipKind::WordSwapPlain, 0x0C00000u, 0x400000u},
 };
 static const StvChipRule kBakubaku[] = {
     {"epr-18127.13", ChipKind::ByteOdd13, 0x000001u, 0x200000u},
@@ -410,16 +420,22 @@ static const StvChipRule kOthellos[] = {
     {"mpr-21424.14", ChipKind::WordSwapPlain, 0x400000u, 0x400000u},
 };
 static const StvChipRule kRsgun[] = {
-    {"epr-20575a.13", ChipKind::ByteOdd13, 0x000001u, 0x200000u},
-    {"epr-20575.13",  ChipKind::ByteOdd13, 0x000001u, 0x200000u},
-    {"mpr-20576.14",  ChipKind::WordSwapPlain, 0x400000u, 0x400000u},
-    {"mpr-20577.15",  ChipKind::WordSwapPlain, 0x800000u, 0x400000u},
-    {"mpr-20578.16",  ChipKind::WordSwapPlain, 0xC00000u, 0x400000u},
+    {"mpr20958.7",    ChipKind::WordSwapPlain, 0x0200000u, 0x200000u},
+    {"mpr20959.2",    ChipKind::WordSwapPlain, 0x0400000u, 0x400000u},
+    {"mpr20960.3",    ChipKind::WordSwapPlain, 0x0800000u, 0x400000u},
+    {"mpr20961.4",    ChipKind::WordSwapPlain, 0x0C00000u, 0x400000u},
+    {"mpr20962.5",    ChipKind::WordSwapPlain, 0x1000000u, 0x400000u},
+    {"epr-20575a.13", ChipKind::ByteOdd13,     0x0000001u, 0x200000u},
+    {"epr-20575.13",  ChipKind::ByteOdd13,     0x0000001u, 0x200000u},
+    {"mpr-20576.14",  ChipKind::WordSwapPlain, 0x0400000u, 0x400000u},
+    {"mpr-20577.15",  ChipKind::WordSwapPlain, 0x0800000u, 0x400000u},
+    {"mpr-20578.16",  ChipKind::WordSwapPlain, 0x0C00000u, 0x400000u},
     {"mpr-20579.17",  ChipKind::WordSwapPlain, 0x1000000u, 0x400000u},
     {"mpr-20580.18",  ChipKind::WordSwapPlain, 0x1400000u, 0x400000u},
 };
 
-#define STV_GAME(name, reg, arr) { name, reg, arr, sizeof(arr) / sizeof(arr[0]) }
+#define STV_GAME(name, reg, arr) { name, reg, arr, sizeof(arr) / sizeof(arr[0]), 0u }
+#define STV_GAME_5881(name, reg, arr, key) { name, reg, arr, sizeof(arr) / sizeof(arr[0]), key }
 static const StvGameLayout kStvGameLayouts[] = {
     STV_GAME("colmns97", StvRegion::Japan, kColmns97),
     STV_GAME("puyosun",  StvRegion::Japan, kPuyosun),
@@ -446,7 +462,7 @@ static const StvGameLayout kStvGameLayouts[] = {
     STV_GAME("pblbeach", StvRegion::Japan, kPblbeach),
     STV_GAME("decathlt", StvRegion::Japan, kDecathlt),
     STV_GAME("othellos", StvRegion::Japan, kOthellos),
-    STV_GAME("rsgun",    StvRegion::Japan, kRsgun),
+    STV_GAME_5881("rsgun", StvRegion::Japan, kRsgun, 0x05272d01u),
 };
 #undef STV_GAME
 
@@ -736,6 +752,44 @@ struct StvArcadeMachine::Impl {
     void *bank_cb_user = nullptr;
     StvArcadeMachine::BankChangeCb bank_cb = nullptr;
 
+    // Sega 315-5881 cartridge protection/decompression chip (0x04FFFFF0..0x04FFFFFF)
+    bool use_5881 = false;
+    Sega3155881Crypt crypt_5881{};
+    uint32_t a_bus[4] = {0u, 0u, 0u, 0u};
+    uint32_t abus_protenable = 0u;
+    uint32_t abus_protkey = 0u;
+
+    uint32_t ReadProt32(uint32_t offset) {
+        if (offset >= 4u) return 0xFFFFFFFFu;
+        if (abus_protenable & 0x00010000u) {
+            if (offset == 3u) {
+                uint16_t res = crypt_5881.DoDecrypt();
+                uint16_t res2 = crypt_5881.DoDecrypt();
+                res = static_cast<uint16_t>(((res & 0xFF00u) >> 8u) | ((res & 0x00FFu) << 8u));
+                res2 = static_cast<uint16_t>(((res2 & 0xFF00u) >> 8u) | ((res2 & 0x00FFu) << 8u));
+                return static_cast<uint32_t>(res2) | (static_cast<uint32_t>(res) << 16u);
+            }
+            return a_bus[offset];
+        }
+        if (a_bus[offset] != 0u) return a_bus[offset];
+        const uint32_t off = 0x02FFFFF0u + offset * 4u;
+        return (off + 3u < rom.size()) ? ::util::ReadBE<uint32_t>(&rom[off]) : 0xFFFFFFFFu;
+    }
+
+    void WriteProt32(uint32_t offset, uint32_t data, uint32_t mem_mask) {
+        if (offset >= 4u) return;
+        a_bus[offset] = (a_bus[offset] & ~mem_mask) | (data & mem_mask);
+        if (offset == 0u) {
+            abus_protenable = (abus_protenable & ~mem_mask) | (data & mem_mask);
+        } else if (offset == 2u) {
+            if (mem_mask & 0xFFFF0000u) crypt_5881.SetAddrLow(static_cast<uint16_t>(data >> 16u));
+            if (mem_mask & 0x0000FFFFu) crypt_5881.SetAddrHigh(static_cast<uint16_t>(data & 0xFFFFu));
+        } else if (offset == 3u) {
+            abus_protkey = (abus_protkey & ~mem_mask) | (data & mem_mask);
+            crypt_5881.SetSubkey(static_cast<uint16_t>(abus_protkey >> 16u));
+        }
+    }
+
     uint8_t ReadIoga8(uint32_t address) const {
         if ((address & 0xFFu) >= 0x40u) return 0xFFu;
         const uint32_t reg = address & 0x1Fu;
@@ -807,8 +861,8 @@ bool IsStvZipArchive(const std::string &path) {
         }
         if (ends_with(e.base_lower, ".13") || ends_with(e.base_lower, ".ic13") ||
             ends_with(e.base_lower, ".12") || ends_with(e.base_lower, ".ic12") ||
-            e.base_lower.rfind("epr-", 0) == 0 || e.base_lower.rfind("fpr", 0) == 0 ||
-            e.base_lower.rfind("mpr-", 0) == 0 ||
+            e.base_lower.rfind("epr", 0) == 0 || e.base_lower.rfind("fpr", 0) == 0 ||
+            e.base_lower.rfind("mpr", 0) == 0 ||
             ends_with(e.base_lower, ".14") || ends_with(e.base_lower, ".15")) {
             has_stv_rom = true;
         }
@@ -1036,8 +1090,14 @@ bool StvArcadeMachine::LoadAndAttach(ymir::Saturn &saturn,
     // Use stvbios.nv only for strictly Multi-Cart ("CART-M  ") titles; otherwise start with a
     // blank 0xFF EEPROM so the real ST-V BIOS formats Stand-Alone factory defaults automatically.
     std::string cart_mode;
-    for (size_t i = 0; i < 8u && (0x38u + i) * 2u + 1u < impl_->rom.size(); ++i) {
-        cart_mode.push_back(static_cast<char>(impl_->rom[(0x38u + i) * 2u + 1u]));
+    if (!placed_13 && impl_->rom.size() > 0x200040u && impl_->rom[0x200000u] == 'S') {
+        for (size_t i = 0; i < 8u; ++i) {
+            cart_mode.push_back(static_cast<char>(impl_->rom[0x200038u + i]));
+        }
+    } else {
+        for (size_t i = 0; i < 8u && (0x38u + i) * 2u + 1u < impl_->rom.size(); ++i) {
+            cart_mode.push_back(static_cast<char>(impl_->rom[(0x38u + i) * 2u + 1u]));
+        }
     }
     const bool use_multicart_nv = (cart_mode.rfind("CART-M", 0) == 0 && cart_mode.rfind("CART-AM", 0) != 0);
     impl_->is_multicart = use_multicart_nv;
@@ -1066,30 +1126,75 @@ bool StvArcadeMachine::LoadAndAttach(ymir::Saturn &saturn,
     hook.m68kResetViaPDR2 = true;
     saturn.SMPC.SetSTVPDRHook(hook);
 
-    // 5. Map 48 MiB ROM onto s.mainBus (0x02000000..0x04FFFFFF)
+    // 4b. Initialize Sega 315-5881 decryption chip if cartridge uses it (e.g. Radiant Silvergun)
+    impl_->use_5881 = (layout != nullptr && layout->crypt_5881_key != 0u);
+    std::memset(impl_->a_bus, 0, sizeof(impl_->a_bus));
+    impl_->abus_protenable = 0u;
+    impl_->abus_protkey = 0u;
+    if (impl_->use_5881) {
+        auto *self_ptr = impl_.get();
+        impl_->crypt_5881.Init(layout->crypt_5881_key, [self_ptr](uint32_t addr) -> uint16_t {
+            const uint32_t byte_off = addr * 2u;
+            if (byte_off + 1u >= self_ptr->rom.size()) return 0xFFFFu;
+            const uint16_t dat = ::util::ReadBE<uint16_t>(&self_ptr->rom[byte_off]);
+            return static_cast<uint16_t>(((dat & 0xFF00u) >> 8u) | ((dat & 0x00FFu) << 8u));
+        });
+    }
+
+    // 5. Map 48 MiB ROM onto s.mainBus (0x02000000..0x04FFFFFF), with 315-5881 at 0x04FFFFF0..0x04FFFFFF
     saturn.mainBus.MapBoth(
         kStvCartBase, kStvCartEnd, impl_.get(),
         [](uint32_t address, void *ctx) -> uint8_t {
             auto *self = static_cast<Impl *>(ctx);
             if (self->game_bank != 0u) return 0xFFu;
+            if (self->use_5881 && address >= 0x04FFFFF0u) {
+                const uint32_t v = self->ReadProt32((address - 0x04FFFFF0u) >> 2u);
+                return static_cast<uint8_t>((v >> ((3u - (address & 3u)) * 8u)) & 0xFFu);
+            }
             const uint32_t off = address - kStvCartBase;
             return (off < self->rom.size()) ? self->rom[off] : 0xFFu;
         },
         [](uint32_t address, void *ctx) -> uint16_t {
             auto *self = static_cast<Impl *>(ctx);
             if (self->game_bank != 0u) return 0xFFFFu;
+            if (self->use_5881 && address >= 0x04FFFFF0u) {
+                const uint32_t v = self->ReadProt32((address - 0x04FFFFF0u) >> 2u);
+                return static_cast<uint16_t>((address & 2u) ? (v & 0xFFFFu) : (v >> 16u));
+            }
             const uint32_t off = address - kStvCartBase;
             return (off + 1u < self->rom.size()) ? ::util::ReadBE<uint16_t>(&self->rom[off]) : 0xFFFFu;
         },
         [](uint32_t address, void *ctx) -> uint32_t {
             auto *self = static_cast<Impl *>(ctx);
             if (self->game_bank != 0u) return 0xFFFFFFFFu;
+            if (self->use_5881 && address >= 0x04FFFFF0u) {
+                return self->ReadProt32((address - 0x04FFFFF0u) >> 2u);
+            }
             const uint32_t off = address - kStvCartBase;
             return (off + 3u < self->rom.size()) ? ::util::ReadBE<uint32_t>(&self->rom[off]) : 0xFFFFFFFFu;
         },
-        [](uint32_t /*address*/, uint8_t /*value*/, void * /*ctx*/) {},
-        [](uint32_t /*address*/, uint16_t /*value*/, void * /*ctx*/) {},
-        [](uint32_t /*address*/, uint32_t /*value*/, void * /*ctx*/) {});
+        [](uint32_t address, uint8_t value, void *ctx) {
+            auto *self = static_cast<Impl *>(ctx);
+            if (self->use_5881 && address >= 0x04FFFFF0u) {
+                const uint32_t shift = (3u - (address & 3u)) * 8u;
+                self->WriteProt32((address - 0x04FFFFF0u) >> 2u, static_cast<uint32_t>(value) << shift, 0xFFu << shift);
+            }
+        },
+        [](uint32_t address, uint16_t value, void *ctx) {
+            auto *self = static_cast<Impl *>(ctx);
+            if (self->use_5881 && address >= 0x04FFFFF0u) {
+                const bool lo = (address & 2u) != 0u;
+                self->WriteProt32((address - 0x04FFFFF0u) >> 2u,
+                                  lo ? static_cast<uint32_t>(value) : (static_cast<uint32_t>(value) << 16u),
+                                  lo ? 0x0000FFFFu : 0xFFFF0000u);
+            }
+        },
+        [](uint32_t address, uint32_t value, void *ctx) {
+            auto *self = static_cast<Impl *>(ctx);
+            if (self->use_5881 && address >= 0x04FFFFF0u) {
+                self->WriteProt32((address - 0x04FFFFF0u) >> 2u, value, 0xFFFFFFFFu);
+            }
+        });
 
     // 6. Map Sega 315-5649 IOGA onto s.mainBus (0x00400000..0x0040003F within 64 KiB page)
     saturn.mainBus.MapBoth(

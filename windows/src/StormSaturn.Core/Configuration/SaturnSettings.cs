@@ -530,6 +530,8 @@ public sealed class SaturnGameRecord
 
     public string GetDisplayTitle()
     {
+        string? arcadeTitle = ArcadeTitleResolver.ResolveOrNull(FileName);
+        if (!string.IsNullOrWhiteSpace(arcadeTitle)) return arcadeTitle;
         if (!string.IsNullOrWhiteSpace(Title)) return Title;
         string fileTitle = Path.GetFileNameWithoutExtension(FileName);
         return !string.IsNullOrWhiteSpace(fileTitle) ? fileTitle : ProductId;
@@ -537,6 +539,8 @@ public sealed class SaturnGameRecord
 
     public string GetCleanTitle()
     {
+        string? arcadeTitle = ArcadeTitleResolver.ResolveOrNull(FileName);
+        if (!string.IsNullOrWhiteSpace(arcadeTitle)) return arcadeTitle;
         string raw = Path.GetFileNameWithoutExtension(FileName);
         if (string.IsNullOrWhiteSpace(raw)) raw = GetDisplayTitle();
         string cleaned = s_metaTagRegex.Replace(raw, string.Empty).Trim().TrimEnd('-', '_').Trim();

@@ -68,6 +68,16 @@ import com.stormsaturn.emulator.domain.model.SaturnDepth3dMode
 import com.stormsaturn.emulator.ui.common.views.ButtonThemeManager
 import com.stormsaturn.emulator.ui.theme.SpaceGrotesk
 import com.stormsaturn.emulator.ui.theme.WatermelonMono
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.lerp
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.hypot
 import kotlin.math.min
 
@@ -255,9 +265,9 @@ fun SaturnTouchOverlay(
         val availWidthDp = maxWidth
         // Generous ergonomic button sizes mathematically constrained to never overlap
         val dpadSizeDp = if (isPortrait) {
-            min(156f, (availWidthDp.value - 24f) * 0.42f).coerceAtLeast(126f).dp
+            min(168f, (availWidthDp.value - 20f) * 0.45f).coerceAtLeast(138f).dp
         } else {
-            164.dp
+            168.dp
         }
         val primaryFaceBtnDp = if (isPortrait) {
             min(56f, ((availWidthDp.value - 24f) * 0.50f - 16f) / 3f).coerceAtLeast(46f).dp
@@ -334,22 +344,32 @@ fun SaturnTouchOverlay(
 
             if (extraButtonsVisible) {
                 Spacer(Modifier.height(8.dp))
-                Row(
+                Column(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xC8090D16))
-                        .border(1.dp, housingStroke.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xDC090D16))
+                        .border(1.2.dp, housingStroke.copy(alpha = 0.72f), RoundedCornerShape(16.dp))
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    SaturnQuickIcon("QSAVE", Icons.Filled.Save, housingBg, housingStroke, labelColor, Modifier.trackBounds("QSAVE"))
-                    SaturnQuickIcon("QLOAD", Icons.Filled.Restore, housingBg, housingStroke, labelColor, Modifier.trackBounds("QLOAD"))
-                    SaturnQuickIcon("REWIND", Icons.Filled.FastRewind, housingBg, housingStroke, labelColor, Modifier.trackBounds("REWIND"))
-                    SaturnQuickIcon("FF", Icons.Filled.FastForward, housingBg, housingStroke, labelColor, Modifier.trackBounds("FF"))
-                    SaturnQuickIcon("DISC", Icons.Filled.Album, housingBg, housingStroke, accentColor, Modifier.trackBounds("DISC"))
-                    SaturnQuickIcon("ANALOG", Icons.Filled.Gamepad, housingBg, housingStroke, if (analogPadActive) accentColor else labelColor, Modifier.trackBounds("ANALOG_TOGGLE"))
-                    SaturnQuickIcon("TRANSLATE", Icons.Filled.Translate, housingBg, housingStroke, if (translatorActive) accentColor else labelColor, Modifier.trackBounds("TRANSLATE"))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SaturnQuickIcon("QSAVE", Icons.Filled.Save, housingBg, housingStroke, labelColor, Modifier.trackBounds("QSAVE"))
+                        SaturnQuickIcon("QLOAD", Icons.Filled.Restore, housingBg, housingStroke, labelColor, Modifier.trackBounds("QLOAD"))
+                        SaturnQuickIcon("REWIND", Icons.Filled.FastRewind, housingBg, housingStroke, labelColor, Modifier.trackBounds("REWIND"))
+                        SaturnQuickIcon("FF", Icons.Filled.FastForward, housingBg, housingStroke, labelColor, Modifier.trackBounds("FF"))
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SaturnQuickIcon("DISC", Icons.Filled.Album, housingBg, housingStroke, accentColor, Modifier.trackBounds("DISC"))
+                        SaturnQuickIcon("ANALOG", Icons.Filled.Gamepad, housingBg, housingStroke, if (analogPadActive) accentColor else labelColor, Modifier.trackBounds("ANALOG_TOGGLE"))
+                        SaturnQuickIcon("TRANSLATE", Icons.Filled.Translate, housingBg, housingStroke, if (translatorActive) accentColor else labelColor, Modifier.trackBounds("TRANSLATE"))
+                    }
                 }
             }
         }
@@ -446,35 +466,86 @@ fun SaturnTouchOverlay(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
+                    val curDpadMask = activeDpadPointer.value?.let { pointerMasks[it] } ?: 0
+                    val upAnim by animateFloatAsState(if ((curDpadMask and NativeSaturnCore.KEY_UP) != 0) 1f else 0f, spring(stiffness = 900f, dampingRatio = 0.72f), label = "satUp")
+                    val downAnim by animateFloatAsState(if ((curDpadMask and NativeSaturnCore.KEY_DOWN) != 0) 1f else 0f, spring(stiffness = 900f, dampingRatio = 0.72f), label = "satDown")
+                    val leftAnim by animateFloatAsState(if ((curDpadMask and NativeSaturnCore.KEY_LEFT) != 0) 1f else 0f, spring(stiffness = 900f, dampingRatio = 0.72f), label = "satLeft")
+                    val rightAnim by animateFloatAsState(if ((curDpadMask and NativeSaturnCore.KEY_RIGHT) != 0) 1f else 0f, spring(stiffness = 900f, dampingRatio = 0.72f), label = "satRight")
                     if (analogPadActive) {
+                        // Authentic 8-Way Arcade Lever / 3D Analog Stick
                         Canvas(modifier = Modifier.fillMaxSize()) {
-                            drawCircle(color = housingBg, radius = size.minDimension * 0.46f)
-                            drawCircle(color = housingStroke, radius = size.minDimension * 0.46f, style = Stroke(4f))
-                            drawCircle(
-                                color = accentColor.copy(alpha = 0.85f),
-                                radius = size.minDimension * 0.22f,
-                                center = center + analogThumbOffset,
+                            val r = size.minDimension * 0.47f
+                            val c = center
+                            val octo = Path().apply {
+                                for (i in 0 until 8) {
+                                    val a = Math.toRadians(i * 45.0 + 22.5)
+                                    val px = c.x + (cos(a) * r).toFloat()
+                                    val py = c.y + (sin(a) * r).toFloat()
+                                    if (i == 0) moveTo(px, py) else lineTo(px, py)
+                                }
+                                close()
+                            }
+                            drawCircle(color = Color(0xBB060912), radius = r, center = c)
+                            drawPath(octo, color = housingStroke, style = Stroke(3.2f, join = StrokeJoin.Round))
+                            val washerC = Offset(c.x + analogThumbOffset.x * 0.24f, c.y + analogThumbOffset.y * 0.24f)
+                            drawCircle(color = Color(0xE00A0D16), radius = r * 0.42f, center = washerC)
+                            val ballC = c + analogThumbOffset
+                            val ballR = r * 0.46f
+                            drawLine(
+                                brush = Brush.linearGradient(listOf(Color(0xFF475569), Color(0xFFE2E8F0), Color(0xFF64748B)), washerC, ballC),
+                                start = washerC,
+                                end = ballC,
+                                strokeWidth = r * 0.18f,
+                                cap = StrokeCap.Round,
                             )
+                            val hi = Offset(ballC.x - ballR * 0.30f, ballC.y - ballR * 0.32f)
+                            drawCircle(
+                                brush = Brush.radialGradient(listOf(lerp(accentColor, Color.White, 0.35f), accentColor, Color(0xFF0A0D16)), hi, ballR * 1.55f),
+                                radius = ballR,
+                                center = ballC,
+                            )
+                            drawCircle(color = accentColor, radius = ballR, center = ballC, style = Stroke(2.2f))
                         }
                     } else {
+                        // Straight Inward-Depressing 3D D-Pad (no perspective skew)
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             val armW = size.width * 0.34f
+                            val hw = armW * 0.5f
                             val cx = size.width / 2f
                             val cy = size.height / 2f
-                            drawCircle(color = housingBg.copy(alpha = 0.48f), radius = size.minDimension * 0.48f)
+                            val hl = size.minDimension * 0.44f
+                            val press = maxOf(upAnim, downAnim, leftAnim, rightAnim)
+                            drawCircle(color = housingBg.copy(alpha = 0.52f), radius = size.minDimension * 0.48f)
+                            drawCircle(color = lerp(housingStroke, accentColor, press * 0.6f), radius = size.minDimension * 0.48f, style = Stroke(2.2f))
                             drawRoundRect(
                                 color = housingBg,
-                                topLeft = Offset(cx - armW / 2f, size.height * 0.06f),
-                                size = Size(armW, size.height * 0.88f),
+                                topLeft = Offset(cx - hw, cy - hl),
+                                size = Size(armW, hl * 2f),
                                 cornerRadius = CornerRadius(14f, 14f),
                             )
                             drawRoundRect(
                                 color = housingBg,
-                                topLeft = Offset(size.width * 0.06f, cy - armW / 2f),
-                                size = Size(size.width * 0.88f, armW),
+                                topLeft = Offset(cx - hl, cy - hw),
+                                size = Size(hl * 2f, armW),
                                 cornerRadius = CornerRadius(14f, 14f),
                             )
-                            drawCircle(color = housingStroke, radius = armW * 0.28f, center = Offset(cx, cy))
+                            fun drawRecess(anim: Float, tl: Offset, sz: Size, start: Offset, end: Offset) {
+                                if (anim <= 0.01f) return
+                                drawRoundRect(
+                                    brush = Brush.linearGradient(listOf(Color.Black.copy(alpha = 0.50f * anim), Color.Transparent), start, end),
+                                    topLeft = tl, size = sz, cornerRadius = CornerRadius(12f, 12f),
+                                )
+                                drawRoundRect(
+                                    color = accentColor.copy(alpha = 0.32f * anim),
+                                    topLeft = tl, size = sz, cornerRadius = CornerRadius(12f, 12f),
+                                )
+                            }
+                            drawRecess(upAnim, Offset(cx - hw, cy - hl), Size(armW, hl - hw * 0.4f), Offset(cx, cy - hl), Offset(cx, cy - hw * 0.4f))
+                            drawRecess(downAnim, Offset(cx - hw, cy + hw * 0.4f), Size(armW, hl - hw * 0.4f), Offset(cx, cy + hl), Offset(cx, cy + hw * 0.4f))
+                            drawRecess(leftAnim, Offset(cx - hl, cy - hw), Size(hl - hw * 0.4f, armW), Offset(cx - hl, cy), Offset(cx - hw * 0.4f, cy))
+                            drawRecess(rightAnim, Offset(cx + hw * 0.4f, cy - hw), Size(hl - hw * 0.4f, armW), Offset(cx + hl, cy), Offset(cx + hw * 0.4f, cy))
+                            drawCircle(color = Color.Black.copy(alpha = 0.45f), radius = armW * 0.30f, center = Offset(cx, cy))
+                            drawCircle(color = lerp(housingStroke, accentColor, press * 0.5f), radius = armW * 0.30f, center = Offset(cx, cy), style = Stroke(1.6f))
                         }
                     }
                 }
@@ -584,12 +655,12 @@ private fun SaturnQuickIcon(
 ) {
     Box(
         modifier = modifier
-            .size(36.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .size(44.dp)
+            .clip(RoundedCornerShape(12.dp))
             .background(bg)
-            .border(1.dp, stroke.copy(alpha = 0.7f), RoundedCornerShape(10.dp)),
+            .border(1.2.dp, stroke.copy(alpha = 0.78f), RoundedCornerShape(12.dp)),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(imageVector = icon, contentDescription = tag, tint = tint, modifier = Modifier.size(18.dp))
+        Icon(imageVector = icon, contentDescription = tag, tint = tint, modifier = Modifier.size(22.dp))
     }
 }

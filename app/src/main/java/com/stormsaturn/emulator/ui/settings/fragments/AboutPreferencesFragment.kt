@@ -61,7 +61,7 @@ class AboutPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         val totalRamGb = memInfo.totalMem / (1024 * 1024 * 1024.0)
         val availRamGb = memInfo.availMem / (1024 * 1024 * 1024.0)
         val ramFormatted = String.format(Locale.US, "%.1f / %.1f GB", availRamGb, totalRamGb)
-        val vulkanSupported = requireContext().packageManager.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_VERSION)
+        val vulkanSupported = requireContext().packageManager.let { pm -> pm.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_VERSION) || pm.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_LEVEL) || java.io.File("/system/lib64/libvulkan.so").exists() || java.io.File("/system/lib/libvulkan.so").exists() }
         val rawGles = actManager?.deviceConfigurationInfo?.reqGlEsVersion ?: 0
         val glesStr = if (rawGles > 0) "${rawGles ushr 16}.${rawGles and 0xFFFF}" else "?"
         val vkHw = com.stormsaturn.emulator.StormSaturnAndroidInterface.getVulkanGpuInfo()

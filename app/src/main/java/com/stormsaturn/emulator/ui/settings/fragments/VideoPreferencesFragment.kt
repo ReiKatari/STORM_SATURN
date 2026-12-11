@@ -1045,7 +1045,7 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         val actMgr = ctx.getSystemService<ActivityManager>()
         val rawGles = actMgr?.deviceConfigurationInfo?.reqGlEsVersion ?: 0
         val glesStr = if (rawGles > 0) "${rawGles ushr 16}.${rawGles and 0xFFFF}" else "?"
-        val vkFeature = ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_VERSION)
+        val vkFeature = ctx.packageManager.let { pm -> pm.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_VERSION) || pm.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_LEVEL) || java.io.File("/system/lib64/libvulkan.so").exists() || java.io.File("/system/lib/libvulkan.so").exists() }
         val vkHw = StormSaturnAndroidInterface.getVulkanGpuInfo()
         val vkVer = vkHw?.apiVersion?.takeIf { it.isNotBlank() }
             ?: if (vkFeature) "1.0+" else getString(R.string.v780_diagnostics_vulkan_unsupported)

@@ -56,6 +56,7 @@ fun romDisplayName(rom: Rom): String {
     if (!rom.config.customName.isNullOrBlank()) {
         return rom.config.customName!!
     }
+    ArcadeTitleResolver.resolveOrNull(rom.fileName)?.let { return it }
     if (RomDisplayNameManager.currentMode == "internal_name" && rom.name.isNotBlank()) {
         return rom.name
     }
