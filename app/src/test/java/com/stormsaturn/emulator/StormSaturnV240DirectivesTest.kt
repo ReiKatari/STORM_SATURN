@@ -43,11 +43,11 @@ class StormSaturnV240DirectivesTest {
             return steps
         }
 
-        assertEquals(5, countStepsForSpeed(0.5f, 10))
-        assertEquals(10, countStepsForSpeed(1.0f, 10))
-        assertEquals(15, countStepsForSpeed(1.5f, 10))
-        assertEquals(20, countStepsForSpeed(2.0f, 10))
-        assertEquals(30, countStepsForSpeed(3.0f, 10))
+        assertEquals(2, countStepsForSpeed(0.5f, 10))
+        assertEquals(5, countStepsForSpeed(1.0f, 10))
+        assertEquals(10, countStepsForSpeed(1.5f, 10))
+        assertEquals(15, countStepsForSpeed(2.0f, 10))
+        assertEquals(25, countStepsForSpeed(3.0f, 10))
         assertEquals(40, countStepsForSpeed(4.0f, 10))
     }
 

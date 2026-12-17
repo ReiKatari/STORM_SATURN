@@ -1,5 +1,6 @@
 package com.stormsaturn.emulator.ui.emulator
 
+import androidx.compose.foundation.layout.navigationBarsPadding
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -864,19 +865,19 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                     raToastBanner?.let { banner ->
                         Box(
                             modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .statusBarsPadding()
-                                .padding(top = 14.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xE60B1220))
-                                .border(1.dp, Color(0xFFD4A017), RoundedCornerShape(12.dp))
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                                .align(Alignment.BottomCenter)
+                                .navigationBarsPadding()
+                                .padding(bottom = 22.dp, start = 16.dp, end = 16.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xEB1D5FD6), Color(0xEB2563EB))))
+                                .border(1.5.dp, Color(0xCC60A5FA), RoundedCornerShape(14.dp))
+                                .padding(horizontal = 18.dp, vertical = 9.dp),
                         ) {
                             Text(
                                 text = banner,
-                                color = Color(0xFFFDE68A),
+                                color = Color.White,
                                 fontFamily = SpaceGrotesk,
-                                fontSize = 12.sp,
+                                fontSize = 13.5.sp,
                                 fontWeight = FontWeight.Bold,
                             )
                         }
@@ -2712,6 +2713,13 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val imeVisible = runCatching {
+            androidx.core.view.ViewCompat.getRootWindowInsets(window.decorView)
+                ?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
+        }.getOrDefault(false)
+        if (imeVisible && event.keyCode != KeyEvent.KEYCODE_BUTTON_B) {
+            return super.dispatchKeyEvent(event)
+        }
         val code = event.keyCode
         val action = event.action
         val port = resolveDevicePort(event.deviceId)

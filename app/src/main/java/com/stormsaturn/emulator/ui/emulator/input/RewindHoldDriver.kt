@@ -79,7 +79,8 @@ class RewindHoldDriver {
                 stepAccumulator = 0f
                 onRewindActiveChanged(true)
             }
-            val safeSpeed = speedMultiplier.coerceIn(0.5f, 4.0f) / rewindInterval.coerceIn(1, 16).toFloat()
+            val m = speedMultiplier.coerceIn(0.5f, 4.0f)
+            val safeSpeed = (when { m <= 0.55f -> 0.20f; m <= 1.05f -> 0.50f; m <= 1.55f -> 1.00f; m <= 2.05f -> 1.50f; m <= 3.05f -> 2.50f; else -> 4.00f }) / rewindInterval.coerceIn(1, 16).toFloat()
             stepAccumulator += safeSpeed
             var steppedAny = false
             while (stepAccumulator >= 1.0f && availableRewindFrames() > 0) {

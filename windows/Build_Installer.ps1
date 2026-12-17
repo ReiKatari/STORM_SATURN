@@ -1,4 +1,4 @@
-# STORM SATURN - Automated Windows x64 Release & StormInstaller Build Pipeline (Low-CPU Compliant)
+﻿# STORM SATURN - Automated Windows x64 Release & StormInstaller Build Pipeline (Low-CPU Compliant)
 $ErrorActionPreference = "Stop"
 [System.Diagnostics.Process]::GetCurrentProcess().PriorityClass = [System.Diagnostics.ProcessPriorityClass]::BelowNormal
 
@@ -15,7 +15,7 @@ $releasesDir = Join-Path $repoRoot "releases"
 if (-not (Test-Path $payloadDir)) { New-Item -ItemType Directory -Path $payloadDir -Force | Out-Null }
 if (-not (Test-Path $releasesDir)) { New-Item -ItemType Directory -Path $releasesDir -Force | Out-Null }
 
-$appVersion = "2.4.3"
+$appVersion = "2.4.4"
 try {
     [xml]$projXml = Get-Content $desktopProj
     $verNode = ($projXml.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ } | Select-Object -First 1)

@@ -63,17 +63,17 @@ class StormSaturnV241Rules25To27Test {
     @Test
     fun version241_remainsHarmonizedWithoutVPrefix() {
         val appCfg = resolveRepoFile("buildSrc/src/main/kotlin/AppConfig.kt").readText()
-        assertTrue(appCfg.contains("versionCode = 20403"))
-        assertTrue(appCfg.contains("""versionName = "2.4.3""""))
+        assertTrue(appCfg.contains("versionCode = 20404"))
+        assertTrue(appCfg.contains("""versionName = "2.4.4""""))
 
         for (engine in SaturnCoreEngine.entries) {
-            assertEquals("2.4.3", engine.version)
+            assertEquals("2.4.4", engine.version)
         }
 
         val winCsproj = resolveRepoFile("windows/src/StormSaturn.Desktop/StormSaturn.Desktop.csproj").readText()
-        assertTrue(winCsproj.contains("<Version>2.4.3</Version>"))
+        assertTrue(winCsproj.contains("<Version>2.4.4</Version>"))
         val winLoc = resolveRepoFile("windows/src/StormSaturn.Core/Localization/LocalizationService.cs").readText()
-        assertTrue(winLoc.contains("""AppVersion = "2.4.3""""))
+        assertTrue(winLoc.contains("""AppVersion = "2.4.4""""))
     }
 
     @Test
@@ -292,7 +292,7 @@ class StormSaturnV241Rules25To27Test {
                 availableRewindFrames = { avail },
                 onRewindActiveChanged = { transitions.add(it) },
                 onRewindStep = { avail--; true },
-                speedMultiplier = 1.0f,
+                speedMultiplier = 1.5f,
             ),
         )
         assertTrue(driver.isToggleActive())
@@ -303,7 +303,7 @@ class StormSaturnV241Rules25To27Test {
                 availableRewindFrames = { avail },
                 onRewindActiveChanged = { transitions.add(it) },
                 onRewindStep = { avail--; true },
-                speedMultiplier = 1.0f,
+                speedMultiplier = 1.5f,
             ),
         )
         assertFalse("Latched rewind must auto-disable once buffer empties", driver.isToggleActive())
