@@ -13,12 +13,6 @@
     <string name="feature_stats_menu_title">Статистика игрока</string>
     <string name="feature_stats_title">Статистика игрока</string>
     <string name="feature_stats_subtitle">Время в игре, запуски и ежедневная активность</string>
-    <string name="feature_stats_total_play_time">Общее время в игре</string>
-    <string name="feature_stats_games_played">Сыграно игр</string>
-    <string name="feature_stats_total_launches">Всего запусков</string>
-    <string name="feature_stats_daily_chart_title">Время в игре по дням (за 7 дней)</string>
-    <string name="feature_stats_top_by_time">Топ игр по времени</string>
-    <string name="feature_stats_top_by_launches">Топ игр по числу запусков</string>
     <string name="feature_stats_launches_count">Запусков: %1$d</string>
     <string name="feature_stats_time_hm">%1$d ч %2$d мин</string>
     <string name="feature_stats_time_m">%1$d мин</string>

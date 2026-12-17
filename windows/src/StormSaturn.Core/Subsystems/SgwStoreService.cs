@@ -428,6 +428,9 @@ public sealed class SgwStoreService
         throw lastError ?? new SocketException((int)SocketError.HostUnreachable);
     }
 
+    public IReadOnlyList<SgwSaturnItem> TryLoadCachedCatalogSync() =>
+        TryReadCatalogCache(allowExpired: true) ?? [];
+
     public async Task<IReadOnlyList<SgwSaturnItem>> GetCatalogAsync(bool forceRefresh = false, CancellationToken ct = default)
     {
         await _fetchLock.WaitAsync(ct).ConfigureAwait(false);
@@ -1594,7 +1597,7 @@ public sealed class SgwStoreService
         catch { }
     }
 
-    private void RemoveInstalledMeta(string oldPath)
+    public void RemoveInstalledMeta(string oldPath)
     {
         lock (_metaLock)
         {
@@ -1664,7 +1667,7 @@ public sealed class SgwStoreService
         return null;
     }
 
-    private async Task<string?> StreamDownloadWithResumeAsync(
+    internal async Task<string?> StreamDownloadWithResumeAsync(
         string url,
         string destinationPath,
         long expectedSize,
@@ -1741,7 +1744,7 @@ public sealed class SgwStoreService
         throw new InvalidOperationException("HTTP 416 Range not satisfiable");
     }
 
-    private static string? ExtractZipSafe(string zipPath, string destDir)
+    internal static string? ExtractZipSafe(string zipPath, string destDir)
     {
         string fullDest = Path.GetFullPath(destDir).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         using var archive = ZipFile.OpenRead(zipPath);
@@ -1756,7 +1759,7 @@ public sealed class SgwStoreService
         return PickPrimarySaturnDisc(destDir);
     }
 
-    private static string? Extract7zSafe(string archivePath, string destDir)
+    internal static string? Extract7zSafe(string archivePath, string destDir)
     {
         string? sevenZip = new[]
         {
@@ -1777,10 +1780,15 @@ public sealed class SgwStoreService
         return PickPrimarySaturnDisc(destDir);
     }
 
-    private static string? PickPrimarySaturnDisc(string dir)
+    internal static string? PickPrimarySaturnDisc(string dir)
     {
         string[] priorityExts = [".m3u", ".chd", ".cue", ".ccd", ".mds", ".iso"];
-        var files = Directory.EnumerateFiles(dir, "*.*", SearchOption.AllDirectories).ToList();
+        var files = Directory.EnumerateFiles(dir, "*.*", new EnumerationOptions
+        {
+            RecurseSubdirectories = true,
+            IgnoreInaccessible = true,
+            AttributesToSkip = FileAttributes.System | FileAttributes.Hidden
+        }).ToList();
         foreach (string ext in priorityExts)
         {
             var match = files.FirstOrDefault(f => string.Equals(Path.GetExtension(f), ext, StringComparison.OrdinalIgnoreCase));
@@ -1800,7 +1808,7 @@ public sealed class SgwStoreService
         return !string.IsNullOrWhiteSpace(configured) ? configured : SaturnPaths.GamesDirectory;
     }
 
-    private async Task<string?> FetchPreferredVariantFormatAsync(string baseHost, int gameId, CancellationToken ct)
+    internal async Task<string?> FetchPreferredVariantFormatAsync(string baseHost, int gameId, CancellationToken ct)
     {
         if (gameId <= 0) return null;
         string[] priority = ["chd", "m3u", "cue", "ccd", "mds", "iso", "zip", "7z", "rar"];
@@ -1863,7 +1871,7 @@ public sealed class SgwStoreService
         return list;
     }
 
-    private static IEnumerable<string> BuildMirrorCandidates(SgwSaturnItem item, string? preferredFormat = null)
+    internal static IEnumerable<string> BuildMirrorCandidates(SgwSaturnItem item, string? preferredFormat = null)
     {
         string baseHost = string.IsNullOrWhiteSpace(item.BaseHost) ? PrimaryHost : item.BaseHost;
         var baseUrls = BuildDownloadUrls(baseHost, item.GameId, item.TranslationReleaseId, item.DirectFileUrl, item.FileExists, preferredFormat);
@@ -2126,7 +2134,7 @@ public sealed class SgwStoreService
         return t1.Contains("RUS", StringComparison.OrdinalIgnoreCase) || t2.Contains("RUS", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool LooksLikeHtmlResponse(string path)
+    internal static bool LooksLikeHtmlResponse(string path)
     {
         try
         {
@@ -2144,7 +2152,7 @@ public sealed class SgwStoreService
         }
     }
 
-    private static bool IsZipArchiveMagic(string path)
+    internal static bool IsZipArchiveMagic(string path)
     {
         try
         {
@@ -2155,7 +2163,7 @@ public sealed class SgwStoreService
         catch { return false; }
     }
 
-    private static bool IsSevenZipMagic(string path)
+    internal static bool IsSevenZipMagic(string path)
     {
         try
         {
@@ -2266,7 +2274,7 @@ public sealed class SgwStoreService
     }
 
     private static string FirstNonEmpty(params string?[] vals) => vals.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v)) ?? string.Empty;
-    private static string SanitizeFileName(string raw)
+    internal static string SanitizeFileName(string raw)
     {
         char[] invalid = Path.GetInvalidFileNameChars();
         char[] chars = (raw ?? "SaturnGame").Trim().ToCharArray();

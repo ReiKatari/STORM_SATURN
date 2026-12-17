@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="saturn_overlay_picker_title">Controles tactiles y joystick</string>
+    <string name="saturn_overlay_picker_subtitle">Modo de control izquierdo, ocultacion con mando y opacidad</string>
+    <string name="saturn_left_control_mode_title">Modo de control izquierdo</string>
+    <string name="saturn_left_mode_dpad">Cruceta clasica</string>
+    <string name="saturn_left_mode_dpad_desc">Cruceta direccional de 8 vias de Sega Saturn</string>
+    <string name="saturn_left_mode_stick">Stick virtual</string>
+    <string name="saturn_left_mode_stick_desc">Joystick analogico fijo en pantalla</string>
+    <string name="saturn_left_mode_floating">Stick flotante invisible</string>
+    <string name="saturn_left_mode_floating_desc">Toca en cualquier punto de la mitad izquierda</string>
+    <string name="saturn_left_mode_arcade_lever">Palanca arcade de 8 vias</string>
+    <string name="saturn_left_mode_arcade_lever_desc">Joystick arcade fijo de 8 direcciones</string>
+    <string name="saturn_left_mode_floating_arcade">Stick arcade flotante invisible</string>
+    <string name="saturn_left_mode_floating_arcade_desc">Controla desde cualquier punto de la mitad izquierda</string>
+    <string name="saturn_pad_type_p2_title">Tipo de mando Jugador 2</string>
+    <string name="saturn_pause_netplay_tile">Juego en red</string>
+</resources>

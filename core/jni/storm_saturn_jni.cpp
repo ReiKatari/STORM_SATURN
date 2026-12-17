@@ -313,8 +313,8 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeConfigure(
     cfg.resolution_scale = resolutionScale;
     cfg.region = region;
     cfg.cartridge = cartridge;
-    cfg.pad_type_p1 = padTypeP1;
-    cfg.pad_type_p2 = STORM_SATURN_PAD_STANDARD_6BTN;
+    cfg.pad_type_p1 = padTypeP1 & 0xFF;
+    cfg.pad_type_p2 = (padTypeP1 >> 8) & 0xFF;
     cfg.hle_bios_fallback = hleBiosFallback ? 1 : 0;
     cfg.deinterlace = deinterlace ? 1 : 0;
     cfg.transparent_mesh = transparentMesh ? 1 : 0;
@@ -1016,13 +1016,13 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeVkRender(JNIEnv*, jobj
     std::lock_guard<std::mutex> frame_lock(g_vk_frame_mu);
 
     int sw = 0, sh = 0;
-    {
+    // SAT-030: Prefer live Vulkan swapchain extent so viewport coordinates ALWAYS align
+    // with swap_extent_ across Portrait <-> Landscape rotations (eliminating top-right crop!)
+    storm::vk_get_extent(sw, sh);
+    if (sw <= 0 || sh <= 0) {
         std::lock_guard<std::mutex> lock(g_vk_surf_mu);
         sw = g_vk_surface_w;
         sh = g_vk_surface_h;
-    }
-    if (sw <= 0 || sh <= 0) {
-        storm::vk_get_extent(sw, sh);
     }
 
     int fw = 0, fh = 0;

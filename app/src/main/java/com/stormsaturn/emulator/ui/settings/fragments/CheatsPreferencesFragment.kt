@@ -55,7 +55,7 @@ class CheatsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.pref_cheats, rootKey)
-        val importCheatsPreference = findPreference<Preference>("cheats_import")!!
+        val importCheatsPreference = requireNotNull(findPreference<Preference>("cheats_import"))
         val searchDatabasePreference = findPreference<Preference>("cheats_search_database")
         val clearDatabasePreference = findPreference<Preference>("cheats_clear_database")
 

@@ -155,8 +155,9 @@ class StormSaturnParityRegressionTest {
     @Test
     fun updateChannel_fromPreference_honorsSavedChannel() {
         assertEquals(GitHubUpdateChannel.STABLE, GitHubUpdateChannel.fromPreference("stable"))
+        // Beta/prerelease update channel was intentionally removed ecosystem-wide (Stable only).
         assertEquals(
-            GitHubUpdateChannel.STABLE_AND_PRERELEASE,
+            GitHubUpdateChannel.STABLE,
             GitHubUpdateChannel.fromPreference("STABLE_AND_PRERELEASE"),
         )
         assertEquals(GitHubUpdateChannel.STABLE, GitHubUpdateChannel.fromPreference(null))
@@ -380,6 +381,11 @@ class StormSaturnParityRegressionTest {
         val prefSystem = resolveAppFile("src/main/res/xml/pref_system.xml").readText()
         assertFalse(prefSystem.contains("saturn_frame_skip"))
         assertFalse(prefSystem.contains("saturn_pad_type_p1"))
+        assertFalse(prefSystem.contains("saturn_core_engine"))
+        assertTrue(prefSystem.contains("android:key=\"storm_unified_core_info\""))
+        for (legacyCore in listOf("Ymir", "Emir", "Beetle", "Mednafen", "Kronos", "YabaSanshiro", "Yabause")) {
+            assertFalse("pref_system.xml must not mention '$legacyCore'", prefSystem.contains(legacyCore, ignoreCase = true))
+        }
 
         val prefGeneral = resolveAppFile("src/main/res/xml/pref_general.xml").readText()
         assertTrue(prefGeneral.contains("android:key=\"manage_setting_snapshots\""))

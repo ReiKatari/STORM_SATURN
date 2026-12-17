@@ -47,7 +47,6 @@ import androidx.compose.material.IconButton
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Brightness5
 import androidx.compose.material.icons.filled.Brightness6
@@ -128,6 +127,8 @@ import com.stormsaturn.emulator.ui.romlist.composables.SaturnBoxArtAspectRatio
 import com.stormsaturn.emulator.ui.romlist.composables.WatermelonRomArt
 import com.stormsaturn.emulator.ui.romlist.composables.romGradient
 import com.stormsaturn.emulator.ui.romlist.composables.romInitials
+import com.stormsaturn.emulator.ui.common.UnifiedBackButton
+import com.stormsaturn.emulator.ui.common.WatermelonRowSeparator
 import com.stormsaturn.emulator.ui.theme.AppThemeManager
 import com.stormsaturn.emulator.ui.theme.StormTheme
 import com.stormsaturn.emulator.ui.theme.SpaceGrotesk
@@ -395,17 +396,9 @@ private fun PlayerStatsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(60.dp)
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onBackClick, modifier = Modifier.size(40.dp)) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = null,
-                        tint = colors.text,
-                    )
-                }
-                Spacer(Modifier.width(6.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.feature_stats_title),
@@ -499,6 +492,17 @@ private fun PlayerStatsScreen(
                         )
                     }
                 }
+            }
+
+            WatermelonRowSeparator()
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.bg)
+                    .padding(vertical = if (androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }) 4.dp else 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                UnifiedBackButton(onClick = onBackClick)
             }
         }
     }
@@ -1081,7 +1085,7 @@ private fun InteractiveDailyChartCard(
 
         // Selected Day Tooltip / Hint
         if (selectedPoint != null) {
-            val point = selectedPoint!!
+            val point = requireNotNull(selectedPoint)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

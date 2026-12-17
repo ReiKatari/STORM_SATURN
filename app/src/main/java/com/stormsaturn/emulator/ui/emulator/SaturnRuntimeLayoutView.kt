@@ -12,6 +12,7 @@ import com.stormsaturn.emulator.core.NativeSaturnCore
 import com.stormsaturn.emulator.domain.model.Input
 import com.stormsaturn.emulator.domain.model.Rect
 import com.stormsaturn.emulator.domain.model.RightStickMapping
+import com.stormsaturn.emulator.domain.model.input.LeftControlMode
 import com.stormsaturn.emulator.domain.model.input.SoftInputBehaviour
 import com.stormsaturn.emulator.domain.model.layout.LayoutComponent
 import com.stormsaturn.emulator.domain.model.layout.PositionedLayoutComponent
@@ -29,6 +30,7 @@ import com.stormsaturn.emulator.ui.common.views.ModernAnalogStickView
 import com.stormsaturn.emulator.ui.common.views.ModernButtonsView
 import com.stormsaturn.emulator.ui.common.views.ModernDpadView
 import com.stormsaturn.emulator.ui.common.views.ModernSingleButtonView
+import com.stormsaturn.emulator.ui.emulator.input.SpeedHotkeyGestureController
 import com.stormsaturn.emulator.ui.layouteditor.model.LayoutTarget
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -55,7 +57,12 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
         fun onQuickLoadClicked()
         fun onQuickLoadLongPressed()
         fun onRewindClicked()
+        fun onRewindSetActive(active: Boolean) = Unit
+        fun onRewindLongPressed() = Unit
+        fun onRewindWheelRequested() = onRewindLongPressed()
         fun onFastForwardToggled(active: Boolean)
+        fun onFastForwardLongPressed() = Unit
+        fun onFastForwardWheelRequested() = onFastForwardLongPressed()
         fun onDiscSwapClicked()
         fun onToggleAnalogClicked()
         fun onTranslateClicked()
@@ -80,6 +87,7 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
     private var rightStickEnabled: Boolean = false
     private var rightStickMapping: RightStickMapping = RightStickMapping.ANALOG_3D
     private var fastForwardActive: Boolean = false
+    private var rewindActive: Boolean = false
     private var translateActive: Boolean = false
     private var rotationLockedActive: Boolean = false
     private var enableHapticFeedback: Boolean = true
@@ -88,6 +96,7 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
 
     private val componentMasks = HashMap<LayoutComponent, Int>()
     private var lastCombinedMask: Int = 0
+    private val speedHotkeyControllers = ArrayList<SpeedHotkeyGestureController>(2)
 
     init {
         isMotionEventSplittingEnabled = true
@@ -118,6 +127,14 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
         setLayoutComponentToggleState(LayoutComponent.BUTTON_TOGGLE_EXTRA_BUTTONS, visible)
         applyAlphaAndVisibility()
     }
+
+    fun toggleExtraButtons(): Boolean {
+        setExtraButtonsVisible(!areExtraButtonsVisible)
+        listener?.onToggleExtraButtonsChanged(areExtraButtonsVisible)
+        return areExtraButtonsVisible
+    }
+
+    fun isExtraButtonsVisible(): Boolean = areExtraButtonsVisible
 
     fun setAnalogPadActive(active: Boolean) {
         if (analogPadActive != active) {
@@ -173,6 +190,11 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
         setLayoutComponentToggleState(LayoutComponent.BUTTON_FAST_FORWARD_TOGGLE, active)
     }
 
+    fun setRewindActive(active: Boolean) {
+        rewindActive = active
+        setLayoutComponentToggleState(LayoutComponent.BUTTON_REWIND, active)
+    }
+
     fun setTranslateActive(active: Boolean) {
         translateActive = active
         setLayoutComponentToggleState(LayoutComponent.BUTTON_TRANSLATE, active)
@@ -186,15 +208,63 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
     fun setStvArcadeMode(enabled: Boolean) {
         if (stvArcadeMode != enabled) {
             stvArcadeMode = enabled
+            val normalized = LeftControlMode.normalize(LeftControlMode.fromPrefValue(leftControlMode), enabled).prefValue
+            if (normalized != leftControlMode) {
+                leftControlMode = normalized
+            }
             applyStvArcadeModeToViews()
+            applyAlphaAndVisibility()
         }
     }
 
     private fun applyStvArcadeModeToViews() {
         getLayoutComponentViews().forEach { cv ->
             when (val v = cv.view) {
+                is ModernDpadView -> {
+                    v.isStvArcadeMode = stvArcadeMode
+                    v.leftControlMode = leftControlMode
+                }
                 is ModernButtonsView -> v.isStvArcadeMode = stvArcadeMode
                 is ModernSingleButtonView -> v.isStvArcadeMode = stvArcadeMode
+            }
+        }
+        floatingStickLayerView?.invalidate()
+    }
+
+    private var leftHandedMirrored: Boolean = false
+    private var leftControlMode: Int = 0
+    private var floatingStickLayerView: FloatingStickLayerView? = null
+
+    fun setLeftControlMode(mode: Int) {
+        val normalized = LeftControlMode.normalize(LeftControlMode.fromPrefValue(mode), stvArcadeMode).prefValue
+        leftControlMode = normalized
+        (getLayoutComponentView(LayoutComponent.DPAD)?.view as? ModernDpadView)?.leftControlMode = normalized
+        setLayoutComponentToggleState(LayoutComponent.BUTTON_TOGGLE_ANALOG_STICK, normalized != 0)
+        if (normalized != LeftControlMode.FLOATING_STICK.prefValue) {
+            floatingStickLayerView?.resetFloatingStick()
+        }
+        applyAlphaAndVisibility()
+    }
+
+    fun getLeftControlMode(): Int = leftControlMode
+
+    fun isFloatingStickModeActive(): Boolean =
+        leftControlMode == LeftControlMode.FLOATING_STICK.prefValue
+
+    fun setLeftHandedMirror(enabled: Boolean) {
+        if (leftHandedMirrored == enabled) return
+        leftHandedMirrored = enabled
+        val totalW = width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+        getLayoutComponentViews().forEach { cv ->
+            if (!cv.component.isScreen()) {
+                val orig = cv.initialRect ?: return@forEach
+                val target = if (enabled) {
+                    val mirroredX = (totalW - orig.x - orig.width).coerceIn(0, (totalW - orig.width).coerceAtLeast(0))
+                    orig.copy(x = mirroredX)
+                } else {
+                    orig
+                }
+                updateComponentRect(cv.component, target)
             }
         }
     }
@@ -215,6 +285,7 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
         currentUiLayout = layoutConfiguration
         releaseAllInputs()
         super.instantiateLayout(layoutConfiguration, layoutTarget)
+        ensureFloatingStickLayer()
         if (rightStickEnabled && views[LayoutComponent.RIGHT_STICK] == null) {
             computeFallbackRightStickRect()?.let { rect ->
                 views[LayoutComponent.RIGHT_STICK] =
@@ -225,6 +296,14 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
         wireTouchListeners()
         syncAllToggleStates()
         applyAlphaAndVisibility()
+    }
+
+    private fun ensureFloatingStickLayer() {
+        floatingStickLayerView?.let { removeView(it) }
+        val layer = FloatingStickLayerView(context)
+        val insertIdx = if (childCount > 0 && views[LayoutComponent.SATURN_SCREEN] != null) 1 else 0
+        addView(layer, insertIdx, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        floatingStickLayerView = layer
     }
 
     fun applyConsoleSkinButtonShift(skinEnabled: Boolean, shiftPx: Int) {
@@ -239,6 +318,8 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
     }
 
     fun releaseAllInputs() {
+        speedHotkeyControllers.forEach { it.onCancel() }
+        floatingStickLayerView?.resetFloatingStick()
         componentMasks.clear()
         recomputeAndDispatchMask()
         listener?.onAnalogChanged(0, 0)
@@ -259,8 +340,9 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
 
     private fun syncAllToggleStates() {
         setLayoutComponentToggleState(LayoutComponent.BUTTON_TOGGLE_EXTRA_BUTTONS, areExtraButtonsVisible)
-        setLayoutComponentToggleState(LayoutComponent.BUTTON_TOGGLE_ANALOG_STICK, analogPadActive)
+        setLayoutComponentToggleState(LayoutComponent.BUTTON_TOGGLE_ANALOG_STICK, analogPadActive || leftControlMode != 0)
         setLayoutComponentToggleState(LayoutComponent.BUTTON_FAST_FORWARD_TOGGLE, fastForwardActive)
+        setLayoutComponentToggleState(LayoutComponent.BUTTON_REWIND, rewindActive)
         setLayoutComponentToggleState(LayoutComponent.BUTTON_TRANSLATE, translateActive)
         setLayoutComponentToggleState(LayoutComponent.BUTTON_LOCK_ROTATION, rotationLockedActive)
         setLayoutComponentToggleState(LayoutComponent.BUTTON_TOGGLE_SOFT_INPUT, isSoftInputVisible)
@@ -268,6 +350,14 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
 
     private fun applyAlphaAndVisibility() {
         val hideGameplayByGamepad = hideTouchOnGamepad && controllersConnected
+        if (hideGameplayByGamepad) {
+            floatingStickLayerView?.resetFloatingStick()
+            if (componentMasks.isNotEmpty()) {
+                componentMasks.clear()
+                recomputeAndDispatchMask()
+                listener?.onAnalogChanged(0, 0)
+            }
+        }
         val hideAllControls = disableAllTouch ||
             softInputBehaviour == SoftInputBehaviour.ALWAYS_INVISIBLE ||
             (hideGameplayByGamepad && !keepHotkeysOnGamepad)
@@ -275,6 +365,16 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
             SoftInputBehaviour.HIDE_SYSTEM_BUTTONS_WHEN_CONTROLLERS_CONNECTED,
             SoftInputBehaviour.HIDE_ALL_BUTTONS_ASSIGNED_TO_CONNECTED_CONTROLLERS -> controllersConnected
             else -> false
+        }
+
+        val isFloatingMode = leftControlMode == LeftControlMode.FLOATING_STICK.prefValue
+        floatingStickLayerView?.let { layer ->
+            val showFloating = isFloatingMode && isSoftInputVisible && !hideGameplayButtons
+            layer.isVisible = showFloating
+            layer.alpha = inputAlpha
+            if (!showFloating) {
+                layer.resetFloatingStick()
+            }
         }
 
         getLayoutComponentViews().forEach { cv ->
@@ -287,19 +387,21 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
 
             val isUtilityCore = comp == LayoutComponent.BUTTON_PAUSE ||
                 comp == LayoutComponent.BUTTON_TOGGLE_EXTRA_BUTTONS ||
-                comp == LayoutComponent.BUTTON_TOGGLE_SOFT_INPUT
+                comp == LayoutComponent.BUTTON_TOGGLE_SOFT_INPUT ||
+                (stvArcadeMode && comp == LayoutComponent.BUTTON_TOGGLE_ANALOG_STICK)
             val isGameplayCore = comp == LayoutComponent.DPAD ||
                 comp == LayoutComponent.ANALOG_STICK ||
                 comp == LayoutComponent.RIGHT_STICK ||
                 comp == LayoutComponent.BUTTONS ||
                 comp == LayoutComponent.BUTTON_L ||
                 comp == LayoutComponent.BUTTON_R ||
-                comp == LayoutComponent.BUTTON_START
+                comp == LayoutComponent.BUTTON_START ||
+                (stvArcadeMode && comp == LayoutComponent.BUTTON_COMBO_1)
 
             val shouldShow = when {
-                comp == LayoutComponent.ANALOG_STICK -> analogPadActive && isSoftInputVisible && !hideGameplayButtons
+                comp == LayoutComponent.ANALOG_STICK -> !isFloatingMode && analogPadActive && isSoftInputVisible && !hideGameplayButtons
                 comp == LayoutComponent.RIGHT_STICK -> rightStickEnabled && isSoftInputVisible && !hideGameplayButtons
-                comp == LayoutComponent.DPAD -> !analogPadActive && isSoftInputVisible && !hideGameplayButtons
+                comp == LayoutComponent.DPAD -> !isFloatingMode && !analogPadActive && isSoftInputVisible && !hideGameplayButtons
                 isGameplayCore -> isSoftInputVisible && !hideGameplayButtons
                 isUtilityCore -> !hideAllControls
                 else -> !hideAllControls &&
@@ -358,6 +460,8 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
 
     @SuppressLint("ClickableViewAccessibility")
     private fun wireTouchListeners() {
+        speedHotkeyControllers.forEach { it.onCancel() }
+        speedHotkeyControllers.clear()
         getLayoutComponentView(LayoutComponent.DPAD)?.view?.let { dpadView ->
             dpadView.setOnTouchListener(DpadTouchHandler(dpadView as? ModernDpadView))
         }
@@ -371,16 +475,24 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
             rStickView.setOnTouchListener(RightStickTouchHandler(rStickView as? ModernAnalogStickView))
         }
 
-        val singleInputs = mapOf(
-            LayoutComponent.BUTTON_L to NativeSaturnCore.KEY_L,
-            LayoutComponent.BUTTON_R to NativeSaturnCore.KEY_R,
-            LayoutComponent.BUTTON_START to NativeSaturnCore.KEY_START,
-            LayoutComponent.BUTTON_COMBO_1 to (NativeSaturnCore.KEY_A or NativeSaturnCore.KEY_B or NativeSaturnCore.KEY_C),
-            LayoutComponent.BUTTON_COMBO_2 to (NativeSaturnCore.KEY_X or NativeSaturnCore.KEY_Y or NativeSaturnCore.KEY_Z),
+        val singleComponents = listOf(
+            LayoutComponent.BUTTON_L,
+            LayoutComponent.BUTTON_R,
+            LayoutComponent.BUTTON_START,
+            LayoutComponent.BUTTON_COMBO_1,
+            LayoutComponent.BUTTON_COMBO_2,
         )
-        singleInputs.forEach { (comp, mask) ->
+        singleComponents.forEach { comp ->
             val v = getLayoutComponentView(comp)?.view ?: return@forEach
             v.setOnTouchListener { view, ev ->
+                val mask = when (comp) {
+                    LayoutComponent.BUTTON_L -> if (stvArcadeMode) NativeSaturnCore.KEY_COIN else NativeSaturnCore.KEY_L
+                    LayoutComponent.BUTTON_R -> if (stvArcadeMode) NativeSaturnCore.KEY_SERVICE else NativeSaturnCore.KEY_R
+                    LayoutComponent.BUTTON_START -> NativeSaturnCore.KEY_START
+                    LayoutComponent.BUTTON_COMBO_1 -> if (stvArcadeMode) NativeSaturnCore.KEY_TEST else (NativeSaturnCore.KEY_A or NativeSaturnCore.KEY_B or NativeSaturnCore.KEY_C)
+                    LayoutComponent.BUTTON_COMBO_2 -> NativeSaturnCore.KEY_X or NativeSaturnCore.KEY_Y or NativeSaturnCore.KEY_Z
+                    else -> 0
+                }
                 when (ev.actionMasked) {
                     MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                         if (componentMasks[comp] != mask) {
@@ -429,12 +541,36 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
             onTap = { listener?.onQuickLoadClicked() },
             onLongPress = { listener?.onQuickLoadLongPressed() },
         )
-        wireActionButton(LayoutComponent.BUTTON_REWIND, onTap = { listener?.onRewindClicked() })
-        wireActionButton(LayoutComponent.BUTTON_FAST_FORWARD_TOGGLE, onTap = {
-            val next = !fastForwardActive
-            setFastForwardActive(next)
-            listener?.onFastForwardToggled(next)
-        })
+        wireSpeedHotkeyButton(
+            component = LayoutComponent.BUTTON_REWIND,
+            isCurrentlyActive = { rewindActive },
+            onSetActive = { active ->
+                if (active && fastForwardActive) {
+                    setFastForwardActive(false)
+                    listener?.onFastForwardToggled(false)
+                }
+                setRewindActive(active)
+                listener?.onRewindSetActive(active)
+            },
+            onOpenSpeedWheel = {
+                listener?.onRewindWheelRequested()
+            },
+        )
+        wireSpeedHotkeyButton(
+            component = LayoutComponent.BUTTON_FAST_FORWARD_TOGGLE,
+            isCurrentlyActive = { fastForwardActive },
+            onSetActive = { active ->
+                if (active && rewindActive) {
+                    setRewindActive(false)
+                    listener?.onRewindSetActive(false)
+                }
+                setFastForwardActive(active)
+                listener?.onFastForwardToggled(active)
+            },
+            onOpenSpeedWheel = {
+                listener?.onFastForwardWheelRequested()
+            },
+        )
         wireActionButton(LayoutComponent.BUTTON_DISC_SWAP, onTap = { listener?.onDiscSwapClicked() })
         wireActionButton(LayoutComponent.BUTTON_TOGGLE_ANALOG_STICK, onTap = {
             listener?.onToggleAnalogClicked()
@@ -451,10 +587,53 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
     }
 
     @SuppressLint("ClickableViewAccessibility")
+    private fun wireSpeedHotkeyButton(
+        component: LayoutComponent,
+        isCurrentlyActive: () -> Boolean,
+        onSetActive: (Boolean) -> Unit,
+        onOpenSpeedWheel: () -> Unit,
+    ) {
+        val v = getLayoutComponentView(component)?.view ?: return
+        val controller = SpeedHotkeyGestureController(
+            isCurrentlyActive = isCurrentlyActive,
+            onSetActive = onSetActive,
+            onOpenSpeedWheel = {
+                performHaptic(v)
+                onOpenSpeedWheel()
+            },
+        )
+        speedHotkeyControllers.add(controller)
+        v.setOnTouchListener { view, ev ->
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    (view as? IAnimatedInputView)?.updatePressedInputs(setOf(Input.PAUSE))
+                    performHaptic(view)
+                    controller.onDown()
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    (view as? IAnimatedInputView)?.updatePressedInputs(emptySet())
+                    val inside = ev.x in -view.width * 0.15f..view.width * 1.15f &&
+                        ev.y in -view.height * 0.15f..view.height * 1.15f
+                    controller.onUp(insideBounds = inside)
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    (view as? IAnimatedInputView)?.updatePressedInputs(emptySet())
+                    controller.onCancel()
+                    true
+                }
+                else -> true
+            }
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
     private fun wireActionButton(
         component: LayoutComponent,
         onTap: () -> Unit,
         onLongPress: (() -> Unit)? = null,
+        longPressDelayMs: Long = 480L,
     ) {
         val v = getLayoutComponentView(component)?.view ?: return
         var longPressed = false
@@ -470,7 +649,7 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
                     (view as? IAnimatedInputView)?.updatePressedInputs(setOf(Input.PAUSE))
                     performHaptic(view)
                     if (onLongPress != null) {
-                        view.postDelayed(longRunnable, 480L)
+                        view.postDelayed(longRunnable, longPressDelayMs)
                     }
                     true
                 }
@@ -760,6 +939,242 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
                 componentMasks[LayoutComponent.RIGHT_STICK] = mask
             }
             recomputeAndDispatchMask()
+        }
+    }
+
+    internal fun handleFloatingTouchForTest(action: Int, x: Float, y: Float, viewW: Int = 1000, viewH: Int = 500): Boolean {
+        val layer = floatingStickLayerView ?: return false
+        layer.measure(
+            MeasureSpec.makeMeasureSpec(viewW, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(viewH, MeasureSpec.EXACTLY),
+        )
+        layer.layout(0, 0, viewW, viewH)
+        val ev = MotionEvent.obtain(0L, 0L, action, x, y, 0)
+        return try {
+            layer.onTouchEvent(ev)
+        } finally {
+            ev.recycle()
+        }
+    }
+
+    internal fun getLastCombinedMaskForTest(): Int = lastCombinedMask
+
+    private inner class FloatingStickLayerView(context: Context) : View(context) {
+        private var activePointerId = MotionEvent.INVALID_POINTER_ID
+        private var anchorX = 0f
+        private var anchorY = 0f
+        private var curX = 0f
+        private var curY = 0f
+        private var active = false
+        private var lastInputs: Set<Input> = emptySet()
+
+        private val ringPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = 3f
+        }
+        private val fillPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.FILL
+        }
+        private val shaftPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = 8f
+            strokeCap = android.graphics.Paint.Cap.ROUND
+            color = android.graphics.Color.argb(210, 210, 220, 232)
+        }
+
+        fun resetFloatingStick() {
+            val wasActive = active
+            activePointerId = MotionEvent.INVALID_POINTER_ID
+            active = false
+            lastInputs = emptySet()
+            if (componentMasks.remove(LayoutComponent.DPAD) != null) {
+                recomputeAndDispatchMask()
+            }
+            if (wasActive) {
+                listener?.onAnalogChanged(0, 0)
+                invalidate()
+            }
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            if (leftControlMode != LeftControlMode.FLOATING_STICK.prefValue) return false
+            val w = width.toFloat().coerceAtLeast(1f)
+            val leftHalfMaxX = w * 0.5f
+
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    val x = event.x
+                    val y = event.y
+                    if (x > leftHalfMaxX) return false
+                    activePointerId = event.getPointerId(0)
+                    anchorX = x
+                    anchorY = y
+                    curX = x
+                    curY = y
+                    active = true
+                    performHaptic(this)
+                    updateFromStickDelta()
+                    invalidate()
+                    return true
+                }
+                MotionEvent.ACTION_POINTER_DOWN -> {
+                    if (activePointerId != MotionEvent.INVALID_POINTER_ID) return false
+                    val idx = event.actionIndex
+                    val x = event.getX(idx)
+                    val y = event.getY(idx)
+                    if (x > leftHalfMaxX) return false
+                    activePointerId = event.getPointerId(idx)
+                    anchorX = x
+                    anchorY = y
+                    curX = x
+                    curY = y
+                    active = true
+                    performHaptic(this)
+                    updateFromStickDelta()
+                    invalidate()
+                    return true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (!active || activePointerId == MotionEvent.INVALID_POINTER_ID) return false
+                    val idx = event.findPointerIndex(activePointerId)
+                    if (idx in 0 until event.pointerCount) {
+                        curX = event.getX(idx)
+                        curY = event.getY(idx)
+                        updateFromStickDelta()
+                        invalidate()
+                    }
+                    return true
+                }
+                MotionEvent.ACTION_POINTER_UP -> {
+                    val pid = event.getPointerId(event.actionIndex)
+                    if (pid == activePointerId) {
+                        performHaptic(this, isRelease = true)
+                        resetFloatingStick()
+                        return true
+                    }
+                    return false
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (active) {
+                        performHaptic(this, isRelease = true)
+                        resetFloatingStick()
+                        return true
+                    }
+                    return false
+                }
+            }
+            return false
+        }
+
+        private fun updateFromStickDelta() {
+            val radiusPx = (resources.displayMetrics.density * 48f).coerceAtLeast(36f)
+            val dx = curX - anchorX
+            val dy = curY - anchorY
+            val dist = hypot(dx, dy)
+            val deadzone = radiusPx * 0.16f
+
+            var mask = 0
+            val inputs = HashSet<Input>(2)
+            if (dist >= deadzone) {
+                var angle = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat()
+                if (angle < 0f) angle += 360f
+                fun addUp() { mask = mask or NativeSaturnCore.KEY_UP; inputs.add(Input.UP) }
+                fun addDown() { mask = mask or NativeSaturnCore.KEY_DOWN; inputs.add(Input.DOWN) }
+                fun addLeft() { mask = mask or NativeSaturnCore.KEY_LEFT; inputs.add(Input.LEFT) }
+                fun addRight() { mask = mask or NativeSaturnCore.KEY_RIGHT; inputs.add(Input.RIGHT) }
+                when {
+                    angle >= 337.5f || angle < 22.5f -> addRight()
+                    angle < 67.5f -> { addRight(); addDown() }
+                    angle < 112.5f -> addDown()
+                    angle < 157.5f -> { addDown(); addLeft() }
+                    angle < 202.5f -> addLeft()
+                    angle < 247.5f -> { addLeft(); addUp() }
+                    angle < 292.5f -> addUp()
+                    else -> { addUp(); addRight() }
+                }
+            }
+
+            if (inputs != lastInputs) {
+                if (inputs.any { it !in lastInputs }) {
+                    performHaptic(this)
+                } else if (lastInputs.any { it !in inputs }) {
+                    performHaptic(this, isRelease = true)
+                }
+                lastInputs = inputs
+            }
+            if (mask == 0) {
+                componentMasks.remove(LayoutComponent.DPAD)
+            } else {
+                componentMasks[LayoutComponent.DPAD] = mask
+            }
+            recomputeAndDispatchMask()
+
+            if (analogPadActive && !stvArcadeMode) {
+                val nx = if (dist > radiusPx) dx / dist else dx / radiusPx
+                val ny = if (dist > radiusPx) dy / dist else dy / radiusPx
+                val effX = if (abs(nx) < 0.10f) 0f else nx.coerceIn(-1f, 1f)
+                val effY = if (abs(ny) < 0.10f) 0f else ny.coerceIn(-1f, 1f)
+                listener?.onAnalogChanged((effX * 32767f).toInt(), (effY * 32767f).toInt())
+            }
+        }
+
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            super.onDraw(canvas)
+            val density = resources.displayMetrics.density
+            val outerR = (density * 52f).coerceAtLeast(36f)
+            val style = com.stormsaturn.emulator.ui.common.views.ButtonThemeManager.currentStyle
+            val p = com.stormsaturn.emulator.ui.common.views.ButtonThemeManager.paletteFor(style)
+            val accent = p.accentGlow
+
+            if (!active) {
+                val dpadRect = getLayoutComponentView(LayoutComponent.DPAD)?.initialRect
+                if (dpadRect != null) {
+                    val hintCx = dpadRect.x + dpadRect.width / 2f
+                    val hintCy = dpadRect.y + dpadRect.height / 2f
+                    ringPaint.color = android.graphics.Color.argb(
+                        34,
+                        android.graphics.Color.red(accent),
+                        android.graphics.Color.green(accent),
+                        android.graphics.Color.blue(accent),
+                    )
+                    canvas.drawCircle(hintCx, hintCy, (min(dpadRect.width, dpadRect.height) * 0.42f), ringPaint)
+                }
+                return
+            }
+
+            fillPaint.color = android.graphics.Color.argb(46, 15, 17, 23)
+            canvas.drawCircle(anchorX, anchorY, outerR, fillPaint)
+            ringPaint.color = android.graphics.Color.argb(
+                165,
+                android.graphics.Color.red(accent),
+                android.graphics.Color.green(accent),
+                android.graphics.Color.blue(accent),
+            )
+            canvas.drawCircle(anchorX, anchorY, outerR, ringPaint)
+
+            val dx = curX - anchorX
+            val dy = curY - anchorY
+            val dist = hypot(dx, dy)
+            val maxTravel = outerR * 0.62f
+            val tx = if (dist > maxTravel && dist > 0f) anchorX + dx * maxTravel / dist else curX
+            val ty = if (dist > maxTravel && dist > 0f) anchorY + dy * maxTravel / dist else curY
+
+            if (stvArcadeMode) {
+                canvas.drawLine(anchorX, anchorY, tx, ty, shaftPaint)
+                fillPaint.color = android.graphics.Color.argb(220, 229, 28, 35)
+                canvas.drawCircle(tx, ty, outerR * 0.36f, fillPaint)
+                fillPaint.color = android.graphics.Color.argb(145, 255, 255, 255)
+                canvas.drawCircle(tx - outerR * 0.11f, ty - outerR * 0.11f, outerR * 0.09f, fillPaint)
+            } else {
+                fillPaint.color = android.graphics.Color.argb(
+                    185,
+                    android.graphics.Color.red(accent),
+                    android.graphics.Color.green(accent),
+                    android.graphics.Color.blue(accent),
+                )
+                canvas.drawCircle(tx, ty, outerR * 0.38f, fillPaint)
+            }
         }
     }
 

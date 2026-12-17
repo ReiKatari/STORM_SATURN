@@ -125,12 +125,12 @@ class VulkanDriverSupportTest {
         )
         supportedFamilies.forEach { family ->
             assertTrue(
-                "Supported family $family",
-                AdrenoVulkanDriverSupport.isMalisx2Supported(family, sdkInt = 29, is64BitProcess = true, hasKbaseKernel = true),
+                "Supported family $family on API 28+",
+                AdrenoVulkanDriverSupport.isMalisx2Supported(family, sdkInt = 28, is64BitProcess = true, hasKbaseKernel = true),
             )
             assertFalse(
-                "API < 29 rejected for $family",
-                AdrenoVulkanDriverSupport.isMalisx2Supported(family, sdkInt = 28, is64BitProcess = true, hasKbaseKernel = true),
+                "API < 28 rejected for $family",
+                AdrenoVulkanDriverSupport.isMalisx2Supported(family, sdkInt = 27, is64BitProcess = true, hasKbaseKernel = true),
             )
             assertFalse(
                 "32-bit rejected for $family",

@@ -66,6 +66,15 @@
             android:entries="@array/saturn_pad_type_options"
             android:entryValues="@array/saturn_pad_type_values"
             android:defaultValue="0" />
+
+        <ListPreference
+            android:key="saturn_pad_type_p2"
+            android:title="@string/saturn_pad_type_p2_title"
+            android:summary="%s"
+            app:iconSpaceReserved="false"
+            android:entries="@array/saturn_pad_type_options"
+            android:entryValues="@array/saturn_pad_type_values"
+            android:defaultValue="0" />
     </PreferenceCategory>
 
     <PreferenceCategory
@@ -103,6 +112,12 @@
             android:entries="@array/input_right_stick_mapping_options"
             android:entryValues="@array/input_right_stick_mapping_values"
             android:defaultValue="analog_3d"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="input_overlay_picker"
+            android:title="@string/saturn_overlay_picker_title"
+            android:summary="@string/saturn_overlay_picker_subtitle"
             app:iconSpaceReserved="false" />
 
         <SwitchPreference

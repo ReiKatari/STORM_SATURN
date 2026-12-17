@@ -9,7 +9,6 @@
     <string name="v792_pause_done">Selesai</string>
     <string name="v792_pause_move_up">Pindah ke atas</string>
     <string name="v792_pause_move_down">Pindah ke bawah</string>
-    <string name="v792_pause_item_visible">Tampilkan di menu jeda</string>
     <string name="v792_pause_settings_protected">Selalu aktif</string>
     <string name="v792_general_pause_menu_title">Manajemen submenu jeda</string>
     <string name="v792_general_pause_menu_summary">Konfigurasi urutan dan visibilitas item jeda</string>
@@ -24,8 +23,6 @@
     <string name="v793_summary_autoload">Pemuatan otomatis</string>
     <string name="v793_summary_interval_save">Penyimpanan interval</string>
     <string name="v793_summary_standard_mode">Mode standar</string>
-    <string name="v793_summary_custom_bios">BIOS kustom</string>
-    <string name="v793_summary_builtin_drastic_bios">BIOS bawaan</string>
     <string name="v793_summary_skin">Skin</string>
     <string name="v793_summary_touch">Sentuh</string>
     <string name="v793_summary_vibration">Getaran</string>
@@ -38,7 +35,6 @@
     <string name="v793_status_enabled">Diaktifkan</string>
     <string name="v793_general_pause_summary_fmt">Item tersembunyi: %1$d • Urutan: %2$s</string>
     <string name="v793_general_order_custom">Kustom</string>
-    <string name="v793_general_order_default">Default</string>
     <string name="v793_general_snapshot_create_now">➕ Buat snapshot pengaturan sekarang</string>
     <string name="v793_general_snapshot_auto_before_import">Otomatis sebelum impor</string>
     <string name="v793_general_snapshot_manual">Manual</string>
@@ -47,9 +43,6 @@
     <string name="v793_general_import_layouts_opt">📥 Impor tata letak (.stormlayout / layouts.json)</string>
     <string name="v793_general_layouts_saved_fmt">Tata letak diekspor: %1$s</string>
     <string name="v793_general_layouts_imported_fmt">Tata letak diimpor: %1$d</string>
-    <string name="v793_bios_unit_kb">KB</string>
-    <string name="v793_bios_expected">diharapkan</string>
-    <string name="v793_bios_missing">tidak ada</string>
     <string name="v794_cat_main_emulation_hardware">Emulasi dan Perangkat Keras</string>
     <string name="v794_cat_main_features_tools">Penerjemah, Cheat dan Pencapaian</string>
     <string name="v794_cat_main_library_data">Pustaka dan Penyimpanan</string>
@@ -62,24 +55,11 @@
     <string name="v794_video_preset_ultra">Kualitas Ultra (4x, Shader Akurat)</string>
     <string name="v794_video_preset_applied">Profil grafis diterapkan: %s</string>
     <string name="v794_cat_general_pause_menu">Menu Jeda dan Alat</string>
-    <string name="v794_audio_dsp_preset_title">Profil Audio (Preset DSP)</string>
-    <string name="v794_audio_dsp_preset_summary">Pilihan cepat preset equalizer dan efek</string>
-    <string name="v794_audio_preset_studio">Studio Asli</string>
-    <string name="v794_audio_preset_cyber_bass">Bass Dalam (Cyber Bass)</string>
-    <string name="v794_audio_preset_spatial_3d">Panggung Spasial 3D</string>
-    <string name="v794_audio_preset_night_mode">Mode Malam (Soft Limit)</string>
-    <string name="v794_audio_preset_applied">Profil audio diterapkan: %s</string>
-    <string name="v794_cat_cfw_mode">Mode Firmware dan BIOS</string>
-    <string name="v794_cat_cfw_ds_bios">BIOS dan Firmware Sega Saturn</string>
-    <string name="v794_cat_cfw_dsi_bios">BIOS, NAND dan Firmware Saturn</string>
 
     <!-- v800 Manual Update Checker -->
     <string name="v800_check_updates_title">Periksa pembaruan</string>
     <string name="v800_check_updates_summary">Periksa versi terbaru STORM SATURN di GitHub</string>
     <string name="v800_checking_updates">Memeriksa pembaruan…</string>
-    <string name="v800_update_available_title">Pembaruan tersedia: %s</string>
-    <string name="v800_update_download">Unduh pembaruan</string>
-    <string name="v800_update_later">Nanti</string>
     <string name="v800_update_up_to_date_title">Versi terbaru sudah terpasang</string>
     <string name="v800_update_up_to_date_msg">STORM SATURN %s saat ini adalah versi terbaru.</string>
     <string name="v800_update_error">Gagal memeriksa pembaruan. Periksa koneksi internet Anda.</string>

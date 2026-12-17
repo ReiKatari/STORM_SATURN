@@ -79,6 +79,15 @@
                 android:entryValues="@array/fast_forward_speed_multiplier_values"
                 android:defaultValue="-1" />
 
+        <ListPreference
+                android:key="rewind_speed_multiplier"
+                android:title="@string/rewind_speed_title"
+                app:useSimpleSummaryProvider="true"
+                app:iconSpaceReserved="false"
+                android:entries="@array/rewind_speed_multiplier_options"
+                android:entryValues="@array/rewind_speed_multiplier_values"
+                android:defaultValue="1.0" />
+
         <Preference
                 android:key="enable_rewind"
                 android:title="@string/rewind"

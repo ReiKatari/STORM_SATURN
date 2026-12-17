@@ -214,15 +214,19 @@ fun GamepadHintsFooter(
 fun UnifiedBackButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: androidx.compose.ui.unit.Dp = 44.dp,
-    iconSize: androidx.compose.ui.unit.Dp = 20.dp,
+    size: androidx.compose.ui.unit.Dp? = null,
+    iconSize: androidx.compose.ui.unit.Dp? = null,
 ) {
     val colors = watermelon
     val accentColor = Color(com.stormsaturn.emulator.ui.theme.AppThemeManager.getAccentColor())
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
+    val resolvedSize = size ?: if (isLandscape) 38.dp else 42.dp
+    val resolvedIconSize = iconSize ?: if (isLandscape) 19.dp else 20.dp
 
     Box(
         modifier = modifier
-            .size(size)
+            .size(resolvedSize)
             .clip(CircleShape)
             .background(colors.surface2)
             .border(1.5.dp, accentColor, CircleShape)
@@ -233,7 +237,7 @@ fun UnifiedBackButton(
             imageVector = androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack,
             contentDescription = androidx.compose.ui.res.stringResource(com.stormsaturn.emulator.R.string.back),
             tint = colors.text,
-            modifier = Modifier.size(iconSize),
+            modifier = Modifier.size(resolvedIconSize),
         )
     }
 }

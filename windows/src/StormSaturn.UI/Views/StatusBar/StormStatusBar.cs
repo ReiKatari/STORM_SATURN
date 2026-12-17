@@ -25,7 +25,7 @@ public sealed class StormStatusBar : Border
 
     public StormStatusBar()
     {
-        Height = 28;
+        Height = 36;
         BorderThickness = new Thickness(0, 1, 0, 0);
         Padding = new Thickness(14, 0);
 

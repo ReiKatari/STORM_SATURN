@@ -9,6 +9,7 @@ using Avalonia.Platform;
 using Avalonia.Threading;
 using SkiaSharp;
 using StormSaturn.Core.Configuration;
+using StormSaturn.Core.Localization;
 using StormSaturn.Core.Native;
 
 namespace StormSaturn.UI.Views.Emulation;
@@ -24,7 +25,10 @@ public sealed record SaturnButtonThemePalette(
     SKColor StartFill,
     SKColor GlyphColor,
     SKColor GlowColor
-);
+)
+{
+    public string LocalizedDisplayName => LocalizationService.GetButtonThemeName(Theme, DisplayName);
+}
 
 public readonly record struct SaturnTouchHitbox(SaturnKeyMask Key, Rect Bounds, string Label);
 
@@ -83,11 +87,15 @@ public sealed class SaturnTouchOverlayControl : Control
     private bool _showButtons = true;
     private bool _showShoulders = true;
     private bool _isStvArcade = false;
+    private SaturnLeftControlMode _leftControlMode = SaturnLeftControlMode.DpadOrLever;
     private Rect _viewportRect;
     private uint _visualMask;
     private uint _pointerMask;
     private bool _pointerDown;
     private bool _draggingStick;
+    private bool _draggingFloating;
+    private Point? _floatingAnchor;
+    private Point _floatingKnob;
     private float _targetStickX;
     private float _targetStickY;
     private float _animStickX;
@@ -114,7 +122,9 @@ public sealed class SaturnTouchOverlayControl : Control
         float scale,
         bool showButtons,
         Rect viewportRect,
-        bool showShoulders = true, bool isStvArcade = false)
+        bool showShoulders = true,
+        bool isStvArcade = false,
+        SaturnLeftControlMode leftControlMode = SaturnLeftControlMode.DpadOrLever)
     {
         _theme = theme;
         _bezelStyle = bezelStyle;
@@ -124,6 +134,14 @@ public sealed class SaturnTouchOverlayControl : Control
         _showButtons = showButtons;
         _showShoulders = showShoulders;
         _isStvArcade = isStvArcade;
+        _leftControlMode = (isStvArcade && leftControlMode == SaturnLeftControlMode.VirtualStick)
+            ? SaturnLeftControlMode.DpadOrLever
+            : leftControlMode;
+        if (_leftControlMode != SaturnLeftControlMode.FloatingStick)
+        {
+            _draggingFloating = false;
+            _floatingAnchor = null;
+        }
         _viewportRect = viewportRect;
         _hitboxes = ComputeHitboxes((int)Bounds.Width, (int)Bounds.Height, _scale, _showButtons, _showShoulders, _isStvArcade);
         InvalidateVisual();
@@ -267,7 +285,24 @@ public sealed class SaturnTouchOverlayControl : Control
         _pointerDown = true;
         e.Pointer.Capture(this);
         var p = e.GetPosition(this);
-        if (_padType == SaturnPadType.Analog3D)
+        bool hitButton = false;
+        foreach (var hb in _hitboxes)
+        {
+            bool isDpad = hb.Key is SaturnKeyMask.Up or SaturnKeyMask.Down or SaturnKeyMask.Left or SaturnKeyMask.Right;
+            if (_leftControlMode == SaturnLeftControlMode.FloatingStick && isDpad) continue;
+            if (hb.Bounds.Contains(p))
+            {
+                hitButton = true;
+                break;
+            }
+        }
+        if (_leftControlMode == SaturnLeftControlMode.FloatingStick && !hitButton && p.X <= Bounds.Width * 0.5)
+        {
+            _draggingFloating = true;
+            _floatingAnchor = p;
+            _floatingKnob = p;
+        }
+        else if (_padType == SaturnPadType.Analog3D || _leftControlMode == SaturnLeftControlMode.VirtualStick)
         {
             var (center, rad) = ComputeAnalogWell((int)Bounds.Width, (int)Bounds.Height, _scale);
             double dx = p.X - center.X;
@@ -311,7 +346,32 @@ public sealed class SaturnTouchOverlayControl : Control
     private void UpdatePointer(Point p)
     {
         uint mask = 0;
-        if (_draggingStick && _padType == SaturnPadType.Analog3D)
+        if (_draggingFloating && _leftControlMode == SaturnLeftControlMode.FloatingStick && _floatingAnchor is Point anchor)
+        {
+            double maxR = Math.Max(28.0, Math.Min(Bounds.Width, Bounds.Height) * 0.14);
+            double dx = p.X - anchor.X;
+            double dy = p.Y - anchor.Y;
+            double dist = Math.Sqrt(dx * dx + dy * dy);
+            if (dist > maxR && dist > 0.001)
+            {
+                dx = dx * maxR / dist;
+                dy = dy * maxR / dist;
+            }
+            _floatingKnob = new Point(anchor.X + dx, anchor.Y + dy);
+            float nx = (float)(dx / maxR);
+            float ny = (float)(dy / maxR);
+            _targetStickX = nx;
+            _targetStickY = ny;
+            const float thresh = 0.24f;
+            if (nx < -thresh) mask |= (uint)SaturnKeyMask.Left;
+            if (nx > thresh) mask |= (uint)SaturnKeyMask.Right;
+            if (ny < -thresh) mask |= (uint)SaturnKeyMask.Up;
+            if (ny > thresh) mask |= (uint)SaturnKeyMask.Down;
+            short ax = (short)Math.Clamp(Math.Round(nx * 32767f), -32768, 32767);
+            short ay = (short)Math.Clamp(Math.Round(ny * 32767f), -32768, 32767);
+            TouchAnalogChanged?.Invoke(ax, ay);
+        }
+        else if (_draggingStick && (_padType == SaturnPadType.Analog3D || _leftControlMode == SaturnLeftControlMode.VirtualStick))
         {
             var (center, rad) = ComputeAnalogWell((int)Bounds.Width, (int)Bounds.Height, _scale);
             double maxR = Math.Max(8.0, rad * 0.72);
@@ -328,12 +388,20 @@ public sealed class SaturnTouchOverlayControl : Control
             short ax = (short)Math.Clamp(Math.Round(_targetStickX * 32767f), -32768, 32767);
             short ay = (short)Math.Clamp(Math.Round(_targetStickY * 32767f), -32768, 32767);
             TouchAnalogChanged?.Invoke(ax, ay);
+            const float dThresh = 0.28f;
+            if (_leftControlMode == SaturnLeftControlMode.VirtualStick && _padType != SaturnPadType.Analog3D)
+            {
+                if (_targetStickX < -dThresh) mask |= (uint)SaturnKeyMask.Left;
+                if (_targetStickX > dThresh) mask |= (uint)SaturnKeyMask.Right;
+                if (_targetStickY < -dThresh) mask |= (uint)SaturnKeyMask.Up;
+                if (_targetStickY > dThresh) mask |= (uint)SaturnKeyMask.Down;
+            }
         }
 
         foreach (var hb in _hitboxes)
         {
             bool isDpad = hb.Key is SaturnKeyMask.Up or SaturnKeyMask.Down or SaturnKeyMask.Left or SaturnKeyMask.Right;
-            if (_draggingStick && isDpad) continue;
+            if ((_draggingStick || _leftControlMode == SaturnLeftControlMode.FloatingStick) && isDpad) continue;
             if (hb.Bounds.Contains(p)) mask |= (uint)hb.Key;
         }
         if (mask != _pointerMask)
@@ -343,7 +411,7 @@ public sealed class SaturnTouchOverlayControl : Control
             EnsureAnimTimer();
             InvalidateVisual();
         }
-        if (_padType == SaturnPadType.Analog3D && !_draggingStick)
+        if (_padType == SaturnPadType.Analog3D && !_draggingStick && !_draggingFloating)
         {
             short ax = (short)(((mask & (uint)SaturnKeyMask.Right) != 0 ? 32767 : 0) - ((mask & (uint)SaturnKeyMask.Left) != 0 ? 32767 : 0));
             short ay = (short)(((mask & (uint)SaturnKeyMask.Down) != 0 ? 32767 : 0) - ((mask & (uint)SaturnKeyMask.Up) != 0 ? 32767 : 0));
@@ -357,6 +425,8 @@ public sealed class SaturnTouchOverlayControl : Control
     {
         _pointerDown = false;
         _draggingStick = false;
+        _draggingFloating = false;
+        _floatingAnchor = null;
         _targetStickX = 0f;
         _targetStickY = 0f;
         if (_pointerMask != 0)
@@ -379,7 +449,7 @@ public sealed class SaturnTouchOverlayControl : Control
         using var wb = RenderOverlayBitmap(
             w, h, _viewportRect, GetPalette(_theme), _bezelStyle, _padType,
             _showButtons, _showShoulders, _scale, _opacity, _visualMask | _pointerMask,
-            _animStickX, _animStickY, _animPress);
+            _animStickX, _animStickY, _animPress, _isStvArcade, _leftControlMode, _floatingAnchor);
         context.DrawImage(wb, new Rect(0, 0, w, h));
     }
 
@@ -418,7 +488,10 @@ public sealed class SaturnTouchOverlayControl : Control
         uint pressedMask,
         float stickNormX = 0f,
         float stickNormY = 0f,
-        IReadOnlyDictionary<SaturnKeyMask, float>? animPress = null)
+        IReadOnlyDictionary<SaturnKeyMask, float>? animPress = null,
+        bool isStvArcade = false,
+        SaturnLeftControlMode leftControlMode = SaturnLeftControlMode.DpadOrLever,
+        Point? floatingAnchor = null)
     {
         var wb = new WriteableBitmap(new PixelSize(w, h), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
         using var locked = wb.Lock();
@@ -443,19 +516,49 @@ public sealed class SaturnTouchOverlayControl : Control
 
         if (showButtons)
         {
-            var boxes = ComputeHitboxes(w, h, scale, true, showShoulders);
+            var boxes = ComputeHitboxes(w, h, scale, true, showShoulders, isStvArcade);
             using var tf = SKTypeface.FromFamilyName("Segoe UI", SKFontStyleWeight.Bold, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright);
 
-            if (padType == SaturnPadType.Analog3D)
+            bool isFloating = leftControlMode == SaturnLeftControlMode.FloatingStick;
+            bool isStvLever = isStvArcade && !isFloating;
+            bool isVirtualStick = !isStvArcade && !isFloating && (padType == SaturnPadType.Analog3D || leftControlMode == SaturnLeftControlMode.VirtualStick);
+
+            var (wellCenter, wellR) = ComputeAnalogWell(w, h, scale);
+            float dnx = stickNormX;
+            float dny = stickNormY;
+            if (MathF.Abs(dnx) < 0.01f && MathF.Abs(dny) < 0.01f)
             {
-                var (wellCenter, wellR) = ComputeAnalogWell(w, h, scale);
-                DrawAnalog3DThumbstick(canvas, (float)wellCenter.X, (float)wellCenter.Y, (float)wellR, stickNormX, stickNormY, pal, alpha);
+                dnx = ((pressedMask & (uint)SaturnKeyMask.Right) != 0 ? 1f : 0f) - ((pressedMask & (uint)SaturnKeyMask.Left) != 0 ? 1f : 0f);
+                dny = ((pressedMask & (uint)SaturnKeyMask.Down) != 0 ? 1f : 0f) - ((pressedMask & (uint)SaturnKeyMask.Up) != 0 ? 1f : 0f);
+            }
+
+            if (isFloating)
+            {
+                float fx = floatingAnchor is Point fa ? (float)fa.X : (float)wellCenter.X;
+                float fy = floatingAnchor is Point fa2 ? (float)fa2.Y : (float)wellCenter.Y;
+                byte hintA = floatingAnchor != null ? (byte)Math.Clamp((int)(alpha * 0.85f), 60, 220) : (byte)Math.Clamp((int)(alpha * 0.28f), 22, 85);
+                if (isStvArcade)
+                {
+                    DrawStvArcadeLever(canvas, fx, fy, (float)wellR, dnx, dny, pal, hintA);
+                }
+                else
+                {
+                    DrawAnalog3DThumbstick(canvas, fx, fy, (float)wellR, dnx, dny, pal, hintA);
+                }
+            }
+            else if (isStvLever)
+            {
+                DrawStvArcadeLever(canvas, (float)wellCenter.X, (float)wellCenter.Y, (float)wellR, dnx, dny, pal, alpha);
+            }
+            else if (isVirtualStick)
+            {
+                DrawAnalog3DThumbstick(canvas, (float)wellCenter.X, (float)wellCenter.Y, (float)wellR, dnx, dny, pal, alpha);
             }
 
             foreach (var hb in boxes)
             {
                 bool isDpad = hb.Key is SaturnKeyMask.Up or SaturnKeyMask.Down or SaturnKeyMask.Left or SaturnKeyMask.Right;
-                if (padType == SaturnPadType.Analog3D && isDpad) continue;
+                if ((isFloating || isStvLever || isVirtualStick) && isDpad) continue;
 
                 bool pressed = (pressedMask & (uint)hb.Key) != 0;
                 float pressAmount = animPress != null && animPress.TryGetValue(hb.Key, out float av) ? av : (pressed ? 1f : 0f);
@@ -509,6 +612,48 @@ public sealed class SaturnTouchOverlayControl : Control
 
         canvas.Flush();
         return wb;
+    }
+
+    private static void DrawStvArcadeLever(
+        SKCanvas canvas,
+        float cx,
+        float cy,
+        float wellR,
+        float normX,
+        float normY,
+        SaturnButtonThemePalette pal,
+        byte alpha)
+    {
+        using (var wellFill = new SKPaint { Color = pal.DeckFill.WithAlpha((byte)Math.Clamp((int)(alpha * 0.85f), 22, 225)), IsAntialias = true })
+            canvas.DrawCircle(cx, cy, wellR, wellFill);
+        using (var wellRim = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = 1.6f, Color = pal.GlowColor.WithAlpha((byte)(alpha * 0.65f)), IsAntialias = true })
+            canvas.DrawCircle(cx, cy, wellR, wellRim);
+        using (var washerFill = new SKPaint { Color = new SKColor(20, 23, 31, (byte)Math.Clamp((int)(alpha * 0.90f), 22, 235)), IsAntialias = true })
+            canvas.DrawCircle(cx, cy, wellR * 0.56f, washerFill);
+        using (var tickPaint = new SKPaint { Color = new SKColor(255, 255, 255, (byte)(alpha * 0.45f)), StrokeWidth = 1.4f, IsAntialias = true })
+        {
+            for (int deg = 0; deg < 360; deg += 45)
+            {
+                double rad = deg * (Math.PI / 180.0);
+                float c = (float)Math.Cos(rad);
+                float s = (float)Math.Sin(rad);
+                canvas.DrawLine(cx + c * wellR * 0.76f, cy + s * wellR * 0.76f, cx + c * wellR * 0.94f, cy + s * wellR * 0.94f, tickPaint);
+            }
+        }
+
+        float len = MathF.Sqrt(normX * normX + normY * normY);
+        float ux = len > 1f ? normX / len : normX;
+        float uy = len > 1f ? normY / len : normY;
+        float bx = cx + ux * wellR * 0.44f;
+        float by = cy + uy * wellR * 0.44f;
+        float ballR = wellR * 0.42f;
+
+        using (var shaft = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = MathF.Max(3.5f, wellR * 0.14f), StrokeCap = SKStrokeCap.Round, Color = new SKColor(210, 220, 232, alpha), IsAntialias = true })
+            canvas.DrawLine(cx, cy, bx, by, shaft);
+        using (var ball = new SKPaint { Color = new SKColor(229, 28, 35, alpha), IsAntialias = true })
+            canvas.DrawCircle(bx, by, ballR, ball);
+        using (var spec = new SKPaint { Color = new SKColor(255, 255, 255, (byte)(alpha * 0.68f)), IsAntialias = true })
+            canvas.DrawCircle(bx - ballR * 0.30f, by - ballR * 0.32f, ballR * 0.24f, spec);
     }
 
     private static void DrawAnalog3DThumbstick(

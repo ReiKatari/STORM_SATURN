@@ -13,12 +13,6 @@
     <string name="feature_stats_menu_title">プレイヤー統計</string>
     <string name="feature_stats_title">プレイヤー統計</string>
     <string name="feature_stats_subtitle">プレイ時間、起動回数、日別のアクティビティ</string>
-    <string name="feature_stats_total_play_time">総プレイ時間</string>
-    <string name="feature_stats_games_played">プレイしたゲーム数</string>
-    <string name="feature_stats_total_launches">総起動回数</string>
-    <string name="feature_stats_daily_chart_title">日別プレイ時間（過去7日間）</string>
-    <string name="feature_stats_top_by_time">プレイ時間トップのゲーム</string>
-    <string name="feature_stats_top_by_launches">起動回数トップのゲーム</string>
     <string name="feature_stats_launches_count">起動回数: %1$d</string>
     <string name="feature_stats_time_hm">%1$d時間 %2$d分</string>
     <string name="feature_stats_time_m">%1$d分</string>

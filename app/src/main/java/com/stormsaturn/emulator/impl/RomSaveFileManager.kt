@@ -174,8 +174,9 @@ class RomSaveFileManager @Inject constructor(
         }
 
         val rootUri = rootDocument.uri
-        if (rootUri.scheme == "file" && !rootUri.path.isNullOrBlank()) {
-            val saveFile = File(File(rootUri.path!!).apply { mkdirs() }, saveFileName)
+        val saveDirPath = rootUri.path
+        if (rootUri.scheme == "file" && !saveDirPath.isNullOrBlank()) {
+            val saveFile = File(File(saveDirPath).apply { mkdirs() }, saveFileName)
             runCatching { saveFile.createNewFile() }
             if (saveFile.exists()) {
                 return DocumentFile.fromFile(saveFile)

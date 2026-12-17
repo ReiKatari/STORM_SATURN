@@ -31,7 +31,7 @@ class RetroArchShaderLibraryManager @Inject constructor(
 
         const val KEY_LIBRARY_VERSION = "video_retroarch_shader_library_version"
         private const val KEY_BUNDLED_SEED_VERSION = "bundled_shaders_seed_version"
-        private const val CURRENT_BUNDLED_SEED_VERSION = 11500
+        private const val CURRENT_BUNDLED_SEED_VERSION = 11502
 
         private const val CONNECT_TIMEOUT_MS = 10_000
         private const val READ_TIMEOUT_MS = 30_000
@@ -113,13 +113,9 @@ class RetroArchShaderLibraryManager @Inject constructor(
 
     @Synchronized
     fun ensureBundledShadersExtracted(): Boolean {
-        val supportedExts = setOf("slangp", "slang", "glslp", "glsl", "json")
+        val supportedExts = setOf("slangp", "slang", "glslp", "glsl", "json", "png", "jpg", "jpeg", "webp", "tga")
         val seededVer = sharedPreferences.getInt(KEY_BUNDLED_SEED_VERSION, 0)
-        val existingBundled = if (installedRoot.isDirectory && seededVer >= CURRENT_BUNDLED_SEED_VERSION) {
-            installedRoot.walkTopDown().any { it.isFile && it.extension.lowercase() in supportedExts }
-        } else {
-            false
-        }
+        val existingBundled = installedRoot.isDirectory && seededVer >= CURRENT_BUNDLED_SEED_VERSION && manifestFile.isFile
         if (existingBundled) {
             bundledSeedAttempted = true
             return true

@@ -6,7 +6,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,13 +23,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Icon
 import androidx.compose.material.Slider
 import androidx.compose.material.SliderDefaults
 import androidx.compose.material.Text
+import com.stormsaturn.emulator.ui.common.StormDropdownOption
+import com.stormsaturn.emulator.ui.common.StormPlatformDropdown
 import com.stormsaturn.emulator.ui.common.WatermelonSwitch
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -68,7 +68,7 @@ import com.stormsaturn.emulator.ui.theme.WatermelonMono
 
 object SaturnSkinPickerDialog {
     fun show(context: Context, settingsRepository: SettingsRepository): Dialog {
-        return showSettingsComposeDialog(context) { dismiss ->
+        return showSettingsComposeDialog(context, fullScreen = true) { dismiss ->
             SaturnSkinPickerContent(settingsRepository = settingsRepository, onDismiss = dismiss)
         }
     }
@@ -99,8 +99,9 @@ private fun SaturnSkinPickerContent(
         subtitle = stringResource(R.string.video_console_skin_summary),
         icon = Icons.Filled.Devices,
         onDismiss = onDismiss,
+        fullScreen = true,
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
             // Enable toggle & brightness header
             Column(
                 modifier = Modifier
@@ -157,52 +158,44 @@ private fun SaturnSkinPickerContent(
                 )
             }
 
-            // Category tabs: [All] [Saturn] [ST-V]
-            Row(
+            // Category Dropdown: All / Saturn / ST-V (Nano Banana 3 Icons, Zero Horizontal Scroll Strips)
+            val categoryOptions = listOf(
+                StormDropdownOption(
+                    value = SaturnSkinCategory.ALL,
+                    label = stringResource(R.string.saturn_skin_tab_all),
+                    iconRes = R.drawable.ic_plat_all,
+                    count = SaturnSkinTheme.entries.size,
+                ),
+                StormDropdownOption(
+                    value = SaturnSkinCategory.SATURN,
+                    label = stringResource(R.string.saturn_skin_tab_saturn),
+                    iconRes = R.drawable.ic_plat_saturn,
+                    count = SaturnSkinTheme.entries.count { it.category == SaturnSkinCategory.SATURN },
+                ),
+                StormDropdownOption(
+                    value = SaturnSkinCategory.STV,
+                    label = stringResource(R.string.saturn_skin_tab_stv),
+                    iconRes = R.drawable.ic_plat_stv,
+                    count = SaturnSkinTheme.entries.count { it.category == SaturnSkinCategory.STV },
+                ),
+            )
+            StormPlatformDropdown(
+                selectedValue = selectedCategory,
+                options = categoryOptions,
+                onSelected = { selectedCategory = it },
+                isActive = selectedCategory != SaturnSkinCategory.ALL,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 14.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                val tabs = listOf(
-                    SaturnSkinCategory.ALL to stringResource(R.string.saturn_skin_tab_all),
-                    SaturnSkinCategory.SATURN to stringResource(R.string.saturn_skin_tab_saturn),
-                    SaturnSkinCategory.STV to stringResource(R.string.saturn_skin_tab_stv),
-                )
-                tabs.forEach { (cat, title) ->
-                    val tabSelected = selectedCategory == cat
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (tabSelected) colors.green.copy(alpha = 0.20f) else colors.surface2)
-                            .border(
-                                width = if (tabSelected) 1.5.dp else 1.dp,
-                                color = if (tabSelected) colors.green else colors.line,
-                                shape = RoundedCornerShape(10.dp),
-                            )
-                            .clickable { selectedCategory = cat }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                    ) {
-                        Text(
-                            text = title,
-                            color = if (tabSelected) colors.green else colors.text2,
-                            fontFamily = SpaceGrotesk,
-                            fontSize = 12.sp,
-                            fontWeight = if (tabSelected) FontWeight.Bold else FontWeight.Medium,
-                        )
-                    }
-                }
-            }
+            )
 
             // 2-column 3D live preview skin grid (STORM DS ConsoleSkinPickerDialog parity)
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .heightIn(max = 430.dp),
-                contentPadding = PaddingValues(12.dp),
+                    .weight(1f),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {

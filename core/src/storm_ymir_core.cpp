@@ -360,9 +360,41 @@ void apply_cheats_to_saturn(StormSaturnContext* ctx) {
     auto& s = *ctx->ymir_rt->saturn;
     for (const auto& entry : ctx->cheats) {
         if (!entry.enabled) continue;
+        bool skip_next = false;
         for (const auto& ln : entry.lines) {
             if (ln.addr == 0) continue;
+            if (skip_next) {
+                skip_next = false;
+                continue;
+            }
             const uint32_t a = ln.addr & 0x07FFFFFFu;
+            if (ln.format == 1) {
+                const uint8_t prefix = static_cast<uint8_t>((ln.addr >> 28u) & 0xFu);
+                if (prefix == 0xFu) {
+                    // Action Replay Master Code: not a RAM poke
+                    continue;
+                }
+                if (prefix == 0xDu) {
+                    // 16-bit equality conditional: execute next line only if Peek16 == val
+                    const uint16_t cur = s.mainBus.Peek<uint16_t>(a);
+                    if (cur != static_cast<uint16_t>(ln.val & 0xFFFFu)) {
+                        skip_next = true;
+                    }
+                    continue;
+                }
+                if (prefix == 0xEu) {
+                    // 8-bit equality conditional
+                    const uint8_t cur = s.mainBus.Peek<uint8_t>(a);
+                    if (cur != static_cast<uint8_t>(ln.val & 0xFFu)) {
+                        skip_next = true;
+                    }
+                    continue;
+                }
+                if (prefix == 0x3u) {
+                    s.mainBus.Poke<uint8_t>(a, static_cast<uint8_t>(ln.val & 0xFFu));
+                    continue;
+                }
+            }
             if (ln.val_bytes == 1) {
                 s.mainBus.Poke<uint8_t>(a, static_cast<uint8_t>(ln.val & 0xFFu));
             } else if (ln.val_bytes == 4) {
@@ -411,8 +443,13 @@ static void on_pad_report(ymir::peripheral::PeripheralReport& rep, void* user) {
         rep.report.analogPad.analog = true;
         rep.report.analogPad.x = axis_s16_to_u8(lx);
         rep.report.analogPad.y = axis_s16_to_u8(ly);
-        rep.report.analogPad.l = static_cast<uint8_t>(std::clamp<int>(lt >> 8u, 0, 255));
-        rep.report.analogPad.r = static_cast<uint8_t>(std::clamp<int>(rt >> 8u, 0, 255));
+        // Full 0..255 travel for both 0..32767 physical gamepad triggers and 0xFFFF digital touch L/R (SAT-052)
+        int l_scaled = (lt >= 32767u) ? 255 : static_cast<int>((static_cast<uint32_t>(lt) * 255u + 16383u) / 32767u);
+        int r_scaled = (rt >= 32767u) ? 255 : static_cast<int>((static_cast<uint32_t>(rt) * 255u + 16383u) / 32767u);
+        if (l_scaled == 0 && (mask & STORM_SATURN_KEY_L)) l_scaled = 255;
+        if (r_scaled == 0 && (mask & STORM_SATURN_KEY_R)) r_scaled = 255;
+        rep.report.analogPad.l = static_cast<uint8_t>(std::clamp(l_scaled, 0, 255));
+        rep.report.analogPad.r = static_cast<uint8_t>(std::clamp(r_scaled, 0, 255));
     } else if (rep.type == ymir::peripheral::PeripheralType::ControlPad) {
         rep.report.controlPad.buttons = btns;
     }
@@ -480,8 +517,8 @@ void install_vdp_and_sync_cfg(StormSaturnContext* ctx) {
     const int32_t eff_mode = resolve_mode(ccfg.compiler_mode);
 
     storm::vdp::HwRendererConfig hcfg{};
-    hcfg.resolution_scale = rt.stv_active ? 1 : std::clamp(ctx->cfg.resolution_scale, 1, 8);
-    hcfg.widescreen_16_9 = rt.stv_active ? false : (ctx->cfg.widescreen_16_9 != 0);
+    hcfg.resolution_scale = std::clamp(ctx->cfg.resolution_scale, 1, 8);
+    hcfg.widescreen_16_9 = (ctx->cfg.widescreen_16_9 != 0);
     hcfg.transparent_mesh = (ctx->cfg.transparent_mesh != 0);
     hcfg.deinterlace = (ctx->cfg.deinterlace != 0);
     hcfg.threaded_vdp = (ctx->cfg.threaded_vdp != 0) &&
@@ -596,7 +633,11 @@ void sync_stv_inputs_from_ctx(StormSaturnContext* ctx) {
         pad.z     = (mask & STORM_SATURN_KEY_Z) != 0;
         pad.l     = (mask & STORM_SATURN_KEY_L) != 0 || (lt > 16384u);
         pad.r     = (mask & STORM_SATURN_KEY_R) != 0 || (rt > 16384u);
-        pad.start = (mask & STORM_SATURN_KEY_START) != 0;
+        pad.start   = (mask & STORM_SATURN_KEY_START) != 0;
+        pad.coin1   = (port == 0) && ((mask & STORM_SATURN_KEY_COIN) != 0);
+        pad.coin2   = (port == 1) && ((mask & STORM_SATURN_KEY_COIN) != 0);
+        pad.service = (mask & STORM_SATURN_KEY_SERVICE) != 0;
+        pad.test    = (mask & STORM_SATURN_KEY_TEST) != 0;
         ctx->ymir_rt->stv->SetInputs(port, pad);
     }
 }
@@ -641,10 +682,29 @@ void insert_auto_or_selected_cartridge(StormSaturnContext* ctx, ymir::Saturn& s,
         ext.CreateInMemory(ymir::bup::BackupMemorySize::_32Mbit);
         ctx->ymir_rt->ext_bup_path.clear();
         if (ctx->cfg.save_dir[0]) {
-            ctx->ymir_rt->ext_bup_path = storm_join_path(ctx->cfg.save_dir, "storm_ext_bup_32m.bcr");
+            // SAT-054: Per-game 32Mbit external Backup RAM file with seamless legacy migration
+            std::string tag;
+            const char* raw_id = ctx->disc_info.product_id[0] ? ctx->disc_info.product_id : ctx->disc_info.title;
+            if (raw_id && raw_id[0]) {
+                for (const char* c = raw_id; *c && tag.size() < 40u; ++c) {
+                    const unsigned char uc = static_cast<unsigned char>(*c);
+                    if ((uc >= 'A' && uc <= 'Z') || (uc >= 'a' && uc <= 'z') || (uc >= '0' && uc <= '9') || uc == '-' || uc == '_') {
+                        tag.push_back(static_cast<char>(uc));
+                    } else if (uc == ' ') {
+                        tag.push_back('_');
+                    }
+                }
+            }
+            const std::string bup_name = tag.empty() ? "storm_ext_bup_32m.bcr" : ("storm_ext_bup_" + tag + ".bcr");
+            ctx->ymir_rt->ext_bup_path = storm_join_path(ctx->cfg.save_dir, bup_name.c_str());
             std::vector<uint8_t> raw;
             if (storm_read_file_bytes(ctx->ymir_rt->ext_bup_path.c_str(), raw) && !raw.empty()) {
                 write_bytes_to_backup_memory(ext, raw);
+            } else if (!tag.empty()) {
+                const std::string legacy_path = storm_join_path(ctx->cfg.save_dir, "storm_ext_bup_32m.bcr");
+                if (storm_read_file_bytes(legacy_path.c_str(), raw) && !raw.empty()) {
+                    write_bytes_to_backup_memory(ext, raw);
+                }
             }
         }
         s.InsertCartridge<ymir::cart::BackupMemoryCartridge>(std::move(ext));
@@ -654,7 +714,20 @@ void insert_auto_or_selected_cartridge(StormSaturnContext* ctx, ymir::Saturn& s,
     case STORM_SATURN_CART_ROM_ULTRAMAN: {
         const char* fn = (cart_mode == STORM_SATURN_CART_ROM_KOF95) ? "mpr-18811-mx.ic1" : "mpr-19367-mx.ic1";
         std::vector<uint8_t> rom;
-        if (ctx->cfg.system_dir[0] && storm_read_file_bytes(storm_join_path(ctx->cfg.system_dir, fn).c_str(), rom) && rom.size() >= 2u * 1024u * 1024u) {
+        // SAT-055: Search system_dir, system_dir/bios, and save_dir/bios for KoF '95 / Ultraman ROM carts
+        const std::string candidates[3] = {
+            ctx->cfg.system_dir[0] ? storm_join_path(ctx->cfg.system_dir, fn) : std::string(),
+            ctx->cfg.system_dir[0] ? storm_join_path(storm_join_path(ctx->cfg.system_dir, "bios").c_str(), fn) : std::string(),
+            ctx->cfg.save_dir[0] ? storm_join_path(ctx->cfg.save_dir, fn) : std::string(),
+        };
+        bool loaded_rom = false;
+        for (const auto& cand : candidates) {
+            if (!cand.empty() && storm_read_file_bytes(cand.c_str(), rom) && rom.size() >= 2u * 1024u * 1024u) {
+                loaded_rom = true;
+                break;
+            }
+        }
+        if (loaded_rom) {
             auto* rcart = s.InsertCartridge<ymir::cart::ROMCartridge>();
             rcart->LoadROM(std::span<const uint8_t, ymir::cart::kROMCartSize>(rom.data(), ymir::cart::kROMCartSize));
         } else {
@@ -1117,17 +1190,23 @@ STORM_SATURN_API int storm_saturn_load_game(StormSaturnContext* ctx, const char*
         auto scsp_cb = [](int16_t left, int16_t right, void* user) {
             auto* c = static_cast<StormSaturnContext*>(user);
             if (!c || !c->ymir_rt || c->suppress_audio_frame.load(std::memory_order_relaxed)) return;
-            std::lock_guard<std::mutex> alock(c->ymir_rt->audio_chunk_mu);
-            auto& buf = c->ymir_rt->audio_chunk;
-            buf.push_back(left);
-            buf.push_back(right);
-            if (buf.size() >= 128u * 2u) {
-                c->audio.push_source_frames(buf.data(), static_cast<int>(buf.size() / 2u),
+            // Batch 128 stereo frames in a lock-free thread_local buffer before touching audio_chunk_mu (SAT-023: 128x fewer locks!)
+            thread_local int16_t tl_batch[256];
+            thread_local size_t tl_count = 0;
+            thread_local StormSaturnContext* tl_owner = nullptr;
+            if (tl_owner != c) {
+                tl_owner = c;
+                tl_count = 0;
+            }
+            tl_batch[tl_count++] = left;
+            tl_batch[tl_count++] = right;
+            if (tl_count >= 256u) {
+                c->audio.push_source_frames(tl_batch, 128,
                                             44100.0,
                                             c->audio_master_vol_atomic.load(std::memory_order_relaxed),
                                             c->audio_interp_mode_atomic.load(std::memory_order_relaxed),
                                             c->audio_ff_mult_atomic.load(std::memory_order_relaxed));
-                buf.clear();
+                tl_count = 0;
             }
         };
         s.SCSP.SetSampleCallback(::util::OptionalCallback<void(int16_t, int16_t)>(ctx, scsp_cb));
@@ -1307,7 +1386,36 @@ STORM_SATURN_API int storm_saturn_run_frames(StormSaturnContext* ctx, int count,
                 }
                 auto& s = *ctx->ymir_rt->saturn;
                 const bool is_last = (i + 1 == count);
-                ctx->suppress_video_frame = (skip_intermediate_video != 0 && !is_last);
+                bool auto_skip = false;
+                if (count == 1 && ctx->cfg.frame_skip > 0) {
+                    static thread_local uint32_t tl_fskip_div = 0;
+                    const uint32_t period = static_cast<uint32_t>(std::clamp(ctx->cfg.frame_skip, 0, 8) + 1);
+                    auto_skip = ((++tl_fskip_div % period) != 0u);
+                }
+                ctx->suppress_video_frame = (skip_intermediate_video != 0 && !is_last) || auto_skip;
+                // SAT-049: live netplay lockstep/delay input exchange when session is active
+                {
+                    const auto np = ctx->netplay.get_status();
+                    if (np.active && np.connected && np.mode != storm::STORM_MP_LOCAL) {
+                        static thread_local uint32_t tl_np_frame = 0;
+                        static thread_local uint32_t tl_np_remote_mask[2] = {0u, 0u};
+                        const int local_slot = std::clamp(np.player_slot, 0, 1);
+                        const int remote_port = 1 - local_slot;
+                        // Local input is always sourced from ctx->pad_mask[0] so remote packets never clobber it.
+                        const uint32_t local_mask = ctx->pad_mask[0];
+                        ctx->netplay.send_input_state(++tl_np_frame, static_cast<uint8_t>(local_slot), local_mask);
+                        uint32_t rf = 0, rmask = 0;
+                        uint8_t rslot = 0;
+                        while (ctx->netplay.poll_remote_input(rf, rslot, rmask)) {
+                            const int target_port = (static_cast<int>(rslot) == local_slot)
+                                ? remote_port
+                                : std::clamp<int>(static_cast<int>(rslot), 0, 1);
+                            tl_np_remote_mask[target_port] = rmask;
+                        }
+                        storm::g_live_keys[local_slot].store(local_mask, std::memory_order_relaxed);
+                        storm::g_live_keys[remote_port].store(tl_np_remote_mask[remote_port], std::memory_order_relaxed);
+                    }
+                }
                 storm::sync_stv_inputs_from_ctx(ctx);
                 storm::apply_cheats_to_saturn(ctx);
                 s.RunFrame();
@@ -1357,7 +1465,7 @@ STORM_SATURN_API int storm_saturn_run_frame(StormSaturnContext* ctx) {
 
 STORM_SATURN_API void storm_saturn_set_fast_forward(StormSaturnContext* ctx, float mult) {
     if (!ctx) return;
-    ctx->fast_forward_mult = std::clamp(mult, 1.0f, 8.0f);
+    ctx->fast_forward_mult = std::clamp(mult, 1.0f, 16.0f);
     ctx->audio_ff_mult_atomic.store(ctx->fast_forward_mult, std::memory_order_relaxed);
 }
 
@@ -1780,6 +1888,8 @@ STORM_SATURN_API int storm_saturn_netplay_get_status(const StormSaturnContext* c
 STORM_SATURN_API void storm_saturn_netplay_stop(StormSaturnContext* ctx) {
     if (!ctx) return;
     ctx->netplay.stop();
+    storm::g_live_keys[0].store(ctx->pad_mask[0], std::memory_order_relaxed);
+    storm::g_live_keys[1].store(ctx->pad_mask[1], std::memory_order_relaxed);
 }
 
 STORM_SATURN_API int storm_saturn_netplay_send_input(StormSaturnContext* ctx, uint32_t frame, uint8_t player_slot, uint32_t pad_mask) {

@@ -187,7 +187,7 @@ fun CheatsScreen(
                     .fillMaxWidth()
                     .background(colors.bg)
                     .navigationBarsPadding()
-                    .padding(bottom = 12.dp, top = 6.dp),
+                    .padding(vertical = if (androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }) 4.dp else 6.dp),
                 contentAlignment = androidx.compose.ui.Alignment.Center,
             ) {
                 com.stormsaturn.emulator.ui.common.UnifiedBackButton(

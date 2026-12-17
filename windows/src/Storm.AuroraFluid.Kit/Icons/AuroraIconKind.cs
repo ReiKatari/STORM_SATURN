@@ -16,6 +16,7 @@ public enum AuroraIconKind
     WifiGlobe,
     LanMesh,
     AiTranslatorSpark,
+    DualScreenLayout,
     Depth3dMode,
     SettingsCore,
     PlayPrism,
@@ -80,4 +81,9 @@ public enum AuroraIconKind
     LidHinge,
     RomCartridge,
     DsiWareBadge,
+    ListViewRows,
+    ProfilesLayers,
+    AutoConfigWand,
+    FrameTimeClock,
+    PlatformChip,
 }

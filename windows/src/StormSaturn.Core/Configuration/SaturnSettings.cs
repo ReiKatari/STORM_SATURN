@@ -34,6 +34,13 @@ public enum SaturnScaleMode
     Widescreen169 = 3,
 }
 
+public enum SaturnLeftControlMode
+{
+    DpadOrLever = 0,
+    VirtualStick = 1,
+    FloatingStick = 2,
+}
+
 public enum SaturnBezelStyle
 {
     None = 0,
@@ -237,7 +244,10 @@ public sealed class SaturnSettings
     public bool RewindEnabled { get; set; } = true;
     public int RewindBufferMb { get; set; } = 64;
     public int RewindInterval { get; set; } = 15;
+    public float RewindSpeedMultiplier { get; set; } = 1.0f;
     public float FastForwardMultiplier { get; set; } = 3.0f;
+    public bool SwapPlayerPorts { get; set; } = false;
+    public int GamepadDeadzonePct { get; set; } = 15;
 
     public SaturnPadType TogglePadTypeP1()
     {
@@ -259,6 +269,25 @@ public sealed class SaturnSettings
     public bool ShowTouchOverlay { get; set; } = false;
     public bool ShowTouchControls { get; set; } = true;
     public bool HideTouchOnGamepad { get; set; } = true;
+    public SaturnLeftControlMode LeftControlMode { get; set; } = SaturnLeftControlMode.DpadOrLever;
+
+    public static SaturnLeftControlMode[] GetAllowedLeftControlModes(bool isArcadeSystem) => isArcadeSystem
+        ? [SaturnLeftControlMode.DpadOrLever, SaturnLeftControlMode.FloatingStick]
+        : [SaturnLeftControlMode.DpadOrLever, SaturnLeftControlMode.VirtualStick, SaturnLeftControlMode.FloatingStick];
+
+    public SaturnLeftControlMode NormalizeLeftControlMode(bool isArcadeSystem) =>
+        isArcadeSystem && LeftControlMode == SaturnLeftControlMode.VirtualStick
+            ? SaturnLeftControlMode.DpadOrLever
+            : LeftControlMode;
+
+    public SaturnLeftControlMode CycleLeftControlMode(bool isArcadeSystem)
+    {
+        var allowed = GetAllowedLeftControlModes(isArcadeSystem);
+        var current = NormalizeLeftControlMode(isArcadeSystem);
+        int idx = Array.IndexOf(allowed, current);
+        LeftControlMode = allowed[(idx + 1) % allowed.Length];
+        return LeftControlMode;
+    }
     public string FastForwardMode { get; set; } = "toggle"; // "toggle" | "hold"
     public bool ScreenViewLocked { get; set; } = false;
     public float OverlayOpacity { get; set; } = 0.88f;
@@ -267,6 +296,18 @@ public sealed class SaturnSettings
     {
         ConsoleSkin = SaturnConsoleSkin.None,
         ButtonTheme = SaturnButtonTheme.Model2RoundRgb,
+        BezelStyle = SaturnBezelStyle.GlassDeck,
+    };
+    public SaturnSystemOverlayProfile VSaturnProfile { get; set; } = new()
+    {
+        ConsoleSkin = SaturnConsoleSkin.None,
+        ButtonTheme = SaturnButtonTheme.JpGrayClassic,
+        BezelStyle = SaturnBezelStyle.GlassDeck,
+    };
+    public SaturnSystemOverlayProfile HiSaturnProfile { get; set; } = new()
+    {
+        ConsoleSkin = SaturnConsoleSkin.None,
+        ButtonTheme = SaturnButtonTheme.HiSaturnSilver,
         BezelStyle = SaturnBezelStyle.GlassDeck,
     };
     public SaturnSystemOverlayProfile StvProfile { get; set; } = new()
@@ -325,11 +366,15 @@ public sealed class SaturnSettings
 
         ConsoleSkin = SaturnConsoleSkin.None;
         SaturnProfile.ConsoleSkin = SaturnConsoleSkin.None;
+        VSaturnProfile.ConsoleSkin = SaturnConsoleSkin.None;
+        HiSaturnProfile.ConsoleSkin = SaturnConsoleSkin.None;
         StvProfile.ConsoleSkin = SaturnConsoleSkin.None;
     }
 
     public SaturnSystemOverlayProfile GetOverlayProfileForPlatform(SaturnPlatformKind platform) => platform switch
     {
+        SaturnPlatformKind.VSaturn => VSaturnProfile,
+        SaturnPlatformKind.HiSaturn => HiSaturnProfile,
         SaturnPlatformKind.SegaStv => StvProfile,
         _ => SaturnProfile,
     };
@@ -348,7 +393,7 @@ public sealed class SaturnSettings
         {
             return profKey;
         }
-        foreach (var p in new[] { SaturnPlatformKind.SegaSaturn, SaturnPlatformKind.SegaStv })
+        foreach (var p in new[] { SaturnPlatformKind.SegaSaturn, SaturnPlatformKind.VSaturn, SaturnPlatformKind.HiSaturn, SaturnPlatformKind.SegaStv })
         {
             string k = NormalizeBezelKey(GetOverlayProfileForPlatform(p).ImageBezelKey);
             if (!string.IsNullOrEmpty(k)) return k;
@@ -369,6 +414,8 @@ public sealed class SaturnSettings
         else
         {
             SaturnProfile.ImageBezelKey = norm;
+            VSaturnProfile.ImageBezelKey = norm;
+            HiSaturnProfile.ImageBezelKey = norm;
             StvProfile.ImageBezelKey = norm;
         }
 
@@ -384,6 +431,8 @@ public sealed class SaturnSettings
         else
         {
             bool anyActive = !string.IsNullOrEmpty(NormalizeBezelKey(SaturnProfile.ImageBezelKey))
+                          || !string.IsNullOrEmpty(NormalizeBezelKey(VSaturnProfile.ImageBezelKey))
+                          || !string.IsNullOrEmpty(NormalizeBezelKey(HiSaturnProfile.ImageBezelKey))
                           || !string.IsNullOrEmpty(NormalizeBezelKey(StvProfile.ImageBezelKey));
             if (!anyActive)
             {
@@ -434,6 +483,21 @@ public sealed class SaturnSettings
         ["Screenshot"] = "F12",
     };
 
+    // XInput Gamepad Hotkey Mappings (tokens: RS_RIGHT, RS_LEFT, LT, RT, LB, RB, L3, R3, BACK, START, A/B/X/Y, DPAD_*)
+    public Dictionary<string, string> XInputHotkeyBindings { get; set; } = CreateDefaultXInputHotkeyBindings();
+
+    public static Dictionary<string, string> CreateDefaultXInputHotkeyBindings() => new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Rewind"] = "RS_RIGHT",
+        ["HoldFastForward"] = "BACK",
+        ["FastForward"] = "RS_LEFT",
+        ["QuickSave"] = "RS_UP",
+        ["QuickLoad"] = "RS_DOWN",
+        ["OpenMenu"] = "R3",
+        ["SwapDisc"] = string.Empty,
+        ["Screenshot"] = string.Empty,
+    };
+
     // RetroAchievements (Token stored encrypted with Windows DPAPI!)
     public string RetroAchievementsUsername { get; set; } = string.Empty;
     public string RetroAchievementsTokenEncrypted { get; set; } = string.Empty;
@@ -456,6 +520,7 @@ public sealed class SaturnSettings
     public List<string> FavoriteGames { get; set; } = [];
     public List<string> RecentGames { get; set; } = [];
     public Dictionary<string, long> PlayTimeSeconds { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public bool DirectSgwLaunchEnabled { get; set; } = false;
 
     [JsonIgnore]
     public string RetroAchievementsToken
@@ -490,6 +555,36 @@ public sealed class SaturnGameRecord
     public int PlayCount { get; set; }
     public long PlayTimeSeconds { get; set; }
     public DateTime? LastPlayedUtc { get; set; }
+
+    [JsonIgnore]
+    public bool IsCloudSgw { get; set; }
+
+    [JsonIgnore]
+    public int SgwGameId { get; set; }
+
+    [JsonIgnore]
+    public int SgwPlatformId { get; set; }
+
+    [JsonIgnore]
+    public string SgwDownloadUrl { get; set; } = string.Empty;
+
+    [JsonIgnore]
+    public List<string> SgwFallbackUrls { get; set; } = [];
+
+    [JsonIgnore]
+    public string SgwCoverUrl { get; set; } = string.Empty;
+
+    [JsonIgnore]
+    public string SgwVersion { get; set; } = string.Empty;
+
+    [JsonIgnore]
+    public bool SgwIsStormTeam { get; set; }
+
+    [JsonIgnore]
+    public string SgwTranslator { get; set; } = string.Empty;
+
+    [JsonIgnore]
+    public string ResolvedStreamFilePath { get; set; } = string.Empty;
 
     [JsonIgnore]
     public bool IsMultiDisc => DiscTotal > 1;
@@ -672,6 +767,9 @@ public static class SaturnConfigService
         s.PerGameCores ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         s.PerGameConsoleModels ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         s.KeyBindings ??= new Dictionary<string, string>();
+        s.XInputHotkeyBindings = s.XInputHotkeyBindings == null
+            ? SaturnSettings.CreateDefaultXInputHotkeyBindings()
+            : new Dictionary<string, string>(s.XInputHotkeyBindings, StringComparer.OrdinalIgnoreCase);
         s.GameDirectories ??= [];
         s.FavoriteGames ??= [];
         s.RecentGames ??= [];
@@ -682,6 +780,10 @@ public static class SaturnConfigService
         }
         s.SaturnProfile ??= new SaturnSystemOverlayProfile { ConsoleSkin = s.ConsoleSkin, ButtonTheme = s.ButtonTheme, BezelStyle = s.BezelStyle };
         s.SaturnProfile.ScreenRect ??= new SaturnScreenRectSettings();
+        s.VSaturnProfile ??= new SaturnSystemOverlayProfile { ConsoleSkin = SaturnConsoleSkin.None, ButtonTheme = SaturnButtonTheme.JpGrayClassic };
+        s.VSaturnProfile.ScreenRect ??= new SaturnScreenRectSettings();
+        s.HiSaturnProfile ??= new SaturnSystemOverlayProfile { ConsoleSkin = SaturnConsoleSkin.None, ButtonTheme = SaturnButtonTheme.HiSaturnSilver };
+        s.HiSaturnProfile.ScreenRect ??= new SaturnScreenRectSettings();
         s.StvProfile ??= new SaturnSystemOverlayProfile { ConsoleSkin = SaturnConsoleSkin.None, ButtonTheme = SaturnButtonTheme.ArcadeStvNeon };
         s.StvProfile.ScreenRect ??= new SaturnScreenRectSettings();
 
@@ -703,6 +805,11 @@ public static class SaturnConfigService
         s.FastForwardMultiplier = Math.Clamp(s.FastForwardMultiplier, 1f, 8f);
         s.OverlayOpacity = Math.Clamp(s.OverlayOpacity, 0.1f, 1.0f);
         s.OverlayScale = Math.Clamp(s.OverlayScale, 0.5f, 2.0f);
+        s.GamepadDeadzonePct = Math.Clamp(s.GamepadDeadzonePct, 5, 40);
+        if (!Enum.IsDefined(typeof(SaturnLeftControlMode), s.LeftControlMode))
+        {
+            s.LeftControlMode = SaturnLeftControlMode.DpadOrLever;
+        }
         s.BezelBrightness = Math.Clamp(s.BezelBrightness, 30, 100);
         s.ShaderPassScale = Math.Clamp(s.ShaderPassScale, 0, 5);
         s.ShaderPassFilter = s.ShaderPassFilter?.Trim().ToLowerInvariant() switch
@@ -712,6 +819,8 @@ public static class SaturnConfigService
             _ => "default",
         };
         s.SaturnProfile.ImageBezelKey = SaturnSettings.NormalizeBezelKey(s.SaturnProfile.ImageBezelKey);
+        s.VSaturnProfile.ImageBezelKey = SaturnSettings.NormalizeBezelKey(s.VSaturnProfile.ImageBezelKey);
+        s.HiSaturnProfile.ImageBezelKey = SaturnSettings.NormalizeBezelKey(s.HiSaturnProfile.ImageBezelKey);
         s.StvProfile.ImageBezelKey = SaturnSettings.NormalizeBezelKey(s.StvProfile.ImageBezelKey);
         s.DefaultUpdateSource = s.DefaultUpdateSource?.Trim().ToLowerInvariant() switch
         {

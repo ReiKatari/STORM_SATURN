@@ -227,7 +227,7 @@ fun RomDetailsScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 10.dp, bottom = 14.dp),
+                        .padding(vertical = if (androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }) 4.dp else 6.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     UnifiedBackButton(onClick = onNavigateBack)

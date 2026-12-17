@@ -30,6 +30,12 @@ class InputSetupViewModel @Inject constructor(
 
     private var rom = savedStateHandle.get<RomParcelable>(InputSetupActivity.KEY_ROM)?.rom
 
+    private val _activePlayerSlot = MutableStateFlow(0)
+    val activePlayerSlot = _activePlayerSlot.asStateFlow()
+
+    private val _portsSwapped = MutableStateFlow(settingsRepository.isPlayerPortsSwapped())
+    val portsSwapped = _portsSwapped.asStateFlow()
+
     private val initialConfiguration = rom?.config?.customControllerConfiguration
         ?: settingsRepository.getControllerConfiguration()
     private val _inputConfig = MutableStateFlow(initialConfiguration.copy().inputMapper)
@@ -105,9 +111,38 @@ class InputSetupViewModel @Inject constructor(
         persistConfiguration(newConfig)
     }
 
+    fun selectPlayerSlot(slot: Int) {
+        val target = slot.coerceIn(0, 1)
+        if (_activePlayerSlot.value == target) return
+        _activePlayerSlot.value = target
+        _inputUnderAssignment.value = null
+        val cfg = if (target == 1) {
+            settingsRepository.getControllerConfigurationP2()
+        } else {
+            rom?.config?.customControllerConfiguration ?: settingsRepository.getControllerConfiguration()
+        }
+        _inputConfig.value = cfg.copy().inputMapper
+    }
+
+    fun swapPlayers() {
+        settingsRepository.swapPlayerConfigurations()
+        _portsSwapped.value = settingsRepository.isPlayerPortsSwapped()
+        _inputUnderAssignment.value = null
+        val cfg = if (_activePlayerSlot.value == 1) {
+            settingsRepository.getControllerConfigurationP2()
+        } else {
+            rom?.config?.customControllerConfiguration ?: settingsRepository.getControllerConfiguration()
+        }
+        _inputConfig.value = cfg.copy().inputMapper
+    }
+
     private fun persistConfiguration(newConfig: List<InputConfig>) {
         val currentConfiguration = ControllerConfiguration(configList = newConfig)
         hasLocalChanges = true
+        if (_activePlayerSlot.value == 1) {
+            settingsRepository.setControllerConfigurationP2(currentConfiguration)
+            return
+        }
         val currentRom = rom
         if (currentRom != null) {
             val updatedConfig = currentRom.config.copy(

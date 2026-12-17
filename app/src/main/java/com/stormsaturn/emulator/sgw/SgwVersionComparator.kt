@@ -225,6 +225,7 @@ object SgwVersionComparator {
             "SPAIN", "SPA", "ES", "ИСПАНИЯ" -> "SPA"
             "ITALY", "ITA", "IT", "ИТАЛИЯ" -> "ITA"
             "KOREA", "KOR", "KR", "КОРЕЯ" -> "KOR"
+            "BRAZIL", "BRA", "BR", "БРАЗИЛИЯ" -> "BRA"
             "CHINA", "CHN", "CN", "КИТАЙ" -> "CHN"
             "TAIWAN", "TWN", "TW", "ASIA", "AS", "ТАЙВАНЬ" -> "TWN"
             else -> null

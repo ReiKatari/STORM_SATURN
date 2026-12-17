@@ -65,6 +65,7 @@ class RomListViewModel @Inject constructor(
     private val boxArtRepository: com.stormsaturn.emulator.ui.romlist.boxart.BoxArtRepository,
     private val saveStatesRepository: com.stormsaturn.emulator.domain.repositories.SaveStatesRepository,
     private val romSaveFileManager: com.stormsaturn.emulator.impl.RomSaveFileManager,
+    private val saturnRomCache: com.stormsaturn.emulator.impl.SaturnRomCache,
 ) : ViewModel() {
 
     private val _searchQuery = MutableStateFlow("")
@@ -130,6 +131,10 @@ class RomListViewModel @Inject constructor(
     val romScanningStatus = romsRepository.getRomScanningStatus()
 
     private val romsWithParents = MutableStateFlow<List<RomWithParent>>(emptyList())
+    private val sgwDirectPlayEnabled = settingsRepository.observeSgwDirectPlayEnabled()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, settingsRepository.isSgwDirectPlayEnabled())
+    private val sgwCatalogItems = MutableStateFlow<List<com.stormsaturn.emulator.sgw.SgwStoreItem>>(emptyList())
+    private val cloudFavoritesRevision = MutableStateFlow(0)
     private val _romsWithSavesUris = MutableStateFlow<Set<String>>(emptySet())
     private val savesRefreshTrigger = MutableStateFlow(0)
     private val rootDirectories = MutableStateFlow<List<RootDirectory>>(emptyList())
@@ -215,13 +220,35 @@ class RomListViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            settingsRepository.observeRomSearchDirectories()
-                .distinctUntilChanged()
-                .collect { directories ->
-                    val roots = buildRootDirectories(directories)
-                    rootDirectories.value = roots
-                    _hasSearchDirectories.tryEmit(roots.isNotEmpty())
+            combine(
+                settingsRepository.observeRomSearchDirectories(),
+                sgwDirectPlayEnabled,
+            ) { directories, directPlay ->
+                directories to directPlay
+            }.distinctUntilChanged().collect { (directories, directPlay) ->
+                val roots = buildRootDirectories(directories)
+                rootDirectories.value = roots
+                _hasSearchDirectories.tryEmit(roots.isNotEmpty() || directPlay)
+            }
+        }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            sgwDirectPlayEnabled.collectLatest { enabled ->
+                if (enabled) {
+                    runCatching {
+                        com.stormsaturn.emulator.sgw.SgwApiClient.fetchStoreCatalog(context, forceRefresh = false)
+                    }.onSuccess { cached ->
+                        sgwCatalogItems.value = cached
+                    }
+                    runCatching {
+                        com.stormsaturn.emulator.sgw.SgwApiClient.fetchStoreCatalog(context, forceRefresh = true)
+                    }.onSuccess { fresh ->
+                        sgwCatalogItems.value = fresh
+                    }
+                } else {
+                    sgwCatalogItems.value = emptyList()
                 }
+            }
         }
 
         viewModelScope.launch(Dispatchers.IO) {
@@ -241,9 +268,24 @@ class RomListViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            romsRepository.getRoms().collect { romList ->
-                val romsWithDocIds = withContext(Dispatchers.Default) {
-                    romList.map { rom ->
+            combine(
+                romsRepository.getRoms(),
+                sgwDirectPlayEnabled,
+                sgwCatalogItems,
+                cloudFavoritesRevision,
+            ) { localList, directPlay, catalog, _ ->
+                withContext(Dispatchers.Default) {
+                    val combinedList = if (directPlay && catalog.isNotEmpty()) {
+                        val cloudRoms = com.stormsaturn.emulator.sgw.SgwDirectPlayManager.mergeUnmatchedCloudRoms(
+                            context = context,
+                            localRoms = localList,
+                            catalog = catalog,
+                        )
+                        localList + cloudRoms
+                    } else {
+                        localList
+                    }
+                    combinedList.map { rom ->
                         val parentDocId = rom.parentTreeUri?.let { uri ->
                             runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull()
                                 ?: runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull()
@@ -252,6 +294,7 @@ class RomListViewModel @Inject constructor(
                         buildRomWithParent(rom, parentDocId)
                     }
                 }
+            }.collect { romsWithDocIds ->
                 romsWithParents.value = romsWithDocIds
             }
         }
@@ -363,15 +406,16 @@ class RomListViewModel @Inject constructor(
 
     fun refreshOnResume() {
         viewModelScope.launch(Dispatchers.IO) {
+            com.stormsaturn.emulator.utils.RemovableStorageHelper.invalidateCache()
             val updatedRoots = buildRootDirectories(settingsRepository.getRomSearchDirectories())
             val prevUris = rootDirectories.value.map { it.uri.toString() }
             val nextUris = updatedRoots.map { it.uri.toString() }
             if (prevUris != nextUris) {
                 rootDirectories.value = updatedRoots
-                _hasSearchDirectories.tryEmit(updatedRoots.isNotEmpty())
+                _hasSearchDirectories.tryEmit(updatedRoots.isNotEmpty() || sgwDirectPlayEnabled.value)
                 romsRepository.rescanRoms()
             }
-            val currentRoms = romsWithParents.value.map { it.rom }
+            val currentRoms = romsWithParents.value.filterNot { it.rom.isCloudSgw }.map { it.rom }
             if (currentRoms.isNotEmpty()) {
                 refreshSgwGameUpdates(roms = currentRoms, forceRefresh = false)
             }
@@ -385,6 +429,13 @@ class RomListViewModel @Inject constructor(
     }
 
     fun requestBoxArt(rom: Rom) {
+        if (rom.isCloudSgw && !rom.sgwCoverUrl.isNullOrBlank()) {
+            val key = rom.uri.toString()
+            if (_boxArtByUri.value[key].isNullOrBlank()) {
+                _boxArtByUri.update { it + (key to rom.sgwCoverUrl) }
+            }
+            return
+        }
         val isRaEnabled = settingsRepository.isRaCoverEnabled()
         val isBoxArtEnabled = settingsRepository.isBoxArtEnabled()
 
@@ -509,9 +560,18 @@ class RomListViewModel @Inject constructor(
             boxArtRepository.forceRetryIndexDownload()
         }
         refreshSavesStatus()
+        com.stormsaturn.emulator.utils.RemovableStorageHelper.invalidateCache()
         romsRepository.rescanRoms()
         viewModelScope.launch(Dispatchers.IO) {
-            refreshSgwGameUpdates(roms = romsWithParents.value.map { it.rom }, forceRefresh = true)
+            val localRoms = romsWithParents.value.filterNot { it.rom.isCloudSgw }.map { it.rom }
+            if (sgwDirectPlayEnabled.value) {
+                runCatching {
+                    com.stormsaturn.emulator.sgw.SgwApiClient.fetchStoreCatalog(context, forceRefresh = true)
+                }.onSuccess { fresh ->
+                    sgwCatalogItems.value = fresh
+                }
+            }
+            refreshSgwGameUpdates(roms = localRoms, forceRefresh = true)
         }
     }
 
@@ -602,8 +662,33 @@ class RomListViewModel @Inject constructor(
     }
 
     fun toggleFavorite(rom: Rom) {
+        if (rom.isCloudSgw) {
+            com.stormsaturn.emulator.sgw.SgwDirectPlayManager.setCloudFavorite(
+                context = context,
+                uriString = rom.uri.toString(),
+                isFavorite = !rom.isFavorite,
+            )
+            cloudFavoritesRevision.value++
+            return
+        }
         viewModelScope.launch {
             romsRepository.setRomFavorite(rom, !rom.isFavorite)
+        }
+    }
+
+    fun deleteRom(rom: Rom, onComplete: (RomDeleteResult) -> Unit) {
+        viewModelScope.launch {
+            val res = RomDeletionHelper.deleteLocalRom(
+                context = context,
+                rom = rom,
+                romsRepository = romsRepository,
+                romCache = saturnRomCache,
+                boxArtRepository = boxArtRepository,
+            )
+            if (res.success) {
+                _sgwUpdatesByUri.update { it - rom.uri.toString() }
+            }
+            onComplete(res)
         }
     }
 
@@ -670,7 +755,7 @@ class RomListViewModel @Inject constructor(
             modFilter
         }
 
-        if (roots.isEmpty()) {
+        if (roots.isEmpty() && sortedRoms.isEmpty()) {
             return@withContext RomBrowserUiState(
                 entries = emptyList(),
                 breadcrumbs = emptyList(),
@@ -784,7 +869,7 @@ class RomListViewModel @Inject constructor(
             )
             RomFilter.MULTI_DISC -> rom.isMultiDisc
             RomFilter.TRANSLATED_RUS -> rom.isTranslatedRus
-            RomFilter.WITH_RETRO_ACHIEVEMENTS -> rom.retroAchievementsHash.isNotEmpty()
+            RomFilter.WITH_RETRO_ACHIEVEMENTS -> rom.retroAchievementsHash.isNotEmpty() || rom.sgwHasRetroAchievements
         }
     }
 

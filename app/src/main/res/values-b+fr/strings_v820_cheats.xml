@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="cheats_download_mirror_title">Miroir de téléchargement</string>
     <string name="cheats_mirror_auto">Auto (tous les miroirs dans l\'ordre)</string>
     <string name="cheats_mirror_github_raw">GitHub (DeadSkullzJr)</string>
     <string name="cheats_mirror_jsdelivr">jsDelivr CDN</string>

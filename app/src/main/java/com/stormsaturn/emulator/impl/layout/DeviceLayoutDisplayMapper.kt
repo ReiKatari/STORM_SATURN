@@ -18,7 +18,7 @@ abstract class DeviceLayoutDisplayMapper(private val context: Context) {
             val typePresentation = 2037 // This is equal to WindowManager.LayoutParams.TYPE_PRESENTATION, but the constant can't be used for some reason
             val displayContextType = if ((display.flags and Display.FLAG_PRIVATE) != 0) WindowManager.LayoutParams.TYPE_PRIVATE_PRESENTATION else typePresentation
             val displayWindowContext = context.createDisplayContext(display).createWindowContext(displayContextType, null)
-            val displayWindowManager = displayWindowContext.getSystemService<WindowManager>()!!
+            val displayWindowManager = requireNotNull(displayWindowContext.getSystemService<WindowManager>())
 
             val rect = displayWindowManager.currentWindowMetrics.bounds
             rect.width() to rect.height()

@@ -611,7 +611,7 @@ private fun MlKitModelsManagerDialogContent(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 420.dp),
+                    .weight(1f, fill = false),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(modelStates, key = { it.spec.langCode }) { item ->

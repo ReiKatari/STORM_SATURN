@@ -69,15 +69,19 @@ fun RomTechnicalInfoDialog(
 
     LaunchedEffect(rom.uri) {
         val size = withContext(Dispatchers.IO) {
-            runCatching {
-                if (rom.uri.scheme == "file") {
-                    rom.uri.path?.let { File(it).length() } ?: 0L
-                } else {
-                    context.contentResolver.openFileDescriptor(rom.uri, "r")?.use {
-                        it.statSize
-                    } ?: 0L
-                }
-            }.getOrDefault(0L)
+            if (rom.isCloudSgw && rom.sgwFileSizeBytes > 0L) {
+                rom.sgwFileSizeBytes
+            } else {
+                runCatching {
+                    if (rom.uri.scheme == "file") {
+                        rom.uri.path?.let { File(it).length() } ?: 0L
+                    } else {
+                        context.contentResolver.openFileDescriptor(rom.uri, "r")?.use {
+                            it.statSize
+                        } ?: 0L
+                    }
+                }.getOrDefault(0L)
+            }
         }
         fileSizeBytes = size
     }

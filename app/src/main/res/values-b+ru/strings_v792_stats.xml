@@ -4,7 +4,6 @@
     <string name="v792_stats_tab_analytics">Аналитика и рекорды</string>
     <string name="v792_stats_tab_daily_log">Журнал сессий</string>
     <string name="v792_stats_level">Уровень %1$d</string>
-    <string name="v792_stats_rank_title">%1$s</string>
     <string name="v792_stats_rank_prefix">Ранг: %1$s</string>
     <string name="v792_stats_xp_progress">%1$d / %2$d XP</string>
     <string name="v792_stats_kpi_streak">Серия дней</string>
@@ -24,15 +23,11 @@
     <string name="v792_stats_chart_title">Активность по дням</string>
     <string name="v792_stats_chart_period_7d">7 дней</string>
     <string name="v792_stats_chart_period_30d">30 дней</string>
-    <string name="v792_stats_chart_style_bars">Столбцы</string>
-    <string name="v792_stats_chart_style_line">Линия</string>
     <string name="v792_stats_chart_hint">Нажмите на столбец или точку для деталей</string>
     <string name="v792_stats_chart_tooltip">%1$s: %2$s (%3$d сессий)</string>
-    <string name="v792_stats_chart_empty">Нет активности за выбранный период</string>
     <string name="v792_stats_search_hint">Поиск по играм и коду...</string>
     <string name="v792_stats_filter_platform_all">Все</string>
     <string name="v792_stats_filter_platform_nds">Saturn</string>
-    <string name="v792_stats_filter_platform_dsi">Saturn HB</string>
     <string name="v792_stats_sort_time">По времени</string>
     <string name="v792_stats_sort_launches">По запускам</string>
     <string name="v792_stats_sort_recent">Недавние</string>
@@ -45,15 +40,12 @@
     <string name="v792_stats_biorhythm_afternoon">День (12:00-18:00)</string>
     <string name="v792_stats_biorhythm_evening">Вечер (18:00-00:00)</string>
     <string name="v792_stats_biorhythm_night">Ночь (00:00-06:00)</string>
-    <string name="v792_stats_biorhythm_peak">Пиковое время активности: %1$s</string>
     <string name="v792_stats_platform_title">Распределение по платформам</string>
     <string name="v792_stats_platform_nds_label">Sega Saturn</string>
-    <string name="v792_stats_platform_dsi_label">Saturn Homebrew</string>
     <string name="v792_stats_platform_games_count">%1$d игр</string>
     <string name="v792_stats_milestones_title">Этапы и рекорды</string>
     <string name="v792_stats_milestones_unlocked_count">Открыто %1$d из %2$d</string>
     <string name="v792_stats_ms_unlocked">Разблокировано</string>
-    <string name="v792_stats_ms_in_progress">В процессе</string>
     <string name="v792_stats_ms_first_launch_title">Первый запуск</string>
     <string name="v792_stats_ms_first_launch_desc">Запустите любую игру впервые</string>
     <string name="v792_stats_ms_5h_title">Знаток Saturn</string>
@@ -70,7 +62,6 @@
     <string name="v792_stats_ms_session_2h_desc">Непрерывная сессия дольше 2 часов</string>
     <string name="v792_stats_ms_sessions_50_title">Опытный боец</string>
     <string name="v792_stats_ms_sessions_50_desc">Завершите 50 игровых сессий</string>
-    <string name="v792_stats_export_tooltip">Экспорт расширенной статистики</string>
     <string name="v792_stats_filter_platform_multi_disc">Многодисковые</string>
     <string name="v792_stats_filter_platform_translated_rus">RUS</string>
 </resources>

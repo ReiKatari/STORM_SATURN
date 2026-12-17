@@ -13,12 +13,6 @@
     <string name="feature_stats_menu_title">玩家统计</string>
     <string name="feature_stats_title">玩家统计</string>
     <string name="feature_stats_subtitle">游玩时长、启动次数和每日活动</string>
-    <string name="feature_stats_total_play_time">总游玩时长</string>
-    <string name="feature_stats_games_played">已玩游戏数</string>
-    <string name="feature_stats_total_launches">总启动次数</string>
-    <string name="feature_stats_daily_chart_title">每日游玩时长（最近 7 天）</string>
-    <string name="feature_stats_top_by_time">游玩时长排行</string>
-    <string name="feature_stats_top_by_launches">启动次数排行</string>
     <string name="feature_stats_launches_count">启动次数: %1$d</string>
     <string name="feature_stats_time_hm">%1$d小时 %2$d分钟</string>
     <string name="feature_stats_time_m">%1$d分钟</string>

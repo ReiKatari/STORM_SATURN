@@ -193,7 +193,7 @@ fun VulkanDriverManagerScreen(
                     .fillMaxWidth()
                     .background(colors.surface)
                     .navigationBarsPadding()
-                    .padding(bottom = 12.dp, top = 8.dp),
+                    .padding(vertical = if (androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }) 4.dp else 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 UnifiedBackButton(onClick = onBackClick)

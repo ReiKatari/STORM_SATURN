@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="saturn_overlay_picker_title">टच ओवरले और स्टिक मोड</string>
+    <string name="saturn_overlay_picker_subtitle">बायां नियंत्रण मोड, गेमपैड ऑटो-हाइड और पारदर्शिता</string>
+    <string name="saturn_left_control_mode_title">बायां नियंत्रण मोड</string>
+    <string name="saturn_left_mode_dpad">क्लासिक डी-पैड</string>
+    <string name="saturn_left_mode_dpad_desc">8-दिशा सेगा सैटर्न दिशा पैड</string>
+    <string name="saturn_left_mode_stick">वर्चुअल स्टिक</string>
+    <string name="saturn_left_mode_stick_desc">स्क्रीन पर स्थिर एनालॉग थंबस्टिक</string>
+    <string name="saturn_left_mode_floating">अदृश्य फ्लोटिंग स्टिक</string>
+    <string name="saturn_left_mode_floating_desc">स्क्रीन के बाएं आधे हिस्से में कहीं भी टच करें</string>
+    <string name="saturn_left_mode_arcade_lever">8-वे आर्केड लीवर</string>
+    <string name="saturn_left_mode_arcade_lever_desc">स्थिर 8-दिशा आर्केड कैबिनेट जॉयस्टिक</string>
+    <string name="saturn_left_mode_floating_arcade">अदृश्य फ्लोटिंग आर्केड स्टिक</string>
+    <string name="saturn_left_mode_floating_arcade_desc">स्क्रीन के बाएं आधे हिस्से में कहीं से भी चलाएं</string>
+    <string name="saturn_pad_type_p2_title">प्लेयर 2 कंट्रोलर प्रकार</string>
+    <string name="saturn_pause_netplay_tile">नेटप्ले</string>
+</resources>

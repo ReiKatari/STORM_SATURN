@@ -346,7 +346,7 @@ object RussianGrammarAndDeclensionEngine {
             }
             // 2. Short adjectives
             else if (SHORT_ADJECTIVES_FEMALE.containsKey(verbLower)) {
-                replacedVerb = matchCase(verb, SHORT_ADJECTIVES_FEMALE[verbLower]!!)
+                SHORT_ADJECTIVES_FEMALE[verbLower]?.let { replacedVerb = matchCase(verb, it) }
             }
             // 3. Regular past-tense verbs in -л / -лся (guarding non-verb nouns like стол, пол, зал)
             else if (verbLower.endsWith("л") && verbLower !in MASCULINE_NOUNS_ENDING_IN_L && verbLower.length >= 4) {

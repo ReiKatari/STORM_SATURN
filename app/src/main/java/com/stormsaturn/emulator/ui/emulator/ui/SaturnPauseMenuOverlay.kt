@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -378,7 +381,7 @@ fun SaturnPauseMenuOverlay(
             }
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown &&
-                    (event.key == Key.ButtonB || event.key == Key.Back || event.key == Key.Escape)
+                    (event.key == Key.ButtonB || event.key == Key.Escape)
                 ) {
                     when {
                         showCustomizer -> showCustomizer = false
@@ -397,8 +400,11 @@ fun SaturnPauseMenuOverlay(
             modifier = Modifier
                 .widthIn(max = panelMaxWidth)
                 .fillMaxWidth()
+                .then(if (isLandscape) Modifier.fillMaxHeight() else Modifier)
+                .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(bottom = if (isLandscape) 4.dp else 12.dp)
+                .displayCutoutPadding()
+                .padding(vertical = if (isLandscape) 4.dp else 6.dp)
                 .focusProperties { canFocus = false }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -669,12 +675,12 @@ fun SaturnPauseMenuOverlay(
             // Flat Tile Grid (1:1 STORM DS parity: zero section headers, zero outer scroll box)
             LazyVerticalGrid(
                 columns = GridCells.Fixed(gridColumns),
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 6.dp else 7.dp),
+                verticalArrangement = Arrangement.spacedBy(if (isLandscape) 6.dp else 7.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .padding(horizontal = horizontalEdge, vertical = 4.dp),
+                    .weight(1f, fill = isLandscape)
+                    .padding(horizontal = horizontalEdge, vertical = if (isLandscape) 2.dp else 4.dp),
             ) {
                 items(displayedOptions, key = { it.name }) { option ->
                     val badge = when (option) {
@@ -722,7 +728,7 @@ fun SaturnPauseMenuOverlay(
                     UnifiedBackButton(
                         onClick = onResume,
                         size = 38.dp,
-                        iconSize = 18.dp,
+                        iconSize = 19.dp,
                     )
                 }
                 if (rom != null && isLandscape) {
@@ -890,8 +896,8 @@ private fun PauseOptionTile(
     val iconColor = if (destructive) colors.red else colors.green
     val textColor = if (destructive) colors.red else colors.text
     val tileHeight = when {
-        isLandscape && compactHeight -> 68.dp
-        isLandscape -> 72.dp
+        isLandscape && compactHeight -> 56.dp
+        isLandscape -> 62.dp
         compactHeight -> 68.dp
         else -> 72.dp
     }
@@ -983,7 +989,7 @@ private fun PauseConfirmationModal(
             ) { onCancel() }
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown &&
-                    (event.key == Key.Escape || event.key == Key.Back || event.key == Key.ButtonB)
+                    (event.key == Key.Escape || event.key == Key.ButtonB)
                 ) {
                     onCancel()
                     true

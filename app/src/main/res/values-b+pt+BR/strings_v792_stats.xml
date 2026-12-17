@@ -4,7 +4,6 @@
     <string name="v792_stats_tab_analytics">Análise e recordes</string>
     <string name="v792_stats_tab_daily_log">Registro de sessões</string>
     <string name="v792_stats_level">Nível %1$d</string>
-    <string name="v792_stats_rank_title">%1$s</string>
     <string name="v792_stats_rank_prefix">Classificação: %1$s</string>
     <string name="v792_stats_xp_progress">%1$d / %2$d XP</string>
     <string name="v792_stats_kpi_streak">Sequência</string>
@@ -24,15 +23,11 @@
     <string name="v792_stats_chart_title">Atividade diária</string>
     <string name="v792_stats_chart_period_7d">7 dias</string>
     <string name="v792_stats_chart_period_30d">30 dias</string>
-    <string name="v792_stats_chart_style_bars">Barras</string>
-    <string name="v792_stats_chart_style_line">Linha</string>
     <string name="v792_stats_chart_hint">Toque em uma barra ou ponto para ver detalhes</string>
     <string name="v792_stats_chart_tooltip">%1$s: %2$s (%3$d sessões)</string>
-    <string name="v792_stats_chart_empty">Nenhuma atividade neste período</string>
     <string name="v792_stats_search_hint">Buscar jogo ou código...</string>
     <string name="v792_stats_filter_platform_all">Todos</string>
     <string name="v792_stats_filter_platform_nds">Saturn</string>
-    <string name="v792_stats_filter_platform_dsi">Saturn</string>
     <string name="v792_stats_sort_time">Por tempo</string>
     <string name="v792_stats_sort_launches">Por inícios</string>
     <string name="v792_stats_sort_recent">Recentes</string>
@@ -45,7 +40,6 @@
     <string name="v792_stats_biorhythm_afternoon">Tarde (12:00-18:00)</string>
     <string name="v792_stats_biorhythm_evening">Noite (18:00-00:00)</string>
     <string name="v792_stats_biorhythm_night">Madrugada (00:00-06:00)</string>
-    <string name="v792_stats_biorhythm_peak">Pico de atividade: %1$s</string>
     <string name="v792_stats_platform_title">Distribuição por plataformas</string>
     <string name="v792_stats_platform_nds_label">Sega Saturn</string>
     <string name="v792_stats_platform_dsi_label">Sega Saturn</string>
@@ -53,7 +47,6 @@
     <string name="v792_stats_milestones_title">Marcos e recordes</string>
     <string name="v792_stats_milestones_unlocked_count">%1$d de %2$d desbloqueados</string>
     <string name="v792_stats_ms_unlocked">Desbloqueado</string>
-    <string name="v792_stats_ms_in_progress">Em andamento</string>
     <string name="v792_stats_ms_first_launch_title">Primeiro início</string>
     <string name="v792_stats_ms_first_launch_desc">Inicie qualquer jogo pela primeira vez</string>
     <string name="v792_stats_ms_5h_title">Entusiasta de Sega Saturn</string>
@@ -70,7 +63,6 @@
     <string name="v792_stats_ms_session_2h_desc">Sessão contínua superior a 2 horas</string>
     <string name="v792_stats_ms_sessions_50_title">Jogador veterano</string>
     <string name="v792_stats_ms_sessions_50_desc">Conclua 50 sessões de jogo</string>
-    <string name="v792_stats_export_tooltip">Exportar estatísticas avançadas</string>
     <string name="v792_stats_filter_platform_multi_disc">Multi-Disco</string>
     <string name="v792_stats_filter_platform_translated_rus">RUS</string>
 </resources>

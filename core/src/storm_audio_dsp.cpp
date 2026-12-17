@@ -250,7 +250,10 @@ void AudioDsp::wsola(const float* src_stereo, int frames, float speed,
             }
         }
 
-        const size_t best_idx = static_cast<size_t>(nominal + best_delta);
+        const size_t best_idx = static_cast<size_t>(std::max<ptrdiff_t>(0, nominal + best_delta));
+        if (best_idx + kWsolaWindow > avail_in) {
+            break;
+        }
         const float* grain = wsola_in.data() + best_idx * 2u;
 
         // Hann 50% overlap-add synthesis

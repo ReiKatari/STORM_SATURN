@@ -13,12 +13,6 @@
     <string name="feature_stats_menu_title">Player statistics</string>
     <string name="feature_stats_title">Player statistics</string>
     <string name="feature_stats_subtitle">Play time, launches and daily activity</string>
-    <string name="feature_stats_total_play_time">Total play time</string>
-    <string name="feature_stats_games_played">Games played</string>
-    <string name="feature_stats_total_launches">Total launches</string>
-    <string name="feature_stats_daily_chart_title">Daily play time (last 7 days)</string>
-    <string name="feature_stats_top_by_time">Top games by play time</string>
-    <string name="feature_stats_top_by_launches">Top games by launches</string>
     <string name="feature_stats_launches_count">Launches: %1$d</string>
     <string name="feature_stats_time_hm">%1$dh %2$dm</string>
     <string name="feature_stats_time_m">%1$dm</string>

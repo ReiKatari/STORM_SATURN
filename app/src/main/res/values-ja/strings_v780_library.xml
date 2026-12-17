@@ -14,17 +14,12 @@
     <string name="rom_info_file_name_label">ファイル名</string>
     <string name="rom_info_file_size_label">ファイルサイズ</string>
     <string name="rom_info_platform_label">プラットフォーム</string>
-    <string name="rom_info_game_code_label">カートリッジコード</string>
     <string name="rom_info_play_time_label">プレイ時間</string>
     <string name="rom_info_last_played_label">前回のプレイ</string>
     <string name="rom_info_never_played">なし</string>
-    <string name="feature_stats_sort_time">プレイ時間順</string>
-    <string name="feature_stats_sort_launches">起動回数順</string>
-    <string name="feature_stats_sort_recent">最近</string>
     <string name="cheats_search_hint">チートを検索...</string>
     <string name="cheats_disable_all">すべて無効化</string>
     <string name="cheats_disable_all_confirm_title">すべてのチートを無効化</string>
     <string name="cheats_disable_all_confirm_message">このゲームで有効なすべてのチートを無効化してもよろしいですか？</string>
-    <string name="cheats_all_disabled_toast">すべてのチートを無効化しました</string>
     <string name="error_cheat_line_format">%1$d行目: Action Replay形式（XXXXXXXX YYYYYYYY）が必要です</string>
 </resources>

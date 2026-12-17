@@ -43,6 +43,9 @@ public sealed class SettingsView : Grid
     private readonly List<(int Index, AuroraIconKind Icon, string Key, Border Btn, TextBlock Lbl)> _tabButtons = [];
     private int _activeTab;
     private string? _listeningKeyAction;
+    private string? _listeningGamepadHotkeyAction;
+    private DispatcherTimer? _gamepadCaptureTimer;
+    private HashSet<string>? _gamepadCaptureBaseline;
 
     public SettingsView()
     {
@@ -88,6 +91,7 @@ public sealed class SettingsView : Grid
         Grid.SetRow(card, 1);
 
         KeyDown += OnKeybindCapture;
+        DetachedFromVisualTree += (_, _) => StopGamepadHotkeyCapture();
         LocalizationService.LanguageChanged += _ => Dispatcher.UIThread.Post(RefreshTabLabels);
         StormThemeBrushes.BindTheme(this, () => LoadTab(_activeTab));
         OpenTab(0);
@@ -95,6 +99,7 @@ public sealed class SettingsView : Grid
 
     public void OpenTab(int index)
     {
+        StopGamepadHotkeyCapture();
         _activeTab = Math.Clamp(index, 0, 6);
         foreach (var (idx, _, _, btn, lbl) in _tabButtons)
         {
@@ -161,63 +166,34 @@ public sealed class SettingsView : Grid
     private Control BuildCoreSystemTab()
     {
         var s = StormSaturnUiState.Instance.Settings;
+        s.PreferredCore = SaturnCoreId.Unified;
         var sp = new StackPanel { Spacing = 12 };
         bool isRu = string.Equals(LocalizationService.CurrentLanguage, "ru", StringComparison.OrdinalIgnoreCase);
 
         sp.Children.Add(SectionTitle(LocalizationService.T("SecEnginesTitle")));
 
-        var coreBox = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
-        string readyWord = LocalizationService.T("CoreStatusReady");
-        string missingWord = LocalizationService.T("CoreStatusMissing");
-        foreach (var c in SaturnCoreCatalog.AllCores)
-        {
-            bool avail = SaturnCoreCatalog.IsCoreAvailable(c.Id, s.YmirStandalonePath);
-            coreBox.Items.Add($"{c.DisplayName} - {(avail ? readyWord : missingWord)}");
-        }
-        int curIdx = 0;
-        for (int i = 0; i < SaturnCoreCatalog.AllCores.Count; i++)
-        {
-            if (SaturnCoreCatalog.AllCores[i].Id == s.PreferredCore) { curIdx = i; break; }
-        }
-        coreBox.SelectedIndex = curIdx;
-
-        var coreDescText = new TextBlock
-        {
-            Text = FormatCoreDetails(SaturnCoreCatalog.AllCores[curIdx]),
-            FontSize = 11.5,
-            Foreground = StormThemeBrushes.SecondaryText,
-            TextWrapping = TextWrapping.Wrap
-        };
-        var coreDescCard = new Border
-        {
-            Padding = new Thickness(10, 6),
-            BorderBrush = StormThemeBrushes.Accent,
-            BorderThickness = new Thickness(2, 0, 0, 0),
-            Child = coreDescText
-        };
-
-        coreBox.SelectionChanged += (_, _) =>
-        {
-            if (coreBox.SelectedIndex >= 0 && coreBox.SelectedIndex < SaturnCoreCatalog.AllCores.Count)
-            {
-                var chosen = SaturnCoreCatalog.AllCores[coreBox.SelectedIndex];
-                s.PreferredCore = chosen.Id;
-                coreDescText.Text = FormatCoreDetails(chosen);
-                SaveNow();
-            }
-        };
-
         // Consolidated Unified Engine Card (STORM CORE + Execution Profile + STORM COMPILER + JIT Cache + SH-2 Clock + Threading)
         var engineStack = new StackPanel { Spacing = 10 };
         engineStack.Children.Add(new TextBlock
         {
-            Text = isRu ? "Единый движок STORM CORE" : "STORM CORE Engine",
+            Text = "STORM CORE",
             FontSize = 12.5,
             FontWeight = FontWeight.Bold,
             Foreground = StormThemeBrushes.Accent
         });
-        engineStack.Children.Add(LabelRow(isRu ? "Ядро STORM CORE" : "STORM CORE", coreBox));
-        engineStack.Children.Add(coreDescCard);
+        engineStack.Children.Add(new Border
+        {
+            Padding = new Thickness(10, 6),
+            BorderBrush = StormThemeBrushes.Accent,
+            BorderThickness = new Thickness(2, 0, 0, 0),
+            Child = new TextBlock
+            {
+                Text = LocalizationService.T("CoreSummaryUnified"),
+                FontSize = 11.5,
+                Foreground = StormThemeBrushes.SecondaryText,
+                TextWrapping = TextWrapping.Wrap
+            }
+        });
 
         static string GetExecProfileDesc(SaturnExecutionProfile p) => p switch
         {
@@ -367,16 +343,20 @@ public sealed class SettingsView : Grid
             SaturnConsoleModel.SegaStv
         ];
         int modelIdx = Math.Max(0, Array.IndexOf(modelValues, s.ConsoleModel));
-        sp.Children.Add(LabelRow(
-            isRu ? "Модель консоли" : "Console Hardware Model",
-            MakeEnumCombo(
-                [
-                    isRu ? "Авто (по образу диска)" : "Auto (Detect from Disc)",
-                    "Sega Saturn (MK-80000 / HST-3200)",
-                    "Sega ST-V Titan Arcade"
-                ],
-                modelIdx,
-                v => { s.ConsoleModel = modelValues[Math.Clamp(v, 0, modelValues.Length - 1)]; SaveNow(); })));
+        var modelCombo = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+        modelCombo.Items.Add(new ComboBoxItem { Content = StormDropdownIcons.BuildRow("ic_plat_all.png", isRu ? "Авто (по образу диска)" : "Auto (Detect from Disc)") });
+        modelCombo.Items.Add(new ComboBoxItem { Content = StormDropdownIcons.BuildRow("ic_plat_saturn.png", "Sega Saturn (MK-80000 / HST-3200)") });
+        modelCombo.Items.Add(new ComboBoxItem { Content = StormDropdownIcons.BuildRow("ic_plat_stv.png", "Sega ST-V Titan Arcade") });
+        modelCombo.SelectedIndex = Math.Clamp(modelIdx, 0, 2);
+        modelCombo.SelectionChanged += (_, _) =>
+        {
+            if (modelCombo.SelectedIndex >= 0 && modelCombo.SelectedIndex < modelValues.Length)
+            {
+                s.ConsoleModel = modelValues[modelCombo.SelectedIndex];
+                SaveNow();
+            }
+        };
+        sp.Children.Add(LabelRow(isRu ? "Модель консоли" : "Console Hardware Model", modelCombo));
 
         sp.Children.Add(LabelRow(LocalizationService.T("LblExpCart"), MakeEnumCombo(
             [
@@ -410,6 +390,33 @@ public sealed class SettingsView : Grid
         sp.Children.Add(MakeCheck(LocalizationService.T("ChkTransMesh"), s.TransparentMesh, v => { s.TransparentMesh = v; SaveNow(); }));
         sp.Children.Add(MakeCheck(LocalizationService.T("ChkRewind"), s.RewindEnabled, v => { s.RewindEnabled = v; SaveNow(); }));
 
+        float[] rwSpeeds = [0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f];
+        string[] rwLabels = ["0.5x", "1x", "1.5x", "2x", "3x", "4x"];
+        int rwSelIdx = Array.FindIndex(rwSpeeds, x => Math.Abs(x - s.RewindSpeedMultiplier) < 0.08f);
+        if (rwSelIdx < 0) rwSelIdx = 1;
+        sp.Children.Add(LabelRow(LocalizationService.T("LblRewindSpeed"), MakeEnumCombo(
+            rwLabels,
+            rwSelIdx,
+            v =>
+            {
+                s.RewindSpeedMultiplier = rwSpeeds[Math.Clamp(v, 0, rwSpeeds.Length - 1)];
+                StormSaturnUiState.Instance.Emulator.SetRewindSpeedMultiplier(s.RewindSpeedMultiplier);
+                SaveNow();
+            })));
+
+        float[] ffSpeeds = [1.5f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f];
+        string[] ffLabels = ["1.5x", "2x", "3x", "4x", "6x", "8x"];
+        int ffSelIdx = Array.FindIndex(ffSpeeds, x => Math.Abs(x - s.FastForwardMultiplier) < 0.2f);
+        if (ffSelIdx < 0) ffSelIdx = 2;
+        sp.Children.Add(LabelRow(LocalizationService.T("LblFastForwardSpeed"), MakeEnumCombo(
+            ffLabels,
+            ffSelIdx,
+            v =>
+            {
+                s.FastForwardMultiplier = ffSpeeds[Math.Clamp(v, 0, ffSpeeds.Length - 1)];
+                SaveNow();
+            })));
+
         // BIOS Status Summary Card
         sp.Children.Add(SectionTitle(LocalizationService.T("SecBiosTitle")));
         string biosDir = !string.IsNullOrWhiteSpace(s.CustomBiosDirectory) ? s.CustomBiosDirectory : SaturnPaths.BiosDirectory;
@@ -428,17 +435,6 @@ public sealed class SettingsView : Grid
                 ? SaturnPerfMode.Performance
                 : SaturnPerfMode.Auto,
         };
-    }
-
-    private static string FormatCoreDetails(SaturnCoreDescriptor desc)
-    {
-        string summary = LocalizationService.GetCoreSummary(desc.Id);
-        var tags = new List<string> { desc.BinaryName };
-        if (desc.IsStandalone) tags.Add("Direct3D 12");
-        if (desc.SupportsHighResGl) tags.Add("OpenGL 1x..8x");
-        if (desc.SupportsRetroAchievements) tags.Add("RetroAchievements");
-        if (desc.SupportsStvArcade) tags.Add("Sega ST-V");
-        return $"{summary} [{string.Join(" | ", tags)}]";
     }
 
     private Control BuildVideoShadersTab()
@@ -666,9 +662,7 @@ public sealed class SettingsView : Grid
         }
         sp.Children.Add(previewCard);
 
-        // Category filter pills
-        var catPillsWrap = new WrapPanel { Orientation = Orientation.Horizontal, ItemSpacing = 6, LineSpacing = 6 };
-        var catBtns = new List<(string Cat, Border Box, TextBlock Txt)>();
+        // Category filter dropdown (Zero horizontal pill strips)
         var slangCombo = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
         var visibleShaderFiles = new List<string>();
         bool suppressCombo = false;
@@ -705,27 +699,11 @@ public sealed class SettingsView : Grid
                 if (relPack != null) label = $"[Pack] {relPack}";
                 else if (f.StartsWith(SaturnPaths.CustomShadersDirectory, StringComparison.OrdinalIgnoreCase)) label = $"[Custom] {fileName}";
                 slangCombo.Items.Add(label);
-
-                if (!string.IsNullOrWhiteSpace(draftShaderPath) &&
-                    (string.Equals(f, draftShaderPath, StringComparison.OrdinalIgnoreCase)
-                     || (selIdx == 0 && string.Equals(fileName, Path.GetFileName(draftShaderPath), StringComparison.OrdinalIgnoreCase))))
-                {
-                    selIdx = visibleShaderFiles.Count;
-                }
             }
+            int matchedIdx = RetroArchSkslShaderEngine.ResolveSelectedShaderIndex(visibleShaderFiles, draftShaderPath);
+            selIdx = matchedIdx >= 0 ? matchedIdx + 1 : 0;
             slangCombo.SelectedIndex = selIdx;
             suppressCombo = false;
-        }
-
-        void UpdateCatPills()
-        {
-            foreach (var (cat, box, txt) in catBtns)
-            {
-                bool active = cat == selectedCat;
-                box.Background = active ? new SolidColorBrush(Color.FromArgb(55, 0, 229, 255)) : StormThemeBrushes.RowSurface;
-                box.BorderBrush = active ? StormThemeBrushes.Accent : StormThemeBrushes.SubtleBorder;
-                txt.Foreground = active ? StormThemeBrushes.Accent : StormThemeBrushes.SecondaryText;
-            }
         }
 
         var catDefs = new (string Key, string LocKey)[]
@@ -739,31 +717,23 @@ public sealed class SettingsView : Grid
             ("analog_fx", "ShaderCatAnalogFx"),
             ("custom", "ShaderCatCustom")
         };
+        var catCombo = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
         foreach (var (catKey, locKey) in catDefs)
         {
-            var tb = new TextBlock { Text = LocalizationService.T(locKey), FontSize = 11, FontWeight = FontWeight.SemiBold };
-            var box = new Border
-            {
-                Padding = new Thickness(10, 5),
-                CornerRadius = new CornerRadius(12),
-                BorderThickness = new Thickness(1),
-                Cursor = new Cursor(StandardCursorType.Hand),
-                Child = tb
-            };
-            string capturedCat = catKey;
-            box.PointerPressed += (_, _) =>
+            catCombo.Items.Add(new ComboBoxItem { Tag = catKey, Content = LocalizationService.T(locKey) });
+        }
+        catCombo.SelectedIndex = 0;
+        catCombo.SelectionChanged += (_, _) =>
+        {
+            if (catCombo.SelectedItem is ComboBoxItem { Tag: string capturedCat })
             {
                 selectedCat = capturedCat;
-                UpdateCatPills();
                 RebuildFilteredCombo();
-            };
-            catBtns.Add((catKey, box, tb));
-            catPillsWrap.Children.Add(box);
-        }
-        UpdateCatPills();
+            }
+        };
         RebuildFilteredCombo();
         RefreshShaderPreview();
-        sp.Children.Add(catPillsWrap);
+        sp.Children.Add(catCombo);
 
         AuroraNeonCheckBox? libCheck = null;
         slangCombo.SelectionChanged += (_, _) =>
@@ -1044,12 +1014,118 @@ public sealed class SettingsView : Grid
         sp.Children.Add(grid);
 
         bool gpConnected = StormSaturnUiState.Instance.Emulator.Gamepad.IsConnected;
-        sp.Children.Add(new TextBlock
+        bool gp2Connected = StormSaturnUiState.Instance.Emulator.Gamepad.IsPort2Connected;
+        var p1Color = Color.Parse("#00E5FF");
+        var p2Color = Color.Parse("#10B981");
+
+        var playersGrid = new Grid
         {
-            Text = gpConnected ? LocalizationService.T("XInputConnected") : LocalizationService.T("XInputDisconnected"),
-            FontSize = 12,
-            Foreground = StormThemeBrushes.Accent
-        });
+            ColumnDefinitions = new ColumnDefinitions("*,Auto,*"),
+            ColumnSpacing = 10
+        };
+        var p1Card = new Border
+        {
+            Padding = new Thickness(12, 8),
+            CornerRadius = new CornerRadius(10),
+            Background = StormThemeBrushes.RowSurface,
+            BorderBrush = new SolidColorBrush(s.SwapPlayerPorts ? p2Color : p1Color),
+            BorderThickness = new Thickness(1.2),
+            Child = new StackPanel
+            {
+                Spacing = 2,
+                Children =
+                {
+                    new TextBlock { Text = $"1P - {LocalizationService.T("Player1Label")}", FontSize = 12, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(p1Color) },
+                    new TextBlock { Text = (s.SwapPlayerPorts ? gp2Connected : gpConnected) ? LocalizationService.T("XInputConnected") : LocalizationService.T("XInputDisconnected"), FontSize = 11, Foreground = StormThemeBrushes.SecondaryText, TextWrapping = TextWrapping.Wrap }
+                }
+            }
+        };
+        var swapBtn = new AuroraVolumetricButton
+        {
+            Height = 36,
+            Padding = new Thickness(12, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Content = new TextBlock { Text = LocalizationService.T("SwapPlayers"), FontSize = 11.5, FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center }
+        };
+        swapBtn.Click += (_, _) =>
+        {
+            s.SwapPlayerPorts = !s.SwapPlayerPorts;
+            StormSaturnUiState.Instance.Emulator.SetSwapPlayerPorts(s.SwapPlayerPorts);
+            SaveNow();
+            LoadTab(3);
+        };
+        var p2Card = new Border
+        {
+            Padding = new Thickness(12, 8),
+            CornerRadius = new CornerRadius(10),
+            Background = StormThemeBrushes.RowSurface,
+            BorderBrush = new SolidColorBrush(s.SwapPlayerPorts ? p1Color : p2Color),
+            BorderThickness = new Thickness(1.2),
+            Child = new StackPanel
+            {
+                Spacing = 2,
+                Children =
+                {
+                    new TextBlock { Text = $"2P - {LocalizationService.T("Player2Label")}", FontSize = 12, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(p2Color) },
+                    new TextBlock { Text = (s.SwapPlayerPorts ? gpConnected : gp2Connected) ? LocalizationService.T("XInputP2Connected") : LocalizationService.T("XInputP2Disconnected"), FontSize = 11, Foreground = StormThemeBrushes.SecondaryText, TextWrapping = TextWrapping.Wrap }
+                }
+            }
+        };
+        playersGrid.Children.Add(p1Card);
+        playersGrid.Children.Add(swapBtn);
+        Grid.SetColumn(swapBtn, 1);
+        playersGrid.Children.Add(p2Card);
+        Grid.SetColumn(p2Card, 2);
+        sp.Children.Add(playersGrid);
+        sp.Children.Add(MakeSliderRow(
+            LocalizationService.T("LblGamepadDeadzone"),
+            Math.Clamp(s.GamepadDeadzonePct, 5, 40),
+            5,
+            40,
+            "%",
+            v => { s.GamepadDeadzonePct = v; SaveNow(); }));
+
+        sp.Children.Add(SectionTitle(LocalizationService.T("SecXInputHotkeysTitle")));
+        var gpGrid = new WrapPanel { Orientation = Orientation.Horizontal };
+        string[] gpActions = ["Rewind", "FastForward", "HoldFastForward", "OpenMenu", "QuickSave", "QuickLoad", "SwapDisc", "Screenshot"];
+        foreach (string act in gpActions)
+        {
+            string curToken = s.XInputHotkeyBindings.TryGetValue(act, out string? tk) && !string.IsNullOrWhiteSpace(tk)
+                ? tk
+                : LocalizationService.T("XInputUnbound");
+            string actLabel = LocalizeKeyAction(act);
+            var b = new AuroraVolumetricButton { Width = 220, Height = 34, Margin = new Thickness(0, 0, 8, 8) };
+            var tb = new TextBlock
+            {
+                Text = _listeningGamepadHotkeyAction == act
+                    ? $"{actLabel}: [{LocalizationService.T("PressGamepadPrompt")}]"
+                    : $"{actLabel}: {curToken}",
+                FontSize = 11.5,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            b.Content = tb;
+            b.Click += (_, _) =>
+            {
+                _listeningKeyAction = null;
+                StartGamepadHotkeyCapture(act);
+                Focus();
+                LoadTab(3);
+            };
+            b.PointerPressed += (_, pe) =>
+            {
+                if (pe.GetCurrentPoint(b).Properties.IsRightButtonPressed)
+                {
+                    StopGamepadHotkeyCapture();
+                    s.XInputHotkeyBindings[act] = string.Empty;
+                    StormSaturnUiState.Instance.Emulator.UpdateXInputHotkeys(s);
+                    SaveNow();
+                    LoadTab(3);
+                    pe.Handled = true;
+                }
+            };
+            gpGrid.Children.Add(b);
+        }
+        sp.Children.Add(gpGrid);
 
         sp.Children.Add(SectionTitle(LocalizationService.T("SecSkinsOverlayTitle")));
         var activePlat = s.GetActiveConsolePlatform(StormSaturnUiState.Instance.SelectedGame?.PlatformKind);
@@ -1064,8 +1140,16 @@ public sealed class SettingsView : Grid
             IsEnabled = skinEnabled
         };
         skinBox.Items.Add(LocalizationService.T("ShellNone"));
-        foreach (var sk in SaturnSkinCanvasControl.AllSkins) skinBox.Items.Add(sk.DisplayName);
-        skinBox.SelectedIndex = Math.Clamp((int)effectiveSkin, 0, Math.Max(0, skinBox.Items.Count - 1));
+        foreach (var sk in SaturnSkinCanvasControl.AllSkins) skinBox.Items.Add(sk.LocalizedDisplayName);
+        int selectedSkinIdx = 0;
+        if (effectiveSkin != SaturnConsoleSkin.None)
+        {
+            for (int i = 0; i < SaturnSkinCanvasControl.AllSkins.Count; i++)
+            {
+                if (SaturnSkinCanvasControl.AllSkins[i].Skin == effectiveSkin) { selectedSkinIdx = i + 1; break; }
+            }
+        }
+        skinBox.SelectedIndex = selectedSkinIdx;
 
         AuroraNeonCheckBox? skinToggle = null;
         skinToggle = MakeCheck(LocalizationService.T("ChkShowConsoleSkin"), skinEnabled, v =>
@@ -1078,7 +1162,12 @@ public sealed class SettingsView : Grid
                 {
                     var restored = s.ResolvePreferredConsoleSkin(activePlat);
                     s.SetConsoleSkinAcrossProfiles(restored, activePlat);
-                    skinBox.SelectedIndex = Math.Clamp((int)restored, 0, Math.Max(0, skinBox.Items.Count - 1));
+                    int idx = 0;
+                    for (int i = 0; i < SaturnSkinCanvasControl.AllSkins.Count; i++)
+                    {
+                        if (SaturnSkinCanvasControl.AllSkins[i].Skin == restored) { idx = i + 1; break; }
+                    }
+                    skinBox.SelectedIndex = idx;
                     skinBox.IsEnabled = true;
                 }
                 else
@@ -1102,7 +1191,9 @@ public sealed class SettingsView : Grid
             syncingSkinUi = true;
             try
             {
-                var chosen = (SaturnConsoleSkin)Math.Clamp(skinBox.SelectedIndex, 0, Math.Max(0, skinBox.Items.Count - 1));
+                var chosen = skinBox.SelectedIndex == 0
+                    ? SaturnConsoleSkin.None
+                    : SaturnSkinCanvasControl.AllSkins[Math.Clamp(skinBox.SelectedIndex - 1, 0, SaturnSkinCanvasControl.AllSkins.Count - 1)].Skin;
                 s.SetConsoleSkinAcrossProfiles(chosen, activePlat);
                 bool enabled = chosen != SaturnConsoleSkin.None;
                 if (skinToggle != null) skinToggle.IsChecked = enabled;
@@ -1117,9 +1208,21 @@ public sealed class SettingsView : Grid
         sp.Children.Add(LabelRow(LocalizationService.T("LblConsoleShell30"), skinBox));
 
         var btnThemeBox = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
-        foreach (var bt in SaturnTouchOverlayControl.AllButtonThemes) btnThemeBox.Items.Add(bt.DisplayName);
-        btnThemeBox.SelectedIndex = Math.Clamp((int)s.ButtonTheme, 0, Math.Max(0, btnThemeBox.Items.Count - 1));
-        btnThemeBox.SelectionChanged += (_, _) => { s.ButtonTheme = (SaturnButtonTheme)btnThemeBox.SelectedIndex; StormSaturnUiState.Instance.NotifySkinOrOverlayChanged(); };
+        foreach (var bt in SaturnTouchOverlayControl.AllButtonThemes) btnThemeBox.Items.Add(bt.LocalizedDisplayName);
+        int selectedBtIdx = 0;
+        for (int i = 0; i < SaturnTouchOverlayControl.AllButtonThemes.Count; i++)
+        {
+            if (SaturnTouchOverlayControl.AllButtonThemes[i].Theme == s.ButtonTheme) { selectedBtIdx = i; break; }
+        }
+        btnThemeBox.SelectedIndex = selectedBtIdx;
+        btnThemeBox.SelectionChanged += (_, _) =>
+        {
+            if (btnThemeBox.SelectedIndex >= 0 && btnThemeBox.SelectedIndex < SaturnTouchOverlayControl.AllButtonThemes.Count)
+            {
+                s.ButtonTheme = SaturnTouchOverlayControl.AllButtonThemes[btnThemeBox.SelectedIndex].Theme;
+                StormSaturnUiState.Instance.NotifySkinOrOverlayChanged();
+            }
+        };
         sp.Children.Add(LabelRow(LocalizationService.T("LblButtonTheme34"), btnThemeBox));
 
         sp.Children.Add(LabelRow(LocalizationService.T("LblFastForwardMode"), MakeEnumCombo(
@@ -1132,6 +1235,26 @@ public sealed class SettingsView : Grid
             s.ShowTouchControls = v;
             StormSaturnUiState.Instance.NotifySkinOrOverlayChanged();
         }));
+        bool isStvPlatform = activePlat == SaturnPlatformKind.SegaStv;
+        var allowedLeftModes = SaturnSettings.GetAllowedLeftControlModes(isStvPlatform);
+        var normLeftMode = s.NormalizeLeftControlMode(isStvPlatform);
+        var leftModeItems = allowedLeftModes.Select(lm => (isStvPlatform, lm) switch
+        {
+            (true, SaturnLeftControlMode.FloatingStick) => LocalizationService.T("LeftModeFloatingArcade"),
+            (true, _) => LocalizationService.T("LeftModeArcadeLever"),
+            (false, SaturnLeftControlMode.VirtualStick) => LocalizationService.T("LeftModeStick"),
+            (false, SaturnLeftControlMode.FloatingStick) => LocalizationService.T("LeftModeFloating"),
+            _ => LocalizationService.T("LeftModeDpad"),
+        }).ToArray();
+        sp.Children.Add(LabelRow(LocalizationService.T("LblLeftControlMode"), MakeEnumCombo(
+            leftModeItems,
+            Math.Max(0, Array.IndexOf(allowedLeftModes, normLeftMode)),
+            v =>
+            {
+                s.LeftControlMode = allowedLeftModes[Math.Clamp(v, 0, allowedLeftModes.Length - 1)];
+                StormSaturnUiState.Instance.NotifySkinOrOverlayChanged();
+            })));
+
         sp.Children.Add(MakeCheck(LocalizationService.T("ChkHideTouchOnGamepad"), s.HideTouchOnGamepad, v =>
         {
             s.HideTouchOnGamepad = v;
@@ -1172,8 +1295,70 @@ public sealed class SettingsView : Grid
         return string.Equals(val, key, StringComparison.Ordinal) ? act : val;
     }
 
+    private void StartGamepadHotkeyCapture(string action)
+    {
+        StopGamepadHotkeyCapture();
+        _listeningGamepadHotkeyAction = action;
+        _gamepadCaptureBaseline = StormSaturnUiState.Instance.Emulator.Gamepad.PollRawState(0).GetActiveTokens();
+        _gamepadCaptureTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) };
+        _gamepadCaptureTimer.Tick += (_, _) =>
+        {
+            if (string.IsNullOrEmpty(_listeningGamepadHotkeyAction))
+            {
+                StopGamepadHotkeyCapture();
+                return;
+            }
+            var raw = StormSaturnUiState.Instance.Emulator.Gamepad.PollRawState(0);
+            string? detected = raw.DetectFirstNewToken(_gamepadCaptureBaseline);
+            if (!string.IsNullOrEmpty(detected))
+            {
+                string targetAct = _listeningGamepadHotkeyAction;
+                StopGamepadHotkeyCapture();
+                var settings = StormSaturnUiState.Instance.Settings;
+                settings.XInputHotkeyBindings[targetAct] = detected;
+                StormSaturnUiState.Instance.Emulator.UpdateXInputHotkeys(settings);
+                SaveNow();
+                LoadTab(3);
+            }
+        };
+        _gamepadCaptureTimer.Start();
+    }
+
+    private void StopGamepadHotkeyCapture()
+    {
+        _listeningGamepadHotkeyAction = null;
+        _gamepadCaptureBaseline = null;
+        if (_gamepadCaptureTimer != null)
+        {
+            _gamepadCaptureTimer.Stop();
+            _gamepadCaptureTimer = null;
+        }
+    }
+
     private void OnKeybindCapture(object? sender, KeyEventArgs e)
     {
+        if (!string.IsNullOrEmpty(_listeningGamepadHotkeyAction))
+        {
+            if (e.Key == Key.Escape)
+            {
+                StopGamepadHotkeyCapture();
+                LoadTab(3);
+                e.Handled = true;
+                return;
+            }
+            if (e.Key is Key.Back or Key.Delete)
+            {
+                string targetAct = _listeningGamepadHotkeyAction;
+                StopGamepadHotkeyCapture();
+                var settings = StormSaturnUiState.Instance.Settings;
+                settings.XInputHotkeyBindings[targetAct] = string.Empty;
+                StormSaturnUiState.Instance.Emulator.UpdateXInputHotkeys(settings);
+                SaveNow();
+                LoadTab(3);
+                e.Handled = true;
+                return;
+            }
+        }
         if (string.IsNullOrEmpty(_listeningKeyAction)) return;
         if (e.Key != Key.Escape)
         {
@@ -1261,6 +1446,110 @@ public sealed class SettingsView : Grid
     {
         var s = StormSaturnUiState.Instance.Settings;
         var sp = new StackPanel { Spacing = 10 };
+
+        sp.Children.Add(SectionTitle(LocalizationService.T("SecRomFoldersTitle")));
+        var dirsStack = new StackPanel { Spacing = 6 };
+        void RebuildDirRows()
+        {
+            dirsStack.Children.Clear();
+            if (s.GameDirectories.Count == 0)
+            {
+                dirsStack.Children.Add(new TextBlock
+                {
+                    Text = LocalizationService.T("RomFoldersEmptyHint"),
+                    FontSize = 11.5,
+                    Foreground = StormThemeBrushes.SecondaryText,
+                    TextWrapping = TextWrapping.Wrap
+                });
+            }
+            else
+            {
+                foreach (string dir in s.GameDirectories.ToList())
+                {
+                    string captured = dir;
+                    var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
+                    row.Children.Add(new TextBlock
+                    {
+                        Text = captured,
+                        FontSize = 11.5,
+                        Foreground = StormThemeBrushes.PrimaryText,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        TextTrimming = TextTrimming.CharacterEllipsis
+                    });
+                    var removeBtn = new AuroraVolumetricButton
+                    {
+                        Height = 26,
+                        Padding = new Thickness(10, 0),
+                        Content = new TextBlock { Text = LocalizationService.T("ActionRemove"), FontSize = 10.5, VerticalAlignment = VerticalAlignment.Center }
+                    };
+                    removeBtn.Click += async (_, _) =>
+                    {
+                        s.GameDirectories.RemoveAll(d => string.Equals(d, captured, StringComparison.OrdinalIgnoreCase));
+                        SaveNow();
+                        RebuildDirRows();
+                        await StormSaturnUiState.Instance.Library.ScanDirectoriesAsync(s.GameDirectories);
+                    };
+                    row.Children.Add(removeBtn);
+                    Grid.SetColumn(removeBtn, 1);
+                    dirsStack.Children.Add(new Border
+                    {
+                        Padding = new Thickness(10, 6),
+                        CornerRadius = new CornerRadius(8),
+                        Background = StormThemeBrushes.RowSurface,
+                        BorderBrush = StormThemeBrushes.SubtleBorder,
+                        BorderThickness = new Thickness(1),
+                        Child = row
+                    });
+                }
+            }
+        }
+        RebuildDirRows();
+        sp.Children.Add(dirsStack);
+
+        var addFolderBtn = new AuroraVolumetricButton
+        {
+            Height = 32,
+            Padding = new Thickness(14, 0),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Content = new TextBlock { Text = LocalizationService.T("AddFolderBtn"), FontSize = 11.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center }
+        };
+        addFolderBtn.Click += async (_, _) =>
+        {
+            var top = TopLevel.GetTopLevel(this);
+            if (top?.StorageProvider == null) return;
+            var picked = await top.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = LocalizationService.T("MenuScanFolder"), AllowMultiple = false });
+            string? folder = picked.Count > 0 ? picked[0].TryGetLocalPath() : null;
+            if (!string.IsNullOrWhiteSpace(folder) && Directory.Exists(folder))
+            {
+                if (!s.GameDirectories.Contains(folder, StringComparer.OrdinalIgnoreCase))
+                {
+                    s.GameDirectories.Add(folder);
+                    SaveNow();
+                    RebuildDirRows();
+                }
+                await StormSaturnUiState.Instance.Library.ScanDirectoriesAsync(s.GameDirectories);
+            }
+        };
+        sp.Children.Add(addFolderBtn);
+
+        sp.Children.Add(MakeCheck(
+            LocalizationService.T("ChkDirectSgwLaunch"),
+            s.DirectSgwLaunchEnabled,
+            v =>
+            {
+                s.DirectSgwLaunchEnabled = v;
+                SaveNow();
+                StormSaturnUiState.Instance.NotifyDirectSgwLaunchChanged();
+            }));
+        sp.Children.Add(new TextBlock
+        {
+            Text = LocalizationService.T("ChkDirectSgwLaunchDesc"),
+            FontSize = 11,
+            Foreground = StormThemeBrushes.SecondaryText,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(26, -4, 0, 4)
+        });
+
         sp.Children.Add(SectionTitle(LocalizationService.T("SecBadgesTitle")));
         sp.Children.Add(MakeCheck(LocalizationService.T("ChkAutoCovers"), s.AutoFetchCovers, v => { s.AutoFetchCovers = v; SaveNow(); }));
         sp.Children.Add(MakeCheck(LocalizationService.T("ChkShowCovers"), s.ShowLibretroCovers, v => { s.ShowLibretroCovers = v; SaveNow(); }));

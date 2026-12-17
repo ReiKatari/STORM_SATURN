@@ -1,10 +1,15 @@
 package com.stormsaturn.emulator.domain.model
 
+import android.view.MotionEvent
+
 class ControllerConfiguration(
     configList: List<InputConfig>,
 ) {
     companion object {
-        private val configurableInput = listOf(
+        const val DEFAULT_AXIS_PRESS_THRESHOLD = 0.45f
+        const val DEFAULT_AXIS_RELEASE_THRESHOLD = 0.30f
+
+        val configurableInput = listOf(
             Input.A,
             Input.B,
             Input.C,
@@ -25,6 +30,7 @@ class ControllerConfiguration(
             Input.DISC_SWAP,
             Input.COMBO_1,
             Input.COMBO_2,
+            Input.TOGGLE_SOFT_INPUT,
             Input.CYCLE_LAYOUT,
             Input.QUICK_SAVE,
             Input.QUICK_LOAD,
@@ -38,6 +44,25 @@ class ControllerConfiguration(
             Input.TAKE_SCREENSHOT,
             Input.TOGGLE_HARDWARE_TURBO,
         )
+
+        fun isTriggerAxis(axisCode: Int): Boolean {
+            return axisCode == MotionEvent.AXIS_LTRIGGER ||
+                axisCode == MotionEvent.AXIS_RTRIGGER ||
+                axisCode == MotionEvent.AXIS_BRAKE ||
+                axisCode == MotionEvent.AXIS_GAS
+        }
+
+        fun normalizeTriggerValue(
+            rawValue: Float,
+            minValue: Float = 0f,
+            maxValue: Float = 1f,
+        ): Float {
+            return if (maxValue > minValue) {
+                ((rawValue - minValue) / (maxValue - minValue)).coerceIn(0f, 1f)
+            } else {
+                rawValue.coerceIn(0f, 1f)
+            }
+        }
 
         fun applyUniqueAssignment(
             configs: List<InputConfig>,
@@ -109,24 +134,59 @@ class ControllerConfiguration(
 
     fun matchingAxisInputs(
         axisValueProvider: (Int) -> Float,
-        threshold: Float = 0.5f,
+        threshold: Float = DEFAULT_AXIS_PRESS_THRESHOLD,
     ): Set<Input> {
         val active = LinkedHashSet<Input>()
         for (config in inputMapper) {
             val assignments = listOf(config.assignment, config.altAssignment)
             val isTriggered = assignments.any { a ->
                 val ax = a as? InputConfig.Assignment.Axis ?: return@any false
-                val v = axisValueProvider(ax.axisCode)
-                when (ax.direction) {
-                    InputConfig.Assignment.Axis.Direction.POSITIVE -> v >= threshold
-                    InputConfig.Assignment.Axis.Direction.NEGATIVE -> v <= -threshold
-                }
+                isAxisTriggered(ax, axisValueProvider(ax.axisCode), threshold)
             }
             if (isTriggered) {
                 active.add(config.input)
             }
         }
         return active
+    }
+
+    fun matchingAxisInputs(
+        activeAxisAssignments: MutableSet<InputConfig.Assignment.Axis>,
+        pressThreshold: Float = DEFAULT_AXIS_PRESS_THRESHOLD,
+        releaseThreshold: Float = DEFAULT_AXIS_RELEASE_THRESHOLD,
+        axisValueProvider: (Int) -> Float,
+    ): Set<Input> {
+        val nextAssignments = LinkedHashSet<InputConfig.Assignment.Axis>()
+        val activeInputs = LinkedHashSet<Input>()
+        for (config in inputMapper) {
+            val assignments = listOf(config.assignment, config.altAssignment)
+            var inputActive = false
+            for (a in assignments) {
+                val ax = a as? InputConfig.Assignment.Axis ?: continue
+                val threshold = if (ax in activeAxisAssignments) releaseThreshold else pressThreshold
+                if (isAxisTriggered(ax, axisValueProvider(ax.axisCode), threshold)) {
+                    nextAssignments.add(ax)
+                    inputActive = true
+                }
+            }
+            if (inputActive) {
+                activeInputs.add(config.input)
+            }
+        }
+        activeAxisAssignments.clear()
+        activeAxisAssignments.addAll(nextAssignments)
+        return activeInputs
+    }
+
+    private fun isAxisTriggered(
+        axis: InputConfig.Assignment.Axis,
+        value: Float,
+        threshold: Float,
+    ): Boolean {
+        return when (axis.direction) {
+            InputConfig.Assignment.Axis.Direction.POSITIVE -> value >= threshold
+            InputConfig.Assignment.Axis.Direction.NEGATIVE -> value <= -threshold
+        }
     }
 
     fun axisToInput(axis: Int, direction: InputConfig.Assignment.Axis.Direction): Input? {

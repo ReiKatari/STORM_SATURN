@@ -270,9 +270,8 @@ uint32_t StormHybridVDPRenderer::sample_vdp1_texel(const RecordedVdp1Cmd& cmd, i
     case 1: { // 4 bpp CLUT mode
         const uint8_t b = state_.mem1.ReadVRAM<uint8_t>(src_addr + (idx >> 1u));
         const uint32_t pix = (idx & 1u) ? (b & 0x0Fu) : (b >> 4u);
-        if ((pix == 0 && !transp_disable) || (end_code_enabled && pix == 0xFFu)) { transparent = true; return 0; }
+        if ((pix == 0 && !transp_disable) || (end_code_enabled && pix == 0x0Fu)) { transparent = true; return 0; }
         const uint32_t lut_addr = (static_cast<uint32_t>(cmd.color_word) << 3u) + pix * 2u;
-        if (end_code_enabled && pix == 0x0Fu) { transparent = true; return 0; }
         const uint16_t c15 = state_.mem1.ReadVRAM<uint16_t>(lut_addr);
         if (c15 == 0 && !transp_disable) { transparent = true; return 0; }
         transparent = false;

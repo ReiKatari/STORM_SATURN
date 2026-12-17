@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.LruCache
+import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.domain.model.SaturnConsoleSystem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -18,6 +19,7 @@ import kotlin.math.roundToInt
 
 data class ImageBezelDef(
     val id: String,
+    val platform: String = "saturn",
     val system: String,
     val variantStyle: String,
     val title: String,
@@ -63,8 +65,22 @@ object BezelRepository {
     const val PREF_IMAGE_BEZEL_ID = "image_bezel_id"
     const val PREF_IMAGE_BEZEL_OPACITY = "image_bezel_opacity"
     const val BEZEL_ID_AUTO = "auto"
+    const val BEZEL_ID_NONE = "none"
 
     private const val CATALOG_ASSET_PATH = "bezels/bezels_catalog.json"
+
+    private val LEGACY_BEZEL_STYLE_MAP = mapOf(
+        "side_saturn_jp_hw" to "hardware_art",
+        "side_saturn_skeleton" to "classic_cartridge",
+        "bp_saturn_classic" to "retro_magazine",
+        "duimon_saturn_gray" to "super_border",
+        "duimon_saturn_white" to "hardware_art",
+        "duimon_saturn_gold" to "retro_magazine",
+        "side_stv_titan" to "hardware_art",
+        "duimon_stv_arcade" to "cyber_arcade",
+        "duimon_pvm20" to "museum_dark",
+        "univ_storm_carbon" to "super_border",
+    )
 
     @Volatile
     private var catalogCache: List<ImageBezelDef>? = null
@@ -80,14 +96,63 @@ object BezelRepository {
     fun getCustomBezelsDir(context: Context): File =
         File(context.filesDir, "custom_bezels").apply { mkdirs() }
 
+    fun platformKey(system: SaturnConsoleSystem): String = when (system) {
+        SaturnConsoleSystem.V_SATURN -> "v_saturn"
+        SaturnConsoleSystem.HI_SATURN -> "hi_saturn"
+        SaturnConsoleSystem.SEGA_STV -> "stv"
+        else -> "saturn"
+    }
+
     fun systemCode(system: SaturnConsoleSystem): String = when (system) {
+        SaturnConsoleSystem.V_SATURN -> "V_SATURN"
+        SaturnConsoleSystem.HI_SATURN -> "HI_SATURN"
         SaturnConsoleSystem.SEGA_STV -> "STV"
         else -> "SATURN"
     }
 
-    fun defaultBezelIdForSystem(system: SaturnConsoleSystem): String = when (system) {
-        SaturnConsoleSystem.SEGA_STV -> "side_stv_titan"
-        else -> "side_saturn_jp_hw"
+    fun defaultBezelIdForSystem(system: SaturnConsoleSystem): String =
+        "${platformKey(system)}__hardware_art"
+
+    fun localizedStyleTitle(context: Context, style: String): String = when (style.lowercase()) {
+        "hardware_art" -> context.getString(R.string.saturn_bezel_style_hardware_art)
+        "classic_cartridge" -> context.getString(R.string.saturn_bezel_style_classic_cartridge)
+        "super_border" -> context.getString(R.string.saturn_bezel_style_super_border)
+        "cyber_arcade" -> context.getString(R.string.saturn_bezel_style_cyber_arcade)
+        "museum_dark" -> context.getString(R.string.saturn_bezel_style_museum_dark)
+        "retro_magazine" -> context.getString(R.string.saturn_bezel_style_retro_magazine)
+        else -> style.replace('_', ' ').trim()
+    }
+
+    fun platformDisplayTitle(systemCodeOrPlatform: String): String = when (systemCodeOrPlatform.uppercase()) {
+        "V_SATURN" -> "Victor V-Saturn"
+        "HI_SATURN" -> "Hitachi Hi-Saturn"
+        "STV" -> "Sega ST-V"
+        else -> "Sega Saturn"
+    }
+
+    fun localizedTitle(context: Context, def: ImageBezelDef): String {
+        if (def.isCustom) return def.title
+        val platTitle = platformDisplayTitle(def.system)
+        val styleTitle = localizedStyleTitle(context, def.variantStyle)
+        return "$platTitle - $styleTitle"
+    }
+
+    fun resolveLocalizedTitle(
+        context: Context,
+        rawId: String?,
+        systemHint: SaturnConsoleSystem = SaturnConsoleSystem.SEGA_SATURN,
+    ): String {
+        val cleaned = rawId?.trim().orEmpty()
+        if (cleaned.isEmpty() || cleaned.equals(BEZEL_ID_NONE, ignoreCase = true)) {
+            return context.getString(R.string.saturn_image_bezel_none)
+        }
+        if (cleaned.equals(BEZEL_ID_AUTO, ignoreCase = true)) {
+            return context.getString(R.string.saturn_image_bezel_auto)
+        }
+        findByIdOrKey(context, cleaned, systemHint)?.let { def ->
+            return localizedTitle(context, def)
+        }
+        return context.getString(R.string.saturn_image_bezel_auto)
     }
 
     fun loadCatalog(context: Context): List<ImageBezelDef> {
@@ -101,23 +166,24 @@ object BezelRepository {
                     add(
                         ImageBezelDef(
                             id = obj.optString("id"),
-                            system = obj.optString("system", "ALL"),
-                            variantStyle = obj.optString("variantStyle", "hardware_pillars"),
+                            platform = obj.optString("platform", obj.optString("system", "saturn")).lowercase(),
+                            system = obj.optString("system", "SATURN"),
+                            variantStyle = obj.optString("variantStyle", "hardware_art"),
                             title = obj.optString("title", obj.optString("id")),
                             assetFile = obj.optString("assetFile"),
-                        portraitAssetFile = obj.optString("portraitAssetFile", ""),
-                        portraitCutLeft = obj.optInt("portraitCutLeft", 0),
-                        portraitCutTop = obj.optInt("portraitCutTop", 0),
-                        portraitCutRight = obj.optInt("portraitCutRight", 0),
-                        portraitCutBottom = obj.optInt("portraitCutBottom", 0),
-                        portraitCanvasW = obj.optInt("portraitCanvasW", 1080),
-                        portraitCanvasH = obj.optInt("portraitCanvasH", 2400),
-                            cutLeft = obj.optInt("cutLeft", 170),
-                            cutTop = obj.optInt("cutTop", 10),
-                            cutRight = obj.optInt("cutRight", 1110),
-                            cutBottom = obj.optInt("cutBottom", 710),
-                            canvasW = obj.optInt("canvasW", 1280),
-                            canvasH = obj.optInt("canvasH", 720),
+                            portraitAssetFile = obj.optString("portraitAssetFile", ""),
+                            portraitCutLeft = obj.optInt("portraitCutLeft", 0),
+                            portraitCutTop = obj.optInt("portraitCutTop", 0),
+                            portraitCutRight = obj.optInt("portraitCutRight", 0),
+                            portraitCutBottom = obj.optInt("portraitCutBottom", 0),
+                            portraitCanvasW = obj.optInt("portraitCanvasW", 720),
+                            portraitCanvasH = obj.optInt("portraitCanvasH", 1600),
+                            cutLeft = obj.optInt("cutLeft", 275),
+                            cutTop = obj.optInt("cutTop", 56),
+                            cutRight = obj.optInt("cutRight", 1325),
+                            cutBottom = obj.optInt("cutBottom", 844),
+                            canvasW = obj.optInt("canvasW", 1600),
+                            canvasH = obj.optInt("canvasH", 900),
                             accentHex = obj.optString("accentHex", "#38BDF8"),
                             isCustom = false,
                         ),
@@ -174,14 +240,26 @@ object BezelRepository {
         return systemSpecific + otherSystems + universal + custom
     }
 
-    fun findByIdOrKey(context: Context, rawId: String?): ImageBezelDef? {
+    fun findByIdOrKey(
+        context: Context,
+        rawId: String?,
+        systemHint: SaturnConsoleSystem = SaturnConsoleSystem.SEGA_SATURN,
+    ): ImageBezelDef? {
         val cleaned = rawId?.trim()?.takeIf { it.isNotBlank() } ?: return null
+        if (cleaned.equals(BEZEL_ID_NONE, ignoreCase = true) || cleaned.equals(BEZEL_ID_AUTO, ignoreCase = true)) {
+            return null
+        }
         return if (cleaned.startsWith("custom_bezel:", ignoreCase = true)) {
             val id = cleaned.substringAfter(':')
             listCustomBezels(context).firstOrNull { it.id.equals(id, ignoreCase = true) }
         } else {
             val id = cleaned.removePrefix("bezel:")
-            loadCatalog(context).firstOrNull { it.id.equals(id, ignoreCase = true) }
+            val catalog = loadCatalog(context)
+            val pKey = platformKey(systemHint)
+            val mappedStyle = LEGACY_BEZEL_STYLE_MAP[id.lowercase()] ?: id
+            catalog.firstOrNull { it.id.equals(id, ignoreCase = true) }
+                ?: catalog.firstOrNull { it.id.equals("${pKey}__${mappedStyle}", ignoreCase = true) }
+                ?: catalog.firstOrNull { it.variantStyle.equals(mappedStyle, ignoreCase = true) && it.platform.equals(pKey, ignoreCase = true) }
                 ?: listCustomBezels(context).firstOrNull { it.id.equals(id, ignoreCase = true) }
         }
     }
@@ -192,11 +270,14 @@ object BezelRepository {
         selectedId: String?,
     ): ImageBezelDef? {
         val cleanId = selectedId?.trim().orEmpty()
+        if (cleanId.equals(BEZEL_ID_NONE, ignoreCase = true)) {
+            return null
+        }
         if (cleanId.isNotEmpty() && !cleanId.equals(BEZEL_ID_AUTO, ignoreCase = true)) {
-            findByIdOrKey(context, cleanId)?.let { return it }
+            findByIdOrKey(context, cleanId, system)?.let { return it }
         }
         val defaultId = defaultBezelIdForSystem(system)
-        return findByIdOrKey(context, defaultId) ?: loadCatalog(context).firstOrNull()
+        return findByIdOrKey(context, defaultId, system) ?: loadCatalog(context).firstOrNull()
     }
 
 

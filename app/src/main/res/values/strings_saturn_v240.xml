@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="saturn_credits_ymir_summary">Open-source C++20 Sega Saturn emulation engine by StrikerX3 (GPLv3)</string>
+    <string name="saturn_credits_ymir_title">Ymir (StrikerX3)</string>
+    <string name="saturn_filter_hisaturn">Hitachi Hi-Saturn</string>
+    <string name="saturn_filter_vsaturn">JVC V-Saturn</string>
+    <string name="saturn_platform_filter_all">Platform: All</string>
+    <string name="sgw_stage_connecting">Connecting to STORM GAMES WORLD</string>
+    <string name="sgw_stage_downloading">Downloading</string>
+    <string name="sgw_stage_extracting">Extracting archive</string>
+    <string name="sgw_stage_installing">Installing to library</string>
+    <string name="sgw_stage_updating_saves">Updating and migrating saves</string>
+
+    <string name="saturn_image_bezel_none">No Bezel</string>
+    <string name="saturn_skin_tab_vsaturn">V-Saturn</string>
+    <string name="saturn_skin_tab_hisaturn">Hi-Saturn</string>
+    <string name="saturn_bezel_style_hardware_art">Studio Hardware</string>
+    <string name="saturn_bezel_style_classic_cartridge">Warm Retro Room</string>
+    <string name="saturn_bezel_style_super_border">Sleek Hardware Frame</string>
+    <string name="saturn_bezel_style_cyber_arcade">Neon Arcade Night</string>
+    <string name="saturn_bezel_style_museum_dark">Broadcast PVM Dark</string>
+    <string name="saturn_bezel_style_retro_magazine">Collector Showcase</string>
+
+    <string name="rom_action_delete_game">Delete game</string>
+    <string name="rom_action_delete_game_sub">Permanently remove ROM file from device</string>
+    <string name="rom_delete_confirm_title">Delete game from device?</string>
+    <string name="rom_delete_confirm_message">This file will be permanently deleted from storage and removed from your library.</string>
+    <string name="rom_delete_success">Deleted: %1$s</string>
+    <string name="rom_delete_need_write_permission">Write access is required. Re-add the folder with write permission to delete files.</string>
+    <string name="rom_delete_failed">Could not delete the game file.</string>
+    <string name="sgw_direct_play_title">Direct launch from STORM GAMES WORLD</string>
+    <string name="sgw_direct_play_summary">Show STORM GAMES WORLD games in the main library and stream them on demand</string>
+    <string name="sgw_streaming_launch_title">Preparing game stream...</string>
+
+    <string name="rewind_speed_title">Rewind speed</string>
+    <string name="player_1">Player 1</string>
+    <string name="player_2">Player 2</string>
+    <string name="swap_players">Swap P1 / P2</string>
+    <string name="gamepad_p1_fallback_touch">Touch + Keyboard</string>
+    <string name="gamepad_p2_waiting">Connect 2nd gamepad</string>
+    <string name="active_virtual_port_title">Active virtual port</string>
+    <string name="active_virtual_port_p1_banner">Virtual pad routed to Player 1 (1P)</string>
+    <string name="active_virtual_port_p2_banner">Virtual pad routed to Player 2 (2P)</string>
+</resources>

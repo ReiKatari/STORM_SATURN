@@ -114,7 +114,8 @@ fun LayoutsScreen(
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null && exportingLayout != null) {
-            viewModel.exportLayout(context, exportingLayout!!, uri) { success ->
+            val layoutToExport = exportingLayout ?: return@rememberLauncherForActivityResult
+        viewModel.exportLayout(context, layoutToExport, uri) { success ->
                 android.widget.Toast.makeText(
                     context,
                     if (success) R.string.layout_export_success else R.string.layout_operation_failed,
@@ -318,7 +319,7 @@ private fun LayoutsScreenContent(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 12.dp, bottom = 16.dp),
+                        .padding(vertical = if (androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }) 4.dp else 6.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     UnifiedBackButton(
@@ -534,7 +535,7 @@ private fun PreviewLayoutsScreen() {
             layouts = listOf(
                 LayoutConfiguration(
                     id = LayoutConfiguration.DEFAULT_ID,
-                    name = "Default",
+                    name = stringResource(R.string.default_layout_name),
                     type = LayoutConfiguration.LayoutType.DEFAULT,
                     orientation = LayoutConfiguration.LayoutOrientation.FOLLOW_SYSTEM,
                     useCustomOpacity = false,
@@ -543,7 +544,7 @@ private fun PreviewLayoutsScreen() {
                 ),
                 LayoutConfiguration(
                     id = UUID.randomUUID(),
-                    name = "Custom Layout",
+                    name = stringResource(R.string.ui_layout_custom_name),
                     type = LayoutConfiguration.LayoutType.CUSTOM,
                     orientation = LayoutConfiguration.LayoutOrientation.FOLLOW_SYSTEM,
                     useCustomOpacity = false,

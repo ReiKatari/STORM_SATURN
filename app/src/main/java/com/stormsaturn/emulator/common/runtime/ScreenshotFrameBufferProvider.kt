@@ -45,10 +45,10 @@ class ScreenshotFrameBufferProvider {
 
     private fun ensureBufferIsReady(): ByteBuffer {
         if (screenshotBuffer != null) {
-            return screenshotBuffer!!
+            return requireNotNull(screenshotBuffer)
         }
 
         screenshotBuffer = ByteBuffer.allocateDirect(SCREEN_WIDTH * SCREEN_HEIGHT * 4).order(ByteOrder.nativeOrder())
-        return screenshotBuffer!!
+        return requireNotNull(screenshotBuffer)
     }
 }

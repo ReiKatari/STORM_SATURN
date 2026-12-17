@@ -7,25 +7,24 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Icon
@@ -34,10 +33,13 @@ import androidx.compose.material.SliderDefaults
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.FileOpen
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Tv
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -57,7 +59,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.preference.PreferenceManager
@@ -65,6 +66,8 @@ import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.data.BezelRepository
 import com.stormsaturn.emulator.data.ImageBezelDef
 import com.stormsaturn.emulator.domain.model.SaturnConsoleSystem
+import com.stormsaturn.emulator.ui.common.StormDropdownOption
+import com.stormsaturn.emulator.ui.common.StormPlatformDropdown
 import com.stormsaturn.emulator.ui.common.WatermelonSwitch
 import com.stormsaturn.emulator.ui.settings.dialogs.SettingsDialogScaffold
 import com.stormsaturn.emulator.ui.settings.dialogs.showSettingsComposeDialog
@@ -77,9 +80,18 @@ import kotlinx.coroutines.withContext
 private enum class BezelFilterTab {
     ALL,
     SATURN,
+    V_SATURN,
+    HI_SATURN,
     STV,
-    UNIVERSAL,
     CUSTOM,
+}
+
+private fun defaultTabForSystem(system: SaturnConsoleSystem): BezelFilterTab = when (system) {
+    SaturnConsoleSystem.SEGA_SATURN -> BezelFilterTab.SATURN
+    SaturnConsoleSystem.V_SATURN -> BezelFilterTab.V_SATURN
+    SaturnConsoleSystem.HI_SATURN -> BezelFilterTab.HI_SATURN
+    SaturnConsoleSystem.SEGA_STV -> BezelFilterTab.STV
+    SaturnConsoleSystem.AUTO -> BezelFilterTab.ALL
 }
 
 object SaturnBezelPickerDialog {
@@ -88,7 +100,7 @@ object SaturnBezelPickerDialog {
         activeSystem: SaturnConsoleSystem = SaturnConsoleSystem.SEGA_SATURN,
         onImportBezel: (() -> Unit)? = null,
     ): Dialog {
-        return showSettingsComposeDialog(context) { dismiss ->
+        return showSettingsComposeDialog(context, fullScreen = true) { dismiss ->
             SaturnBezelPickerContent(
                 activeSystem = activeSystem,
                 onImportBezel = onImportBezel,
@@ -118,7 +130,7 @@ private fun SaturnBezelPickerContent(
         mutableIntStateOf(prefs.getInt(BezelRepository.PREF_IMAGE_BEZEL_OPACITY, 100).coerceIn(30, 100))
     }
     var refreshTick by remember { mutableIntStateOf(0) }
-    var selectedTab by remember { mutableStateOf(BezelFilterTab.ALL) }
+    var selectedTab by remember(activeSystem) { mutableStateOf(defaultTabForSystem(activeSystem)) }
 
     DisposableEffect(prefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
@@ -144,8 +156,9 @@ private fun SaturnBezelPickerContent(
         when (selectedTab) {
             BezelFilterTab.ALL -> allBezels
             BezelFilterTab.SATURN -> allBezels.filter { it.system.equals("SATURN", ignoreCase = true) }
+            BezelFilterTab.V_SATURN -> allBezels.filter { it.system.equals("V_SATURN", ignoreCase = true) }
+            BezelFilterTab.HI_SATURN -> allBezels.filter { it.system.equals("HI_SATURN", ignoreCase = true) }
             BezelFilterTab.STV -> allBezels.filter { it.system.equals("STV", ignoreCase = true) }
-            BezelFilterTab.UNIVERSAL -> allBezels.filter { it.system.equals("ALL", ignoreCase = true) }
             BezelFilterTab.CUSTOM -> allBezels.filter { it.isCustom }
         }
     }
@@ -160,13 +173,23 @@ private fun SaturnBezelPickerContent(
             .apply()
     }
 
+    fun clearBezel() {
+        bezelEnabled = false
+        selectedBezelId = BezelRepository.BEZEL_ID_NONE
+        prefs.edit()
+            .putBoolean(BezelRepository.PREF_IMAGE_BEZEL_ENABLED, false)
+            .putString(BezelRepository.PREF_IMAGE_BEZEL_ID, BezelRepository.BEZEL_ID_NONE)
+            .apply()
+    }
+
     SettingsDialogScaffold(
         title = stringResource(R.string.saturn_image_bezel_picker_title),
         subtitle = stringResource(R.string.saturn_image_bezel_enable_summary),
         icon = Icons.Filled.Tv,
         onDismiss = onDismiss,
+        fullScreen = true,
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
             // Enable toggle, opacity slider, import action
             Column(
                 modifier = Modifier
@@ -250,60 +273,137 @@ private fun SaturnBezelPickerContent(
                 )
             }
 
-            // System Filter Tabs
-            Row(
+            // System Filter Dropdown (Nano Banana 3 Icons, Zero Horizontal Scroll Strips)
+            val platformCounts = remember(allBezels) {
+                mapOf(
+                    BezelFilterTab.ALL to allBezels.size,
+                    BezelFilterTab.SATURN to allBezels.count { it.system.equals("SATURN", ignoreCase = true) },
+                    BezelFilterTab.V_SATURN to allBezels.count { it.system.equals("V_SATURN", ignoreCase = true) },
+                    BezelFilterTab.HI_SATURN to allBezels.count { it.system.equals("HI_SATURN", ignoreCase = true) },
+                    BezelFilterTab.STV to allBezels.count { it.system.equals("STV", ignoreCase = true) },
+                    BezelFilterTab.CUSTOM to allBezels.count { it.isCustom },
+                )
+            }
+            val dropdownOptions = listOf(
+                StormDropdownOption(
+                    value = BezelFilterTab.ALL,
+                    label = stringResource(R.string.saturn_image_bezel_tab_all),
+                    iconRes = R.drawable.ic_plat_all,
+                    count = platformCounts[BezelFilterTab.ALL],
+                ),
+                StormDropdownOption(
+                    value = BezelFilterTab.SATURN,
+                    label = stringResource(R.string.saturn_skin_tab_saturn),
+                    iconRes = R.drawable.ic_plat_saturn,
+                    count = platformCounts[BezelFilterTab.SATURN],
+                ),
+                StormDropdownOption(
+                    value = BezelFilterTab.V_SATURN,
+                    label = stringResource(R.string.saturn_skin_tab_vsaturn),
+                    iconRes = R.drawable.ic_plat_vsaturn,
+                    count = platformCounts[BezelFilterTab.V_SATURN],
+                ),
+                StormDropdownOption(
+                    value = BezelFilterTab.HI_SATURN,
+                    label = stringResource(R.string.saturn_skin_tab_hisaturn),
+                    iconRes = R.drawable.ic_plat_hisaturn,
+                    count = platformCounts[BezelFilterTab.HI_SATURN],
+                ),
+                StormDropdownOption(
+                    value = BezelFilterTab.STV,
+                    label = stringResource(R.string.saturn_skin_tab_stv),
+                    iconRes = R.drawable.ic_plat_stv,
+                    count = platformCounts[BezelFilterTab.STV],
+                ),
+                StormDropdownOption(
+                    value = BezelFilterTab.CUSTOM,
+                    label = stringResource(R.string.saturn_image_bezel_tab_custom),
+                    vectorIcon = Icons.Filled.Tune,
+                    count = platformCounts[BezelFilterTab.CUSTOM],
+                ),
+            )
+            StormPlatformDropdown(
+                selectedValue = selectedTab,
+                options = dropdownOptions,
+                onSelected = { selectedTab = it },
+                isActive = selectedTab != BezelFilterTab.ALL,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 14.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                val tabs = listOf(
-                    BezelFilterTab.ALL to stringResource(R.string.saturn_image_bezel_tab_all),
-                    BezelFilterTab.SATURN to stringResource(R.string.saturn_skin_tab_saturn),
-                    BezelFilterTab.STV to stringResource(R.string.saturn_skin_tab_stv),
-                    BezelFilterTab.UNIVERSAL to stringResource(R.string.saturn_image_bezel_tab_universal),
-                    BezelFilterTab.CUSTOM to stringResource(R.string.saturn_image_bezel_tab_custom),
-                )
-                tabs.forEach { (tab, title) ->
-                    val tabSelected = selectedTab == tab
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (tabSelected) colors.green.copy(alpha = 0.20f) else colors.surface2)
-                            .border(
-                                width = if (tabSelected) 1.5.dp else 1.dp,
-                                color = if (tabSelected) colors.green else colors.line,
-                                shape = RoundedCornerShape(10.dp),
-                            )
-                            .clickable { selectedTab = tab }
-                            .padding(horizontal = 11.dp, vertical = 6.dp),
-                    ) {
-                        Text(
-                            text = title,
-                            color = if (tabSelected) colors.green else colors.text2,
-                            fontFamily = SpaceGrotesk,
-                            fontSize = 11.5.sp,
-                            fontWeight = if (tabSelected) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
+            )
 
             Spacer(Modifier.height(6.dp))
 
-            // 2-Column Bezel Cards Grid
+            // 2-Column Bezel Cards Grid (unclipped top/bottom items inside full-screen scrollable grid)
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 148.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 200.dp, max = 380.dp)
+                    .weight(1f)
                     .padding(horizontal = 12.dp),
-                contentPadding = PaddingValues(bottom = 14.dp, top = 4.dp),
+                contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                item(key = "none_bezel") {
+                    val isNoneSelected = !bezelEnabled || selectedBezelId.equals(BezelRepository.BEZEL_ID_NONE, ignoreCase = true)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (isNoneSelected) colors.green.copy(alpha = 0.14f) else colors.surface2)
+                            .border(
+                                width = if (isNoneSelected) 2.dp else 1.dp,
+                                color = if (isNoneSelected) colors.green else colors.line,
+                                shape = RoundedCornerShape(14.dp),
+                            )
+                            .clickable { clearBezel() }
+                            .padding(8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(16f / 9f)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(colors.bg),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Block,
+                                contentDescription = null,
+                                tint = if (isNoneSelected) colors.green else colors.text2,
+                                modifier = Modifier.size(26.dp),
+                            )
+                            if (isNoneSelected) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(4.dp)
+                                        .size(20.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.green),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(Icons.Filled.Check, contentDescription = null, tint = colors.bg, modifier = Modifier.size(13.dp))
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = stringResource(R.string.saturn_image_bezel_none),
+                            color = if (isNoneSelected) colors.green else colors.text,
+                            fontFamily = SpaceGrotesk,
+                            fontSize = 11.5.sp,
+                            lineHeight = 15.sp,
+                            fontWeight = if (isNoneSelected) FontWeight.Bold else FontWeight.Medium,
+                            textAlign = TextAlign.Center,
+                            softWrap = true,
+                            minLines = 2,
+                        )
+                    }
+                }
+
                 if (selectedTab == BezelFilterTab.ALL) {
                     item(key = "auto_bezel") {
                         val isAutoSelected = bezelEnabled && selectedBezelId.equals(BezelRepository.BEZEL_ID_AUTO, ignoreCase = true)
@@ -359,11 +459,11 @@ private fun SaturnBezelPickerContent(
                                 color = if (isAutoSelected) colors.green else colors.text,
                                 fontFamily = SpaceGrotesk,
                                 fontSize = 11.5.sp,
+                                lineHeight = 15.sp,
                                 fontWeight = if (isAutoSelected) FontWeight.Bold else FontWeight.Medium,
                                 textAlign = TextAlign.Center,
-                                maxLines = 2,
+                                softWrap = true,
                                 minLines = 2,
-                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -426,7 +526,7 @@ private fun BezelPreviewCard(
                 shape = RoundedCornerShape(14.dp),
             )
             .clickable(onClick = onSelect)
-            .padding(8.dp),
+            .padding(horizontal = 8.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
@@ -491,15 +591,20 @@ private fun BezelPreviewCard(
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            text = bezel.title,
+            text = BezelRepository.localizedTitle(context, bezel),
             color = if (selected) colors.green else colors.text,
             fontFamily = SpaceGrotesk,
             fontSize = 11.5.sp,
+            lineHeight = 15.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             textAlign = TextAlign.Center,
-            maxLines = 2,
+            softWrap = true,
             minLines = 2,
+            maxLines = 3,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 2.dp),
         )
     }
 }

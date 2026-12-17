@@ -253,11 +253,19 @@ private:
         attempts.push_back({ oboe::AudioApi::OpenSLES, oboe::PerformanceMode::None, oboe::kUnspecified });
 
         for (const auto& att : attempts) {
+            const oboe::SharingMode sharing_modes[2] = {
+                (latency_mode_ == 0 && att.perf == oboe::PerformanceMode::LowLatency)
+                    ? oboe::SharingMode::Exclusive
+                    : oboe::SharingMode::Shared,
+                oboe::SharingMode::Shared
+            };
+            const int sharing_tries = (sharing_modes[0] != sharing_modes[1]) ? 2 : 1;
+            for (int st = 0; st < sharing_tries; ++st) {
             oboe::AudioStreamBuilder builder;
             builder.setDirection(oboe::Direction::Output)
                    ->setAudioApi(att.api)
                    ->setPerformanceMode(att.perf)
-                   ->setSharingMode(oboe::SharingMode::Shared)
+                   ->setSharingMode(sharing_modes[st])
                    ->setFormat(oboe::AudioFormat::I16)
                    ->setFormatConversionAllowed(true)
                    ->setSampleRateConversionQuality(oboe::SampleRateConversionQuality::Medium)
@@ -273,6 +281,9 @@ private:
                 stream_.reset();
                 continue;
             }
+            break;
+            }
+            if (!stream_) continue;
 
             const int32_t req_buf = (latency_mode_ == 0) ? 512 : ((latency_mode_ == 2) ? 2048 : 1024);
             const int32_t burst = std::max<int32_t>(1, stream_->getFramesPerBurst());
@@ -297,7 +308,7 @@ private:
             callback_count_.store(0, std::memory_order_relaxed);
             started_at_ms_.store(steady_now_ms(), std::memory_order_relaxed);
 
-            res = stream_->requestStart();
+            const oboe::Result res = stream_->requestStart();
             if (res != oboe::Result::OK) {
                 running_.store(false, std::memory_order_release);
                 stopping_.store(true, std::memory_order_release);

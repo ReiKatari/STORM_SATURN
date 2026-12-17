@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="v790_ram_cheat_finder_tab">内存作弊查找器</string>
-    <string name="v790_ram_finder_title">内存扫描器</string>
     <string name="v790_ram_bitness_8">8位 (1字节)</string>
     <string name="v790_ram_bitness_16">16位 (2字节)</string>
     <string name="v790_ram_bitness_32">32位 (4字节)</string>
@@ -19,17 +18,11 @@
     <string name="v790_ram_prev_val">此前：%1$s</string>
     <string name="v790_ram_btn_test">测试</string>
     <string name="v790_ram_btn_create_cheat">创建金手指</string>
-    <string name="v790_ram_test_success">已写入内存</string>
-    <string name="v790_ram_test_fail">写入失败</string>
     <string name="v790_ram_cheat_created">金手指已创建并复制到剪贴板！</string>
     <string name="v790_ram_enter_value">输入数值...</string>
     <string name="v790_ram_cheat_name">内存 0x%1$08X</string>
     <string name="v790_ram_hex_input">HEX</string>
     <string name="v790_ram_dec_input">DEC</string>
     <string name="v790_ram_not_ready">模拟器内存不可用</string>
-    <string name="v790_ram_searching">正在扫描内存...</string>
-    <string name="mic_agc_noise_gate_title">自适应降噪与麦克风AGC</string>
-    <string name="mic_agc_noise_gate_summary">直流低频消除、环境噪音抑制与语音平滑增益</string>
-    <string name="v790_vulkan_pipeline_cache_status">Vulkan着色器管线缓存已启用</string>
     <string name="v790_ram_value_required">需要输入数值</string>
 </resources>

@@ -30,7 +30,7 @@ class RomDetailsViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
-    private val _rom = MutableStateFlow(savedStateHandle.get<RomParcelable>(RomDetailsActivity.KEY_ROM)!!.rom)
+    private val _rom = MutableStateFlow(requireNotNull(savedStateHandle.get<RomParcelable>(RomDetailsActivity.KEY_ROM)).rom)
     val rom = _rom.asStateFlow()
 
     private val _romConfig = MutableStateFlow(_rom.value.config)

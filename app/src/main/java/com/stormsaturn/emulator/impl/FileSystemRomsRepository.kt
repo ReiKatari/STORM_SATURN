@@ -194,6 +194,25 @@ class FileSystemRomsRepository(
             return if (bScore > aScore) b else a
         }
 
+        internal fun belongsToUnreachableFolder(rom: Rom, unreachableDirs: List<Uri>): Boolean {
+            if (unreachableDirs.isEmpty()) return false
+            val romParent = rom.parentTreeUri
+            val romPath = if (rom.uri.scheme.equals("file", ignoreCase = true)) rom.uri.path else null
+            for (dirUri in unreachableDirs) {
+                if (romParent != null) {
+                    if (romParent == dirUri) return true
+                    val pKey = canonicalStorageKey(romParent.toString())
+                    val dKey = canonicalStorageKey(dirUri.toString())
+                    if (pKey.isNotBlank() && pKey == dKey) return true
+                }
+                if (dirUri.scheme.equals("file", ignoreCase = true) && !dirUri.path.isNullOrBlank() && !romPath.isNullOrBlank()) {
+                    val normDir = dirUri.path!!.trimEnd('/') + "/"
+                    if (romPath.startsWith(normDir, ignoreCase = true)) return true
+                }
+            }
+            return false
+        }
+
         private fun normalizeFilesystemPathKey(rawPath: String): String {
             val clean = collapseSlashes(rawPath.replace('\\', '/')).trimEnd('/')
             val lower = clean.lowercase()
@@ -415,14 +434,19 @@ class FileSystemRomsRepository(
             val seenCanonicalKeys = HashSet<String>()
             val discovered = mutableListOf<Rom>()
             val statuses = mutableListOf<RomDirectoryScanStatus>()
+            val unreachableDirs = mutableListOf<Uri>()
 
             for (dirUri in effectiveDirectories) {
-                val treeDoc = if (dirUri.scheme == "file") {
-                    dirUri.path?.let { File(it) }?.takeIf { it.isDirectory }?.let { DocumentFile.fromFile(it) }
-                } else {
-                    DocumentFile.fromTreeUri(context, dirUri)
-                }
-                if (treeDoc == null || !treeDoc.exists()) {
+                val treeDoc = runCatching {
+                    if (dirUri.scheme == "file") {
+                        dirUri.path?.let { File(it) }?.takeIf { it.isDirectory }?.let { DocumentFile.fromFile(it) }
+                    } else {
+                        DocumentFile.fromTreeUri(context, dirUri)
+                    }
+                }.getOrNull()
+                val readable = treeDoc != null && runCatching { treeDoc.exists() && treeDoc.canRead() }.getOrDefault(false)
+                if (!readable || treeDoc == null) {
+                    unreachableDirs.add(dirUri)
                     statuses.add(RomDirectoryScanStatus(dirUri, System.currentTimeMillis(), RomDirectoryScanStatus.ScanResult.NOT_SCANNED))
                     continue
                 }
@@ -430,17 +454,19 @@ class FileSystemRomsRepository(
                 collectSaturnDiscs(treeDoc, dirUri, existingByUri, existingByCanonical, seenCanonicalKeys, discovered)
             }
 
-            // Preserve any custom-opened single ROMs that aren't in a scan dir and still exist
-            val singleOpened = roms.filter { rom ->
+            // Preserve any custom-opened single ROMs and ROMs from temporarily unplugged MicroSD / USB OTG folders
+            val preservedRoms = roms.filter { rom ->
+                val cKey = canonicalStorageKey(rom.uri.toString())
+                if (cKey in seenCanonicalKeys) return@filter false
+                if (belongsToUnreachableFolder(rom, unreachableDirs)) return@filter true
                 if (rom.parentTreeUri != null) return@filter false
-                if (canonicalStorageKey(rom.uri.toString()) in seenCanonicalKeys) return@filter false
                 if (rom.uri.scheme.equals("file", ignoreCase = true)) {
                     val path = rom.uri.path
                     if (path.isNullOrBlank() || !File(path).isFile) return@filter false
                 }
                 true
             }
-            val finalRoms = deduplicateRoms(discovered + singleOpened)
+            val finalRoms = deduplicateRoms(discovered + preservedRoms)
             roms.clear()
             roms.addAll(finalRoms)
             romsState.value = roms.toList()
@@ -459,7 +485,7 @@ class FileSystemRomsRepository(
         seenCanonicalKeys: MutableSet<String>,
         out: MutableList<Rom>,
     ) {
-        val children = dir.listFiles()
+        val children = runCatching { dir.listFiles() }.getOrNull() ?: return
         // Hide companion binary/iso tracks when a .cue/.ccd/.mds/.m3u descriptor sheet with the same stem exists.
         val sheetStems = children.mapNotNull {
             val name = it.name ?: return@mapNotNull null

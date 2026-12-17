@@ -16,6 +16,8 @@ class ConnectedControllerManager : InputManager.InputDeviceListener {
     private val _hasPhysicalGamepad = MutableStateFlow(false)
     val hasPhysicalGamepad: StateFlow<Boolean> = _hasPhysicalGamepad.asStateFlow()
 
+    var onControllerDisconnected: ((Int) -> Unit)? = null
+
     fun startTrackingControllers() {
         val list = mutableListOf<InputDevice>()
         InputDevice.getDeviceIds().forEach { id ->
@@ -30,6 +32,7 @@ class ConnectedControllerManager : InputManager.InputDeviceListener {
     fun stopTrackingControllers() {
         _managedControllers.value = emptyList()
         _hasPhysicalGamepad.value = false
+        onControllerDisconnected?.invoke(-1)
     }
 
     override fun onInputDeviceAdded(deviceId: Int) {
@@ -49,6 +52,7 @@ class ConnectedControllerManager : InputManager.InputDeviceListener {
             _hasPhysicalGamepad.value = next.isNotEmpty()
             next
         }
+        onControllerDisconnected?.invoke(deviceId)
     }
 
     override fun onInputDeviceChanged(deviceId: Int) {
@@ -64,17 +68,56 @@ class ConnectedControllerManager : InputManager.InputDeviceListener {
     private fun isValidController(device: InputDevice): Boolean {
         val enabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) device.isEnabled else true
         val sources = device.sources
-        val hasGamepadSource = (sources and (InputDevice.SOURCE_GAMEPAD or InputDevice.SOURCE_JOYSTICK)) != 0 ||
-            device.supportsSource(InputDevice.SOURCE_GAMEPAD) ||
-            device.supportsSource(InputDevice.SOURCE_JOYSTICK)
-        val hasFaceButtons = device.hasKeys(
+        val hasGamepadKeys = device.hasKeys(
             KeyEvent.KEYCODE_BUTTON_A,
             KeyEvent.KEYCODE_BUTTON_B,
             KeyEvent.KEYCODE_BUTTON_X,
             KeyEvent.KEYCODE_BUTTON_Y,
             KeyEvent.KEYCODE_BUTTON_START,
-            KeyEvent.KEYCODE_DPAD_CENTER,
-        ).any { it } || (sources and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
-        return enabled && !device.isVirtual && hasGamepadSource && hasFaceButtons
+            KeyEvent.KEYCODE_BUTTON_L1,
+            KeyEvent.KEYCODE_BUTTON_R1,
+        ).any { it }
+        val hasJoystickAxes = device.motionRanges.any { range ->
+            (range.source and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK ||
+                (range.source and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+        }
+        return isRealPhysicalGamepad(
+            enabled = enabled,
+            isVirtual = device.isVirtual,
+            sources = sources,
+            name = device.name,
+            hasGamepadKeys = hasGamepadKeys,
+            hasJoystickAxes = hasJoystickAxes,
+        )
+    }
+
+    companion object {
+        private val IGNORED_DEVICE_KEYWORDS = listOf(
+            "fingerprint",
+            "uinput-fpc",
+            "goodix",
+            "gpio-keys",
+            "qwerty",
+        )
+
+        fun isRealPhysicalGamepad(
+            enabled: Boolean,
+            isVirtual: Boolean,
+            sources: Int,
+            name: String?,
+            hasGamepadKeys: Boolean,
+            hasJoystickAxes: Boolean,
+        ): Boolean {
+            if (!enabled || isVirtual) return false
+            val isGamepadExact = (sources and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+            val isJoystickExact = (sources and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
+            if (!isGamepadExact && !isJoystickExact) return false
+
+            val lowerName = name?.lowercase().orEmpty()
+            if (IGNORED_DEVICE_KEYWORDS.any { it in lowerName }) {
+                return false
+            }
+            return isGamepadExact || hasGamepadKeys || hasJoystickAxes
+        }
     }
 }

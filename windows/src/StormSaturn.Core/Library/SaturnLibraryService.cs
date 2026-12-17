@@ -148,7 +148,12 @@ public sealed class SaturnLibraryService
             }
 
             string[] prio = [".m3u", ".cue", ".chd", ".iso", ".ccd", ".mds", ".mdf"];
-            var allFiles = Directory.EnumerateFiles(outDir, "*.*", SearchOption.AllDirectories).ToList();
+            var allFiles = Directory.EnumerateFiles(outDir, "*.*", new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                IgnoreInaccessible = true,
+                AttributesToSkip = FileAttributes.System | FileAttributes.Hidden
+            }).ToList();
             foreach (string pe in prio)
             {
                 string? match = allFiles.FirstOrDefault(f => string.Equals(Path.GetExtension(f), pe, StringComparison.OrdinalIgnoreCase));
@@ -178,14 +183,46 @@ public sealed class SaturnLibraryService
         return null;
     }
 
+    public static IReadOnlyList<DriveInfo> EnumerateReadyDrives()
+    {
+        var drives = new List<DriveInfo>();
+        try
+        {
+            foreach (var d in DriveInfo.GetDrives())
+            {
+                try
+                {
+                    if (d.IsReady && d.DriveType is DriveType.Fixed or DriveType.Removable)
+                    {
+                        drives.Add(d);
+                    }
+                }
+                catch { }
+            }
+        }
+        catch { }
+        return drives;
+    }
+
     public async Task ScanDirectoriesAsync(IEnumerable<string> configuredDirs, CancellationToken ct = default)
     {
+        var allConfigured = new List<string>();
         var dirs = new List<string>();
+        var offlineDirs = new List<string>();
         foreach (string d in SaturnPaths.DiscoverGameDirectories().Concat(configuredDirs ?? []))
         {
-            if (!string.IsNullOrWhiteSpace(d) && Directory.Exists(d) && !dirs.Contains(d, StringComparer.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(d)) continue;
+            if (!allConfigured.Contains(d, StringComparer.OrdinalIgnoreCase))
             {
-                dirs.Add(d);
+                allConfigured.Add(d);
+            }
+            if (Directory.Exists(d))
+            {
+                if (!dirs.Contains(d, StringComparer.OrdinalIgnoreCase)) dirs.Add(d);
+            }
+            else
+            {
+                if (!offlineDirs.Contains(d, StringComparer.OrdinalIgnoreCase)) offlineDirs.Add(d);
             }
         }
 
@@ -193,13 +230,19 @@ public sealed class SaturnLibraryService
         {
             var foundPaths = new List<string>();
             var m3uReferencedDiscs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var safeEnumOpts = new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                IgnoreInaccessible = true,
+                AttributesToSkip = FileAttributes.System | FileAttributes.Hidden
+            };
 
             foreach (string dir in dirs)
             {
                 if (ct.IsCancellationRequested) break;
                 try
                 {
-                    foreach (string file in Directory.EnumerateFiles(dir, "*.*", SearchOption.AllDirectories))
+                    foreach (string file in Directory.EnumerateFiles(dir, "*.*", safeEnumOpts))
                     {
                         if (ct.IsCancellationRequested) break;
                         if (!IsSupportedDiscExtension(file)) continue;
@@ -233,10 +276,12 @@ public sealed class SaturnLibraryService
 
             var inspected = new List<SaturnGameRecord>(filteredPaths.Count);
             var existingMap = AllGames.ToDictionary(g => g.FilePath, StringComparer.OrdinalIgnoreCase);
+            var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (string path in filteredPaths)
             {
                 if (ct.IsCancellationRequested) break;
+                seenPaths.Add(path);
                 if (existingMap.TryGetValue(path, out var prev) && File.Exists(path) && !string.IsNullOrWhiteSpace(prev.ProductId))
                 {
                     inspected.Add(prev);
@@ -257,6 +302,16 @@ public sealed class SaturnLibraryService
                 }
             }
 
+            // Preserve cached ROMs from temporarily unplugged external USB/SD drives
+            foreach (var prev in existingMap.Values)
+            {
+                if (string.IsNullOrWhiteSpace(prev.FilePath) || seenPaths.Contains(prev.FilePath)) continue;
+                if (IsPathUnderAnyOfflineDir(prev.FilePath, offlineDirs))
+                {
+                    inspected.Add(prev);
+                }
+            }
+
             lock (_lock)
             {
                 _games.Clear();
@@ -266,6 +321,29 @@ public sealed class SaturnLibraryService
         }, ct).ConfigureAwait(false);
 
         LibraryChanged?.Invoke();
+    }
+
+    private static bool IsPathUnderAnyOfflineDir(string filePath, IReadOnlyList<string> offlineDirs)
+    {
+        if (offlineDirs.Count == 0 || string.IsNullOrWhiteSpace(filePath)) return false;
+        string fullFile = filePath.Replace('/', '\\');
+        foreach (string off in offlineDirs)
+        {
+            if (string.IsNullOrWhiteSpace(off)) continue;
+            string prefix = off.Replace('/', '\\').TrimEnd('\\') + "\\";
+            if (fullFile.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(fullFile, off.Replace('/', '\\'), StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        try
+        {
+            string? root = Path.GetPathRoot(fullFile);
+            if (!string.IsNullOrWhiteSpace(root) && !Directory.Exists(root)) return true;
+        }
+        catch { }
+        return false;
     }
 
     public SaturnGameRecord? ImportSingleFile(string path)
@@ -431,8 +509,96 @@ public sealed class SaturnLibraryService
         game.IsFavorite = !game.IsFavorite;
         settings.FavoriteGames.RemoveAll(p => string.Equals(p, game.FilePath, StringComparison.OrdinalIgnoreCase));
         if (game.IsFavorite) settings.FavoriteGames.Add(game.FilePath);
-        SaveCache();
+        if (!game.IsCloudSgw) SaveCache();
         LibraryChanged?.Invoke();
+    }
+
+    public bool DeleteLocalGame(SaturnGameRecord game, SaturnSettings settings)
+    {
+        if (game.IsCloudSgw || string.IsNullOrWhiteSpace(game.FilePath)) return false;
+        string path = game.FilePath;
+        try
+        {
+            if (File.Exists(path))
+            {
+                var companionTracks = string.Equals(Path.GetExtension(path), ".cue", StringComparison.OrdinalIgnoreCase)
+                    ? FindUnsharedCueTracks(path)
+                    : [];
+                File.Delete(path);
+                foreach (string track in companionTracks)
+                {
+                    try { if (File.Exists(track)) File.Delete(track); } catch { }
+                }
+            }
+        }
+        catch
+        {
+            return false;
+        }
+
+        settings.FavoriteGames.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
+        settings.RecentGames.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
+        settings.PlayTimeSeconds.Remove(path);
+        RemoveGame(path);
+        return true;
+    }
+
+    private static List<string> FindUnsharedCueTracks(string cuePath)
+    {
+        var result = new List<string>();
+        try
+        {
+            string? dir = Path.GetDirectoryName(cuePath);
+            if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir)) return result;
+            var ownRefs = ExtractCueReferencedFileNames(File.ReadAllText(cuePath, Encoding.UTF8));
+            if (ownRefs.Count == 0) return result;
+
+            var shared = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string sibling in Directory.EnumerateFiles(dir, "*.*"))
+            {
+                if (string.Equals(sibling, cuePath, StringComparison.OrdinalIgnoreCase)) continue;
+                string ext = Path.GetExtension(sibling);
+                if (!string.Equals(ext, ".cue", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(ext, ".m3u", StringComparison.OrdinalIgnoreCase)) continue;
+                try
+                {
+                    foreach (string name in ExtractCueReferencedFileNames(File.ReadAllText(sibling, Encoding.UTF8)))
+                    {
+                        shared.Add(name);
+                    }
+                }
+                catch { }
+            }
+
+            foreach (string r in ownRefs)
+            {
+                if (shared.Contains(r)) continue;
+                string full = Path.Combine(dir, r);
+                string ext = Path.GetExtension(full).ToLowerInvariant();
+                if (ext is ".bin" or ".img" or ".mdf" or ".sub" or ".iso")
+                {
+                    result.Add(full);
+                }
+            }
+        }
+        catch { }
+        return result;
+    }
+
+    private static HashSet<string> ExtractCueReferencedFileNames(string cueText)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (Match m in Regex.Matches(cueText, @"FILE\s+""([^""]+)""", RegexOptions.IgnoreCase))
+        {
+            string clean = Path.GetFileName(m.Groups[1].Value.Trim().Replace('\\', '/'));
+            if (!string.IsNullOrWhiteSpace(clean)) names.Add(clean);
+        }
+        foreach (Match m in Regex.Matches(cueText, @"^\s*FILE\s+([^\s""]\S*)", RegexOptions.IgnoreCase | RegexOptions.Multiline))
+        {
+            string clean = Path.GetFileName(m.Groups[1].Value.Trim().Replace('\\', '/'));
+            if (!string.IsNullOrWhiteSpace(clean)) names.Add(clean);
+        }
+        return names;
     }
 
     public void RecordPlayStart(SaturnGameRecord game, SaturnSettings settings)
@@ -457,8 +623,17 @@ public sealed class SaturnLibraryService
     {
         List<SaturnGameRecord> snap;
         lock (_lock) snap = _games.ToList();
+        return QueryFrom(snap, searchQuery, filter, sort, modFilter);
+    }
 
-        IEnumerable<SaturnGameRecord> q = snap;
+    public static IReadOnlyList<SaturnGameRecord> QueryFrom(
+        IEnumerable<SaturnGameRecord> source,
+        string searchQuery,
+        SaturnLibraryFilter filter,
+        SaturnSortMode sort,
+        string? modFilter = null)
+    {
+        IEnumerable<SaturnGameRecord> q = source;
         if (!string.IsNullOrWhiteSpace(searchQuery))
         {
             string s = searchQuery.Trim();
@@ -623,7 +798,12 @@ public sealed class SaturnLibraryService
             foreach (string dir in new[] { SaturnPaths.SavesDirectory, SaturnPaths.StatesDirectory })
             {
                 if (!Directory.Exists(dir)) continue;
-                foreach (string file in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
+                foreach (string file in Directory.EnumerateFiles(dir, "*", new EnumerationOptions
+                {
+                    RecurseSubdirectories = true,
+                    IgnoreInaccessible = true,
+                    AttributesToSkip = FileAttributes.System | FileAttributes.Hidden
+                }))
                 {
                     string fn = Path.GetFileNameWithoutExtension(file);
                     if (string.IsNullOrWhiteSpace(fn)) continue;
@@ -776,6 +956,7 @@ public sealed class SaturnLibraryService
         if (fn.Contains("(USA)") || fn.Contains("[USA]") || fn.Contains("(US)") || fn.Contains("[US]")) return "USA";
         if (fn.Contains("(RUSSIA)") || fn.Contains("[RUSSIA]") || fn.Contains("(RUS)") || fn.Contains("[RUS]")) return "RUS";
         if (fn.Contains("(KOREA)") || fn.Contains("[KOREA]") || fn.Contains("(KOR)") || fn.Contains("[KOR]")) return "KOR";
+        if (fn.Contains("(BRAZIL)") || fn.Contains("[BRAZIL]") || fn.Contains("(BRA)") || fn.Contains("[BRA]")) return "BRA";
         if (fn.Contains("(CHINA)") || fn.Contains("[CHINA]") || fn.Contains("(CHN)") || fn.Contains("[CHN]")) return "CHN";
         if (fn.Contains("(GERMANY)") || fn.Contains("[GERMANY]") || fn.Contains("(GER)") || fn.Contains("[GER]")) return "GER";
         if (fn.Contains("(FRANCE)") || fn.Contains("[FRANCE]") || fn.Contains("(FRA)") || fn.Contains("[FRA]")) return "FRA";
@@ -791,6 +972,7 @@ public sealed class SaturnLibraryService
         if (r.Contains("USA") || r.Contains("AMERICA") || r == "US" || r == "NA") return "USA";
         if (r.Contains("RUSSIA") || r == "RU" || r == "RUS") return "RUS";
         if (r.Contains("KOREA") || r == "KR" || r == "KOR") return "KOR";
+        if (r.Contains("BRAZIL") || r == "BR" || r == "BRA") return "BRA";
         if (r.Contains("CHINA") || r == "CN" || r == "CHN") return "CHN";
         if (r.Contains("GERMAN") || r == "DE" || r == "GER") return "GER";
         if (r.Contains("FRANC") || r == "FR" || r == "FRA") return "FRA";
@@ -828,7 +1010,16 @@ public sealed class SaturnLibraryService
                 lock (_lock)
                 {
                     _games.Clear();
-                    _games.AddRange(list.Where(g => File.Exists(g.FilePath)));
+                    _games.AddRange(list.Where(g =>
+                    {
+                        if (File.Exists(g.FilePath)) return true;
+                        try
+                        {
+                            string? root = Path.GetPathRoot(g.FilePath);
+                            return !string.IsNullOrWhiteSpace(root) && !Directory.Exists(root);
+                        }
+                        catch { return false; }
+                    }));
                 }
             }
         }

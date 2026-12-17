@@ -15,7 +15,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,7 +31,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -46,15 +44,21 @@ import androidx.compose.material.SliderDefaults
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileOpen
+import androidx.compose.material.icons.filled.Gamepad
+import androidx.compose.material.icons.filled.GridOn
+import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -91,6 +95,8 @@ import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.SaturnEmulator
 import com.stormsaturn.emulator.core.NativeSaturnCore
 import com.stormsaturn.emulator.impl.RetroArchShaderLibraryManager
+import com.stormsaturn.emulator.ui.common.StormDropdownOption
+import com.stormsaturn.emulator.ui.common.StormPlatformDropdown
 import com.stormsaturn.emulator.ui.settings.dialogs.SettingsDialogScaffold
 import com.stormsaturn.emulator.ui.settings.dialogs.showSettingsComposeDialog
 import com.stormsaturn.emulator.ui.theme.LocalWatermelonColors
@@ -143,6 +149,169 @@ object RetroArchShaderDialogs {
     }
 
     private val SUPPORTED_SHADER_EXTENSIONS = setOf("slangp", "slang", "glslp", "glsl")
+    private val INTERNAL_PASS_FILENAMES = setOf(
+        "stock.slang",
+        "fsr1-easu.slang",
+        "fsr1-rcas.slang",
+        "fsr3-temporal.slang",
+        "rewind.slang",
+    )
+    private val ALIAS_CANONICAL_STEMS = mapOf(
+        "dot" to "handheld/dot",
+        "handheld/dot" to "handheld/dot",
+        "crt-lottes" to "crt/crt-lottes",
+        "crt/crt-lottes" to "crt/crt-lottes",
+        "crt-lottes-fast" to "crt/crt-lottes-fast",
+        "crt/crt-lottes-fast" to "crt/crt-lottes-fast",
+        "crt-geom" to "crt/crt-geom",
+        "crt/crt-geom" to "crt/crt-geom",
+        "crt-easymode" to "crt/crt-easymode",
+        "crt/crt-easymode" to "crt/crt-easymode",
+        "zfast-crt" to "crt/zfast-crt",
+        "crt/zfast-crt" to "crt/zfast-crt",
+        "lcd-grid-v2" to "handheld/lcd-grid-v2",
+        "handheld/lcd-grid-v2" to "handheld/lcd-grid-v2",
+        "sabr-v3" to "edge-smoothing/sabr/sabr",
+        "edge-smoothing/sabr/sabr" to "edge-smoothing/sabr/sabr",
+        "vhs-retro" to "vhs/vhs",
+        "vhs/vhs" to "vhs/vhs",
+    )
+
+    internal fun stripPackPrefix(relativePath: String): String {
+        val norm = relativePath.replace('\\', '/').trim().trimStart('/')
+        return when {
+            norm.startsWith("saturn-presets/", ignoreCase = true) -> norm.substring("saturn-presets/".length)
+            norm.startsWith("slang-pack/", ignoreCase = true) -> norm.substring("slang-pack/".length)
+            norm.startsWith("glsl-pack/", ignoreCase = true) -> norm.substring("glsl-pack/".length)
+            norm.startsWith("custom/", ignoreCase = true) -> norm.substring("custom/".length)
+            else -> norm
+        }
+    }
+
+    internal fun isInternalPassShaderPath(relativePath: String): Boolean {
+        val stripped = stripPackPrefix(relativePath).lowercase(Locale.ROOT)
+        if (stripped.isEmpty()) return true
+        if (stripped.contains("/shaders/") || stripped.startsWith("shaders/")) return true
+        val fileName = stripped.substringAfterLast('/')
+        return fileName in INTERNAL_PASS_FILENAMES
+    }
+
+    internal fun canonicalShaderDedupKey(relativePath: String): String {
+        val norm = relativePath.replace('\\', '/').trim().trimStart('/').lowercase(Locale.ROOT)
+        if (norm.startsWith("custom/")) {
+            return "custom:$norm"
+        }
+        val stripped = stripPackPrefix(norm).lowercase(Locale.ROOT)
+        val withoutExt = stripped.substringBeforeLast('.')
+        val alias = ALIAS_CANONICAL_STEMS[withoutExt]
+        return if (alias != null) "canonical:$alias" else "preset:$withoutExt"
+    }
+
+    internal fun deduplicatePresetPaths(
+        rawPaths: List<String>,
+        catalogPresetPaths: Set<String> = emptySet(),
+    ): List<String> {
+        val catalogNorm = catalogPresetPaths.map { it.replace('\\', '/').lowercase(Locale.ROOT) }.toSet()
+        fun rank(path: String): Int {
+            val norm = path.replace('\\', '/').lowercase(Locale.ROOT)
+            val stripped = stripPackPrefix(norm)
+            val inCatalog = if (stripped in catalogNorm) 0 else 100
+            val packRank = when {
+                norm.startsWith("saturn-presets/") -> 0
+                norm.startsWith("slang-pack/") -> 10
+                norm.startsWith("glsl-pack/") -> 20
+                norm.startsWith("custom/") -> 30
+                else -> 40
+            }
+            val extRank = when (norm.substringAfterLast('.', "")) {
+                "slangp" -> 0
+                "glslp" -> 1
+                "slang" -> 2
+                "glsl" -> 3
+                else -> 4
+            }
+            return inCatalog + packRank + extRank
+        }
+
+        val ordered = rawPaths
+            .map { it.replace('\\', '/').trim() }
+            .filter { it.isNotBlank() && !isInternalPassShaderPath(it) }
+            .sortedWith(compareBy<String> { rank(it) }.thenBy { it.lowercase(Locale.ROOT) })
+
+        val seenKeys = HashSet<String>(ordered.size)
+        val out = ArrayList<String>(ordered.size)
+        for (p in ordered) {
+            val key = canonicalShaderDedupKey(p)
+            if (seenKeys.add(key)) {
+                out.add(p)
+            }
+        }
+        return out.sortedWith(String.CASE_INSENSITIVE_ORDER)
+    }
+
+    internal fun normalizePresetSelectionKey(rawPath: String?): String {
+        val cleaned = rawPath
+            ?.trim()
+            ?.removePrefix("internal:")
+            ?.removePrefix("folder:")
+            ?.replace('\\', '/')
+            ?.trim()
+            .orEmpty()
+        if (cleaned.isEmpty()) return ""
+        val installedMarker = "/retroarch-shaders/installed/"
+        val currentMarker = "/retroarch-shaders/current/"
+        val idxInstalled = cleaned.indexOf(installedMarker, ignoreCase = true)
+        if (idxInstalled >= 0) {
+            return cleaned.substring(idxInstalled + installedMarker.length).trimStart('/')
+        }
+        val idxCurrent = cleaned.indexOf(currentMarker, ignoreCase = true)
+        if (idxCurrent >= 0) {
+            return cleaned.substring(idxCurrent + currentMarker.length).trimStart('/')
+        }
+        return cleaned.trimStart('/')
+    }
+
+    internal fun resolveSelectedRowKey(
+        selection: String?,
+        candidatePaths: List<String>,
+        allowUseGlobal: Boolean = false,
+    ): String {
+        if (allowUseGlobal && selection == null) return "use_global"
+        val norm = normalizePresetSelectionKey(selection)
+        if (norm.isBlank() || norm.equals("none", ignoreCase = true)) {
+            return if (allowUseGlobal) "use_global" else "preset_none"
+        }
+        val exactMatch = candidatePaths.firstOrNull {
+            normalizePresetSelectionKey(it).equals(norm, ignoreCase = true)
+        }
+        if (exactMatch != null) return exactMatch
+
+        val strippedNorm = stripPackPrefix(norm)
+        val strippedMatch = candidatePaths.firstOrNull {
+            stripPackPrefix(it).equals(strippedNorm, ignoreCase = true)
+        }
+        if (strippedMatch != null) return strippedMatch
+
+        val canonNorm = canonicalShaderDedupKey(norm)
+        val canonMatch = candidatePaths.firstOrNull {
+            canonicalShaderDedupKey(it) == canonNorm
+        }
+        return canonMatch ?: ""
+    }
+
+    private fun loadCatalogPresetPaths(context: Context): Set<String> {
+        return runCatching {
+            val raw = context.assets.open("shaders/shaders_catalog.json").bufferedReader().use { it.readText() }
+            val arr = org.json.JSONArray(raw)
+            val out = HashSet<String>(arr.length())
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val p = o.optString("presetPath").trim()
+                if (p.isNotEmpty()) out.add(p.lowercase(Locale.ROOT))
+            }
+            out
+        }.getOrDefault(emptySet())
+    }
 
     fun listInstalledPresetRelativePaths(context: Context): List<String> {
         val roots = resolveInstalledPresetRoots(context)
@@ -156,7 +325,7 @@ object RetroArchShaderDialogs {
                     found += file.relativeTo(root).invariantSeparatorsPath
                 }
         }
-        return found.sorted()
+        return deduplicatePresetPaths(found.toList(), loadCatalogPresetPaths(context))
     }
 
     fun applyConfiguredShaderToNative(context: Context, rawPreset: String?, filterOverride: String, scaleOverride: String) {
@@ -214,7 +383,7 @@ object RetroArchShaderDialogs {
         allowUseGlobal: Boolean,
         onSelected: (String?) -> Unit,
     ) {
-        showSettingsComposeDialog(context) { dismiss ->
+        showSettingsComposeDialog(context, fullScreen = true) { dismiss ->
             RetroArchPresetPickerContent(
                 currentSelection = currentSelection,
                 allowUseGlobal = allowUseGlobal,
@@ -270,7 +439,7 @@ fun showRetroArchShaderPackDialog(
     shaderLibraryManager: RetroArchShaderLibraryManager,
     onImportCustomShader: (() -> Unit)? = null,
 ) {
-    showSettingsComposeDialog(context) { dismiss ->
+    showSettingsComposeDialog(context, fullScreen = true) { dismiss ->
         RetroArchShaderManagerContent(
             shaderLibraryManager = shaderLibraryManager,
             onImportCustomShader = onImportCustomShader,
@@ -314,6 +483,32 @@ private fun shaderCategoryLabel(cat: String): String = when (cat) {
     "analog_fx" -> stringResource(R.string.shader_cat_analog_fx)
     "custom" -> stringResource(R.string.shader_cat_custom)
     else -> cat
+}
+
+@Composable
+private fun shaderCategoryIcon(cat: String) = when (cat) {
+    "featured" -> Icons.Filled.Star
+    "handheld" -> Icons.Filled.Gamepad
+    "crt" -> Icons.Filled.Tv
+    "pixel" -> Icons.Filled.GridOn
+    "upscale_aa" -> Icons.Filled.HighQuality
+    "analog_fx" -> Icons.Filled.BlurOn
+    "custom" -> Icons.Filled.Tune
+    else -> Icons.Filled.AutoAwesome
+}
+
+@Composable
+private fun buildShaderCategoryDropdownOptions(
+    presets: List<String>,
+    catalogMeta: Map<String, Pair<String, Boolean>>,
+): List<StormDropdownOption<String>> = SHADER_CATEGORIES.map { cat ->
+    val count = if (presets.isEmpty()) null else filterShaderPresets(presets, "", cat, catalogMeta).size
+    StormDropdownOption(
+        value = cat,
+        label = shaderCategoryLabel(cat),
+        vectorIcon = shaderCategoryIcon(cat),
+        count = count,
+    )
 }
 
 private fun filterShaderPresets(
@@ -417,18 +612,21 @@ private fun simulateShaderPreviewBitmap(
     val outPx = IntArray(w * h)
 
     val isCrt = !isNone && (key.contains("crt") || key.contains("scanline") || key.contains("geom") ||
-        key.contains("lottes") || key.contains("easymode") || key.contains("aperture") || key.contains("hyllian"))
+        key.contains("lottes") || key.contains("easymode") || key.contains("aperture") || key.contains("hyllian") ||
+        key.contains("fakelottes") || key.contains("caligari") || key.contains("mattias") || key.contains("consumer"))
     val isLcd = !isNone && (key.contains("lcd") || key.contains("dot") || key.contains("handheld") ||
         key.contains("dmg") || key.contains("olive") || key.contains("3ds"))
     val isOlive = !isNone && (key.contains("dmg") || key.contains("olive"))
-    val isSubpixel = !isNone && (key.contains("subpixel") || key.contains("rgb") || key.contains("lcd-grid"))
+    val isSubpixel = !isNone && (key.contains("subpixel") || key.contains("rgb") || key.contains("lcd-grid") || key.contains("lcd3x"))
     val isSmooth = !isNone && (key.contains("xbr") || key.contains("hq") || key.contains("sabr") ||
-        key.contains("scalefx") || key.contains("omniscale") || key.contains("smaa") || key.contains("fxaa"))
+        key.contains("scalefx") || key.contains("scale2x") || key.contains("omniscale") ||
+        key.contains("smaa") || key.contains("fxaa") || (key.contains("bilinear") && !key.contains("sharp")))
+    val isPixellate = !isNone && (key.contains("pixellate") || key.contains("nearest") || key.contains("sharp-bilinear"))
     val isSharpFsr = !isNone && (key.contains("fsr") || key.contains("rcas") || key.contains("sharp") ||
         key.contains("cas") || key.contains("bicubic") || key.contains("lanczos"))
     val isNtsc = !isNone && (key.contains("ntsc") || key.contains("vhs") || key.contains("composite") || key.contains("analog"))
     val isDither = !isNone && key.contains("dither")
-    val isVibrant = !isNone && (key.contains("vibrant") || key.contains("hd"))
+    val isVibrant = !isNone && (key.contains("vibrant") || key.contains("hd") || key.contains("ags101") || key.contains("gbc-color"))
     val isGray = !isNone && (key.contains("gray") || key.contains("pocket") || key.contains("mono"))
 
     val scaleBoost = when (scaleMode) {
@@ -539,6 +737,10 @@ private fun simulateShaderPreviewBitmap(
                 }
             }
 
+            if (isPixellate && x % 4 == 0 && y % 4 == 0) {
+                r *= 1.04f; g *= 1.04f; b *= 1.04f
+            }
+
             if (isVibrant) {
                 val lum = 0.299f * r + 0.587f * g + 0.114f * b
                 r = lum + (r - lum) * 1.35f
@@ -578,7 +780,9 @@ private fun ShaderLiveBeforeAfterPreview(
 
     LaunchedEffect(Unit) {
         baseBitmap = withContext(Dispatchers.IO) {
-            runCatching { SaturnEmulator.consumeLatestScreenshotBitmap() }.getOrNull()
+            runCatching { SaturnEmulator.consumeLatestScreenshotBitmap() }
+                .getOrNull()
+                ?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 }
                 ?: buildSaturnPreviewBitmap(320, 180)
         }
     }
@@ -829,12 +1033,14 @@ private fun RetroArchShaderManagerContent(
         subtitle = stringResource(R.string.retroarch_shader_pack_summary),
         icon = Icons.Filled.AutoAwesome,
         onDismiss = onDismiss,
+        fullScreen = true,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .weight(1f)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             ShaderLiveBeforeAfterPreview(
                 presetPath = selectedPreset,
@@ -1020,130 +1226,76 @@ private fun RetroArchShaderManagerContent(
                 }
             }
 
-            // Pass #0 Filter, Scale & Parameters (RetroArch Shader #0 Parity)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(colors.surface2)
-                    .border(1.dp, colors.line, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+            // Pass #0 Filter, Scale & Parameters (Dropdown Selectors, Zero Horizontal Scroll Strips)
+            val filterOptions = listOf(
+                StormDropdownOption("default", "${stringResource(R.string.retroarch_shader_filter_title)}: ${stringResource(R.string.retroarch_shader_filter_default)}"),
+                StormDropdownOption("nearest", "${stringResource(R.string.retroarch_shader_filter_title)}: ${stringResource(R.string.retroarch_shader_filter_nearest)}"),
+                StormDropdownOption("linear", "${stringResource(R.string.retroarch_shader_filter_title)}: ${stringResource(R.string.retroarch_shader_filter_linear)}"),
+            )
+            val scaleOptions = listOf(
+                StormDropdownOption("default", "${stringResource(R.string.retroarch_shader_scale_title)}: ${stringResource(R.string.retroarch_shader_scale_default)}"),
+                StormDropdownOption("1x", "${stringResource(R.string.retroarch_shader_scale_title)}: 1x"),
+                StormDropdownOption("2x", "${stringResource(R.string.retroarch_shader_scale_title)}: 2x"),
+                StormDropdownOption("3x", "${stringResource(R.string.retroarch_shader_scale_title)}: 3x"),
+                StormDropdownOption("4x", "${stringResource(R.string.retroarch_shader_scale_title)}: 4x"),
+                StormDropdownOption("5x", "${stringResource(R.string.retroarch_shader_scale_title)}: 5x"),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.retroarch_shader_filter_title),
-                        color = colors.text2,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    val filterOptions = listOf(
-                        "default" to stringResource(R.string.retroarch_shader_filter_default),
-                        "nearest" to stringResource(R.string.retroarch_shader_filter_nearest),
-                        "linear" to stringResource(R.string.retroarch_shader_filter_linear),
-                    )
-                    filterOptions.forEach { (key, label) ->
-                        val active = shaderFilter == key
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (active) colors.green.copy(alpha = 0.2f) else colors.bg)
-                                .border(1.dp, if (active) colors.green else colors.line, RoundedCornerShape(10.dp))
-                                .clickable { shaderFilter = key }
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                        ) {
-                            Text(
-                                text = label,
-                                color = if (active) colors.green else colors.text2,
-                                fontSize = 10.5.sp,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                            )
-                        }
-                    }
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.retroarch_shader_scale_title),
-                        color = colors.text2,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    val scaleOptions = listOf(
-                        "default" to stringResource(R.string.retroarch_shader_scale_default),
-                        "1x" to "1x",
-                        "2x" to "2x",
-                        "3x" to "3x",
-                        "4x" to "4x",
-                        "5x" to "5x",
-                    )
-                    scaleOptions.forEach { (key, label) ->
-                        val active = shaderScale == key
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (active) colors.green.copy(alpha = 0.2f) else colors.bg)
-                                .border(1.dp, if (active) colors.green else colors.line, RoundedCornerShape(10.dp))
-                                .clickable { shaderScale = key }
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                        ) {
-                            Text(
-                                text = label,
-                                color = if (active) colors.green else colors.text2,
-                                fontSize = 10.5.sp,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                            )
-                        }
-                    }
-                    if (selectedPreset.isNotBlank() && selectedPreset != "none") {
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(colors.bg)
-                                .border(1.dp, colors.line, RoundedCornerShape(10.dp))
-                                .clickable {
-                                    val savedParams = prefs.getString("retroarch_shader_params", null)
-                                    RetroArchShaderDialogs.showShaderParametersDialog(
-                                        context = context,
-                                        rawPresetPath = selectedPreset,
-                                        currentParamsText = savedParams,
-                                        onLiveChanged = { serialized ->
-                                            prefs.edit().putString("retroarch_shader_params", serialized).apply()
-                                            if (NativeCoreLoader.load()) {
-                                                RetroArchShaderDialogs.parseParameterMap(serialized).forEach { (k, v) ->
-                                                    runCatching { NativeSaturnCore.nativeSetRetroArchShaderParam(k, v) }
-                                                }
+                StormPlatformDropdown(
+                    selectedValue = shaderFilter,
+                    options = filterOptions,
+                    onSelected = { shaderFilter = it },
+                    isActive = shaderFilter != "default",
+                    modifier = Modifier.weight(1f),
+                )
+                StormPlatformDropdown(
+                    selectedValue = shaderScale,
+                    options = scaleOptions,
+                    onSelected = { shaderScale = it },
+                    isActive = shaderScale != "default",
+                    modifier = Modifier.weight(1f),
+                )
+                if (selectedPreset.isNotBlank() && selectedPreset != "none") {
+                    Row(
+                        modifier = Modifier
+                            .height(42.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(colors.surface2)
+                            .border(1.dp, colors.line, RoundedCornerShape(12.dp))
+                            .clickable {
+                                val savedParams = prefs.getString("retroarch_shader_params", null)
+                                RetroArchShaderDialogs.showShaderParametersDialog(
+                                    context = context,
+                                    rawPresetPath = selectedPreset,
+                                    currentParamsText = savedParams,
+                                    onLiveChanged = { serialized ->
+                                        prefs.edit().putString("retroarch_shader_params", serialized).apply()
+                                        if (NativeCoreLoader.load()) {
+                                            RetroArchShaderDialogs.parseParameterMap(serialized).forEach { (k, v) ->
+                                                runCatching { NativeSaturnCore.nativeSetRetroArchShaderParam(k, v) }
                                             }
-                                        },
-                                        onSaved = { serialized ->
-                                            prefs.edit().putString("retroarch_shader_params", serialized).apply()
-                                        },
-                                    )
-                                }
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(Icons.Filled.Tune, contentDescription = null, tint = colors.text, modifier = Modifier.size(13.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                text = stringResource(R.string.retroarch_shader_params_btn),
-                                color = colors.text,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
+                                        }
+                                    },
+                                    onSaved = { serialized ->
+                                        prefs.edit().putString("retroarch_shader_params", serialized).apply()
+                                    },
+                                )
+                            }
+                            .padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Filled.Tune, contentDescription = null, tint = colors.text, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = stringResource(R.string.retroarch_shader_params_btn),
+                            color = colors.text,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
                     }
                 }
             }
@@ -1207,56 +1359,44 @@ private fun RetroArchShaderManagerContent(
                 }
             }
 
-            // Category filter pills
+            // Category filter dropdown (Zero Horizontal Scroll Strips)
             if (categories.size > 1) {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    items(categories) { cat ->
-                        val active = cat == selectedCategory
-                        val label = shaderCategoryLabel(cat)
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(if (active) colors.green.copy(alpha = 0.2f) else colors.surface2)
-                                .border(1.dp, if (active) colors.green else colors.line, RoundedCornerShape(14.dp))
-                                .clickable { selectedCategory = cat }
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
-                        ) {
-                            Text(
-                                text = label,
-                                color = if (active) colors.green else colors.text2,
-                                fontSize = 11.sp,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                            )
-                        }
-                    }
-                }
+                StormPlatformDropdown(
+                    selectedValue = selectedCategory,
+                    options = buildShaderCategoryDropdownOptions(presets, catalogMeta),
+                    onSelected = { selectedCategory = it },
+                    isActive = selectedCategory != "ALL",
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
 
-            // Preset list (always includes None/Off at top)
+            // Preset list (always includes None/Off at top; strictly single-row selection by unique key)
+            val resolvedSelectedKey = remember(selectedPreset, filteredPresets) {
+                RetroArchShaderDialogs.resolveSelectedRowKey(
+                    selection = selectedPreset,
+                    candidatePaths = filteredPresets,
+                    allowUseGlobal = false,
+                )
+            }
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .heightIn(max = 260.dp),
+                    .weight(1f),
                 verticalArrangement = Arrangement.spacedBy(5.dp),
-                contentPadding = PaddingValues(bottom = 6.dp),
+                contentPadding = PaddingValues(bottom = 12.dp),
             ) {
                 item(key = "preset_none") {
-                    val active = selectedPreset.isBlank() || selectedPreset == "none"
                     ShaderPresetRow(
                         label = stringResource(R.string.saturn_shader_none),
-                        selected = active,
+                        selected = resolvedSelectedKey == "preset_none",
                         onClick = { selectedPreset = "" },
                     )
                 }
 
                 items(filteredPresets, key = { it }) { relPath ->
-                    val active = relPath.equals(selectedPreset, ignoreCase = true)
                     ShaderPresetRow(
                         label = relPath,
-                        selected = active,
+                        selected = resolvedSelectedKey == relPath,
                         onClick = { selectedPreset = relPath },
                     )
                 }
@@ -1314,8 +1454,18 @@ private fun RetroArchPresetPickerContent(
     val context = LocalContext.current
     val colors = LocalWatermelonColors.current
     val prefs = remember { androidx.preference.PreferenceManager.getDefaultSharedPreferences(context) }
-    val shaderFilter = remember { prefs.getString("saturn_shader_filter", "default") ?: "default" }
-    val shaderScale = remember { prefs.getString("saturn_shader_scale", "default") ?: "default" }
+    var shaderFilter by remember { mutableStateOf(prefs.getString("saturn_shader_filter", "default") ?: "default") }
+    var shaderScale by remember { mutableStateOf(prefs.getString("saturn_shader_scale", "default") ?: "default") }
+    DisposableEffect(prefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
+            when (key) {
+                "saturn_shader_filter" -> shaderFilter = sp.getString("saturn_shader_filter", "default") ?: "default"
+                "saturn_shader_scale" -> shaderScale = sp.getString("saturn_shader_scale", "default") ?: "default"
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
     var presets by remember { mutableStateOf<List<String>>(emptyList()) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("ALL") }
@@ -1350,10 +1500,12 @@ private fun RetroArchPresetPickerContent(
         title = stringResource(R.string.video_retroarch_shader_preset_title),
         icon = Icons.Filled.AutoAwesome,
         onDismiss = onDismiss,
+        fullScreen = true,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .weight(1f)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -1405,41 +1557,33 @@ private fun RetroArchPresetPickerContent(
                 }
             }
 
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                items(SHADER_CATEGORIES) { cat ->
-                    val active = cat == selectedCategory
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(if (active) colors.green.copy(alpha = 0.2f) else colors.surface2)
-                            .border(1.dp, if (active) colors.green else colors.line, RoundedCornerShape(14.dp))
-                            .clickable { selectedCategory = cat }
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                    ) {
-                        Text(
-                            text = shaderCategoryLabel(cat),
-                            color = if (active) colors.green else colors.text2,
-                            fontSize = 11.sp,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        )
-                    }
-                }
-            }
+            StormPlatformDropdown(
+                selectedValue = selectedCategory,
+                options = buildShaderCategoryDropdownOptions(presets, catalogMeta),
+                onSelected = { selectedCategory = it },
+                isActive = selectedCategory != "ALL",
+                modifier = Modifier.fillMaxWidth(),
+            )
 
+            val resolvedSelectedKey = remember(pendingSelection, filtered, allowUseGlobal) {
+                RetroArchShaderDialogs.resolveSelectedRowKey(
+                    selection = pendingSelection,
+                    candidatePaths = filtered,
+                    allowUseGlobal = allowUseGlobal,
+                )
+            }
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .heightIn(max = 260.dp),
+                    .weight(1f),
                 verticalArrangement = Arrangement.spacedBy(5.dp),
+                contentPadding = PaddingValues(bottom = 12.dp),
             ) {
                 if (allowUseGlobal) {
                     item(key = "use_global") {
                         ShaderPresetRow(
                             label = stringResource(R.string.use_global_preference),
-                            selected = pendingSelection == null,
+                            selected = resolvedSelectedKey == "use_global",
                             onClick = { pendingSelection = null },
                         )
                     }
@@ -1447,7 +1591,7 @@ private fun RetroArchPresetPickerContent(
                     item(key = "preset_none") {
                         ShaderPresetRow(
                             label = stringResource(R.string.saturn_shader_none),
-                            selected = pendingSelection.isNullOrBlank() || pendingSelection == "none",
+                            selected = resolvedSelectedKey == "preset_none",
                             onClick = { pendingSelection = null },
                         )
                     }
@@ -1455,7 +1599,7 @@ private fun RetroArchPresetPickerContent(
                 items(filtered, key = { it }) { rel ->
                     ShaderPresetRow(
                         label = rel,
-                        selected = rel.equals(pendingSelection, ignoreCase = true),
+                        selected = resolvedSelectedKey == rel,
                         onClick = { pendingSelection = rel },
                     )
                 }

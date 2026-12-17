@@ -10,11 +10,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -72,6 +76,8 @@ fun PauseMenuCustomizerDialog(
     onApplied: () -> Unit,
 ) {
     val colors = watermelon
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
 
     val initialOrder = remember(availableOptions) {
         val customOrder = store.getCustomOrder()
@@ -93,6 +99,22 @@ fun PauseMenuCustomizerDialog(
     var pinnedItems by remember { mutableStateOf(store.getIndividuallyPinned()) }
     var pendingReset by remember { mutableStateOf(false) }
     val doneFocusRequester = remember { FocusRequester() }
+
+    fun persistAndNotify(
+        nextOptions: List<SaturnPauseOption> = currentOptions,
+        nextHidden: Set<String> = hiddenItems,
+        nextPinned: Set<String> = pinnedItems,
+        isReset: Boolean = false,
+    ) {
+        if (isReset && nextHidden.isEmpty() && nextPinned.isEmpty() && nextOptions == availableOptions) {
+            store.resetToDefaults()
+        } else {
+            store.saveCustomOrder(nextOptions.map { it.name })
+            store.saveHiddenItems(nextHidden)
+            store.saveIndividuallyPinned(nextPinned)
+        }
+        onApplied()
+    }
 
     BackHandler { onDismiss() }
 
@@ -120,7 +142,11 @@ fun PauseMenuCustomizerDialog(
         Column(
             modifier = Modifier
                 .widthIn(max = 520.dp)
-                .padding(16.dp)
+                .then(if (isLandscape) Modifier.fillMaxHeight() else Modifier)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .displayCutoutPadding()
+                .padding(horizontal = 16.dp, vertical = if (isLandscape) 4.dp else 12.dp)
                 .clip(RoundedCornerShape(22.dp))
                 .background(colors.surface)
                 .border(1.dp, colors.line, RoundedCornerShape(22.dp))
@@ -129,7 +155,7 @@ fun PauseMenuCustomizerDialog(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                 ) { }
-                .padding(top = 18.dp, bottom = 16.dp, start = 16.dp, end = 16.dp),
+                .padding(top = if (isLandscape) 10.dp else 18.dp, bottom = if (isLandscape) 10.dp else 16.dp, start = 16.dp, end = 16.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -190,7 +216,7 @@ fun PauseMenuCustomizerDialog(
 
             LazyColumn(
                 modifier = Modifier
-                    .weight(1f, fill = false)
+                    .weight(1f, fill = isLandscape)
                     .fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
@@ -203,12 +229,36 @@ fun PauseMenuCustomizerDialog(
                     val isExtended = option.isExtended
                     val isVisible = store.isOptionVisible(option, isExtendedEnabled, hiddenItems, pinnedItems)
 
+                    fun applyVisibilityToggle(checked: Boolean) {
+                        if (isProtected) return
+                        pendingReset = false
+                        var nextHidden = hiddenItems
+                        var nextPinned = pinnedItems
+                        if (isExtended) {
+                            if (checked) {
+                                nextHidden = hiddenItems - optName
+                                if (!isExtendedEnabled) nextPinned = pinnedItems + optName
+                            } else {
+                                nextPinned = pinnedItems - optName
+                                if (isExtendedEnabled) nextHidden = hiddenItems + optName
+                            }
+                        } else {
+                            nextHidden = if (checked) hiddenItems - optName else hiddenItems + optName
+                        }
+                        hiddenItems = nextHidden
+                        pinnedItems = nextPinned
+                        persistAndNotify(nextHidden = nextHidden, nextPinned = nextPinned)
+                    }
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
                             .background(colors.surface2)
                             .border(1.dp, colors.line, RoundedCornerShape(12.dp))
+                            .let { mod ->
+                                if (!isProtected) mod.clickable { applyVisibilityToggle(!isVisible) } else mod
+                            }
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -281,6 +331,8 @@ fun PauseMenuCustomizerDialog(
                                     list[index] = list[index - 1]
                                     list[index - 1] = temp
                                     currentOptions = list
+                                    pendingReset = false
+                                    persistAndNotify(nextOptions = list)
                                 }
                             },
                             enabled = index > 0,
@@ -302,6 +354,8 @@ fun PauseMenuCustomizerDialog(
                                     list[index] = list[index + 1]
                                     list[index + 1] = temp
                                     currentOptions = list
+                                    pendingReset = false
+                                    persistAndNotify(nextOptions = list)
                                 }
                             },
                             enabled = index < currentOptions.size - 1,
@@ -320,22 +374,7 @@ fun PauseMenuCustomizerDialog(
                         WatermelonSwitch(
                             checked = isVisible,
                             enabled = !isProtected,
-                            onCheckedChange = { checked ->
-                                if (!isProtected) {
-                                    pendingReset = false
-                                    if (isExtended) {
-                                        if (checked) {
-                                            hiddenItems = hiddenItems - optName
-                                            if (!isExtendedEnabled) pinnedItems = pinnedItems + optName
-                                        } else {
-                                            pinnedItems = pinnedItems - optName
-                                            if (isExtendedEnabled) hiddenItems = hiddenItems + optName
-                                        }
-                                    } else {
-                                        hiddenItems = if (checked) hiddenItems - optName else hiddenItems + optName
-                                    }
-                                }
-                            },
+                            onCheckedChange = { checked -> applyVisibilityToggle(checked) },
                         )
                     }
                 }
@@ -357,9 +396,16 @@ fun PauseMenuCustomizerDialog(
                         .border(1.dp, colors.line, RoundedCornerShape(12.dp))
                         .bouncingClickable {
                             pendingReset = true
-                            currentOptions = availableOptions.toList()
+                            val resetOrder = availableOptions.toList()
+                            currentOptions = resetOrder
                             hiddenItems = emptySet()
                             pinnedItems = emptySet()
+                            persistAndNotify(
+                                nextOptions = resetOrder,
+                                nextHidden = emptySet(),
+                                nextPinned = emptySet(),
+                                isReset = true,
+                            )
                         },
                     contentAlignment = Alignment.Center,
                 ) {

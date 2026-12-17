@@ -21,8 +21,6 @@
     <string name="pref_input_turbo_15hz">15 Hz (Default)</string>
     <string name="pref_input_turbo_20hz">20 Hz</string>
     <string name="pref_input_turbo_30hz">30 Hz</string>
-    <string name="turbo_toast_enabled_format">Gamepad Turbo: On (%d Hz)</string>
-    <string name="turbo_toast_disabled">Gamepad Turbo: Off</string>
     <string name="input_slow_motion">Slow Motion</string>
     <string name="input_frame_advance">Frame Advance</string>
     <string name="input_take_screenshot">Take Screenshot</string>
@@ -32,7 +30,6 @@
     <string name="action_layout_multiselect">Multi-select</string>
     <string name="action_layout_multiselect_summary">Select and move multiple buttons together</string>
     <string name="action_layout_live_test">Live test inputs</string>
-    <string name="action_layout_live_test_summary">Interactive button and multitouch testing</string>
     <string name="live_test_status_idle">Test mode: press buttons on screen • Press Back to return</string>
     <string name="live_test_status_pressed_format">Test mode: pressed [%s] • Press Back to return</string>
     <string name="live_test_exit">Exit test</string>

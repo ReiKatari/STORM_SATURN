@@ -14,6 +14,7 @@ data class EmulatorConfiguration(
     val showBootScreen: Boolean = false,
     val internalDirectory: String = "",
     val fastForwardSpeedMultiplier: Float = -1f,
+    val rewindSpeedMultiplier: Float = 1.0f,
     val frameLimitSpeedMultiplier: Float = 1f,
     val rewindEnabled: Boolean = true,
     val rewindPeriodSeconds: Int = 5,

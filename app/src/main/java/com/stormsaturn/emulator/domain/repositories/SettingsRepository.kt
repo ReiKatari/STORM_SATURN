@@ -36,6 +36,8 @@ interface SettingsRepository {
     fun setSaturnCartridge(cartridge: SaturnCartridge)
     fun getSaturnPadTypeP1(): SaturnPadType
     fun setSaturnPadTypeP1(padType: SaturnPadType)
+    fun getSaturnPadTypeP2(): SaturnPadType
+    fun setSaturnPadTypeP2(padType: SaturnPadType)
     fun isHleBiosFallbackEnabled(): Boolean
     fun setHleBiosFallbackEnabled(enabled: Boolean)
     fun isSh2CacheEnabled(): Boolean
@@ -51,6 +53,9 @@ interface SettingsRepository {
 
     // Speed & Rewind
     fun getFastForwardSpeedMultiplier(): Float
+    fun setFastForwardSpeedMultiplier(multiplier: Float)
+    fun getRewindSpeedMultiplier(): Float
+    fun setRewindSpeedMultiplier(multiplier: Float)
     fun getFrameLimitSpeedMultiplier(): Float
     fun isMuteOnFastForwardEnabled(): Boolean
     fun isRewindEnabled(): Boolean
@@ -88,6 +93,9 @@ interface SettingsRepository {
     fun observeRaCoverEnabled(): Flow<Boolean>
     fun isRaBadgesEnabled(): Boolean
     fun observeRaBadgesEnabled(): Flow<Boolean>
+    fun isSgwDirectPlayEnabled(): Boolean
+    fun setSgwDirectPlayEnabled(enabled: Boolean)
+    fun observeSgwDirectPlayEnabled(): Flow<Boolean>
 
     // Video, Vulkan, GLES3, Shaders, FSR, 3D Depth & Skin
     fun getCurrentVideoRenderer(): VideoRenderer
@@ -200,6 +208,12 @@ interface SettingsRepository {
     fun getControllerConfiguration(): ControllerConfiguration
     fun observeControllerConfiguration(): StateFlow<ControllerConfiguration>
     fun setControllerConfiguration(controllerConfiguration: ControllerConfiguration)
+    fun getControllerConfigurationP2(): ControllerConfiguration
+    fun observeControllerConfigurationP2(): StateFlow<ControllerConfiguration>
+    fun setControllerConfigurationP2(controllerConfiguration: ControllerConfiguration)
+    fun isPlayerPortsSwapped(): Boolean
+    fun setPlayerPortsSwapped(swapped: Boolean)
+    fun swapPlayerConfigurations()
     fun getSelectedLayoutId(): UUID
     fun setSelectedLayoutId(layoutId: UUID)
     fun observeSelectedLayoutId(): Flow<UUID>

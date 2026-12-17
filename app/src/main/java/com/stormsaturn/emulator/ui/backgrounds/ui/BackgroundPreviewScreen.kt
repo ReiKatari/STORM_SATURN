@@ -89,7 +89,7 @@ fun BackgroundPreviewScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(bottom = 16.dp),
+                        .padding(vertical = if (androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }) 4.dp else 6.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     UnifiedBackButton(onClick = onBackClick)

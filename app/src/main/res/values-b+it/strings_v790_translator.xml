@@ -2,7 +2,6 @@
 <resources>
     <string name="translator_backlog_and_glossary_title">Registro dialoghi e glossario utente</string>
     <string name="translator_backlog_title">Registro dialoghi</string>
-    <string name="translator_glossary_title">Glossario utente</string>
     <string name="translator_backlog_tab_history">Cronologia battute (fino a 50)</string>
     <string name="translator_backlog_tab_glossary">Glossario nomi e termini</string>
     <string name="translator_backlog_action_speak">Ascolta</string>

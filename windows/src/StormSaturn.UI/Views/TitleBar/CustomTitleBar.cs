@@ -217,7 +217,7 @@ public sealed class CustomTitleBar : Grid
         else
         {
             _fpsText.Text = LocalizationService.T("TrayReady");
-            _coreText.Text = SaturnCoreCatalog.GetDescriptor(StormSaturnUiState.Instance.Settings.PreferredCore).DisplayName;
+            _coreText.Text = "STORM CORE";
         }
     }
 

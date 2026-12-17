@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import com.github.junrar.Archive
+import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.StormSaturnApplication
 import com.stormsaturn.emulator.domain.model.rom.Rom
 import com.stormsaturn.emulator.domain.repositories.RomsRepository
@@ -66,7 +67,7 @@ object SgwRomInstaller {
                     title = item.title,
                     bytesDownloaded = 0L,
                     totalBytes = -1L,
-                    stageLabel = "Подключение к STORM GAMES WORLD",
+                    stageLabel = context.getString(R.string.sgw_stage_connecting),
                 ),
             )
 
@@ -81,7 +82,7 @@ object SgwRomInstaller {
                             title = item.title,
                             bytesDownloaded = cur,
                             totalBytes = total,
-                            stageLabel = "Загрузка",
+                            stageLabel = context.getString(R.string.sgw_stage_downloading),
                         ),
                     )
                 },
@@ -104,7 +105,7 @@ object SgwRomInstaller {
                         title = item.title,
                         bytesDownloaded = downloadedBytes,
                         totalBytes = downloadedBytes,
-                        stageLabel = "Распаковка архива",
+                        stageLabel = context.getString(R.string.sgw_stage_extracting),
                     ),
                 )
                 val outDir = File(workDir, "extract_$safeKeyName").apply {
@@ -140,7 +141,7 @@ object SgwRomInstaller {
                     title = item.title,
                     bytesDownloaded = expectedSize,
                     totalBytes = expectedSize,
-                    stageLabel = if (replacingRom != null) "Обновление и перенос сохранений" else "Установка в библиотеку",
+                    stageLabel = if (replacingRom != null) context.getString(R.string.sgw_stage_updating_saves) else context.getString(R.string.sgw_stage_installing),
                 ),
             )
 

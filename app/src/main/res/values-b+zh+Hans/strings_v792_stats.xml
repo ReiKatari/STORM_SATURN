@@ -4,7 +4,6 @@
     <string name="v792_stats_tab_analytics">分析与纪录</string>
     <string name="v792_stats_tab_daily_log">每日日志</string>
     <string name="v792_stats_level">等级 %1$d</string>
-    <string name="v792_stats_rank_title">%1$s</string>
     <string name="v792_stats_rank_prefix">段位：%1$s</string>
     <string name="v792_stats_xp_progress">%1$d / %2$d XP</string>
     <string name="v792_stats_kpi_streak">连续游戏</string>
@@ -24,15 +23,11 @@
     <string name="v792_stats_chart_title">每日活跃</string>
     <string name="v792_stats_chart_period_7d">7天</string>
     <string name="v792_stats_chart_period_30d">30天</string>
-    <string name="v792_stats_chart_style_bars">柱状图</string>
-    <string name="v792_stats_chart_style_line">折线图</string>
     <string name="v792_stats_chart_hint">点击柱形或点查看详情</string>
     <string name="v792_stats_chart_tooltip">%1$s: %2$s（%3$d次会话）</string>
-    <string name="v792_stats_chart_empty">当前时段无游戏记录</string>
     <string name="v792_stats_search_hint">搜索游戏或代号...</string>
     <string name="v792_stats_filter_platform_all">全部</string>
     <string name="v792_stats_filter_platform_nds">Saturn</string>
-    <string name="v792_stats_filter_platform_dsi">Saturn</string>
     <string name="v792_stats_sort_time">按时长</string>
     <string name="v792_stats_sort_launches">按启动数</string>
     <string name="v792_stats_sort_recent">最近游玩</string>
@@ -45,7 +40,6 @@
     <string name="v792_stats_biorhythm_afternoon">下午（12:00-18:00）</string>
     <string name="v792_stats_biorhythm_evening">傍晚（18:00-00:00）</string>
     <string name="v792_stats_biorhythm_night">深夜（00:00-06:00）</string>
-    <string name="v792_stats_biorhythm_peak">活跃峰值时段：%1$s</string>
     <string name="v792_stats_platform_title">平台分布</string>
     <string name="v792_stats_platform_nds_label">Sega Saturn</string>
     <string name="v792_stats_platform_dsi_label">Sega Saturn</string>
@@ -53,7 +47,6 @@
     <string name="v792_stats_milestones_title">里程碑与纪录</string>
     <string name="v792_stats_milestones_unlocked_count">已达成 %1$d / %2$d</string>
     <string name="v792_stats_ms_unlocked">已达成</string>
-    <string name="v792_stats_ms_in_progress">进行中</string>
     <string name="v792_stats_ms_first_launch_title">初次启程</string>
     <string name="v792_stats_ms_first_launch_desc">首次启动任意一款游戏</string>
     <string name="v792_stats_ms_5h_title">DS爱好者</string>
@@ -70,7 +63,6 @@
     <string name="v792_stats_ms_session_2h_desc">单次持续游玩超过2小时</string>
     <string name="v792_stats_ms_sessions_50_title">百战老手</string>
     <string name="v792_stats_ms_sessions_50_desc">完成50次游戏会话</string>
-    <string name="v792_stats_export_tooltip">导出扩展统计数据</string>
     <string name="v792_stats_filter_platform_multi_disc">多碟</string>
     <string name="v792_stats_filter_platform_translated_rus">RUS</string>
 </resources>

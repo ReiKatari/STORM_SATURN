@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="saturn_overlay_picker_title">タッチオーバーレイとスティック</string>
+    <string name="saturn_overlay_picker_subtitle">左コントロール方式・ゲームパッド接続時自動非表示・透明度</string>
+    <string name="saturn_left_control_mode_title">左コントロール方式</string>
+    <string name="saturn_left_mode_dpad">クラシック十字キー</string>
+    <string name="saturn_left_mode_dpad_desc">セガサターン標準8方向パッド</string>
+    <string name="saturn_left_mode_stick">バーチャルスティック</string>
+    <string name="saturn_left_mode_stick_desc">画面固定のアナログスティック</string>
+    <string name="saturn_left_mode_floating">透過フローティングスティック</string>
+    <string name="saturn_left_mode_floating_desc">画面左半分のどこを触れても操作可能</string>
+    <string name="saturn_left_mode_arcade_lever">8方向アーケードレバー</string>
+    <string name="saturn_left_mode_arcade_lever_desc">固定式8方向アーケード筐体レバー</string>
+    <string name="saturn_left_mode_floating_arcade">透過フローティングアーケードスティック</string>
+    <string name="saturn_left_mode_floating_arcade_desc">画面左半分のどこからでも8方向レバー操作</string>
+    <string name="saturn_pad_type_p2_title">プレイヤー2 コントローラー種別</string>
+    <string name="saturn_pause_netplay_tile">ネットプレイ</string>
+</resources>

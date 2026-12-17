@@ -17,7 +17,10 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
@@ -123,8 +126,12 @@ class RomDetailsActivity : AppCompatActivity() {
             val boxArtUrl by produceState<String?>(initialValue = null, rom.uri) {
                 value = withContext(Dispatchers.IO) {
                     runCatching {
-                        boxArtRepository.getCustomCoverFile(rom)?.let { "file://${it.absolutePath}?t=${it.lastModified()}" }
-                            ?: if (settingsRepository.isRaCoverEnabled()) boxArtRepository.getBoxArtUrl(rom) else null
+                        if (rom.isCloudSgw && !rom.sgwCoverUrl.isNullOrBlank()) {
+                            rom.sgwCoverUrl
+                        } else {
+                            boxArtRepository.getCustomCoverFile(rom)?.let { "file://${it.absolutePath}?t=${it.lastModified()}" }
+                                ?: if (settingsRepository.isRaCoverEnabled()) boxArtRepository.getBoxArtUrl(rom) else null
+                        }
                     }.getOrNull()
                 }
                 boxArtRepository.coverUpdates.collect { (uri, newUrl) ->
@@ -174,6 +181,13 @@ class RomDetailsActivity : AppCompatActivity() {
             }
 
             StormTheme {
+                var streamingRom by remember { mutableStateOf<Rom?>(null) }
+                var streamBytesDownloaded by remember { mutableStateOf(0L) }
+                var streamTotalBytes by remember { mutableStateOf(-1L) }
+                var streamStage by remember { mutableStateOf("") }
+                var streamCancelled by remember { mutableStateOf(false) }
+                var activeStreamJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+
                 RomDetailsScreen(
                     rom = rom,
                     boxArtUrl = boxArtUrl,
@@ -182,8 +196,39 @@ class RomDetailsActivity : AppCompatActivity() {
                     retroAchievementsUiState = retroAchievementsUiState,
                     offlineAchievementsUiState = offlineAchievementsUiState,
                     onNavigateBack = { onNavigateUp() },
-                    onLaunchRom = {
-                        emulatorLauncherValidatorDelegate.validateRom(it)
+                    onLaunchRom = { targetRom ->
+                        if (!targetRom.isCloudSgw) {
+                            emulatorLauncherValidatorDelegate.validateRom(targetRom)
+                        } else if (streamingRom == null) {
+                            streamingRom = targetRom
+                            streamBytesDownloaded = 0L
+                            streamTotalBytes = targetRom.sgwFileSizeBytes.takeIf { it > 0L } ?: -1L
+                            streamStage = getString(R.string.sgw_stage_connecting)
+                            streamCancelled = false
+                            activeStreamJob = lifecycleScope.launch {
+                                val res = com.stormsaturn.emulator.sgw.SgwDirectPlayManager.streamToCache(
+                                    context = this@RomDetailsActivity,
+                                    rom = targetRom,
+                                    isCancelled = { streamCancelled },
+                                    onProgress = { cur, total, stage ->
+                                        streamBytesDownloaded = cur
+                                        streamTotalBytes = total
+                                        streamStage = stage
+                                    },
+                                )
+                                streamingRom = null
+                                activeStreamJob = null
+                                if (res.isSuccess) {
+                                    emulatorLauncherValidatorDelegate.validateRom(targetRom)
+                                } else if (!streamCancelled) {
+                                    com.stormsaturn.emulator.ui.romlist.composables.showTopCenterToast(
+                                        this@RomDetailsActivity,
+                                        res.exceptionOrNull()?.message ?: getString(R.string.rom_launch_failed),
+                                        Toast.LENGTH_LONG,
+                                    )
+                                }
+                            }
+                        }
                     },
                     onRomConfigUpdate = {
                         romDetailsViewModel.onRomConfigUpdateEvent(it)
@@ -213,6 +258,21 @@ class RomDetailsActivity : AppCompatActivity() {
                         focusedSetting.value = if (title != null) title to value else null
                     },
                 )
+
+                streamingRom?.let { cloudRom ->
+                    com.stormsaturn.emulator.ui.romlist.composables.SgwStreamLaunchDialog(
+                        rom = cloudRom,
+                        bytesDownloaded = streamBytesDownloaded,
+                        totalBytes = streamTotalBytes,
+                        stageLabel = streamStage,
+                        onCancel = {
+                            streamCancelled = true
+                            activeStreamJob?.cancel()
+                            activeStreamJob = null
+                            streamingRom = null
+                        },
+                    )
+                }
             }
         }
     }

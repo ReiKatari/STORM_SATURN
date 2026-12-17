@@ -2,7 +2,6 @@
 <resources>
     <string name="translator_backlog_and_glossary_title">Historique des dialogues et glossaire utilisateur</string>
     <string name="translator_backlog_title">Historique des dialogues</string>
-    <string name="translator_glossary_title">Glossaire utilisateur</string>
     <string name="translator_backlog_tab_history">Historique des répliques (jusqu\'à 50)</string>
     <string name="translator_backlog_tab_glossary">Glossaire des noms et termes</string>
     <string name="translator_backlog_action_speak">Prononcer</string>

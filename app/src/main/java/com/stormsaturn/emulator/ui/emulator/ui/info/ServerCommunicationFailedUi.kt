@@ -34,7 +34,7 @@ internal fun ServerCommunicationFailedUi(errorInfo: AchievementInfo.ServerCommun
         modifier = Modifier.padding(8.dp).graphicsLayer {
             alpha = alphaTransition.value
         },
-        iconData = ResourcesCompat.getDrawable(LocalResources.current, R.drawable.ic_ra_error, null)!!,
+        iconData = requireNotNull(ResourcesCompat.getDrawable(LocalResources.current, R.drawable.ic_ra_error, null)),
         state = errorInfo.state,
         accentColor = RaFailureColor,
     ) {

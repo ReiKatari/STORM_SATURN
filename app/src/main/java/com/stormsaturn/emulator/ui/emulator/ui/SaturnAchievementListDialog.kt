@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -68,6 +70,8 @@ fun SaturnAchievementListDialog(
 ) {
     val colors = watermelon
     val context = LocalContext.current
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
     val achievementListState by viewModel.achievementsUiState.collectAsState()
     val backButtonFocusRequester = remember { FocusRequester() }
 
@@ -105,14 +109,17 @@ fun SaturnAchievementListDialog(
                     false
                 }
             },
-        contentAlignment = Alignment.BottomCenter,
+        contentAlignment = if (isLandscape) Alignment.Center else Alignment.BottomCenter,
     ) {
         Column(
             modifier = Modifier
                 .widthIn(max = 840.dp)
                 .fillMaxWidth()
+                .then(if (isLandscape) Modifier.fillMaxHeight() else Modifier)
+                .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(bottom = 16.dp)
+                .displayCutoutPadding()
+                .padding(vertical = if (isLandscape) 4.dp else 6.dp)
                 .focusProperties { canFocus = false }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -124,9 +131,8 @@ fun SaturnAchievementListDialog(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .fillMaxHeight(0.85f)
-                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                    .then(if (isLandscape) Modifier.weight(1f).fillMaxHeight() else Modifier.weight(1f, fill = false).fillMaxHeight(0.85f))
+                    .padding(horizontal = 14.dp, vertical = 4.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .background(colors.surface)
                     .border(1.dp, colors.line, RoundedCornerShape(20.dp)),
@@ -206,6 +212,7 @@ fun SaturnAchievementListDialog(
                 }
             }
 
+            Spacer(Modifier.height(if (isLandscape) 4.dp else 6.dp))
             UnifiedBackButton(
                 onClick = handleBack,
                 modifier = Modifier.focusRequester(backButtonFocusRequester),

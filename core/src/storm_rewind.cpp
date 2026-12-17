@@ -137,6 +137,11 @@ bool RewindRingBuffer::should_capture_frame() {
     if (!enabled_.load(std::memory_order_relaxed)) return false;
     const int iv = interval_.load(std::memory_order_relaxed);
     if (++frame_divider_ < iv) return false;
+    std::unique_lock<std::mutex> lk(mu_, std::try_to_lock);
+    if (!lk.owns_lock() || has_pending_) {
+        // Worker still compressing previous snapshot: avoid wasting 3.5 MiB serialization on emuThread (SAT-024)
+        return false;
+    }
     frame_divider_ = 0;
     return true;
 }

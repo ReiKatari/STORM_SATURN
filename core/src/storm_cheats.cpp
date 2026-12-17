@@ -73,7 +73,14 @@ std::vector<NormalizedCheatLine> parse_and_normalize_cheat_lines(const char* raw
             item.format = 1;
             item.addr = static_cast<uint32_t>(std::strtoul(no_dash.substr(0, 8).c_str(), nullptr, 16));
             item.val = static_cast<uint32_t>(std::strtoul(no_dash.substr(8).c_str(), nullptr, 16));
-            item.val_bytes = (no_dash.size() == 12) ? 2 : 4;
+            const uint8_t ar_prefix = static_cast<uint8_t>((item.addr >> 28u) & 0xFu);
+            if (no_dash.size() == 16) {
+                item.val_bytes = 4;
+            } else if (ar_prefix == 0x3u || ar_prefix == 0xEu) {
+                item.val_bytes = 1;
+            } else {
+                item.val_bytes = 2;
+            }
             item.code = no_dash.substr(0, 8) + " " + no_dash.substr(8);
             out.push_back(std::move(item));
             return;

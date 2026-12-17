@@ -99,10 +99,11 @@ class ModernButtonsView @JvmOverloads constructor(
     )
 
     private val stvArcadeButtons = listOf(
-        SaturnFaceButton(Input.X, "4", 0.28f, 0.27f),
-        SaturnFaceButton(Input.Y, "5", 0.62f, 0.23f),
+        SaturnFaceButton(Input.X, "4", 0.19f, 0.27f),
+        SaturnFaceButton(Input.Y, "5", 0.50f, 0.21f),
+        SaturnFaceButton(Input.Z, "6", 0.81f, 0.27f),
         SaturnFaceButton(Input.A, "1", 0.19f, 0.74f),
-        SaturnFaceButton(Input.B, "2", 0.50f, 0.68f),
+        SaturnFaceButton(Input.B, "2", 0.50f, 0.67f),
         SaturnFaceButton(Input.C, "3", 0.81f, 0.74f),
     )
 

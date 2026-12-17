@@ -372,19 +372,21 @@ private fun RomConfigContent(
 
         if (showSystem) {
             ConfigSection(title = stringResource(R.string.rom_details_configuration_tab)) {
-                ConfigRow(
-                    title = stringResource(R.string.label_rom_config_custom_name),
-                    value = romConfig.customName ?: rom.name,
-                    showDivider = false,
-                    onClick = {
-                        renameDialogState.show(
-                            initialText = romConfig.customName ?: rom.name,
-                            onConfirm = { newName ->
-                                onConfigUpdate(RomConfigUpdateEvent.CustomNameUpdate(newName.ifBlank { null }))
-                            },
-                        )
-                    },
-                )
+                if (!rom.isCloudSgw) {
+                    ConfigRow(
+                        title = stringResource(R.string.label_rom_config_custom_name),
+                        value = romConfig.customName ?: rom.name,
+                        showDivider = false,
+                        onClick = {
+                            renameDialogState.show(
+                                initialText = romConfig.customName ?: rom.name,
+                                onConfirm = { newName ->
+                                    onConfigUpdate(RomConfigUpdateEvent.CustomNameUpdate(newName.ifBlank { null }))
+                                },
+                            )
+                        },
+                    )
+                }
                 ConfigRow(
                     title = stringResource(R.string.saturn_console_model_title),
                     value = if (selectedConsoleModel == SaturnConsoleSystem.AUTO) {

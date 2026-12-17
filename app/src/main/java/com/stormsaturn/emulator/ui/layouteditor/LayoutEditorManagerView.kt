@@ -113,6 +113,7 @@ class LayoutEditorManagerView(
     private var showLayoutPropertiesDialog by mutableStateOf(initialEditorState?.isPropertiesDialogShown ?: false)
     private var showBackgroundPropertiesDialog by mutableStateOf(initialEditorState?.isBackgroundPropertiesDialogShown ?: false)
     private var showMenuDialog by mutableStateOf(false)
+    private var snapToGridState by mutableStateOf(false)
     private var showComponentsVisibilityDialog by mutableStateOf(false)
     private var instantiatedComponentsState by mutableStateOf(setOf<LayoutComponent>())
     private var shownEditablePropertyDialog by mutableStateOf<LayoutComponentEditableProperty?>(null)
@@ -234,10 +235,11 @@ class LayoutEditorManagerView(
 
                     if (showMenuDialog) {
                         com.stormsaturn.emulator.ui.layouteditor.ui.LayoutEditorMenuDialog(
-                            snapToGrid = binding.viewLayoutEditor.snapToGridEnabled,
+                            snapToGrid = snapToGridState,
                             canUndo = binding.viewLayoutEditor.canUndo(),
                             canSaveAsNew = viewModel.canSaveLayoutAsNew(),
                             onToggleSnapToGrid = { enabled ->
+                                snapToGridState = enabled
                                 binding.viewLayoutEditor.snapToGridEnabled = enabled
                                 androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
                                     .edit()
@@ -355,6 +357,7 @@ class LayoutEditorManagerView(
         }
         val snapPref = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
             .getBoolean("layout_editor_snap_to_grid", true)
+        snapToGridState = snapPref
         binding.viewLayoutEditor.snapToGridEnabled = snapPref
 
         binding.buttonAddButton.setOnClickListener {

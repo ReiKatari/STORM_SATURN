@@ -117,17 +117,25 @@ private const val DEFAULT_BUTTON_COLOR_THEME = "saturn_model2_jp"
 @Composable
 fun InputSetupScreen(
     viewModel: InputSetupViewModel,
+    connectedControllerNames: List<String> = emptyList(),
     onBackClick: () -> Unit,
     onAutoMapClick: () -> Unit = {},
     onClearAllClick: () -> Unit = {},
 ) {
     val inputConfig by viewModel.inputConfiguration.collectAsStateWithLifecycle()
     val inputUnderConfiguration by viewModel.inputUnderAssignment.collectAsStateWithLifecycle()
+    val activePlayerSlot by viewModel.activePlayerSlot.collectAsStateWithLifecycle()
+    val portsSwapped by viewModel.portsSwapped.collectAsStateWithLifecycle()
     val onInputAssignedEvent = viewModel.onInputAssignedEvent
 
     InputSetupScreenContent(
         inputConfig = inputConfig,
         inputUnderConfiguration = inputUnderConfiguration,
+        activePlayerSlot = activePlayerSlot,
+        portsSwapped = portsSwapped,
+        connectedControllerNames = connectedControllerNames,
+        onSelectPlayerSlot = viewModel::selectPlayerSlot,
+        onSwapPlayers = viewModel::swapPlayers,
         onInputAssignedEvent = onInputAssignedEvent,
         onInputClick = viewModel::startInputAssignment,
         onClearInputClick = viewModel::clearInputAssignment,
@@ -194,6 +202,11 @@ private fun rememberActiveButtonColorThemeKey(): String {
 private fun InputSetupScreenContent(
     inputConfig: List<InputConfig>,
     inputUnderConfiguration: Input?,
+    activePlayerSlot: Int = 0,
+    portsSwapped: Boolean = false,
+    connectedControllerNames: List<String> = emptyList(),
+    onSelectPlayerSlot: (Int) -> Unit = {},
+    onSwapPlayers: () -> Unit = {},
     onInputAssignedEvent: Flow<Input>,
     onInputClick: (Input) -> Unit,
     onClearInputClick: (Input) -> Unit,
@@ -276,6 +289,16 @@ private fun InputSetupScreenContent(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item {
+                    PlayerPortSelectorHeader(
+                        activePlayerSlot = activePlayerSlot,
+                        portsSwapped = portsSwapped,
+                        connectedControllerNames = connectedControllerNames,
+                        onSelectPlayerSlot = onSelectPlayerSlot,
+                        onSwapPlayers = onSwapPlayers,
+                    )
+                }
+
+                item {
                     InputSummaryCard(
                         mappedCount = mappedConsoleCount,
                         totalCount = totalConsoleCount,
@@ -344,6 +367,143 @@ private fun InputSetupScreenContent(
                     onCancel = onCancelInputConfiguration,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun PlayerPortSelectorHeader(
+    activePlayerSlot: Int,
+    portsSwapped: Boolean,
+    connectedControllerNames: List<String>,
+    onSelectPlayerSlot: (Int) -> Unit,
+    onSwapPlayers: () -> Unit,
+) {
+    val colors = watermelon
+    val p1Cyan = Color(0xFF00E5FF)
+    val p2Emerald = Color(0xFF10B981)
+    val p1Device = if (portsSwapped) connectedControllerNames.getOrNull(1) else connectedControllerNames.getOrNull(0)
+    val p2Device = if (portsSwapped) connectedControllerNames.getOrNull(0) else connectedControllerNames.getOrNull(1)
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PlayerSlotCard(
+                title = stringResource(R.string.player_1),
+                badge = "1P",
+                deviceName = p1Device ?: stringResource(R.string.gamepad_p1_fallback_touch),
+                connected = p1Device != null,
+                accent = p1Cyan,
+                selected = activePlayerSlot == 0,
+                onClick = { onSelectPlayerSlot(0) },
+                modifier = Modifier.weight(1f),
+            )
+
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(if (portsSwapped) p2Emerald.copy(alpha = 0.2f) else colors.surface2)
+                    .border(1.2.dp, if (portsSwapped) p2Emerald else colors.line, CircleShape)
+                    .clickable(onClick = onSwapPlayers),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.SwapHoriz,
+                    contentDescription = stringResource(R.string.swap_players),
+                    tint = if (portsSwapped) p2Emerald else colors.text,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+
+            PlayerSlotCard(
+                title = stringResource(R.string.player_2),
+                badge = "2P",
+                deviceName = p2Device ?: stringResource(R.string.gamepad_p2_waiting),
+                connected = p2Device != null,
+                accent = p2Emerald,
+                selected = activePlayerSlot == 1,
+                onClick = { onSelectPlayerSlot(1) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayerSlotCard(
+    title: String,
+    badge: String,
+    deviceName: String,
+    connected: Boolean,
+    accent: Color,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = watermelon
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = modifier
+            .clip(shape)
+            .background(if (selected) accent.copy(alpha = 0.16f) else colors.surface2)
+            .border(if (selected) 1.6.dp else 1.dp, if (selected) accent else colors.line, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(accent.copy(alpha = 0.22f))
+                .border(1.dp, accent.copy(alpha = 0.7f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = badge,
+                color = accent,
+                fontFamily = SpaceGrotesk,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.ExtraBold,
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = title,
+                    color = if (selected) accent else colors.text,
+                    fontFamily = SpaceGrotesk,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(if (connected) accent else colors.text3.copy(alpha = 0.5f)),
+                )
+            }
+            Text(
+                text = deviceName,
+                color = colors.text2,
+                fontFamily = SpaceGrotesk,
+                fontSize = 10.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -1087,6 +1247,7 @@ private fun getInputNameStringRes(input: Input): Int? {
         Input.FAST_FORWARD -> R.string.input_fast_forward
         Input.HOLD_FAST_FORWARD -> R.string.input_hold_fast_forward
         Input.RESET -> R.string.input_reset
+        Input.TOGGLE_SOFT_INPUT -> R.string.input_toggle_soft_input
         Input.CYCLE_LAYOUT -> R.string.input_cycle_layout
         Input.QUICK_SAVE -> R.string.input_quick_save
         Input.QUICK_LOAD -> R.string.input_quick_load

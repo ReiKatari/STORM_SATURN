@@ -20,7 +20,7 @@ extern "C" {
   #define STORM_SATURN_API __attribute__((visibility("default")))
 #endif
 
-#define STORM_SATURN_VERSION_STRING "2.3.0"
+#define STORM_SATURN_VERSION_STRING "2.4.1"
 #define STORM_SATURN_CORE_VERSION STORM_SATURN_VERSION_STRING
 
 /* Sega Saturn Controller Buttons Bitmask */
@@ -37,7 +37,10 @@ enum {
     STORM_SATURN_KEY_Z     = 1u << 9,
     STORM_SATURN_KEY_L     = 1u << 10,
     STORM_SATURN_KEY_R     = 1u << 11,
-    STORM_SATURN_KEY_START = 1u << 12,
+    STORM_SATURN_KEY_START   = 1u << 12,
+    STORM_SATURN_KEY_COIN    = 1u << 13,
+    STORM_SATURN_KEY_SERVICE = 1u << 14,
+    STORM_SATURN_KEY_TEST    = 1u << 15,
 };
 
 /* Saturn Core Backend IDs */

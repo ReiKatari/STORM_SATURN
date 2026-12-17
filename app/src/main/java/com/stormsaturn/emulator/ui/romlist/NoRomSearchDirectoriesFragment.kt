@@ -76,6 +76,15 @@ class NoRomSearchDirectoriesFragment : Fragment() {
 
     private val romListViewModel: RomListViewModel by activityViewModels()
 
+    private val volumePickerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val uri = result.data?.data
+        if (result.resultCode == android.app.Activity.RESULT_OK && uri != null) {
+            romListViewModel.addRomSearchDirectory(uri)
+        }
+    }
+
     private val romPickerLauncher = registerForActivityResult(DirectoryPickerContract(Permission.READ_WRITE)) { uri ->
         if (uri != null) {
             romListViewModel.addRomSearchDirectory(uri)
@@ -99,7 +108,13 @@ class NoRomSearchDirectoriesFragment : Fragment() {
                 StormTheme {
                     NoDirectoriesScreen(
                         storageVolumes = storageVolumes,
-                        onVolumeClick = { vol -> if (!pickerNotFound && !isPickerDisabled) romPickerLauncher.launch(vol.rootTreeUri) },
+                        onVolumeClick = { vol ->
+                            if (!pickerNotFound && !isPickerDisabled) {
+                                volumePickerLauncher.launch(
+                                    com.stormsaturn.emulator.utils.RemovableStorageHelper.createVolumePickerIntent(vol),
+                                )
+                            }
+                        },
                         isPickerDisabled = isPickerDisabled,
                         pickerNotFound = pickerNotFound,
                         onOpenSettings = { (activity as? RomListActivity)?.openSettings() },

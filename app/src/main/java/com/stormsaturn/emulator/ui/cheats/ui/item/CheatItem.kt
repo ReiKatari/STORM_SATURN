@@ -100,7 +100,7 @@ fun CheatItem(
             )
             if (hasDescription) {
                 Text(
-                    text = cheat.description!!,
+                    text = cheat.description.orEmpty(),
                     color = colors.text3,
                     fontSize = 11.5.sp,
                     lineHeight = 15.sp,

@@ -30,6 +30,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -68,6 +70,7 @@ import com.stormsaturn.emulator.core.NativeSaturnCore
 import com.stormsaturn.emulator.databinding.ActivityEmulatorBinding
 import com.stormsaturn.emulator.domain.model.*
 import com.stormsaturn.emulator.domain.model.input.FastForwardMode
+import com.stormsaturn.emulator.domain.model.input.LeftControlMode
 import com.stormsaturn.emulator.domain.model.layout.Insets
 import com.stormsaturn.emulator.domain.model.layout.LayoutComponent
 import com.stormsaturn.emulator.domain.model.layout.LayoutConfiguration
@@ -79,19 +82,24 @@ import com.stormsaturn.emulator.domain.repositories.SettingsRepository
 import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
 import com.stormsaturn.emulator.extensions.installImmersiveGuard
 import com.stormsaturn.emulator.extensions.parcelable
+import com.stormsaturn.emulator.impl.emulator.SaturnRuntimeBridge
 import com.stormsaturn.emulator.impl.layout.UILayoutProvider
 import com.stormsaturn.emulator.parcelables.RomParcelable
 import com.stormsaturn.emulator.translator.GameTranslatorManager
 import com.stormsaturn.emulator.ui.common.views.ButtonThemeManager
 import com.stormsaturn.emulator.ui.emulator.composables.Saturn3DBootScreen
+import com.stormsaturn.emulator.ui.emulator.input.GamepadPortRouter
 import com.stormsaturn.emulator.ui.emulator.skin.SaturnSkinOverlayView
 import com.stormsaturn.emulator.ui.emulator.skin.SaturnSkinPickerDialog
 import com.stormsaturn.emulator.ui.emulator.ui.DiscSwapperDialog
 import com.stormsaturn.emulator.ui.emulator.ui.SaturnAchievementListDialog
 import com.stormsaturn.emulator.ui.emulator.ui.SaturnCheatsRamOverlay
+import com.stormsaturn.emulator.ui.emulator.ui.SaturnOverlayPickerDialog
 import com.stormsaturn.emulator.ui.emulator.ui.SaturnPauseMenuOverlay
 import com.stormsaturn.emulator.ui.emulator.ui.SaturnQuickSlotsOverlay
 import com.stormsaturn.emulator.ui.emulator.ui.SaturnScreenLayoutOverlay
+import com.stormsaturn.emulator.ui.emulator.ui.StormFastForwardRadialMenu
+import com.stormsaturn.emulator.ui.emulator.ui.StormRewindRadialMenu
 import com.stormsaturn.emulator.ui.layouteditor.model.LayoutTarget
 import com.stormsaturn.emulator.ui.layouts.LayoutListActivity
 import com.stormsaturn.emulator.ui.romdetails.RomDetailsActivity
@@ -182,19 +190,44 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     @Volatile private var physicalAnalogX: Int = 0
     @Volatile private var physicalAnalogY: Int = 0
     private var activeAxisInputs: Set<Input> = emptySet()
-    private var lastRewindAxisRepeatMs: Long = 0L
+    private val activeAxisAssignments = LinkedHashSet<InputConfig.Assignment.Axis>()
+    private val heldPhysicalKeyCodes = LinkedHashSet<Int>()
+    private val heldDigitalFrontendInputs = LinkedHashSet<Input>()
+    private val activeChordInputsByTrigger = HashMap<Int, Input>()
+    private val activeChordModifierByTrigger = HashMap<Int, Int>()
+    @Volatile private var physicalComboMask: Int = 0
+    @Volatile private var cachedControllerConfig: ControllerConfiguration? = null
+    @Volatile private var physicalKeyMaskP2: Int = 0
+    @Volatile private var physicalAxisKeyMaskP2: Int = 0
+    @Volatile private var physicalAnalogXP2: Int = 0
+    @Volatile private var physicalAnalogYP2: Int = 0
+    private var activeAxisInputsP2: Set<Input> = emptySet()
+    private val activeAxisAssignmentsP2 = LinkedHashSet<InputConfig.Assignment.Axis>()
+    private val heldPhysicalKeyCodesP2 = LinkedHashSet<Int>()
+    private val heldDigitalFrontendInputsP2 = LinkedHashSet<Input>()
+    private val activeChordInputsByTriggerP2 = HashMap<Int, Input>()
+    private val activeChordModifierByTriggerP2 = HashMap<Int, Int>()
+    @Volatile private var physicalComboMaskP2: Int = 0
+    @Volatile private var cachedControllerConfigP2: ControllerConfiguration? = null
+    @Volatile private var slowMotionActive: Boolean = false
+    @Volatile private var hardwareTurboActive: Boolean = false
+    private var hardwareTurboPulseTick: Int = 0
+    private val frameAdvanceRequested = AtomicBoolean(false)
+    private val rewindHoldDriver = com.stormsaturn.emulator.ui.emulator.input.RewindHoldDriver()
+    private val rewindHoldActive: AtomicBoolean
+        get() = rewindHoldDriver.rewindHoldActive
     private val rewindResumeHandler = Handler(Looper.getMainLooper())
-    @Volatile private var rewindHoldActive: Boolean = false
     @Volatile private var rewindTapActive: Boolean = false
     private val rewindResumeRunnable = Runnable {
         rewindTapActive = false
-        if (!rewindHoldActive) {
+        if (!rewindHoldActive.get()) {
+            binding.viewLayoutControls.setRewindActive(false)
             val h = nativeHandle
             if (h != 0L) {
                 NativeSaturnCore.nativeSetRewindActive(h, false)
             }
             val muteFf = viewModel.fastForwardActive.value && settingsRepository.isMuteOnFastForwardEnabled()
-            NativeSaturnCore.nativeAudioPause(pauseMenuVisible || viewModel.isPaused.value || !soundEnabledState || muteFf)
+            NativeSaturnCore.nativeAudioPause(pauseMenuVisible || viewModel.isPaused.value || !soundEnabledState || muteFf || slowMotionActive)
         }
     }
     private val fastForwardMode: FastForwardMode
@@ -291,7 +324,11 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     private var showAchievementsDialog by mutableStateOf(false)
     private var showExternalPickerDialog by mutableStateOf(false)
     private var padTypeP1State by mutableStateOf(SaturnPadType.STANDARD_6BTN)
+    private var showFastForwardWheel by mutableStateOf(false)
     private var fastForwardMultiplierState by mutableStateOf(-1f)
+    private var showRewindWheel by mutableStateOf(false)
+    private var rewindSpeedMultiplierState by mutableStateOf(1.0f)
+    @Volatile private var gamepadDeadzoneThreshold: Int = 4915
     private var availableLayoutsState by mutableStateOf<List<LayoutConfiguration>>(emptyList())
     private var activeLayoutIdState by mutableStateOf(LayoutConfiguration.DEFAULT_ID)
     private var soundEnabledState by mutableStateOf(true)
@@ -315,6 +352,27 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         binding = ActivityEmulatorBinding.inflate(layoutInflater)
         setContentView(binding.root)
         hideSystemBars()
+        connectedControllerManager.onControllerDisconnected = { _ ->
+            clearPhysicalControllerStates()
+        }
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                when {
+                    translatorManager?.hasActiveTranslationOverlay() == true -> {
+                        translatorManager?.dismissTranslation()
+                        translatorActiveState = false
+                    }
+                    showFastForwardWheel -> showFastForwardWheel = false
+                    showRewindWheel -> showRewindWheel = false
+                    showScreenLayoutOverlay -> closeSubOverlayAndMaybeReopenPause { showScreenLayoutOverlay = false }
+                    showAchievementsDialog -> closeSubOverlayAndMaybeReopenPause { showAchievementsDialog = false }
+                    showSlotsDialog -> closeSubOverlayAndMaybeReopenPause { showSlotsDialog = false }
+                    showRamCheatDialog -> closeSubOverlayAndMaybeReopenPause { showRamCheatDialog = false }
+                    showDiscSwapDialog -> closeSubOverlayAndMaybeReopenPause { showDiscSwapDialog = false }
+                    else -> togglePauseMenu()
+                }
+            }
+        })
 
         val rom = intent.parcelable<RomParcelable>(KEY_ROM)?.rom
         if (rom != null) {
@@ -402,6 +460,31 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                         mapping = settingsRepository.getRightStickMapping(),
                     )
                 }
+                LeftControlMode.PREF_KEY -> {
+                    runOnUiThread {
+                        val isStv = activeRom?.let { resolveActiveSystem(it) } == SaturnConsoleSystem.SEGA_STV
+                        val mode = LeftControlMode.normalize(
+                            LeftControlMode.fromPrefValue(sp.getInt(LeftControlMode.PREF_KEY, 0)),
+                            isArcadeSystem = isStv,
+                        ).prefValue
+                        binding.viewLayoutControls.setLeftControlMode(mode)
+                    }
+                }
+                "input_gamepad_analog_deadzone" -> {
+                    refreshGamepadDeadzoneThreshold(sp)
+                }
+                "saturn_pad_type_p2" -> {
+                    val h = nativeHandle
+                    val cfg = activeConfig
+                    if (h != 0L && cfg != null) {
+                        lifecycleScope.launch(Dispatchers.IO) {
+                            val rootDir = StormSaturnApplication.resolveSaturnRootDir(this@EmulatorActivity)
+                            val biosDir = SaturnBiosDirectoryResolver.resolveReadableBiosDir(this@EmulatorActivity, settingsRepository)
+                            val saveDir = activeSaveSession?.nativeSaveDir ?: File(rootDir, "saves").apply { mkdirs() }
+                            applyNativeConfiguration(h, cfg, biosDir, saveDir)
+                        }
+                    }
+                }
                 "saturn_shader_preset", "saturn_shader_filter", "saturn_shader_scale" -> {
                     val rawPreset = sp.getString("saturn_shader_preset", "").orEmpty()
                     val filter = sp.getString("saturn_shader_filter", "default") ?: "default"
@@ -418,22 +501,11 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         consoleSkinPrefListener = skinListener
         sharedPrefs.registerOnSharedPreferenceChangeListener(skinListener)
 
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                when {
-                    translatorManager?.hasActiveTranslationOverlay() == true -> {
-                        translatorManager?.dismissTranslation()
-                        translatorActiveState = false
-                    }
-                    showScreenLayoutOverlay -> closeSubOverlayAndMaybeReopenPause { showScreenLayoutOverlay = false }
-                    showAchievementsDialog -> closeSubOverlayAndMaybeReopenPause { showAchievementsDialog = false }
-                    showSlotsDialog -> closeSubOverlayAndMaybeReopenPause { showSlotsDialog = false }
-                    showRamCheatDialog -> closeSubOverlayAndMaybeReopenPause { showRamCheatDialog = false }
-                    showDiscSwapDialog -> closeSubOverlayAndMaybeReopenPause { showDiscSwapDialog = false }
-                    else -> togglePauseMenu()
-                }
-            }
-        })
+        reloadControllerConfiguration()
+        reloadControllerConfigurationP2()
+        refreshGamepadDeadzoneThreshold(sharedPrefs)
+        getSystemService<InputManager>()?.registerInputDeviceListener(connectedControllerManager, null)
+        connectedControllerManager.startTrackingControllers()
 
         sensorManager = getSystemService(SensorManager::class.java)
         gyroSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
@@ -507,7 +579,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             override fun onKeyMaskChanged(mask: Int) {
                 currentKeyMask = mask
                 val h = nativeHandle
-                if (h != 0L) NativeSaturnCore.nativeSetKeys(h, 0, mask or physicalKeyMask or physicalAxisKeyMask)
+                if (h != 0L) pushCombinedNativeKeys(h)
             }
 
             override fun onAnalogChanged(lx: Int, ly: Int) {
@@ -535,10 +607,27 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
 
             override fun onRewindClicked() = performRewindStep()
 
+            override fun onRewindSetActive(active: Boolean) = setRewindFromTouch(active)
+
+            override fun onRewindLongPressed() {
+                showRewindWheel = true
+            }
+
+            override fun onRewindWheelRequested() {
+                showRewindWheel = true
+            }
+
             override fun onFastForwardToggled(active: Boolean) {
-                val next = viewModel.toggleFastForward(nativeHandle)
-                controls.setFastForwardActive(next)
-                showBanner(getString(if (next) R.string.saturn_fast_forward_on else R.string.saturn_fast_forward_off))
+                setFastForwardDirect(active)
+                showBanner(getString(if (viewModel.fastForwardActive.value) R.string.saturn_fast_forward_on else R.string.saturn_fast_forward_off))
+            }
+
+            override fun onFastForwardLongPressed() {
+                showFastForwardWheel = true
+            }
+
+            override fun onFastForwardWheelRequested() {
+                showFastForwardWheel = true
             }
 
             override fun onDiscSwapClicked() {
@@ -550,36 +639,19 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
 
             override fun onScreenshotClicked() = performTakeScreenshot()
 
-            override fun onToggleAnalogClicked() = viewModel.toggleAnalogPad()
+            override fun onToggleAnalogClicked() = toggleAnalogPadMode()
 
             override fun onToggleExtraButtonsChanged(visible: Boolean) = Unit
 
-            override fun onLockRotationClicked() {
-                val curLock = AppThemeManager.getOrientationLock(this@EmulatorActivity)
-                val isPortraitNow = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
-                val nextLock = when (curLock) {
-                    AppThemeManager.ORIENTATION_AUTO ->
-                        if (isPortraitNow) AppThemeManager.ORIENTATION_PORTRAIT else AppThemeManager.ORIENTATION_LANDSCAPE
-                    AppThemeManager.ORIENTATION_PORTRAIT -> AppThemeManager.ORIENTATION_LANDSCAPE
-                    else -> AppThemeManager.ORIENTATION_AUTO
-                }
-                PreferenceManager.getDefaultSharedPreferences(this@EmulatorActivity)
-                    .edit()
-                    .putString(AppThemeManager.PREF_SCREEN_ORIENTATION_LOCK, nextLock)
-                    .apply()
-                AppThemeManager.applyOrientationLock(this@EmulatorActivity)
-                controls.setRotationLockedActive(nextLock != AppThemeManager.ORIENTATION_AUTO)
-                val label = when (nextLock) {
-                    AppThemeManager.ORIENTATION_PORTRAIT -> getString(R.string.saturn_orientation_portrait)
-                    AppThemeManager.ORIENTATION_LANDSCAPE -> getString(R.string.saturn_orientation_landscape)
-                    else -> getString(R.string.saturn_orientation_auto)
-                }
-                showBanner(getString(R.string.saturn_rotation_locked_fmt, label))
-            }
+            override fun onLockRotationClicked() = toggleOrientationLock()
 
             override fun onResetClicked() {
                 val h = nativeHandle
-                if (h != 0L) NativeSaturnCore.nativeReset(h)
+                if (h != 0L) {
+                    lifecycleScope.launch(Dispatchers.IO) {
+                        runCatching { NativeSaturnCore.nativeReset(h) }
+                    }
+                }
             }
         }
     }
@@ -724,8 +796,16 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
 
     private fun setupComposeLayers(rom: Rom) {
         val activeConsoleSys = resolveActiveSystem(rom)
+        val isStvSystem = activeConsoleSys == SaturnConsoleSystem.SEGA_STV
         uiLayoutProvider.updateConsoleSystem(activeConsoleSys)
-        binding.viewLayoutControls.setStvArcadeMode(activeConsoleSys == SaturnConsoleSystem.SEGA_STV)
+        binding.viewLayoutControls.setStvArcadeMode(isStvSystem)
+        val initialLeftMode = LeftControlMode.normalize(
+            LeftControlMode.fromPrefValue(
+                PreferenceManager.getDefaultSharedPreferences(this).getInt(LeftControlMode.PREF_KEY, 0),
+            ),
+            isArcadeSystem = isStvSystem,
+        ).prefValue
+        binding.viewLayoutControls.setLeftControlMode(initialLeftMode)
         binding.layoutConsoleSkin.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
         binding.layoutConsoleSkin.setContent {
             StormTheme {
@@ -747,6 +827,37 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                             gameTitle = rom.config.customName ?: rom.name,
                             coreLabel = coreLabel,
                             statusText = bootStatusText.ifBlank { getString(R.string.saturn_boot_initializing) },
+                        )
+                    }
+
+                    if (showFastForwardWheel) {
+                        StormFastForwardRadialMenu(
+                            currentMultiplier = fastForwardMultiplierState,
+                            onSelect = { opt ->
+                                fastForwardMultiplierState = opt.multiplier
+                                settingsRepository.setFastForwardSpeedMultiplier(opt.multiplier)
+                                val h = nativeHandle
+                                if (h != 0L && viewModel.fastForwardActive.value) {
+                                    val nativeMult = if (opt.multiplier <= 0f) 8.0f else opt.multiplier
+                                    runCatching { NativeSaturnCore.nativeSetFastForward(h, nativeMult) }
+                                }
+                                showFastForwardWheel = false
+                                showBanner("${getString(R.string.input_fast_forward)}: ${opt.label}")
+                            },
+                            onDismiss = { showFastForwardWheel = false },
+                        )
+                    }
+
+                    if (showRewindWheel) {
+                        StormRewindRadialMenu(
+                            currentMultiplier = rewindSpeedMultiplierState,
+                            onSelect = { opt ->
+                                rewindSpeedMultiplierState = opt.multiplier
+                                settingsRepository.setRewindSpeedMultiplier(opt.multiplier)
+                                showRewindWheel = false
+                                showBanner("${getString(R.string.rewind)}: ${opt.label}")
+                            },
+                            onDismiss = { showRewindWheel = false },
                         )
                     }
 
@@ -832,6 +943,10 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                             val updatedCfg = activeConfig?.copy(padTypeP1 = nextPad)
                             if (updatedCfg != null) {
                                 activeConfig = updatedCfg
+                            }
+                            val isStvNow = resolveActiveSystem(rom) == SaturnConsoleSystem.SEGA_STV
+                            if (!isStvNow) {
+                                binding.viewLayoutControls.setAnalogPadActive(nextPad == SaturnPadType.CONTROL_PAD_3D)
                             }
                             showBanner(
                                 getString(
@@ -1042,6 +1157,31 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                             }.setOnDismissListener { showExternalPickerDialog = false }
                         },
                         onDismiss = { closeSubOverlayAndMaybeReopenPause { showScreenLayoutOverlay = false } },
+                        onOpenOverlayPicker = {
+                            showExternalPickerDialog = true
+                            val isStv = resolveActiveSystem(rom) == SaturnConsoleSystem.SEGA_STV
+                            SaturnOverlayPickerDialog.show(
+                                context = this@EmulatorActivity,
+                                isArcadeSystem = isStv,
+                                onModeSelected = { selected ->
+                                    val norm = LeftControlMode.normalize(selected, isStv)
+                                    binding.viewLayoutControls.setLeftControlMode(norm.prefValue)
+                                },
+                                onOpenButtonTheme = {
+                                    val currentTheme = PreferenceManager.getDefaultSharedPreferences(this@EmulatorActivity)
+                                        .getString("button_color_theme", "saturn_model2_jp")
+                                    showExternalPickerDialog = true
+                                    showButtonColorThemePickerDialog(this@EmulatorActivity, currentTheme) { key ->
+                                        PreferenceManager.getDefaultSharedPreferences(this@EmulatorActivity)
+                                            .edit()
+                                            .putString("button_color_theme", key)
+                                            .apply()
+                                        ButtonThemeManager.init(this@EmulatorActivity)
+                                        binding.viewLayoutControls.refreshThemeVisuals()
+                                    }.setOnDismissListener { showExternalPickerDialog = false }
+                                },
+                            ).setOnDismissListener { showExternalPickerDialog = false }
+                        },
                         onOpenBezelPicker = {
                             showExternalPickerDialog = true
                             com.stormsaturn.emulator.ui.emulator.skin.SaturnBezelPickerDialog.show(
@@ -1159,6 +1299,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             activeConfig = config
             padTypeP1State = config.padTypeP1
             fastForwardMultiplierState = config.fastForwardSpeedMultiplier
+            rewindSpeedMultiplierState = config.rewindSpeedMultiplier
             soundEnabledState = config.soundEnabled
 
             val vkSupported = withContext(Dispatchers.IO) {
@@ -1245,6 +1386,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                     nativeHandle = 0L
                     return@withContext loadRc
                 }
+                SaturnRuntimeBridge.attachSession(handle, 0L, emptyList())
 
                 if (saveSession.nativeInternalSaveFile.isFile) {
                     runCatching { NativeSaturnCore.nativeLoadBackupRam(handle, saveSession.nativeInternalSaveFile.absolutePath) }
@@ -1394,9 +1536,18 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                     screenRect.width > 64 && screenRect.height > 64 &&
                     screenRect.x >= 0 && screenRect.y >= 0 &&
                     screenRect.x + screenRect.width <= totalW &&
-                    screenRect.y + screenRect.height <= totalH &&
-                    !((totalW > totalH) && (screenRect.height < (totalH * 0.60f).toInt() || (screenRect.x > totalW / 3 && screenRect.y < totalH / 5)))
-                if (validOrientation) screenRect!! else Rect(0, 0, totalW, totalH)
+                    screenRect.y + screenRect.height <= totalH
+                if (validOrientation && screenRect != null) {
+                    if (totalW > totalH) {
+                        val centeredX = ((totalW - screenRect.width) / 2).coerceIn(0, (totalW - screenRect.width).coerceAtLeast(0))
+                        val centeredY = ((totalH - screenRect.height) / 2).coerceIn(0, (totalH - screenRect.height).coerceAtLeast(0))
+                        Rect(centeredX, centeredY, screenRect.width, screenRect.height)
+                    } else {
+                        screenRect
+                    }
+                } else {
+                    Rect(0, 0, totalW, totalH)
+                }
             }
 
             val wantWideExpand = totalW > totalH && (
@@ -1562,7 +1713,148 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         }
         NativeSaturnCore.nativeSetFastForward(handle, effectiveMult)
         val muteOnFf = ffActive && settingsRepository.isMuteOnFastForwardEnabled()
-        NativeSaturnCore.nativeAudioPause(pauseMenuVisible || viewModel.isPaused.value || !soundEnabledState || muteOnFf)
+        NativeSaturnCore.nativeAudioPause(pauseMenuVisible || viewModel.isPaused.value || !soundEnabledState || muteOnFf || slowMotionActive)
+    }
+
+    private fun toggleAnalogPadMode() {
+        val romNow = activeRom
+        val isStv = romNow?.let { resolveActiveSystem(it) } == SaturnConsoleSystem.SEGA_STV
+        val sp = PreferenceManager.getDefaultSharedPreferences(this)
+        val currentMode = LeftControlMode.normalize(
+            LeftControlMode.fromPrefValue(sp.getInt(LeftControlMode.PREF_KEY, 0)),
+            isArcadeSystem = isStv,
+        )
+        val nextMode = LeftControlMode.cycleNext(currentMode, isArcadeSystem = isStv)
+        sp.edit().putInt(LeftControlMode.PREF_KEY, nextMode.prefValue).apply()
+        binding.viewLayoutControls.setLeftControlMode(nextMode.prefValue)
+        val bannerRes = when {
+            isStv && nextMode == LeftControlMode.FLOATING_STICK -> R.string.saturn_left_mode_floating_arcade
+            isStv -> R.string.saturn_left_mode_arcade_lever
+            nextMode == LeftControlMode.VIRTUAL_STICK -> R.string.saturn_left_mode_stick
+            nextMode == LeftControlMode.FLOATING_STICK -> R.string.saturn_left_mode_floating
+            else -> R.string.saturn_left_mode_dpad
+        }
+        showBanner(getString(bannerRes))
+    }
+
+    private fun toggleOrientationLock() {
+        val curLock = AppThemeManager.getOrientationLock(this)
+        val isPortraitNow = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+        val nextLock = when (curLock) {
+            AppThemeManager.ORIENTATION_AUTO ->
+                if (isPortraitNow) AppThemeManager.ORIENTATION_PORTRAIT else AppThemeManager.ORIENTATION_LANDSCAPE
+            AppThemeManager.ORIENTATION_PORTRAIT -> AppThemeManager.ORIENTATION_LANDSCAPE
+            else -> AppThemeManager.ORIENTATION_AUTO
+        }
+        PreferenceManager.getDefaultSharedPreferences(this)
+            .edit()
+            .putString(AppThemeManager.PREF_SCREEN_ORIENTATION_LOCK, nextLock)
+            .apply()
+        AppThemeManager.applyOrientationLock(this)
+        binding.viewLayoutControls.setRotationLockedActive(nextLock != AppThemeManager.ORIENTATION_AUTO)
+        val label = when (nextLock) {
+            AppThemeManager.ORIENTATION_PORTRAIT -> getString(R.string.saturn_orientation_portrait)
+            AppThemeManager.ORIENTATION_LANDSCAPE -> getString(R.string.saturn_orientation_landscape)
+            else -> getString(R.string.saturn_orientation_auto)
+        }
+        showBanner(getString(R.string.saturn_rotation_locked_fmt, label))
+    }
+
+    private fun cycleScreenLayout() {
+        val list = availableLayoutsState
+        if (list.isEmpty()) return
+        val curIdx = list.indexOfFirst { it.id == activeLayoutIdState }
+        val next = list[(curIdx + 1) % list.size]
+        val nextId = next.id ?: return
+        activeLayoutIdState = nextId
+        settingsRepository.setSelectedLayoutId(nextId)
+        val name = next.name?.takeIf { it.isNotBlank() } ?: getString(R.string.input_cycle_layout)
+        showBanner(name)
+    }
+
+    private fun toggleSlowMotion() {
+        if (!slowMotionActive && viewModel.hardcoreActive.value) {
+            showBanner(getString(R.string.saturn_load_blocked_hardcore))
+            return
+        }
+        slowMotionActive = !slowMotionActive
+        if (slowMotionActive && viewModel.fastForwardActive.value) {
+            viewModel.toggleFastForward(nativeHandle)
+            binding.viewLayoutControls.setFastForwardActive(false)
+        }
+        val h = nativeHandle
+        if (h != 0L) {
+            applyFastForwardAndAudioState(h, viewModel.fastForwardActive.value)
+        }
+        val speedPct = (settingsRepository.getSlowMotionSpeed().coerceIn(0.1f, 0.9f) * 100f).toInt()
+        val label = getString(R.string.input_slow_motion)
+        showBanner(if (slowMotionActive) "$label (${speedPct}%)" else "$label: OFF")
+    }
+
+    private fun performFrameAdvance() {
+        val h = nativeHandle
+        if (h == 0L) return
+        if (!viewModel.isPaused.value) {
+            pauseMenuVisible = false
+            viewModel.setPaused(true)
+            NativeSaturnCore.nativeAudioPause(true)
+            activeRom?.let { StormSaturnForegroundService.update(this, it.config.customName ?: it.name, true) }
+        } else if (pauseMenuVisible) {
+            pauseMenuVisible = false
+        }
+        frameAdvanceRequested.set(true)
+        emuThread?.let { LockSupport.unpark(it) }
+    }
+
+    private fun toggleHardwareTurbo() {
+        hardwareTurboActive = !hardwareTurboActive
+        hardwareTurboPulseTick = 0
+        val h = nativeHandle
+        if (h != 0L && !hardwareTurboActive) {
+            pushCombinedNativeKeys(h)
+        }
+        val label = getString(R.string.input_toggle_hardware_turbo)
+        showBanner(if (hardwareTurboActive) "$label: ON" else "$label: OFF")
+    }
+
+    private fun pushCombinedNativeKeys(handle: Long, turboPulseOff: Boolean = false) {
+        val turboButtonsMask = NativeSaturnCore.KEY_A or
+            NativeSaturnCore.KEY_B or
+            NativeSaturnCore.KEY_C or
+            NativeSaturnCore.KEY_X or
+            NativeSaturnCore.KEY_Y or
+            NativeSaturnCore.KEY_Z or
+            NativeSaturnCore.KEY_L or
+            NativeSaturnCore.KEY_R
+
+        var combinedP1 = GamepadPortRouter.combineMasksForPort(
+            port = 0,
+            activeVirtualPort = 0,
+            touchMask = currentKeyMask,
+            physicalMaskP1 = physicalKeyMask,
+            physicalAxisMaskP1 = physicalAxisKeyMask,
+            physicalComboMaskP1 = physicalComboMask,
+            physicalMaskP2 = physicalKeyMaskP2,
+            physicalAxisMaskP2 = physicalAxisKeyMaskP2,
+            physicalComboMaskP2 = physicalComboMaskP2,
+        )
+        var combinedP2 = GamepadPortRouter.combineMasksForPort(
+            port = 1,
+            activeVirtualPort = 0,
+            touchMask = currentKeyMask,
+            physicalMaskP1 = physicalKeyMask,
+            physicalAxisMaskP1 = physicalAxisKeyMask,
+            physicalComboMaskP1 = physicalComboMask,
+            physicalMaskP2 = physicalKeyMaskP2,
+            physicalAxisMaskP2 = physicalAxisKeyMaskP2,
+            physicalComboMaskP2 = physicalComboMaskP2,
+        )
+        if (turboPulseOff) {
+            combinedP1 = combinedP1 and turboButtonsMask.inv()
+            combinedP2 = combinedP2 and turboButtonsMask.inv()
+        }
+        NativeSaturnCore.nativeSetKeys(handle, 0, combinedP1)
+        NativeSaturnCore.nativeSetKeys(handle, 1, combinedP2)
     }
 
     private fun applyNativeConfiguration(
@@ -1577,7 +1869,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             resolutionScale = config.rendererConfiguration.resolutionScaling,
             region = config.region.nativeId,
             cartridge = config.cartridge.nativeId,
-            padTypeP1 = config.padTypeP1.nativeId,
+            padTypeP1 = (settingsRepository.getSaturnPadTypeP2().nativeId shl 8) or (config.padTypeP1.nativeId and 0xFF),
             hleBiosFallback = config.hleBiosFallback,
             deinterlace = config.deinterlace,
             transparentMesh = config.transparentMesh,
@@ -1707,14 +1999,64 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 while (running.get()) {
                     val h = nativeHandle
                     if (h == 0L || viewModel.isPaused.value || activityPaused) {
-                        LockSupport.parkNanos(16_000_000L)
+                        if (!activityPaused && h != 0L && frameAdvanceRequested.compareAndSet(true, false)) {
+                            NativeSaturnCore.nativeRunFrame(h)
+                            emulatedFramesInWindow.incrementAndGet()
+                            signalPresentFrame()
+                        } else {
+                            LockSupport.parkNanos(16_000_000L)
+                        }
                         nextFrameDeadlineNs = System.nanoTime()
                         continue
                     }
 
                     val cfg = activeConfig
                     val ffActive = viewModel.fastForwardActive.value
-                    val periodNs = (1_000_000_000.0 / targetFps.toDouble()).toLong()
+                    val basePeriodNs = (1_000_000_000.0 / targetFps.toDouble()).toLong()
+                    val rewindAction = rewindHoldDriver.stepFrame(
+                        hardcoreMode = viewModel.hardcoreActive.value,
+                        availableRewindFrames = { NativeSaturnCore.nativeRewindAvailableFrames(h) },
+                        onRewindActiveChanged = { active ->
+                            NativeSaturnCore.nativeSetRewindActive(h, active)
+                            runOnUiThread { binding.viewLayoutControls.setRewindActive(active) }
+                            if (!active) {
+                                val muteFf = viewModel.fastForwardActive.value && settingsRepository.isMuteOnFastForwardEnabled()
+                                NativeSaturnCore.nativeAudioPause(pauseMenuVisible || viewModel.isPaused.value || !soundEnabledState || muteFf || slowMotionActive)
+                            }
+                        },
+                        onRewindStep = {
+                            val rc = NativeSaturnCore.nativeRewindStep(h)
+                            if (rc == 0) {
+                                signalPresentFrame()
+                                true
+                            } else {
+                                false
+                            }
+                        },
+                        speedMultiplier = rewindSpeedMultiplierState,
+                    )
+                    if (rewindAction == com.stormsaturn.emulator.ui.emulator.input.RewindHoldDriver.FrameAction.STEP_REWIND) {
+                        nextFrameDeadlineNs += basePeriodNs
+                        paceToDeadline(nextFrameDeadlineNs, basePeriodNs)?.let { nextFrameDeadlineNs = it }
+                        continue
+                    }
+                    if (rewindAction == com.stormsaturn.emulator.ui.emulator.input.RewindHoldDriver.FrameAction.HOLD_WAIT_EMPTY) {
+                        LockSupport.parkNanos(16_000_000L)
+                        nextFrameDeadlineNs = System.nanoTime()
+                        continue
+                    }
+
+                    val periodNs = if (!ffActive && slowMotionActive && !viewModel.hardcoreActive.value) {
+                        val slowSpeed = settingsRepository.getSlowMotionSpeed().coerceIn(0.1f, 0.9f).toDouble()
+                        (basePeriodNs.toDouble() / slowSpeed).toLong()
+                    } else {
+                        basePeriodNs
+                    }
+
+                    if (hardwareTurboActive) {
+                        hardwareTurboPulseTick = (hardwareTurboPulseTick + 1) and 3
+                        pushCombinedNativeKeys(h, turboPulseOff = (hardwareTurboPulseTick >= 2))
+                    }
 
                     if (!ffActive) {
                         NativeSaturnCore.nativeRunFrame(h)
@@ -1966,12 +2308,17 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     }
 
     private fun refreshRuntimeConfigurationAfterChildReturn() {
-        val rom = activeRom ?: return
+        val currentRom = activeRom ?: return
         lifecycleScope.launch {
+            val rom = viewModel.resolveRomByUri(currentRom.uri) ?: currentRom
+            activeRom = rom
+            reloadControllerConfiguration()
+            reloadControllerConfigurationP2()
             val updated = viewModel.loadConfigForRom(rom)
             activeConfig = updated
             padTypeP1State = updated.padTypeP1
             fastForwardMultiplierState = updated.fastForwardSpeedMultiplier
+            rewindSpeedMultiplierState = updated.rewindSpeedMultiplier
             soundEnabledState = updated.soundEnabled
             computeViewportRect(updated)
             applyHudPosition()
@@ -2098,6 +2445,16 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
 
 
     private fun setFastForwardDirect(enable: Boolean) {
+        if (enable && rewindHoldDriver.isAnyRewindActive()) {
+            val h = nativeHandle
+            rewindHoldDriver.reset(
+                onRewindActiveChanged = { active ->
+                    if (h != 0L && !active) NativeSaturnCore.nativeSetRewindActive(h, false)
+                },
+            )
+            rewindTapActive = false
+            binding.viewLayoutControls.setRewindActive(false)
+        }
         val cur = viewModel.fastForwardActive.value
         if (cur != enable) {
             val next = viewModel.toggleFastForward(nativeHandle)
@@ -2105,7 +2462,46 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         }
     }
 
+    private fun setRewindFromTouch(active: Boolean) {
+        val h = nativeHandle
+        if (active) {
+            if (viewModel.hardcoreActive.value) {
+                rewindHoldDriver.setToggleActive(false)
+                binding.viewLayoutControls.setRewindActive(false)
+                showBanner(getString(R.string.saturn_rewind_blocked_hardcore))
+                return
+            }
+            if (h == 0L || NativeSaturnCore.nativeRewindAvailableFrames(h) <= 0) {
+                rewindHoldDriver.setToggleActive(false)
+                binding.viewLayoutControls.setRewindActive(false)
+                showBanner(getString(R.string.saturn_rewind_empty))
+                return
+            }
+            if (viewModel.fastForwardActive.value) {
+                setFastForwardDirect(false)
+            }
+            rewindResumeHandler.removeCallbacks(rewindResumeRunnable)
+            rewindTapActive = false
+            rewindHoldDriver.setToggleActive(true)
+            binding.viewLayoutControls.setRewindActive(true)
+            NativeSaturnCore.nativeSetRewindActive(h, true)
+        } else {
+            rewindHoldDriver.setToggleActive(false)
+            if (!rewindHoldDriver.isHoldActive()) {
+                rewindTapActive = false
+                binding.viewLayoutControls.setRewindActive(false)
+                if (h != 0L) NativeSaturnCore.nativeSetRewindActive(h, false)
+                val muteFf = viewModel.fastForwardActive.value && settingsRepository.isMuteOnFastForwardEnabled()
+                NativeSaturnCore.nativeAudioPause(pauseMenuVisible || viewModel.isPaused.value || !soundEnabledState || muteFf || slowMotionActive)
+            }
+        }
+    }
+
     private fun handlePhysicalFrontendInput(input: Input, pressed: Boolean, repeatCount: Int) {
+        handlePhysicalFrontendInput(input, pressed, repeatCount, port = 0)
+    }
+
+    private fun handlePhysicalFrontendInput(input: Input, pressed: Boolean, repeatCount: Int, port: Int) {
         when (input) {
             Input.PAUSE -> if (pressed && repeatCount == 0) togglePauseMenu()
             Input.FAST_FORWARD -> {
@@ -2127,23 +2523,59 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 val nextDisable = !sp.getBoolean("input_disable_touch_controls", false)
                 sp.edit().putBoolean("input_disable_touch_controls", nextDisable).apply()
             }
+            Input.CYCLE_LAYOUT -> if (pressed && repeatCount == 0) cycleScreenLayout()
             Input.QUICK_SAVE -> if (pressed && repeatCount == 0) performQuickSave(viewModel.activeQuickSlot.value)
             Input.QUICK_LOAD -> if (pressed && repeatCount == 0) performQuickLoad(viewModel.activeQuickSlot.value)
             Input.REWIND -> {
                 val h = nativeHandle
                 if (pressed) {
-                    rewindHoldActive = true
-                    rewindResumeHandler.removeCallbacks(rewindResumeRunnable)
-                    if (h != 0L) NativeSaturnCore.nativeSetRewindActive(h, true)
-                    if (repeatCount == 0) performRewindStep()
+                    if (viewModel.hardcoreActive.value) {
+                        rewindHoldDriver.setHoldActive(false)
+                        binding.viewLayoutControls.setRewindActive(false)
+                        if (repeatCount == 0) showBanner(getString(R.string.saturn_rewind_blocked_hardcore))
+                    } else {
+                        if (viewModel.fastForwardActive.value) {
+                            setFastForwardDirect(false)
+                        }
+                        rewindHoldDriver.setHoldActive(true)
+                        binding.viewLayoutControls.setRewindActive(true)
+                        rewindResumeHandler.removeCallbacks(rewindResumeRunnable)
+                        if (h != 0L) {
+                            NativeSaturnCore.nativeSetRewindActive(h, true)
+                            if (repeatCount == 0 && NativeSaturnCore.nativeRewindAvailableFrames(h) <= 0) {
+                                showBanner(getString(R.string.saturn_rewind_empty))
+                            }
+                        }
+                    }
                 } else {
-                    rewindHoldActive = false
-                    rewindTapActive = false
-                    rewindResumeHandler.removeCallbacks(rewindResumeRunnable)
-                    if (h != 0L) NativeSaturnCore.nativeSetRewindActive(h, false)
+                    val stillHeld = Input.REWIND in activeAxisInputs ||
+                        Input.REWIND in heldDigitalFrontendInputs ||
+                        Input.REWIND in activeAxisInputsP2 ||
+                        Input.REWIND in heldDigitalFrontendInputsP2
+                    if (!stillHeld) {
+                        rewindHoldDriver.setHoldActive(false)
+                        rewindTapActive = false
+                        binding.viewLayoutControls.setRewindActive(false)
+                        rewindResumeHandler.removeCallbacks(rewindResumeRunnable)
+                        if (h != 0L) NativeSaturnCore.nativeSetRewindActive(h, false)
+                        val muteFf = viewModel.fastForwardActive.value && settingsRepository.isMuteOnFastForwardEnabled()
+                        NativeSaturnCore.nativeAudioPause(pauseMenuVisible || viewModel.isPaused.value || !soundEnabledState || muteFf || slowMotionActive)
+                    }
                 }
             }
+            Input.TRANSLATE -> if (pressed && repeatCount == 0) {
+                triggerScreenTranslation()
+                binding.viewLayoutControls.setTranslateActive(translatorActiveState)
+            }
+            Input.LOCK_ROTATION -> if (pressed && repeatCount == 0) toggleOrientationLock()
+            Input.TOGGLE_EXTRA_BUTTONS -> if (pressed && repeatCount == 0) {
+                binding.viewLayoutControls.toggleExtraButtons()
+            }
+            Input.TOGGLE_ANALOG_STICK -> if (pressed && repeatCount == 0) toggleAnalogPadMode()
+            Input.SLOW_MOTION -> if (pressed && repeatCount == 0) toggleSlowMotion()
+            Input.FRAME_ADVANCE -> if (pressed && repeatCount == 0) performFrameAdvance()
             Input.TAKE_SCREENSHOT -> if (pressed && repeatCount == 0) performTakeScreenshot()
+            Input.TOGGLE_HARDWARE_TURBO -> if (pressed && repeatCount == 0) toggleHardwareTurbo()
             Input.RESET -> if (pressed && repeatCount == 0) {
                 val h = nativeHandle
                 if (h != 0L) NativeSaturnCore.nativeReset(h)
@@ -2152,35 +2584,243 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 setEmulationPaused(true)
                 openDiscSwapper()
             }
-            else -> Unit
+            Input.COMBO_1 -> {
+                val isStv = activeRom?.let { resolveActiveSystem(it) } == SaturnConsoleSystem.SEGA_STV
+                val comboMask = if (isStv) {
+                    NativeSaturnCore.KEY_TEST
+                } else {
+                    NativeSaturnCore.KEY_A or NativeSaturnCore.KEY_B or NativeSaturnCore.KEY_C
+                }
+                if (port == 1) {
+                    physicalComboMaskP2 = if (pressed) physicalComboMaskP2 or comboMask else physicalComboMaskP2 and comboMask.inv()
+                } else {
+                    physicalComboMask = if (pressed) physicalComboMask or comboMask else physicalComboMask and comboMask.inv()
+                }
+                val h = nativeHandle
+                if (h != 0L) pushCombinedNativeKeys(h)
+            }
+            Input.COMBO_2 -> {
+                val comboMask = NativeSaturnCore.KEY_X or NativeSaturnCore.KEY_Y or NativeSaturnCore.KEY_Z
+                if (port == 1) {
+                    physicalComboMaskP2 = if (pressed) physicalComboMaskP2 or comboMask else physicalComboMaskP2 and comboMask.inv()
+                } else {
+                    physicalComboMask = if (pressed) physicalComboMask or comboMask else physicalComboMask and comboMask.inv()
+                }
+                val h = nativeHandle
+                if (h != 0L) pushCombinedNativeKeys(h)
+            }
+            Input.A, Input.B, Input.C, Input.X, Input.Y, Input.Z,
+            Input.L, Input.R, Input.START,
+            Input.UP, Input.DOWN, Input.LEFT, Input.RIGHT -> Unit
         }
     }
 
-    private fun activeControllerConfiguration(): com.stormsaturn.emulator.domain.model.ControllerConfiguration {
+    private fun reloadControllerConfiguration(): ControllerConfiguration {
         val globalCfg = settingsRepository.getControllerConfiguration()
-        return activeRom?.config?.getEffectiveControllerConfiguration(globalCfg) ?: globalCfg
+        return (activeRom?.config?.getEffectiveControllerConfiguration(globalCfg) ?: globalCfg).also {
+            cachedControllerConfig = it
+        }
+    }
+
+    private fun reloadControllerConfigurationP2(): ControllerConfiguration {
+        return settingsRepository.getControllerConfigurationP2().also {
+            cachedControllerConfigP2 = it
+        }
+    }
+
+    private fun activeControllerConfiguration(): ControllerConfiguration {
+        return cachedControllerConfig ?: reloadControllerConfiguration()
+    }
+
+    private fun activeControllerConfigurationP2(): ControllerConfiguration {
+        return cachedControllerConfigP2 ?: reloadControllerConfigurationP2()
+    }
+
+    private fun resolveDevicePort(deviceId: Int): Int {
+        val connectedIds = connectedControllerManager.managedControllers.value.map { it.id }
+        return GamepadPortRouter.resolvePortForDevice(
+            deviceId = deviceId,
+            connectedDeviceIds = connectedIds,
+            swapPorts = settingsRepository.isPlayerPortsSwapped(),
+        )
+    }
+
+    private fun isAnyOverlayOpen(): Boolean {
+        return pauseMenuVisible ||
+            showDiscSwapDialog ||
+            showSlotsDialog ||
+            showRamCheatDialog ||
+            showScreenLayoutOverlay ||
+            showAchievementsDialog ||
+            showFastForwardWheel ||
+            showRewindWheel
+    }
+
+    private fun clearPhysicalControllerStates() {
+        rewindResumeHandler.removeCallbacks(rewindResumeRunnable)
+        val h = nativeHandle
+        rewindHoldDriver.reset(
+            onRewindActiveChanged = { active ->
+                if (h != 0L && !active) NativeSaturnCore.nativeSetRewindActive(h, false)
+            },
+        )
+        rewindTapActive = false
+        binding.viewLayoutControls.setRewindActive(false)
+        activeAxisAssignments.clear()
+        activeAxisInputs = emptySet()
+        heldDigitalFrontendInputs.clear()
+        heldPhysicalKeyCodes.clear()
+        activeChordInputsByTrigger.clear()
+        activeChordModifierByTrigger.clear()
+        physicalKeyMask = 0
+        physicalAxisKeyMask = 0
+        physicalComboMask = 0
+        physicalAnalogX = 0
+        physicalAnalogY = 0
+        activeAxisAssignmentsP2.clear()
+        activeAxisInputsP2 = emptySet()
+        heldDigitalFrontendInputsP2.clear()
+        heldPhysicalKeyCodesP2.clear()
+        activeChordInputsByTriggerP2.clear()
+        activeChordModifierByTriggerP2.clear()
+        physicalKeyMaskP2 = 0
+        physicalAxisKeyMaskP2 = 0
+        physicalComboMaskP2 = 0
+        physicalAnalogXP2 = 0
+        physicalAnalogYP2 = 0
+        if (ffHeldKeyActive) {
+            ffHeldKeyActive = false
+            setFastForwardDirect(false)
+        }
+        if (h != 0L) {
+            pushCombinedNativeKeys(h)
+            NativeSaturnCore.nativeSetAnalog(h, 0, 0, 0, 0, 0)
+            NativeSaturnCore.nativeSetAnalog(h, 1, 0, 0, 0, 0)
+            NativeSaturnCore.nativeSetRewindActive(h, false)
+        }
+    }
+
+    private fun readNormalizedAxisValue(ev: MotionEvent, axis: Int): Float {
+        val raw = ev.getAxisValue(axis)
+        if (!ControllerConfiguration.isTriggerAxis(axis)) return raw
+        val range = ev.device?.getMotionRange(axis, ev.source) ?: ev.device?.getMotionRange(axis)
+        return if (range != null) {
+            ControllerConfiguration.normalizeTriggerValue(raw, range.min, range.max)
+        } else {
+            raw.coerceIn(0f, 1f)
+        }
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val code = event.keyCode
         val action = event.action
-        val ctrlCfg = activeControllerConfiguration()
+        val port = resolveDevicePort(event.deviceId)
+        val ctrlCfg = if (port == 1) activeControllerConfigurationP2() else activeControllerConfiguration()
+        val heldKeys = if (port == 1) heldPhysicalKeyCodesP2 else heldPhysicalKeyCodes
+        val heldFrontend = if (port == 1) heldDigitalFrontendInputsP2 else heldDigitalFrontendInputs
+        val chordTriggers = if (port == 1) activeChordInputsByTriggerP2 else activeChordInputsByTrigger
+        val chordModifiers = if (port == 1) activeChordModifierByTriggerP2 else activeChordModifierByTrigger
+
+        fun setPortKeyBit(nativeMask: Int, add: Boolean) {
+            if (port == 1) {
+                physicalKeyMaskP2 = if (add) physicalKeyMaskP2 or nativeMask else physicalKeyMaskP2 and nativeMask.inv()
+            } else {
+                physicalKeyMask = if (add) physicalKeyMask or nativeMask else physicalKeyMask and nativeMask.inv()
+            }
+        }
+
+        if (action == KeyEvent.ACTION_DOWN) {
+            if (event.repeatCount == 0 && !isAnyOverlayOpen()) {
+                var chordMatched: Input? = null
+                var chordMod: Int? = null
+                for (modCode in heldKeys) {
+                    if (modCode == code) continue
+                    val cand = ctrlCfg.chordToInput(modCode, code)
+                    if (cand != null) {
+                        chordMatched = cand
+                        chordMod = modCode
+                        break
+                    }
+                }
+                if (chordMatched != null && chordMod != null) {
+                    chordTriggers[code] = chordMatched
+                    chordModifiers[code] = chordMod
+                    if (chordMatched.isSystemInput && chordMatched.nativeMask != 0) {
+                        setPortKeyBit(chordMatched.nativeMask, add = true)
+                        val h = nativeHandle
+                        if (h != 0L) pushCombinedNativeKeys(h)
+                    } else if (!chordMatched.isSystemInput) {
+                        heldFrontend.add(chordMatched)
+                        handlePhysicalFrontendInput(chordMatched, true, 0, port)
+                    }
+                    heldKeys.add(code)
+                    return true
+                }
+            }
+            heldKeys.add(code)
+        } else if (action == KeyEvent.ACTION_UP) {
+            heldKeys.remove(code)
+            val releasedChord = chordTriggers.remove(code)
+            chordModifiers.remove(code)
+            if (releasedChord != null) {
+                if (releasedChord.isSystemInput && releasedChord.nativeMask != 0) {
+                    setPortKeyBit(releasedChord.nativeMask, add = false)
+                    val h = nativeHandle
+                    if (h != 0L) pushCombinedNativeKeys(h)
+                } else if (!releasedChord.isSystemInput) {
+                    heldFrontend.remove(releasedChord)
+                    handlePhysicalFrontendInput(releasedChord, false, 0, port)
+                }
+                return true
+            }
+            val orphanedTriggers = chordModifiers.filterValues { it == code }.keys.toList()
+            for (trig in orphanedTriggers) {
+                chordModifiers.remove(trig)
+                val orphanChord = chordTriggers.remove(trig) ?: continue
+                if (orphanChord.isSystemInput && orphanChord.nativeMask != 0) {
+                    setPortKeyBit(orphanChord.nativeMask, add = false)
+                    val h = nativeHandle
+                    if (h != 0L) pushCombinedNativeKeys(h)
+                } else if (!orphanChord.isSystemInput) {
+                    heldFrontend.remove(orphanChord)
+                    handlePhysicalFrontendInput(orphanChord, false, 0, port)
+                }
+            }
+        }
+
         val mapped = ctrlCfg.keyToInput(code) ?: when (code) {
             KeyEvent.KEYCODE_BUTTON_MODE, KeyEvent.KEYCODE_F1 -> Input.PAUSE
             KeyEvent.KEYCODE_TAB -> Input.FAST_FORWARD
             else -> null
         }
+        if (mapped == null && code == KeyEvent.KEYCODE_BACK) {
+            if (action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                onBackPressedDispatcher.onBackPressed()
+            }
+            return true
+        }
         if (mapped != null) {
+            if (isAnyOverlayOpen()) {
+                if (mapped == Input.PAUSE) {
+                    if (action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                        togglePauseMenu()
+                    }
+                    return true
+                }
+                return super.dispatchKeyEvent(event)
+            }
             val pressed = action == KeyEvent.ACTION_DOWN
             if (mapped.isSystemInput && mapped.nativeMask != 0) {
-                if (pressed) physicalKeyMask = physicalKeyMask or mapped.nativeMask
-                else if (action == KeyEvent.ACTION_UP) physicalKeyMask = physicalKeyMask and mapped.nativeMask.inv()
+                if (pressed) setPortKeyBit(mapped.nativeMask, add = true)
+                else if (action == KeyEvent.ACTION_UP) setPortKeyBit(mapped.nativeMask, add = false)
                 val h = nativeHandle
-                if (h != 0L) NativeSaturnCore.nativeSetKeys(h, 0, currentKeyMask or physicalKeyMask or physicalAxisKeyMask)
+                if (h != 0L) pushCombinedNativeKeys(h)
                 return true
             } else if (!mapped.isSystemInput) {
                 if (pressed || action == KeyEvent.ACTION_UP) {
-                    handlePhysicalFrontendInput(mapped, pressed, event.repeatCount)
+                    if (pressed) heldFrontend.add(mapped)
+                    else heldFrontend.remove(mapped)
+                    handlePhysicalFrontendInput(mapped, pressed, event.repeatCount, port)
                     return true
                 }
             }
@@ -2188,56 +2828,79 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         return super.dispatchKeyEvent(event)
     }
 
+    private fun refreshGamepadDeadzoneThreshold(
+        sp: SharedPreferences = PreferenceManager.getDefaultSharedPreferences(this),
+    ) {
+        val pct = sp.getInt("input_gamepad_analog_deadzone", 15).coerceIn(5, 40)
+        gamepadDeadzoneThreshold = ((pct / 100f) * 32767f).toInt().coerceIn(1600, 14000)
+    }
+
     override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
-        val isControllerSource = (ev.source and InputDevice.SOURCE_JOYSTICK) != 0 ||
-            (ev.source and InputDevice.SOURCE_GAMEPAD) != 0
+        val isControllerSource = (ev.source and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK ||
+            (ev.source and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
         if (isControllerSource && ev.action == MotionEvent.ACTION_MOVE) {
+            if (isAnyOverlayOpen()) {
+                return super.dispatchGenericMotionEvent(ev)
+            }
+            val port = resolveDevicePort(ev.deviceId)
             val lx = (ev.getAxisValue(MotionEvent.AXIS_X) * 32767f).toInt().coerceIn(-32767, 32767)
             val ly = (ev.getAxisValue(MotionEvent.AXIS_Y) * 32767f).toInt().coerceIn(-32767, 32767)
-            val dead = 4096
-            physicalAnalogX = if (kotlin.math.abs(lx) < dead) 0 else lx
-            physicalAnalogY = if (kotlin.math.abs(ly) < dead) 0 else ly
-            val lTrigF = kotlin.math.max(ev.getAxisValue(MotionEvent.AXIS_LTRIGGER), ev.getAxisValue(MotionEvent.AXIS_BRAKE))
-            val rTrigF = kotlin.math.max(ev.getAxisValue(MotionEvent.AXIS_RTRIGGER), ev.getAxisValue(MotionEvent.AXIS_GAS))
+            val dead = gamepadDeadzoneThreshold
+            val cleanX = if (kotlin.math.abs(lx) < dead) 0 else lx
+            val cleanY = if (kotlin.math.abs(ly) < dead) 0 else ly
+            if (port == 1) {
+                physicalAnalogXP2 = cleanX
+                physicalAnalogYP2 = cleanY
+            } else {
+                physicalAnalogX = cleanX
+                physicalAnalogY = cleanY
+            }
+            val lTrigF = kotlin.math.max(
+                readNormalizedAxisValue(ev, MotionEvent.AXIS_LTRIGGER),
+                readNormalizedAxisValue(ev, MotionEvent.AXIS_BRAKE),
+            )
+            val rTrigF = kotlin.math.max(
+                readNormalizedAxisValue(ev, MotionEvent.AXIS_RTRIGGER),
+                readNormalizedAxisValue(ev, MotionEvent.AXIS_GAS),
+            )
             val lTrig = (lTrigF.coerceIn(0f, 1f) * 32767f).toInt()
             val rTrig = (rTrigF.coerceIn(0f, 1f) * 32767f).toInt()
             val h = nativeHandle
-            if (h != 0L) NativeSaturnCore.nativeSetAnalog(h, 0, physicalAnalogX, physicalAnalogY, lTrig, rTrig)
+            if (h != 0L) NativeSaturnCore.nativeSetAnalog(h, port, cleanX, cleanY, lTrig, rTrig)
 
-            val ctrlCfg = activeControllerConfiguration()
-            val nowActive = ctrlCfg.matchingAxisInputs(axisValueProvider = { axis -> ev.getAxisValue(axis) })
+            val ctrlCfg = if (port == 1) activeControllerConfigurationP2() else activeControllerConfiguration()
+            val axisAssigns = if (port == 1) activeAxisAssignmentsP2 else activeAxisAssignments
+            val nowActive = ctrlCfg.matchingAxisInputs(
+                activeAxisAssignments = axisAssigns,
+                pressThreshold = ControllerConfiguration.DEFAULT_AXIS_PRESS_THRESHOLD,
+                releaseThreshold = ControllerConfiguration.DEFAULT_AXIS_RELEASE_THRESHOLD,
+            ) { axis -> readNormalizedAxisValue(ev, axis) }
             var nextAxisKeyMask = 0
             for (input in nowActive) {
                 if (input.isSystemInput && input.nativeMask != 0) {
                     nextAxisKeyMask = nextAxisKeyMask or input.nativeMask
                 }
             }
-            if (nextAxisKeyMask != physicalAxisKeyMask) {
-                physicalAxisKeyMask = nextAxisKeyMask
-                if (h != 0L) NativeSaturnCore.nativeSetKeys(h, 0, currentKeyMask or physicalKeyMask or physicalAxisKeyMask)
+            val prevAxisMask = if (port == 1) physicalAxisKeyMaskP2 else physicalAxisKeyMask
+            if (nextAxisKeyMask != prevAxisMask) {
+                if (port == 1) physicalAxisKeyMaskP2 = nextAxisKeyMask else physicalAxisKeyMask = nextAxisKeyMask
+                if (h != 0L) pushCombinedNativeKeys(h)
             }
 
-            val newlyPressed = nowActive - activeAxisInputs
-            val newlyReleased = activeAxisInputs - nowActive
-            val nowMs = SystemClock.uptimeMillis()
+            val prevActiveAxisInputs = if (port == 1) activeAxisInputsP2 else activeAxisInputs
+            val newlyPressed = nowActive - prevActiveAxisInputs
+            val newlyReleased = prevActiveAxisInputs - nowActive
+            if (port == 1) activeAxisInputsP2 = nowActive else activeAxisInputs = nowActive
             for (input in newlyPressed) {
                 if (!input.isSystemInput) {
-                    if (input == Input.REWIND) {
-                        lastRewindAxisRepeatMs = nowMs
-                    }
-                    handlePhysicalFrontendInput(input, true, 0)
+                    handlePhysicalFrontendInput(input, true, 0, port)
                 }
-            }
-            if (Input.REWIND in nowActive && Input.REWIND in activeAxisInputs && nowMs - lastRewindAxisRepeatMs >= 220L) {
-                lastRewindAxisRepeatMs = nowMs
-                performRewindStep()
             }
             for (input in newlyReleased) {
                 if (!input.isSystemInput) {
-                    handlePhysicalFrontendInput(input, false, 0)
+                    handlePhysicalFrontendInput(input, false, 0, port)
                 }
             }
-            activeAxisInputs = nowActive
             return true
         }
         return super.dispatchGenericMotionEvent(ev)
@@ -2250,21 +2913,17 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     private fun setEmulationPaused(paused: Boolean) {
         if (!paused) {
             reopenPauseAfterSubOverlay = false
-            if (!rewindHoldActive && !rewindTapActive) {
+            if (!rewindHoldActive.get() && !rewindTapActive) {
                 val h = nativeHandle
                 if (h != 0L) NativeSaturnCore.nativeSetRewindActive(h, false)
             }
         } else {
-            rewindResumeHandler.removeCallbacks(rewindResumeRunnable)
-            rewindHoldActive = false
-            rewindTapActive = false
-            val h = nativeHandle
-            if (h != 0L) NativeSaturnCore.nativeSetRewindActive(h, false)
+            clearPhysicalControllerStates()
         }
         pauseMenuVisible = paused
         viewModel.setPaused(paused)
         val muteFf = viewModel.fastForwardActive.value && settingsRepository.isMuteOnFastForwardEnabled()
-        NativeSaturnCore.nativeAudioPause(paused || !soundEnabledState || muteFf)
+        NativeSaturnCore.nativeAudioPause(paused || !soundEnabledState || muteFf || slowMotionActive)
         activeRom?.let {
             StormSaturnForegroundService.update(this, it.config.customName ?: it.name, paused)
         }
@@ -2361,10 +3020,20 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             return
         }
         rewindTapActive = true
+        binding.viewLayoutControls.setRewindActive(true)
         rewindResumeHandler.removeCallbacks(rewindResumeRunnable)
         NativeSaturnCore.nativeSetRewindActive(h, true)
-        NativeSaturnCore.nativeRewindStep(h)
-        if (!rewindHoldActive) {
+        val steps = kotlin.math.round(rewindSpeedMultiplierState.coerceIn(0.5f, 4.0f)).toInt().coerceIn(1, 4)
+        lifecycleScope.launch(Dispatchers.IO) {
+            runCatching {
+                repeat(steps) {
+                    if (NativeSaturnCore.nativeRewindAvailableFrames(h) > 0) {
+                        NativeSaturnCore.nativeRewindStep(h)
+                    }
+                }
+            }
+        }
+        if (!rewindHoldActive.get()) {
             rewindResumeHandler.postDelayed(rewindResumeRunnable, 320L)
         }
     }
@@ -2424,15 +3093,18 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         val rom = activeRom
         if (h != 0L && rom != null) {
             val session = activeSaveSession
-            if (session != null) {
-                runCatching {
-                    NativeSaturnCore.nativeSaveBackupRam(h, session.nativeInternalSaveFile.absolutePath)
-                    com.stormsaturn.emulator.impl.SaturnSaveFileResolver.persistSession(this, session)
+            val appCtx = applicationContext
+            Thread({
+                if (session != null) {
+                    runCatching {
+                        NativeSaturnCore.nativeSaveBackupRam(h, session.nativeInternalSaveFile.absolutePath)
+                        com.stormsaturn.emulator.impl.SaturnSaveFileResolver.persistSession(appCtx, session)
+                    }
+                } else {
+                    val bcrFile = SaturnBiosDirectoryResolver.resolveBackupRamFile(appCtx, rom)
+                    runCatching { NativeSaturnCore.nativeSaveBackupRam(h, bcrFile.absolutePath) }
                 }
-            } else {
-                val bcrFile = SaturnBiosDirectoryResolver.resolveBackupRamFile(this, rom)
-                runCatching { NativeSaturnCore.nativeSaveBackupRam(h, bcrFile.absolutePath) }
-            }
+            }, "SaturnBupSave").start()
         }
         getSystemService<InputManager>()?.unregisterInputDeviceListener(connectedControllerManager)
         connectedControllerManager.stopTrackingControllers()
@@ -2454,15 +3126,15 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             binding.glSurfaceMain.onPause()
         }
         NativeSaturnCore.nativeAudioPause(true)
-        rewindResumeHandler.removeCallbacks(rewindResumeRunnable)
-        rewindHoldActive = false
-        rewindTapActive = false
-        if (h != 0L) NativeSaturnCore.nativeSetRewindActive(h, false)
+        clearPhysicalControllerStates()
     }
 
     override fun onResume() {
         activityPaused = false
         super.onResume()
+        reloadControllerConfiguration()
+        reloadControllerConfigurationP2()
+        refreshGamepadDeadzoneThreshold()
         getSystemService<InputManager>()?.registerInputDeviceListener(connectedControllerManager, null)
         connectedControllerManager.startTrackingControllers()
         hideSystemBars()
@@ -2495,9 +3167,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     }
 
     override fun onDestroy() {
-        rewindResumeHandler.removeCallbacks(rewindResumeRunnable)
-        rewindHoldActive = false
-        rewindTapActive = false
+        clearPhysicalControllerStates()
         isDestroying = true
         consoleSkinPrefListener?.let {
             PreferenceManager.getDefaultSharedPreferences(this).unregisterOnSharedPreferenceChangeListener(it)
@@ -2562,6 +3232,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         activeSaveSession = null
         audioStarted = false
         nativeHandle = 0L
+        SaturnRuntimeBridge.detachSession()
         if (h != 0L) {
             if (session != null) {
                 runCatching {

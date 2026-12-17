@@ -254,21 +254,12 @@ fun RomGridCard(
                     .padding(end = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    StormCoverPlatformPill(
-                        text = consoleSystem.badgeLabel,
-                        accentColor = platformColor,
+                val regionBadge = resolveRomRegionBadge(rom)
+                if (regionBadge != null) {
+                    RegionBadge(
+                        flag = regionBadge.first,
+                        code = regionBadge.second,
                     )
-                    val regionBadge = resolveRomRegionBadge(rom)
-                    if (regionBadge != null) {
-                        RegionBadge(
-                            flag = regionBadge.first,
-                            code = regionBadge.second,
-                        )
-                    }
                 }
                 if (discBadge != null) {
                     StormCoverPlatformPill(
@@ -288,6 +279,12 @@ fun RomGridCard(
                     StormCoverModPill(
                         text = modLabel,
                         compact = false,
+                    )
+                }
+                if (rom.isCloudSgw) {
+                    StormCoverPlatformPill(
+                        text = "SGW",
+                        accentColor = Color(0xE6059669),
                     )
                 }
             }

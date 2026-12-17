@@ -145,6 +145,8 @@ fun SaturnCheatsRamOverlay(
     onResumeGame: (() -> Unit)? = null,
 ) {
     val colors = watermelon
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
     val onAccent = if (colors.isDark) Color.Black else Color.White
     val coroutineScope = rememberCoroutineScope()
     val romInfo = remember(rom) { buildRomInfo(rom) }
@@ -216,14 +218,17 @@ fun SaturnCheatsRamOverlay(
                     false
                 }
             },
-        contentAlignment = Alignment.BottomCenter,
+        contentAlignment = if (isLandscape) Alignment.Center else Alignment.BottomCenter,
     ) {
         Column(
             modifier = Modifier
                 .widthIn(max = 760.dp)
                 .fillMaxWidth()
+                .then(if (isLandscape) Modifier.fillMaxHeight() else Modifier)
+                .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(bottom = 16.dp)
+                .displayCutoutPadding()
+                .padding(vertical = if (isLandscape) 4.dp else 6.dp)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -234,9 +239,8 @@ fun SaturnCheatsRamOverlay(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .fillMaxHeight(0.85f)
-                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                    .then(if (isLandscape) Modifier.weight(1f).fillMaxHeight() else Modifier.weight(1f, fill = false).fillMaxHeight(0.85f))
+                    .padding(horizontal = 14.dp, vertical = 4.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .background(colors.surface)
                     .border(1.dp, colors.line, RoundedCornerShape(20.dp)),
@@ -455,7 +459,7 @@ fun SaturnCheatsRamOverlay(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(if (isLandscape) 4.dp else 6.dp))
             UnifiedBackButton(onClick = onDismiss)
         }
     }
@@ -626,6 +630,8 @@ private fun SaturnRamCheatFinderTab(
     modifier: Modifier = Modifier,
 ) {
     val colors = watermelon
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
     val onAccent = if (colors.isDark) Color.Black else Color.White
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()

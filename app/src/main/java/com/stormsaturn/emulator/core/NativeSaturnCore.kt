@@ -69,6 +69,9 @@ object NativeSaturnCore {
     const val KEY_L = 1 shl 10
     const val KEY_R = 1 shl 11
     const val KEY_START = 1 shl 12
+    const val KEY_COIN = 1 shl 13
+    const val KEY_SERVICE = 1 shl 14
+    const val KEY_TEST = 1 shl 15
 
     // 3D Depth Modes
     const val DEPTH_3D_OFF = 0

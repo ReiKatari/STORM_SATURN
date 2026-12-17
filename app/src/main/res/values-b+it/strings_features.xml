@@ -13,12 +13,6 @@
     <string name="feature_stats_menu_title">Statistiche giocatore</string>
     <string name="feature_stats_title">Statistiche giocatore</string>
     <string name="feature_stats_subtitle">Tempo di gioco, avvii e attività giornaliera</string>
-    <string name="feature_stats_total_play_time">Tempo di gioco totale</string>
-    <string name="feature_stats_games_played">Giochi giocati</string>
-    <string name="feature_stats_total_launches">Avvii totali</string>
-    <string name="feature_stats_daily_chart_title">Tempo di gioco giornaliero (ultimi 7 giorni)</string>
-    <string name="feature_stats_top_by_time">Giochi più giocati per tempo</string>
-    <string name="feature_stats_top_by_launches">Giochi più avviati</string>
     <string name="feature_stats_launches_count">Avvii: %1$d</string>
     <string name="feature_stats_time_hm">%1$dh %2$dm</string>
     <string name="feature_stats_time_m">%1$dm</string>

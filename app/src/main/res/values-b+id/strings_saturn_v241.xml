@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="saturn_overlay_picker_title">Overlay Sentuh &amp; Mode Stik</string>
+    <string name="saturn_overlay_picker_subtitle">Atur mode kontrol kiri, sembunyikan saat gamepad terhubung &amp; opasitas</string>
+    <string name="saturn_left_control_mode_title">Mode Kontrol Kiri</string>
+    <string name="saturn_left_mode_dpad">D-Pad Klasik</string>
+    <string name="saturn_left_mode_dpad_desc">Tombol arah 8-arah Sega Saturn</string>
+    <string name="saturn_left_mode_stick">Stik Virtual</string>
+    <string name="saturn_left_mode_stick_desc">Stik analog tetap di layar</string>
+    <string name="saturn_left_mode_floating">Stik Mengambang Tak Terlihat</string>
+    <string name="saturn_left_mode_floating_desc">Sentuh di mana saja di sisi kiri layar</string>
+    <string name="saturn_left_mode_arcade_lever">Tuas Arkade 8-Arah</string>
+    <string name="saturn_left_mode_arcade_lever_desc">Joystick kabinet arkade 8-arah tetap</string>
+    <string name="saturn_left_mode_floating_arcade">Stik Arkade Mengambang Tak Terlihat</string>
+    <string name="saturn_left_mode_floating_arcade_desc">Kendalikan dari mana saja di sisi kiri layar</string>
+    <string name="saturn_pad_type_p2_title">Tipe Kontroler Pemain 2</string>
+    <string name="saturn_pause_netplay_tile">Netplay</string>
+</resources>

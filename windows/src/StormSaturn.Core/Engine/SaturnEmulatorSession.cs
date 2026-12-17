@@ -58,8 +58,22 @@ public sealed class SaturnEmulatorSession : IDisposable
     private short _touchAnalogX;
     private short _touchAnalogY;
     private float _fastForwardMult = 1.0f;
+    private float _rewindSpeedMultiplier = 1.0f;
+    private float _rewindStepAccum;
+    private volatile bool _swapPlayerPorts;
     private float _speedMultiplier = 1.0f;
     private bool _fastForwardActive;
+    private volatile bool _keyboardRewindHeld;
+    private volatile bool _gamepadRewindHeld;
+    private volatile bool _pointerRewindHeld;
+    private volatile bool _rewindToggleActive;
+    private volatile bool _gamepadFastForwardHeld;
+    private volatile bool _pointerFastForwardHeld;
+    private volatile string _fastForwardMode = "toggle";
+    private bool _wasRewinding;
+    private readonly object _hotkeyMapLock = new();
+    private Dictionary<string, string> _xinputHotkeyBindings = SaturnSettings.CreateDefaultXInputHotkeyBindings();
+    private readonly HashSet<string> _activeXInputHotkeyActions = new(StringComparer.OrdinalIgnoreCase);
 
     private byte[] _frameBgra = new byte[320 * 224 * 4];
     private byte[] _prevFrameBgra = new byte[320 * 224 * 4];
@@ -77,6 +91,7 @@ public sealed class SaturnEmulatorSession : IDisposable
     private SaturnConsoleModel _activeConsoleModel = SaturnConsoleModel.Auto;
     private SaturnPadType _activePadP1 = SaturnPadType.Standard6Btn;
     private SaturnPadType _activePadP2 = SaturnPadType.Standard6Btn;
+    private int _gamepadDeadzonePct = 15;
     private string _activeGameKey = string.Empty;
     private string _activeBackupRamPath = string.Empty;
     private int _discCount = 1;
@@ -96,6 +111,9 @@ public sealed class SaturnEmulatorSession : IDisposable
     public bool IsStandaloneRunning => _ymirStandaloneProcess is { HasExited: false };
     public bool IsPaused => _isPaused;
     public bool IsFastForward => _fastForwardActive;
+    public bool IsEffectiveFastForward => _fastForwardActive || _gamepadFastForwardHeld || _pointerFastForwardHeld;
+    public bool IsRewindActive => (_keyboardRewindHeld || _gamepadRewindHeld || _pointerRewindHeld || _rewindToggleActive) && !_hardcoreMode;
+    public bool IsRewindToggled => _rewindToggleActive && !_hardcoreMode;
     public bool IsHardcoreMode => _hardcoreMode;
     public float FastForwardMultiplier => _fastForwardMult;
     public float SpeedMultiplier => _speedMultiplier;
@@ -115,6 +133,7 @@ public sealed class SaturnEmulatorSession : IDisposable
 
     public event Action<SaturnFrameMetrics>? FrameCompleted;
     public event Action<string>? StatusMessage;
+    public event Action<string>? XInputHotkeyTriggered;
     public event Action? StandaloneExited;
     public event Action<RaAchievementInfo, bool>? RaAchievementUnlocked;
     public event Action<uint, string, bool>? RaChallengePrimedChanged;
@@ -182,9 +201,13 @@ public sealed class SaturnEmulatorSession : IDisposable
     {
         _activePadP1 = settings.PadTypeP1;
         _activePadP2 = settings.PadTypeP2;
+        _gamepadDeadzonePct = Math.Clamp(settings.GamepadDeadzonePct, 5, 40);
         _audioOut.IsMuted = settings.AudioMuted;
         _audioOut.Volume = Math.Clamp(settings.MasterVolume, 0f, 2f);
         _fastForwardMult = Math.Clamp(settings.FastForwardMultiplier, 1f, 8f);
+        _rewindSpeedMultiplier = Math.Clamp(settings.RewindSpeedMultiplier, 0.5f, 4.0f);
+        _swapPlayerPorts = settings.SwapPlayerPorts;
+        UpdateXInputHotkeys(settings);
 
         if (_ctx == nint.Zero || !NativeSaturnInterop.IsAvailable) return;
 
@@ -283,7 +306,10 @@ public sealed class SaturnEmulatorSession : IDisposable
         RetroAchievementsService raService)
     {
         Stop();
-        if (!File.Exists(game.FilePath)) return false;
+        string effectiveDiscPath = !string.IsNullOrWhiteSpace(game.ResolvedStreamFilePath) && File.Exists(game.ResolvedStreamFilePath)
+            ? game.ResolvedStreamFilePath
+            : game.FilePath;
+        if (!File.Exists(effectiveDiscPath)) return false;
 
         SaturnCoreId core = ResolveCoreForGame(game, settings);
         _activeCoreId = core;
@@ -292,7 +318,7 @@ public sealed class SaturnEmulatorSession : IDisposable
 
         if (core == SaturnCoreId.YmirStandalone)
         {
-            return LaunchYmirStandalone(game, settings);
+            return LaunchYmirStandalone(game, settings, effectiveDiscPath);
         }
 
         if (_ctx == nint.Zero || !NativeSaturnInterop.IsAvailable) return false;
@@ -310,7 +336,7 @@ public sealed class SaturnEmulatorSession : IDisposable
             NativeSaturnInterop.storm_saturn_set_hardcore_mode(_ctx, 0);
             NativeSaturnInterop.TrySetConsoleModel(_ctx, (int)consoleModel);
 
-            string launchPath = StormSaturn.Core.Library.SaturnLibraryService.ResolvePlayableDiscPath(game.FilePath, game.PlatformKind);
+            string launchPath = StormSaturn.Core.Library.SaturnLibraryService.ResolvePlayableDiscPath(effectiveDiscPath, game.PlatformKind);
             int rc = NativeSaturnInterop.storm_saturn_load_game(_ctx, launchPath);
             if (rc != 0) return false;
 
@@ -350,6 +376,14 @@ public sealed class SaturnEmulatorSession : IDisposable
 
         _isPaused = false;
         _fastForwardActive = false;
+        _keyboardRewindHeld = false;
+        _gamepadRewindHeld = false;
+        _pointerRewindHeld = false;
+        _rewindToggleActive = false;
+        _gamepadFastForwardHeld = false;
+        _pointerFastForwardHeld = false;
+        _wasRewinding = false;
+        _activeXInputHotkeyActions.Clear();
         _speedMultiplier = 1.0f;
         _stopRequested = false;
         _isRunning = true;
@@ -365,7 +399,7 @@ public sealed class SaturnEmulatorSession : IDisposable
         return true;
     }
 
-    private bool LaunchYmirStandalone(SaturnGameRecord game, SaturnSettings settings)
+    private bool LaunchYmirStandalone(SaturnGameRecord game, SaturnSettings settings, string effectiveDiscPath)
     {
         string exePath = SaturnCoreCatalog.ResolveYmirStandaloneExe(settings.YmirStandalonePath);
         if (!File.Exists(exePath))
@@ -415,7 +449,7 @@ public sealed class SaturnEmulatorSession : IDisposable
                 UseShellExecute = false
             };
             psi.ArgumentList.Add("-d");
-            psi.ArgumentList.Add(game.FilePath);
+            psi.ArgumentList.Add(effectiveDiscPath);
             psi.ArgumentList.Add("-p");
             psi.ArgumentList.Add(profileDir);
 
@@ -491,6 +525,13 @@ public sealed class SaturnEmulatorSession : IDisposable
         _isPaused = paused;
         if (paused)
         {
+            _keyboardRewindHeld = false;
+            _gamepadRewindHeld = false;
+            _pointerRewindHeld = false;
+            _rewindToggleActive = false;
+            _gamepadFastForwardHeld = false;
+            _pointerFastForwardHeld = false;
+            _wasRewinding = false;
             _audioOut.ResetQueue();
             lock (_coreLock) FlushBackupRamLocked();
         }
@@ -534,6 +575,156 @@ public sealed class SaturnEmulatorSession : IDisposable
     public void SetKeyboardMask(uint mask) => _keyboardMask = mask;
     public void SetOverlayMask(uint mask) => _overlayMask = mask;
     public void SetTouchAnalog(short lx, short ly) { _touchAnalogX = lx; _touchAnalogY = ly; }
+    public void SetKeyboardRewindHeld(bool held)
+    {
+        if (held && !_hardcoreMode)
+        {
+            _fastForwardActive = false;
+            if (_speedMultiplier > 1.01f) _speedMultiplier = 1.0f;
+        }
+        _keyboardRewindHeld = held;
+    }
+
+    public void SetPointerRewindHeld(bool held)
+    {
+        if (held && !_hardcoreMode)
+        {
+            _fastForwardActive = false;
+            if (_speedMultiplier > 1.01f) _speedMultiplier = 1.0f;
+        }
+        _pointerRewindHeld = held;
+    }
+
+    public void SetRewindToggled(bool active)
+    {
+        if (_hardcoreMode || !active)
+        {
+            _rewindToggleActive = false;
+            if (_hardcoreMode && active)
+            {
+                StatusMessage?.Invoke("Rewind is disabled in RetroAchievements Hardcore mode");
+            }
+            return;
+        }
+        _fastForwardActive = false;
+        if (_speedMultiplier > 1.01f) _speedMultiplier = 1.0f;
+        _rewindToggleActive = true;
+    }
+
+    public void SetPointerFastForwardHeld(bool held)
+    {
+        if (held) _rewindToggleActive = false;
+        _pointerFastForwardHeld = held;
+    }
+
+    public void SetRewindSpeedMultiplier(float mult) => _rewindSpeedMultiplier = Math.Clamp(mult, 0.5f, 4.0f);
+
+    public void SetSwapPlayerPorts(bool swap) => _swapPlayerPorts = swap;
+
+    public void UpdateXInputHotkeys(SaturnSettings settings)
+    {
+        lock (_hotkeyMapLock)
+        {
+            _fastForwardMode = string.Equals(settings.FastForwardMode, "hold", StringComparison.OrdinalIgnoreCase)
+                ? "hold"
+                : "toggle";
+            _xinputHotkeyBindings = settings.XInputHotkeyBindings != null
+                ? new Dictionary<string, string>(settings.XInputHotkeyBindings, StringComparer.OrdinalIgnoreCase)
+                : SaturnSettings.CreateDefaultXInputHotkeyBindings();
+        }
+    }
+
+    private void ProcessXInputHotkeys(in XInputRawState rawP1, bool paused)
+    {
+        if (!rawP1.Connected)
+        {
+            _activeXInputHotkeyActions.Clear();
+            _gamepadRewindHeld = false;
+            _gamepadFastForwardHeld = false;
+            return;
+        }
+
+        Dictionary<string, string> bindings;
+        string ffMode;
+        lock (_hotkeyMapLock)
+        {
+            bindings = _xinputHotkeyBindings;
+            ffMode = _fastForwardMode;
+        }
+
+        if (paused)
+        {
+            _gamepadRewindHeld = false;
+            _gamepadFastForwardHeld = false;
+        }
+
+        foreach (var kv in bindings)
+        {
+            string action = kv.Key;
+            string token = kv.Value;
+            if (paused && !string.Equals(action, "OpenMenu", StringComparison.OrdinalIgnoreCase))
+            {
+                _activeXInputHotkeyActions.Remove(action);
+                continue;
+            }
+
+            bool wasActive = _activeXInputHotkeyActions.Contains(action);
+            bool isActive = rawP1.IsTokenActive(token, wasActive);
+            if (isActive == wasActive) continue;
+
+            if (isActive)
+            {
+                _activeXInputHotkeyActions.Add(action);
+                if (string.Equals(action, "Rewind", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (_hardcoreMode)
+                    {
+                        StatusMessage?.Invoke("Rewind is disabled in RetroAchievements Hardcore mode");
+                    }
+                    else
+                    {
+                        _gamepadRewindHeld = true;
+                    }
+                }
+                else if (string.Equals(action, "HoldFastForward", StringComparison.OrdinalIgnoreCase))
+                {
+                    _gamepadFastForwardHeld = true;
+                }
+                else if (string.Equals(action, "FastForward", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (string.Equals(ffMode, "hold", StringComparison.OrdinalIgnoreCase))
+                    {
+                        _gamepadFastForwardHeld = true;
+                    }
+                    else
+                    {
+                        XInputHotkeyTriggered?.Invoke("FastForwardToggle");
+                    }
+                }
+                else
+                {
+                    XInputHotkeyTriggered?.Invoke(action);
+                }
+            }
+            else
+            {
+                _activeXInputHotkeyActions.Remove(action);
+                if (string.Equals(action, "Rewind", StringComparison.OrdinalIgnoreCase))
+                {
+                    _gamepadRewindHeld = false;
+                }
+                else if (string.Equals(action, "HoldFastForward", StringComparison.OrdinalIgnoreCase))
+                {
+                    _gamepadFastForwardHeld = false;
+                }
+                else if (string.Equals(action, "FastForward", StringComparison.OrdinalIgnoreCase) &&
+                         string.Equals(ffMode, "hold", StringComparison.OrdinalIgnoreCase))
+                {
+                    _gamepadFastForwardHeld = false;
+                }
+            }
+        }
+    }
 
     public void SetFastForward(bool enabled, float multiplier = 3.0f)
     {
@@ -561,6 +752,10 @@ public sealed class SaturnEmulatorSession : IDisposable
 
         _speedMultiplier = clamped;
         _fastForwardActive = clamped > 1.01f;
+        if (_fastForwardActive)
+        {
+            _rewindToggleActive = false;
+        }
         if (clamped > 1.5f || clamped < 0.99f)
         {
             _audioOut.ResetQueue();
@@ -885,6 +1080,9 @@ public sealed class SaturnEmulatorSession : IDisposable
 
         while (!_stopRequested)
         {
+            XInputRawState rawP1 = _gamepad.PollRawState(0);
+            ProcessXInputHotkeys(rawP1, _isPaused);
+
             if (_isPaused)
             {
                 Thread.Sleep(16);
@@ -892,11 +1090,89 @@ public sealed class SaturnEmulatorSession : IDisposable
                 continue;
             }
 
-            double frameStartMs = sw.Elapsed.TotalMilliseconds;
-            uint gp1 = _gamepad.PollSaturnPad(0, _activePadP1, out short ax1, out short ay1, out ushort lt1, out ushort rt1, out bool gpFf);
-            uint gp2 = _gamepad.PollSaturnPad(1, _activePadP2, out short ax2, out short ay2, out ushort lt2, out ushort rt2, out _);
+            bool rewindHeld = (_keyboardRewindHeld || _gamepadRewindHeld || _pointerRewindHeld || _rewindToggleActive) && !_hardcoreMode;
+            if (rewindHeld)
+            {
+                if (!_wasRewinding)
+                {
+                    _wasRewinding = true;
+                    _rewindStepAccum = 0f;
+                    _audioOut.ResetQueue();
+                }
 
-            float effSpeed = gpFf ? Math.Max(_fastForwardMult, 2.0f) : _speedMultiplier;
+                double rwStartMs = sw.Elapsed.TotalMilliseconds;
+                int rwAvailNow = 0;
+                bool rewound = false;
+                float rwSpeed = Math.Clamp(_rewindSpeedMultiplier, 0.5f, 4.0f);
+                _rewindStepAccum += rwSpeed;
+                lock (_coreLock)
+                {
+                    if (_ctx == nint.Zero || _stopRequested) break;
+                    while (_rewindStepAccum >= 1.0f &&
+                           NativeSaturnInterop.storm_saturn_rewind_available_frames(_ctx) > 0)
+                    {
+                        _rewindStepAccum -= 1.0f;
+                        if (NativeSaturnInterop.storm_saturn_rewind_step(_ctx) == 0)
+                        {
+                            CopyFrameLocked();
+                            rewound = true;
+                        }
+                        else
+                        {
+                            break;
+                        }
+                    }
+                    rwAvailNow = NativeSaturnInterop.storm_saturn_rewind_available_frames(_ctx);
+                }
+
+                bool anyExplicitHold = _keyboardRewindHeld || _gamepadRewindHeld || _pointerRewindHeld;
+                if (_rewindToggleActive && !anyExplicitHold && rwAvailNow <= 0)
+                {
+                    _rewindToggleActive = false;
+                    _wasRewinding = false;
+                    _rewindStepAccum = 0f;
+                    _audioOut.ResetQueue();
+                }
+
+                _lastFrameMs = sw.Elapsed.TotalMilliseconds - rwStartMs;
+                FrameCompleted?.Invoke(new SaturnFrameMetrics(
+                    _frameWidth,
+                    _frameHeight,
+                    _targetFps,
+                    _aspectRatio,
+                    rewound ? _targetFps : 0.0,
+                    _lastFrameMs,
+                    rwAvailNow,
+                    _activeCoreName,
+                    _discIndex,
+                    _discCount));
+
+                double rwPeriod = 1.0 / Math.Clamp(_targetFps, 30.0, 120.0);
+                nextFrameDueSec += rwPeriod;
+                double rwNow = sw.Elapsed.TotalSeconds;
+                if (rwNow - nextFrameDueSec > 0.1) nextFrameDueSec = rwNow;
+                while (true)
+                {
+                    double rem = nextFrameDueSec - sw.Elapsed.TotalSeconds;
+                    if (rem <= 0 || _stopRequested) break;
+                    if (rem > 0.0010) Thread.Sleep(1);
+                    else if (rem > 0.00025) Thread.Yield();
+                    else Thread.SpinWait(20);
+                }
+                continue;
+            }
+            else if (_wasRewinding)
+            {
+                _wasRewinding = false;
+                _rewindStepAccum = 0f;
+                _audioOut.ResetQueue();
+            }
+
+            double frameStartMs = sw.Elapsed.TotalMilliseconds;
+            uint gp1 = XInputGamepadService.MapRawToSaturnPad(in rawP1, _activePadP1, out short ax1, out short ay1, out ushort lt1, out ushort rt1, _gamepadDeadzonePct);
+            uint gp2 = _gamepad.PollSaturnPad(1, _activePadP2, out short ax2, out short ay2, out ushort lt2, out ushort rt2, out _, _gamepadDeadzonePct);
+
+            float effSpeed = (_gamepadFastForwardHeld || _pointerFastForwardHeld) ? Math.Max(_fastForwardMult, 2.0f) : _speedMultiplier;
             if (_hardcoreMode && effSpeed < 1.0f) effSpeed = 1.0f;
             bool effFf = effSpeed > 1.01f;
             int steps = effFf ? Math.Clamp((int)Math.Round(effSpeed), 2, 8) : 1;
@@ -912,13 +1188,23 @@ public sealed class SaturnEmulatorSession : IDisposable
             {
                 if (_ctx == nint.Zero || _stopRequested) break;
 
-                NativeSaturnInterop.storm_saturn_set_keys(_ctx, 0, _keyboardMask | _overlayMask | gp1);
-                NativeSaturnInterop.storm_saturn_set_keys(_ctx, 1, gp2);
+                bool swapped = _swapPlayerPorts;
+                uint port0Gp = swapped ? gp2 : gp1;
+                uint port1Gp = swapped ? gp1 : gp2;
+                NativeSaturnInterop.storm_saturn_set_keys(_ctx, 0, _keyboardMask | _overlayMask | port0Gp);
+                NativeSaturnInterop.storm_saturn_set_keys(_ctx, 1, port1Gp);
 
-                short effAx = Math.Abs((int)ax1) > Math.Abs((int)_touchAnalogX) ? ax1 : _touchAnalogX;
-                short effAy = Math.Abs((int)ay1) > Math.Abs((int)_touchAnalogY) ? ay1 : _touchAnalogY;
-                NativeSaturnInterop.storm_saturn_set_analog(_ctx, 0, effAx, effAy, lt1, rt1);
-                NativeSaturnInterop.storm_saturn_set_analog(_ctx, 1, ax2, ay2, lt2, rt2);
+                short effAx0 = swapped ? ax2 : (Math.Abs((int)ax1) > Math.Abs((int)_touchAnalogX) ? ax1 : _touchAnalogX);
+                short effAy0 = swapped ? ay2 : (Math.Abs((int)ay1) > Math.Abs((int)_touchAnalogY) ? ay1 : _touchAnalogY);
+                ushort effLt0 = swapped ? lt2 : lt1;
+                ushort effRt0 = swapped ? rt2 : rt1;
+                short effAx1 = swapped ? ax1 : ax2;
+                short effAy1 = swapped ? ay1 : ay2;
+                ushort effLt1 = swapped ? lt1 : lt2;
+                ushort effRt1 = swapped ? rt1 : rt2;
+
+                NativeSaturnInterop.storm_saturn_set_analog(_ctx, 0, effAx0, effAy0, effLt0, effRt0);
+                NativeSaturnInterop.storm_saturn_set_analog(_ctx, 1, effAx1, effAy1, effLt1, effRt1);
 
                 if (NativeSaturnInterop.HasRunFramesApi)
                 {

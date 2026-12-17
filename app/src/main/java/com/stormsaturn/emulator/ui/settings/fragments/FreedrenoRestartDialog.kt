@@ -43,8 +43,8 @@ class FreedrenoRestartDialog : DialogFragment() {
         button.setOnClickListener {
             button.isEnabled = false
             val preferences = PreferenceManager.getDefaultSharedPreferences(requireContext())
-            val key = requireArguments().getString(KEY)!!
-            val value = requireArguments().getString(VALUE)!!
+            val key = requireArguments().getString(KEY).orEmpty()
+            val value = requireArguments().getString(VALUE).orEmpty()
             lifecycleScope.launch {
                 val saved = withContext(Dispatchers.IO) {
                     preferences.edit().putString(key, value).commit()

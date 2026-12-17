@@ -44,6 +44,7 @@ public sealed class NetplayView : ScrollViewer
 
     private readonly StormInternetRelayClient _relayClient = new();
     private nint _ownedNativeCtx;
+    private nint _borrowedLiveCtx;
     private bool _connected;
     private string _activeEndpoint = string.Empty;
 
@@ -163,6 +164,13 @@ public sealed class NetplayView : ScrollViewer
 
     private nint EnsureNativeContext()
     {
+        var emu = StormSaturnUiState.Instance.Emulator;
+        if (emu.IsRunning && emu.NativeContext != nint.Zero)
+        {
+            _borrowedLiveCtx = emu.NativeContext;
+            return _borrowedLiveCtx;
+        }
+        _borrowedLiveCtx = nint.Zero;
         if (_ownedNativeCtx == nint.Zero && NativeSaturnInterop.IsAvailable)
         {
             _ownedNativeCtx = NativeSaturnInterop.storm_saturn_create();
@@ -172,7 +180,10 @@ public sealed class NetplayView : ScrollViewer
 
     private void DisposeResources()
     {
-        _relayClient.Dispose();
+        if (!_connected || _borrowedLiveCtx == nint.Zero)
+        {
+            _relayClient.Dispose();
+        }
         if (_ownedNativeCtx != nint.Zero && NativeSaturnInterop.IsAvailable)
         {
             NativeSaturnInterop.NetplayStop(_ownedNativeCtx);
@@ -254,6 +265,12 @@ public sealed class NetplayView : ScrollViewer
     private void DisconnectSession()
     {
         _relayClient.StopPump(closeIfHost: true);
+        nint live = _borrowedLiveCtx;
+        if (live != nint.Zero && NativeSaturnInterop.IsAvailable)
+        {
+            NativeSaturnInterop.NetplayStop(live);
+        }
+        _borrowedLiveCtx = nint.Zero;
         if (_ownedNativeCtx != nint.Zero && NativeSaturnInterop.IsAvailable)
         {
             NativeSaturnInterop.NetplayStop(_ownedNativeCtx);

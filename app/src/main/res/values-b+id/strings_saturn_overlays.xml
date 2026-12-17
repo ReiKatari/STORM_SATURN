@@ -4,8 +4,8 @@
     <string name="saturn_loaded_slot_fmt">Slot %1$d dimuat</string>
     <string name="saturn_slot_empty_fmt">Slot %1$d kosong</string>
     <string name="saturn_load_blocked_hardcore">Muat state dinonaktifkan di mode Hardcore</string>
-    <string name="saturn_rewind_blocked_hardcore">Rewind dinonaktifkan di mode Hardcore</string>
-    <string name="saturn_rewind_empty">Belum ada frame rewind</string>
+    <string name="saturn_rewind_blocked_hardcore">Putar balik dinonaktifkan di mode Hardcore</string>
+    <string name="saturn_rewind_empty">Belum ada frame putar balik</string>
     <string name="saturn_3d_mode_changed_fmt">Mode 3D: %1$s</string>
     <string name="saturn_3d_strength_short">Kedalaman 3D</string>
     <string name="saturn_audio_muted">Audio dibisukan</string>
@@ -40,7 +40,6 @@
     <string name="saturn_region_europe">EUR (PAL)</string>
     <string name="saturn_region_taiwan_korea">TWN / KOR</string>
     <string name="saturn_hardcore_badge">HARDCORE</string>
-    <string name="saturn_softcore_badge">SOFTCORE</string>
     <string name="saturn_hud_fps_fmt">FPS: %1$.1f</string>
     <string name="saturn_hardcore_reset">Mode Hardcore aktif - Saturn direset</string>
     <string name="saturn_ra_unlocked_fmt">Pencapaian terbuka! (#%1$d)</string>

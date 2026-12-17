@@ -720,12 +720,20 @@ uint8_t encode_player_port(const StvPadInput &pad) {
     return v;
 }
 
+uint8_t encode_extra_port(const StvPadInput &pad) {
+    uint8_t v = 0xFFu; // active-low 6-button JAMMA kick-harness (B5 = Y, B6 = Z)
+    if (pad.y) v &= static_cast<uint8_t>(~(1u << 0u)); // B5
+    if (pad.z) v &= static_cast<uint8_t>(~(1u << 1u)); // B6
+    return v;
+}
+
 uint8_t encode_system_port(const StvPadInput &p1, const StvPadInput &p2) {
     uint8_t v = 0xFFu; // active-low
-    const bool coin1 = p1.coin1 || p1.l || p1.z;
-    const bool coin2 = p1.coin2 || p2.coin2 || p2.l || p2.z;
+    // SAT-051 / SAT-062: Keep Y/Z strictly as 6-button B5/B6 (never trigger COIN/SERVICE!)
+    const bool coin1 = p1.coin1 || p1.l;
+    const bool coin2 = p1.coin2 || p2.coin2 || p2.l;
     const bool test = p1.test || p2.test;
-    const bool service = p1.service || p1.r || p2.service || p2.r;
+    const bool service = p1.service || p2.service;
     const bool start1 = p1.start;
     const bool start2 = p2.start;
     if (coin1)   v &= static_cast<uint8_t>(~(1u << 0u));
@@ -798,8 +806,8 @@ struct StvArcadeMachine::Impl {
         case 0x03u: return encode_player_port(pad2);
         case 0x05u: return encode_system_port(pad1, pad2);
         case 0x07u: return port_d_latch;
-        case 0x09u: return 0xFFu;
-        case 0x0Bu: return 0xFFu;
+        case 0x09u: return encode_extra_port(pad1);
+        case 0x0Bu: return encode_extra_port(pad2);
         case 0x0Du: return port_g;
         case 0x1Bu: return 0x00u;
         case 0x1Du: return ioga_mode;
@@ -891,10 +899,13 @@ bool StvArcadeMachine::LoadAndAttach(ymir::Saturn &saturn,
     const StvGameLayout *layout = find_game_layout(stem_lower);
     if (!layout) {
         for (const auto &g : kStvGameLayouts) {
-            if (g.rule_count > 0 && rom_zip.FindByExactName(g.rules[0].filename) != nullptr) {
-                layout = &g;
-                break;
+            for (size_t ri = 0; ri < g.rule_count; ++ri) {
+                if (rom_zip.FindByExactName(g.rules[ri].filename) != nullptr) {
+                    layout = &g;
+                    break;
+                }
             }
+            if (layout) break;
         }
     }
 
@@ -954,7 +965,7 @@ bool StvArcadeMachine::LoadAndAttach(ymir::Saturn &saturn,
                 rom_crc32_ ^= ze->crc32;
                 ++chips_loaded;
             } else if ((slot == 13 && !placed_13) ||
-                       (!placed_13 && (ze->base_lower.rfind("epr-", 0) == 0 || ze->base_lower.rfind("fpr", 0) == 0) &&
+                       (!placed_13 && (ze->base_lower.rfind("epr", 0) == 0 || ze->base_lower.rfind("fpr", 0) == 0) &&
                         data.size() <= 0x200000u)) {
                 place_odd13_with_reloads(impl_->rom, data);
                 placed_13 = true;
@@ -1231,7 +1242,7 @@ bool StvArcadeMachine::LoadAndAttach(ymir::Saturn &saturn,
             self->WriteIoga8(address + 3u, static_cast<uint8_t>(value & 0xFFu));
         });
 
-    saturn.Reset(true);
+    // Single reset is performed by storm_saturn_load_game after controllers, SCSP, VDP, and JIT hooks attach (SAT-011)
     return true;
 }
 

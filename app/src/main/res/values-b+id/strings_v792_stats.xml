@@ -4,7 +4,6 @@
     <string name="v792_stats_tab_analytics">Analitik dan rekor</string>
     <string name="v792_stats_tab_daily_log">Log sesi harian</string>
     <string name="v792_stats_level">Tingkat %1$d</string>
-    <string name="v792_stats_rank_title">%1$s</string>
     <string name="v792_stats_rank_prefix">Peringkat: %1$s</string>
     <string name="v792_stats_xp_progress">%1$d / %2$d XP</string>
     <string name="v792_stats_kpi_streak">Runtun hari</string>
@@ -24,15 +23,11 @@
     <string name="v792_stats_chart_title">Aktivitas harian</string>
     <string name="v792_stats_chart_period_7d">7 hari</string>
     <string name="v792_stats_chart_period_30d">30 hari</string>
-    <string name="v792_stats_chart_style_bars">Batang</string>
-    <string name="v792_stats_chart_style_line">Garis</string>
     <string name="v792_stats_chart_hint">Ketuk batang atau titik untuk rincian</string>
     <string name="v792_stats_chart_tooltip">%1$s: %2$s (%3$d sesi)</string>
-    <string name="v792_stats_chart_empty">Tidak ada aktivitas pada periode ini</string>
     <string name="v792_stats_search_hint">Cari game atau kode...</string>
     <string name="v792_stats_filter_platform_all">Semua</string>
     <string name="v792_stats_filter_platform_nds">Saturn</string>
-    <string name="v792_stats_filter_platform_dsi">Saturn</string>
     <string name="v792_stats_sort_time">Berdasarkan waktu</string>
     <string name="v792_stats_sort_launches">Berdasarkan peluncuran</string>
     <string name="v792_stats_sort_recent">Terbaru</string>
@@ -45,7 +40,6 @@
     <string name="v792_stats_biorhythm_afternoon">Siang (12:00-18:00)</string>
     <string name="v792_stats_biorhythm_evening">Sore (18:00-00:00)</string>
     <string name="v792_stats_biorhythm_night">Malam (00:00-06:00)</string>
-    <string name="v792_stats_biorhythm_peak">Waktu puncak aktivitas: %1$s</string>
     <string name="v792_stats_platform_title">Distribusi platform</string>
     <string name="v792_stats_platform_nds_label">Sega Saturn</string>
     <string name="v792_stats_platform_dsi_label">Sega Saturn</string>
@@ -53,7 +47,6 @@
     <string name="v792_stats_milestones_title">Pencapaian dan rekor</string>
     <string name="v792_stats_milestones_unlocked_count">%1$d dari %2$d terbuka</string>
     <string name="v792_stats_ms_unlocked">Terbuka</string>
-    <string name="v792_stats_ms_in_progress">Sedang berjalan</string>
     <string name="v792_stats_ms_first_launch_title">Peluncuran pertama</string>
     <string name="v792_stats_ms_first_launch_desc">Luncurkan game apa saja untuk pertama kali</string>
     <string name="v792_stats_ms_5h_title">Penggemar Sega Saturn</string>
@@ -70,7 +63,6 @@
     <string name="v792_stats_ms_session_2h_desc">Sesi tunggal lebih dari 2 jam</string>
     <string name="v792_stats_ms_sessions_50_title">Pemain berpengalaman</string>
     <string name="v792_stats_ms_sessions_50_desc">Selesaikan 50 sesi bermain</string>
-    <string name="v792_stats_export_tooltip">Ekspor statistik lengkap</string>
     <string name="v792_stats_filter_platform_multi_disc">Multi-Disk</string>
     <string name="v792_stats_filter_platform_translated_rus">RUS</string>
 </resources>

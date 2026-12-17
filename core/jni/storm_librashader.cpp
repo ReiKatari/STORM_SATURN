@@ -280,7 +280,7 @@ public:
                 c_opt.glsl_version = glsl_ver;
                 c_opt.use_dsa = false;
                 c_opt.force_no_mipmaps = false;
-                c_opt.disable_cache = true;
+                c_opt.disable_cache = false;
 
                 if (libra_error_t err = api.gl_create(&preset, &android_gl_loader, &c_opt, &gl_chain_)) {
                     out_err = api.consume_error("gl.chain_create", err);
@@ -326,6 +326,8 @@ public:
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
             glBindFramebuffer(GL_FRAMEBUFFER, gl_out_fbo_);
             glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, gl_out_tex_, 0);
             glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -338,7 +340,11 @@ public:
         gl_last_src_h_ = src_h;
 
         gl_frame_count_++;
-        libra_image_gl_t src{ src_tex, GL_RGBA8, src_w, src_h };
+        glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, src_tex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+    libra_image_gl_t src{ src_tex, GL_RGBA8, src_w, src_h };
         libra_image_gl_t dst{ gl_out_tex_, GL_RGBA8, vp_w, vp_h };
         libra_viewport_t vp{ 0.0f, 0.0f, vp_w, vp_h };
 
@@ -425,13 +431,34 @@ public:
             c_opt.frames_in_flight = std::max<uint32_t>(2u, frames_in_flight);
             c_opt.force_no_mipmaps = false;
             c_opt.use_dynamic_rendering = false;
-            c_opt.disable_cache = true;
+            c_opt.disable_cache = false;
 
             if (libra_error_t err = api.vk_create(&preset, vk_info, &c_opt, &vk_chain_)) {
                 last_status_ = api.consume_error("vk.chain_create", err);
                 if (preset) api.preset_free(&preset);
-                failed_preset_ = desired_preset_;
-                return false;
+                vk_chain_ = nullptr;
+                // Retry once with force_no_mipmaps=true for mobile Vulkan GPUs lacking mip-blit on certain formats
+                libra_preset_ctx_t rctx = nullptr;
+                libra_shader_preset_t rpreset = nullptr;
+                bool retried = false;
+                if (api.preset_ctx_create(&rctx) == nullptr) {
+                    if (api.preset_ctx_set_runtime) api.preset_ctx_set_runtime(&rctx, LIBRA_PRESET_CTX_RUNTIME_VULKAN);
+                    if (api.preset_create_with_options(desired_preset_.c_str(), &rctx, &p_opt, &rpreset) == nullptr) {
+                        c_opt.force_no_mipmaps = true;
+                        if (libra_error_t rerr = api.vk_create(&rpreset, vk_info, &c_opt, &vk_chain_)) {
+                            last_status_ = api.consume_error("vk.chain_create_nomip", rerr);
+                            if (rpreset) api.preset_free(&rpreset);
+                            vk_chain_ = nullptr;
+                        } else {
+                            retried = true;
+                        }
+                    }
+                    if (rctx) api.preset_ctx_free(&rctx);
+                }
+                if (!retried) {
+                    failed_preset_ = desired_preset_;
+                    return false;
+                }
             }
             vk_active_preset_ = desired_preset_;
             vk_active_gen_ = desired_gen_;

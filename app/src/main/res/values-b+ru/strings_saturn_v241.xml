@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="saturn_overlay_picker_title">Экранный оверлей и стик</string>
+    <string name="saturn_overlay_picker_subtitle">Режим левого стика, автоскрытие при геймпаде и прозрачность</string>
+    <string name="saturn_left_control_mode_title">Режим левого управления</string>
+    <string name="saturn_left_mode_dpad">Классическая крестовина</string>
+    <string name="saturn_left_mode_dpad_desc">Классическая 8-позиционная крестовина Sega Saturn</string>
+    <string name="saturn_left_mode_stick">Виртуальный стик</string>
+    <string name="saturn_left_mode_stick_desc">Фиксированный экранный аналоговый стик</string>
+    <string name="saturn_left_mode_floating">Невидимый плавающий стик</string>
+    <string name="saturn_left_mode_floating_desc">Касайтесь любой точки левой половины экрана</string>
+    <string name="saturn_left_mode_arcade_lever">8-позиционный аркадный рычаг</string>
+    <string name="saturn_left_mode_arcade_lever_desc">Фиксированный 8-позиционный аркадный джойстик</string>
+    <string name="saturn_left_mode_floating_arcade">Невидимый плавающий аркадный стик</string>
+    <string name="saturn_left_mode_floating_arcade_desc">Управление из любой точки левой половины экрана</string>
+    <string name="saturn_pad_type_p2_title">Тип контроллера Игрока 2</string>
+    <string name="saturn_pause_netplay_tile">Сетевая игра</string>
+</resources>

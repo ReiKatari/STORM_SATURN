@@ -498,15 +498,11 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         findPreference<Preference>("image_bezel_picker")?.apply {
             isEnabled = enabled
             if (!enabled) {
-                setSummarySafe(ctx.getString(R.string.off))
+                setSummarySafe(ctx.getString(R.string.saturn_image_bezel_none))
             } else {
                 val id = PreferenceManager.getDefaultSharedPreferences(ctx)
                     .getString(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ID, com.stormsaturn.emulator.data.BezelRepository.BEZEL_ID_AUTO)
-                val title = if (id.isNullOrBlank() || id == com.stormsaturn.emulator.data.BezelRepository.BEZEL_ID_AUTO) {
-                    ctx.getString(R.string.saturn_image_bezel_auto)
-                } else {
-                    com.stormsaturn.emulator.data.BezelRepository.findByIdOrKey(ctx, id)?.title ?: id
-                }
+                val title = com.stormsaturn.emulator.data.BezelRepository.resolveLocalizedTitle(ctx, id)
                 setSummarySafe("${ctx.getString(R.string.saturn_image_bezel_picker_summary)} ($title)")
             }
         }

@@ -8,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Storm.AuroraFluid.Kit.Icons;
+using Storm.AuroraFluid.Kit.Services;
 using Storm.AuroraFluid.Kit.Themes;
 
 namespace Storm.AuroraFluid.Kit.Controls;
@@ -30,15 +31,27 @@ public class AuroraSearchBox : TextBox
     }
 
     private readonly Action<AuroraThemeDefinition> _themeChangedHandler;
+    private readonly Action<AuroraLanguage> _languageChangedHandler;
     private readonly AuroraVectorIcon _searchIcon;
     private readonly Border _hotkeyPill;
     private readonly TextBlock _hotkeyText;
+    private string _lastLocalizedPlaceholder;
 
     public AuroraSearchBox()
     {
         _themeChangedHandler = _ => ApplyThemeColors();
+        _lastLocalizedPlaceholder = AuroraLocalizationService.Instance.GetString("Search");
+        _languageChangedHandler = _ =>
+        {
+            var next = AuroraLocalizationService.Instance.GetString("Search");
+            if (string.IsNullOrEmpty(PlaceholderText) || PlaceholderText == _lastLocalizedPlaceholder)
+            {
+                PlaceholderText = next;
+            }
+            _lastLocalizedPlaceholder = next;
+        };
 
-        PlaceholderText = "Поиск по библиотеке...";
+        PlaceholderText = _lastLocalizedPlaceholder;
         CornerRadius = new CornerRadius(8);
         Padding = new Thickness(6, 7, 8, 7);
         VerticalContentAlignment = VerticalAlignment.Center;
@@ -92,12 +105,16 @@ public class AuroraSearchBox : TextBox
         base.OnAttachedToVisualTree(e);
         AuroraThemeManager.Instance.ThemeChanged -= _themeChangedHandler;
         AuroraThemeManager.Instance.ThemeChanged += _themeChangedHandler;
+        AuroraLocalizationService.Instance.LanguageChanged -= _languageChangedHandler;
+        AuroraLocalizationService.Instance.LanguageChanged += _languageChangedHandler;
+        _languageChangedHandler(AuroraLocalizationService.Instance.CurrentLanguage);
         ApplyThemeColors();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         AuroraThemeManager.Instance.ThemeChanged -= _themeChangedHandler;
+        AuroraLocalizationService.Instance.LanguageChanged -= _languageChangedHandler;
         base.OnDetachedFromVisualTree(e);
     }
 

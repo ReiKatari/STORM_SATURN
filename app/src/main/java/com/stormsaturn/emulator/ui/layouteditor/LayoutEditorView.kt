@@ -920,8 +920,9 @@ class LayoutEditorView(context: Context, attrs: AttributeSet?) : LayoutView(cont
         var anchor = Anchor.TOP_LEFT
         var minDistance = Double.MAX_VALUE
         anchorDistances.keys.forEach {
-            if (anchorDistances[it]!! < minDistance) {
-                minDistance = anchorDistances[it]!!
+            val d = anchorDistances[it] ?: Double.MAX_VALUE
+            if (d < minDistance) {
+                minDistance = d
                 anchor = it
             }
         }
@@ -1223,8 +1224,9 @@ class LayoutEditorView(context: Context, attrs: AttributeSet?) : LayoutView(cont
         var anchor = Anchor.TOP_LEFT
         var minDistance = Double.MAX_VALUE
         anchorDistances.keys.forEach {
-            if (anchorDistances[it]!! < minDistance) {
-                minDistance = anchorDistances[it]!!
+            val d = anchorDistances[it] ?: Double.MAX_VALUE
+            if (d < minDistance) {
+                minDistance = d
                 anchor = it
             }
         }

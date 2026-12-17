@@ -851,6 +851,27 @@ fun RomBrowserScreen(
                         renderAlphabetBar()
                     }
                 }
+
+                if (state.canNavigateUp || state.isSearchActive) {
+                    com.stormsaturn.emulator.ui.common.WatermelonRowSeparator()
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(colors.bg)
+                            .padding(vertical = if (androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }) 4.dp else 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        com.stormsaturn.emulator.ui.common.UnifiedBackButton(
+                            onClick = {
+                                if (state.isSearchActive) {
+                                    onSearchQueryChanged(null)
+                                } else {
+                                    onNavigateUp()
+                                }
+                            },
+                        )
+                    }
+                }
             }
         }
     }
@@ -966,7 +987,7 @@ private fun GridContent(
                         coverUrl = coverByHash[entry.rom.retroAchievementsHash] ?: coverByHash[entry.rom.uri.toString()],
                         boxArtUrl = boxArtByUri[entry.rom.uri.toString()]?.takeIf { it.isNotEmpty() },
                         boxArtLoading = anyCoversEnabled && (boxArtByUri[entry.rom.uri.toString()] == null),
-                        showAchievementBadge = isRaBadgesEnabled && isRaAuthenticated && ((entry.rom.retroAchievementsHash in confirmedAchievementHashes) || entry.rom.retroAchievementsHash.isNotBlank()),
+                        showAchievementBadge = isRaBadgesEnabled && isRaAuthenticated && ((entry.rom.retroAchievementsHash in confirmedAchievementHashes) || entry.rom.retroAchievementsHash.isNotBlank() || entry.rom.sgwHasRetroAchievements),
                         sgwUpdateKind = sgwUpdatesByUri[entry.rom.uri.toString()]?.updateKind,
                         onSgwUpdateClick = { onSgwUpdateClick(entry.rom.uri.toString()) },
                         onClick = { onRomClick(entry.rom) },
@@ -1092,7 +1113,7 @@ private fun ListContent(
                                 boxArtUrl = boxArtByUri[entry.rom.uri.toString()]?.takeIf { it.isNotEmpty() },
                                 boxArtLoading = anyCoversEnabled && (boxArtByUri[entry.rom.uri.toString()] == null),
                                 allowConfiguration = allowConfiguration,
-                                showAchievementBadge = isRaBadgesEnabled && isRaAuthenticated && ((entry.rom.retroAchievementsHash in confirmedAchievementHashes) || entry.rom.retroAchievementsHash.isNotBlank()),
+                                showAchievementBadge = isRaBadgesEnabled && isRaAuthenticated && ((entry.rom.retroAchievementsHash in confirmedAchievementHashes) || entry.rom.retroAchievementsHash.isNotBlank() || entry.rom.sgwHasRetroAchievements),
                                 sgwUpdateKind = sgwUpdatesByUri[entry.rom.uri.toString()]?.updateKind,
                                 onSgwUpdateClick = { onSgwUpdateClick(entry.rom.uri.toString()) },
                                 onClick = { onRomClick(entry.rom) },

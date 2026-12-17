@@ -2,7 +2,6 @@
 <resources>
     <string name="translator_backlog_and_glossary_title">对话记录与用户词典</string>
     <string name="translator_backlog_title">对话记录</string>
-    <string name="translator_glossary_title">用户词典</string>
     <string name="translator_backlog_tab_history">台词记录（最多50条）</string>
     <string name="translator_backlog_tab_glossary">人名与术语词典</string>
     <string name="translator_backlog_action_speak">朗读</string>

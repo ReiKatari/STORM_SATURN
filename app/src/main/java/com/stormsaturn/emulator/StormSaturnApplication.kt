@@ -137,7 +137,6 @@ class StormSaturnApplication : Application(), Configuration.Provider {
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
         runCatching { FreedrenoSettings.applyAtStartup(base) }
-        NativeCoreLoader.load()
         if (NativeCoreLoader.load()) {
             runCatching { NativeSaturnCore.nativeSetShaderCacheDir(base.cacheDir.absolutePath) }
         }

@@ -106,6 +106,7 @@ android {
     buildTypes {
         getByName("release") {
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release")?.takeIf { it.storeFile != null }
                 ?: signingConfigs.getByName("debug")
@@ -225,6 +226,14 @@ kotlin {
     }
 }
 
+configurations.configureEach {
+    exclude(group = "androidx.concurrent", module = "concurrent-futures-ktx")
+    resolutionStrategy.dependencySubstitution {
+        substitute(module("com.google.dagger:hilt-compiler:2.59.2"))
+            .using(module("com.google.dagger:hilt-android-compiler:2.59.2"))
+    }
+}
+
 dependencies {
     implementation(projects.masterswitch)
     implementation(projects.rcheevosApi)
@@ -251,7 +260,9 @@ dependencies {
     implementation(libs.androidx.profileinstaller)
     implementation(libs.androidx.swiperefreshlayout)
     implementation(libs.androidx.window)
-    implementation(libs.androidx.work)
+    implementation(libs.androidx.work) {
+        exclude(group = "androidx.concurrent", module = "concurrent-futures-ktx")
+    }
     implementation(libs.android.material)
 
     implementation(platform(libs.compose.bom))
@@ -270,7 +281,6 @@ dependencies {
     implementation(libs.hilt)
     implementation(libs.kotlin.serialization)
     implementation(libs.kotlin.serialization.protobuf)
-    implementation(libs.androidx.security.crypto)
     implementation(libs.kotlinx.coroutines.rx)
     implementation(libs.picasso)
     implementation(libs.markwon)
@@ -292,7 +302,6 @@ dependencies {
     ksp(libs.room.compiler)
 
     testImplementation(libs.junit)
-    testImplementation(libs.kotlinx.coroutines.test)
 
     androidTestImplementation(libs.androidx.room.testing)
     androidTestImplementation(libs.androidx.test.core)

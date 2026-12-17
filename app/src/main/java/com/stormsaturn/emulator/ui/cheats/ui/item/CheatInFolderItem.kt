@@ -89,7 +89,7 @@ fun CheatInFolderItem(
             )
             if (cheatInFolder.cheat.description?.isNotBlank() == true) {
                 Text(
-                    text = cheatInFolder.cheat.description!!,
+                    text = cheatInFolder.cheat.description.orEmpty(),
                     color = colors.text3,
                     fontSize = 11.5.sp,
                     lineHeight = 15.sp,

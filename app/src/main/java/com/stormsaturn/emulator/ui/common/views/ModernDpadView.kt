@@ -94,6 +94,20 @@ class ModernDpadView @JvmOverloads constructor(
     private val directionAnimators = mutableMapOf<Input, ValueAnimator>()
     private val pressInterpolator = android.view.animation.DecelerateInterpolator(1.5f)
     private val releaseInterpolator = android.view.animation.OvershootInterpolator(1.3f)
+    var isStvArcadeMode: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+    var leftControlMode: Int = 0 // 0=Saturn Disc/Cross, 1=Stick, 2=Invisible Floating Stick
+        set(value) {
+            if (field != value) {
+                field = value.coerceIn(0, 2)
+                invalidate()
+            }
+        }
     private var prevPressedDpad: Set<Input> = emptySet()
 
     private val stickyLockedInputs = mutableSetOf<Input>()
@@ -177,9 +191,103 @@ class ModernDpadView @JvmOverloads constructor(
         wellPaint.color = p.housingBg
         wellStrokePaint.color = p.housingStroke
 
-        val isStickMode = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
-            .getBoolean("pref_touch_dpad_stick_mode", false)
+        val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
+        val rawMode = if (leftControlMode != 0) {
+            leftControlMode
+        } else {
+            val savedMode = prefs.getInt(
+                com.stormsaturn.emulator.domain.model.input.LeftControlMode.PREF_KEY,
+                if (prefs.getBoolean("pref_touch_dpad_stick_mode", false)) 1 else 0,
+            )
+            savedMode
+        }
+        val effMode = com.stormsaturn.emulator.domain.model.input.LeftControlMode.normalize(
+            com.stormsaturn.emulator.domain.model.input.LeftControlMode.fromPrefValue(rawMode),
+            isStvArcadeMode,
+        ).prefValue
 
+        // Authentic 8-way red ball-top arcade lever for Sega ST-V (Astro City)
+        if (isStvArcadeMode && effMode != 2) {
+            val gateR = armLength * 1.04f
+            canvas.drawCircle(cx, cy, gateR, wellPaint)
+            canvas.drawCircle(cx, cy, gateR, wellStrokePaint)
+            val washerR = gateR * 0.56f
+            val washerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                setStyle(Paint.Style.FILL)
+                color = Color.parseColor("#E614171F")
+            }
+            canvas.drawCircle(cx, cy, washerR, washerPaint)
+            canvas.drawCircle(cx, cy, washerR, centerDishRimPaint)
+            for (deg in 0 until 360 step 45) {
+                val rad = Math.toRadians(deg.toDouble())
+                val r0 = gateR * 0.80f
+                val r1 = gateR * 0.96f
+                canvas.drawLine(
+                    cx + (kotlin.math.cos(rad) * r0).toFloat(),
+                    cy + (kotlin.math.sin(rad) * r0).toFloat(),
+                    cx + (kotlin.math.cos(rad) * r1).toFloat(),
+                    cy + (kotlin.math.sin(rad) * r1).toFloat(),
+                    wellStrokePaint,
+                )
+            }
+            val dx = (directionGlows[Input.RIGHT] ?: 0f) - (directionGlows[Input.LEFT] ?: 0f)
+            val dy = (directionGlows[Input.DOWN] ?: 0f) - (directionGlows[Input.UP] ?: 0f)
+            val norm = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat().coerceAtLeast(1f)
+            val ux = if (norm > 1f) dx / norm else dx
+            val uy = if (norm > 1f) dy / norm else dy
+            val deflect = armLength * 0.44f
+            val bx = cx + ux * deflect
+            val by = cy + uy * deflect
+            val ballR = armLength * 0.44f
+            val shaftPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                setStyle(Paint.Style.STROKE)
+                strokeWidth = size * 0.085f
+                strokeCap = Paint.Cap.ROUND
+                shader = LinearGradient(cx, cy, bx, by, Color.parseColor("#FF525A66"), Color.parseColor("#FFDCE4EE"), Shader.TileMode.CLAMP)
+            }
+            canvas.drawLine(cx, cy, bx, by, shaftPaint)
+            canvas.drawCircle(bx + size * 0.025f, by + size * 0.045f, ballR * 1.02f, shadowPaint)
+            val ballPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                setStyle(Paint.Style.FILL)
+                shader = RadialGradient(
+                    bx - ballR * 0.30f, by - ballR * 0.32f, ballR * 1.25f,
+                    intArrayOf(Color.parseColor("#FFFF6B6B"), Color.parseColor("#FFE51C23"), Color.parseColor("#FF7F0000")),
+                    floatArrayOf(0f, 0.55f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+            }
+            canvas.drawCircle(bx, by, ballR, ballPaint)
+            val specPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                setStyle(Paint.Style.FILL)
+                color = Color.argb(175, 255, 255, 255)
+            }
+            canvas.drawCircle(bx - ballR * 0.32f, by - ballR * 0.34f, ballR * 0.22f, specPaint)
+            return
+        }
+
+        // Invisible Floating Stick mode
+        if (effMode == 2) {
+            val maxG = dpadInputs.maxOf { directionGlows[it] ?: 0f }
+            val ringAlpha = (28 + (maxG * 140f).toInt()).coerceIn(28, 200)
+            val faintStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                setStyle(Paint.Style.STROKE)
+                strokeWidth = 2.5f
+                color = Color.argb(ringAlpha, Color.red(p.accentGlow), Color.green(p.accentGlow), Color.blue(p.accentGlow))
+            }
+            canvas.drawCircle(cx, cy, armLength * 0.92f, faintStroke)
+            if (maxG > 0.02f) {
+                val offsetX = ((directionGlows[Input.RIGHT] ?: 0f) - (directionGlows[Input.LEFT] ?: 0f)) * (armLength * 0.42f)
+                val offsetY = ((directionGlows[Input.DOWN] ?: 0f) - (directionGlows[Input.UP] ?: 0f)) * (armLength * 0.42f)
+                val thumbPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    setStyle(Paint.Style.FILL)
+                    color = Color.argb((maxG * 175f).toInt().coerceIn(0, 220), Color.red(p.accentGlow), Color.green(p.accentGlow), Color.blue(p.accentGlow))
+                }
+                canvas.drawCircle(cx + offsetX, cy + offsetY, armLength * 0.36f, thumbPaint)
+            }
+            return
+        }
+
+        val isStickMode = (effMode == 1)
         if (isStickMode) {
             // Draw outer circular track
             canvas.drawCircle(cx, cy, armLength * 1.05f, wellPaint)

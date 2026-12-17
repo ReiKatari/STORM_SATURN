@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="about_credits_libraries_summary">librashader (шейдеры RetroArch), SPIRV-Tools, Glslang, VMA, libadrenotools, Dynarmic, Teakra, SoundTouch, Cubeb, Zstd, Crypto++, ML Kit</string>
+    <string name="cheats_mirror_github_raw">Зеркало GitHub (DeadSkullzJr)</string>
+    <string name="cheats_mirror_jsdelivr">Зеркало jsDelivr</string>
+    <string name="input_start">В начало</string>
+    <string name="label_rom_config_retroachievements">С достижениями</string>
+    <string name="retroachievements">С достижениями</string>
+    <string name="saturn_credits_ymir_summary">Открытый движок эмуляции Sega Saturn на C++20 от StrikerX3 (GPLv3)</string>
+    <string name="saturn_credits_ymir_title">Ymir (StrikerX3)</string>
+    <string name="saturn_filter_hisaturn">Hitachi Hi-Saturn</string>
+    <string name="saturn_filter_vsaturn">JVC V-Saturn</string>
+    <string name="saturn_platform_filter_all">Платформа: Все</string>
+    <string name="sgw_meta_title_id">Идентификатор Title ID</string>
+    <string name="sgw_stage_connecting">Подключение к STORM GAMES WORLD</string>
+    <string name="sgw_stage_downloading">Загрузка</string>
+    <string name="sgw_stage_extracting">Распаковка архива</string>
+    <string name="sgw_stage_installing">Установка в библиотеку</string>
+    <string name="sgw_stage_updating_saves">Обновление и перенос сохранений</string>
+    <string name="storm_compiler_mode_title">Режим STORM COMPILER</string>
+    <string name="translator_notif_title">Экранный переводчик STORM 3DS</string>
+    <string name="v792_stats_platform_dsi_label">Nintendo 3DS (Домашняя сборка)</string>
+    <string name="v820_ra_covers_fallback_gametdb_and_icon">GameTDB или иконка ROM</string>
+    <string name="video_fsr_mode_fsr3">AMD FSR 3 (Временное масштабирование + RCAS)</string>
+    <string name="vulkan_driver_api_label">Версия Vulkan API</string>
+
+    <string name="saturn_image_bezel_none">Без безела</string>
+    <string name="saturn_skin_tab_vsaturn">V-Saturn</string>
+    <string name="saturn_skin_tab_hisaturn">Hi-Saturn</string>
+    <string name="saturn_bezel_style_hardware_art">Студийный корпус</string>
+    <string name="saturn_bezel_style_classic_cartridge">Тёплая ретро-студия</string>
+    <string name="saturn_bezel_style_super_border">Строгая рамка корпуса</string>
+    <string name="saturn_bezel_style_cyber_arcade">Неоновый аркадный зал</string>
+    <string name="saturn_bezel_style_museum_dark">Тёмный студийный PVM</string>
+    <string name="saturn_bezel_style_retro_magazine">Коллекционная витрина</string>
+
+    <string name="rom_action_delete_game">Удалить игру</string>
+    <string name="rom_action_delete_game_sub">Безвозвратно удалить файл игры с устройства</string>
+    <string name="rom_delete_confirm_title">Удалить игру с устройства?</string>
+    <string name="rom_delete_confirm_message">Файл будет безвозвратно удалён из хранилища и убран из библиотеки.</string>
+    <string name="rom_delete_success">Удалено: %1$s</string>
+    <string name="rom_delete_need_write_permission">Нет прав на запись. Выберите папку повторно с разрешением на запись.</string>
+    <string name="rom_delete_failed">Не удалось удалить файл игры.</string>
+    <string name="sgw_direct_play_title">Запуск игр из STORM GAMES WORLD напрямую</string>
+    <string name="sgw_direct_play_summary">Показывать игры из STORM GAMES WORLD в основной библиотеке и запускать через потоковый кэш</string>
+    <string name="sgw_streaming_launch_title">Подготовка потока игры...</string>
+
+    <string name="rewind_speed_title">Скорость перемотки назад</string>
+    <string name="player_1">Игрок 1</string>
+    <string name="player_2">Игрок 2</string>
+    <string name="swap_players">Поменять 1P / 2P</string>
+    <string name="gamepad_p1_fallback_touch">Сенсор + Клавиатура</string>
+    <string name="gamepad_p2_waiting">Подключите 2-й геймпад</string>
+    <string name="active_virtual_port_title">Активный виртуальный порт</string>
+    <string name="active_virtual_port_p1_banner">Экранное управление: Игрок 1 (1P)</string>
+    <string name="active_virtual_port_p2_banner">Экранное управление: Игрок 2 (2P)</string>
+</resources>

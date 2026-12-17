@@ -61,7 +61,7 @@ class RomDetailsRetroAchievementsViewModel @Inject constructor(
     }
 
     override fun getRom(): Rom {
-        return savedStateHandle.get<RomParcelable>(RomDetailsActivity.KEY_ROM)!!.rom
+        return requireNotNull(savedStateHandle.get<RomParcelable>(RomDetailsActivity.KEY_ROM)).rom
     }
 
     fun refreshOfflineAchievementsStatus() {

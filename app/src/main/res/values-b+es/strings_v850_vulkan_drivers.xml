@@ -4,9 +4,7 @@
     <string name="vulkan_driver_tab_installed">Instalados (%1$d)</string>
     <string name="vulkan_driver_tab_repositories">Repositorios (%1$d)</string>
     <string name="vulkan_driver_tab_recommended">Para tu GPU</string>
-    <string name="vulkan_driver_gpu_chip_label">GPU</string>
     <string name="vulkan_driver_api_label">API Vulkan</string>
-    <string name="vulkan_driver_active_label">Driver activo</string>
     <string name="vulkan_driver_custom_tag">Personalizado</string>
     <string name="vulkan_driver_system_tag">Sistema</string>
     <string name="vulkan_driver_blocked_title">Drivers Vulkan personalizados bloqueados</string>
@@ -26,10 +24,8 @@
     <string name="vulkan_driver_clear_caches">Limpiar caché de shaders</string>
     <string name="vulkan_driver_caches_cleared">Se eliminaron %1$d archivos de caché Vulkan</string>
     <string name="vulkan_driver_status_active">Activo</string>
-    <string name="vulkan_driver_status_installed">Instalado</string>
     <string name="vulkan_driver_activate">Activar</string>
     <string name="vulkan_driver_install">Instalar</string>
-    <string name="vulkan_driver_reinstall">Reinstalar</string>
     <string name="vulkan_driver_delete">Eliminar</string>
     <string name="vulkan_driver_offline_fallback_badge">Espejo sin conexión</string>
     <string name="vulkan_driver_cache_badge">En caché</string>
@@ -53,7 +49,6 @@
     <string name="vulkan_driver_series_6xx_desc">Adreno 6xx (619 / 650 / 660 / 865 / 870 / 888): elige STORM DRIVER, KIMCHI Turnip o driver del sistema.</string>
     <string name="vulkan_driver_no_installed">No hay drivers personalizados instalados</string>
     <string name="vulkan_driver_downloading_progress">Descargando %1$s (%2$s)...</string>
-    <string name="vulkan_driver_installing">Instalando %1$s...</string>
     <string name="vulkan_driver_import_min_api">El driver requiere Android API %1$d o superior.</string>
     <string name="vulkan_driver_import_invalid_archive">Archivo de driver inválido o dañado.</string>
     <string name="vulkan_driver_download_error">Error de descarga: %1$s</string>

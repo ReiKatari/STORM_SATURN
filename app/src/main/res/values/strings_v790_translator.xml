@@ -2,7 +2,6 @@
 <resources>
     <string name="translator_backlog_and_glossary_title">Dialogue backlog and user glossary</string>
     <string name="translator_backlog_title">Dialogue backlog</string>
-    <string name="translator_glossary_title">User glossary</string>
     <string name="translator_backlog_tab_history">Dialogue history (up to 50)</string>
     <string name="translator_backlog_tab_glossary">Names and terms glossary</string>
     <string name="translator_backlog_action_speak">Speak</string>

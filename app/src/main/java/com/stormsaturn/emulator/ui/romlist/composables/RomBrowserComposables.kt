@@ -41,7 +41,6 @@ import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Folder
@@ -95,6 +94,8 @@ import com.stormsaturn.emulator.domain.model.SortingOrder
 import com.stormsaturn.emulator.domain.model.rom.Rom
 import com.stormsaturn.emulator.domain.model.rom.RomModTagExtractor
 import com.stormsaturn.emulator.ui.common.StormCoverModPill
+import com.stormsaturn.emulator.ui.common.StormDropdownOption
+import com.stormsaturn.emulator.ui.common.StormPlatformDropdown
 import com.stormsaturn.emulator.ui.common.WatermelonMark
 import com.stormsaturn.emulator.ui.theme.SpaceGrotesk
 import com.stormsaturn.emulator.ui.theme.WatermelonMono
@@ -139,15 +140,12 @@ fun WatermelonLibraryHeader(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (searchOpen) {
-                IconButton(
-                    onClick = {
-                        searchOpen = false
-                        onSearchQueryChanged(null)
-                    },
-                    modifier = Modifier.size(38.dp),
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = colors.text2, modifier = Modifier.size(20.dp))
-                }
+                Icon(
+                    imageVector = Icons.Filled.Search,
+                    contentDescription = null,
+                    tint = accentColorForSearch(colors),
+                    modifier = Modifier.padding(start = 4.dp, end = 4.dp).size(19.dp),
+                )
                 BasicTextField(
                     value = searchQuery,
                     onValueChange = { onSearchQueryChanged(it) },
@@ -357,60 +355,80 @@ fun WatermelonChip(
 }
 
 @Composable
+private fun accentColorForSearch(colors: WatermelonColors): Color = colors.green
+
+@Composable
 fun FilterChipsRow(
     selected: RomFilter,
     hasActiveModFilter: Boolean = false,
     onFilterSelected: (RomFilter) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val items = listOf(
-        RomFilter.ALL to R.string.rom_filter_all,
-        RomFilter.FAVORITES to R.string.rom_filter_favorites,
-        RomFilter.RECENTLY_PLAYED to R.string.rom_filter_recently_played,
-        RomFilter.UNPLAYED to R.string.rom_filter_unplayed,
-        RomFilter.HAS_SAVES to R.string.rom_filter_has_saves,
-        RomFilter.SATURN_ONLY to R.string.saturn_filter_saturn,
-        RomFilter.VSATURN_ONLY to null,
-        RomFilter.HISATURN_ONLY to null,
-        RomFilter.STV_ONLY to R.string.saturn_filter_stv,
-        RomFilter.MULTI_DISC to R.string.saturn_filter_multi_disc,
-        RomFilter.TRANSLATED_RUS to R.string.saturn_filter_translated_rus,
-        RomFilter.WITH_RETRO_ACHIEVEMENTS to R.string.rom_filter_retro_achievements,
-    )
-    val accentColor = Color(com.stormsaturn.emulator.ui.theme.AppThemeManager.getAccentColor())
-    LazyRow(
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 6.dp),
+    val categoryItems = remember {
+        listOf(
+            Triple(RomFilter.ALL, R.string.rom_filter_all, R.drawable.ic_cat_all_games),
+            Triple(RomFilter.FAVORITES, R.string.rom_filter_favorites, R.drawable.ic_cat_favorites),
+            Triple(RomFilter.RECENTLY_PLAYED, R.string.rom_filter_recently_played, R.drawable.ic_cat_recent),
+            Triple(RomFilter.UNPLAYED, R.string.rom_filter_unplayed, R.drawable.ic_cat_unplayed),
+            Triple(RomFilter.HAS_SAVES, R.string.rom_filter_has_saves, R.drawable.ic_cat_saves),
+            Triple(RomFilter.TRANSLATED_RUS, R.string.saturn_filter_translated_rus, R.drawable.ic_cat_translations),
+            Triple(RomFilter.WITH_RETRO_ACHIEVEMENTS, R.string.rom_filter_retro_achievements, R.drawable.ic_cat_achievements),
+        )
+    }
+    val platformItems = remember {
+        listOf(
+            Triple(RomFilter.ALL, R.string.saturn_platform_filter_all, R.drawable.ic_plat_all),
+            Triple(RomFilter.SATURN_ONLY, R.string.saturn_filter_saturn, R.drawable.ic_plat_saturn),
+            Triple(RomFilter.VSATURN_ONLY, R.string.saturn_filter_vsaturn, R.drawable.ic_plat_vsaturn),
+            Triple(RomFilter.HISATURN_ONLY, R.string.saturn_filter_hisaturn, R.drawable.ic_plat_hisaturn),
+            Triple(RomFilter.STV_ONLY, R.string.saturn_filter_stv, R.drawable.ic_plat_stv),
+        )
+    }
+
+    val isPlatformFilter = selected == RomFilter.SATURN_ONLY ||
+        selected == RomFilter.VSATURN_ONLY ||
+        selected == RomFilter.HISATURN_ONLY ||
+        selected == RomFilter.STV_ONLY
+
+    val selectedCategory = if (isPlatformFilter) RomFilter.ALL else selected
+    val selectedPlatform = if (isPlatformFilter) selected else RomFilter.ALL
+
+    val categoryOptions = categoryItems.map { (flt, labelRes, iconRes) ->
+        StormDropdownOption(
+            value = flt,
+            label = stringResource(labelRes),
+            iconRes = iconRes,
+        )
+    }
+    val platformOptions = platformItems.map { (flt, labelRes, iconRes) ->
+        StormDropdownOption(
+            value = flt,
+            label = stringResource(labelRes),
+            iconRes = iconRes,
+        )
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        items(items, key = { (filter, _) -> filter.name }) { (filter, label) ->
-            val titleText = if (label != null) stringResource(label) else filter.targetSystem?.displayName.orEmpty()
-            val displayText = when (filter) {
-                RomFilter.ALL -> "🎮 $titleText"
-                RomFilter.FAVORITES -> "★ $titleText"
-                RomFilter.RECENTLY_PLAYED -> "🕒 $titleText"
-                RomFilter.UNPLAYED -> "✨ $titleText"
-                RomFilter.HAS_SAVES -> "💾 $titleText"
-                RomFilter.SATURN_ONLY,
-                RomFilter.VSATURN_ONLY,
-                RomFilter.HISATURN_ONLY -> "🎮 $titleText"
-                RomFilter.STV_ONLY -> "🕹️ $titleText"
-                RomFilter.MULTI_DISC -> "💿 $titleText"
-                RomFilter.TRANSLATED_RUS -> "🇷🇺 $titleText"
-                RomFilter.WITH_RETRO_ACHIEVEMENTS -> "🏆 $titleText"
-            }
-            val isSelected = if (filter == RomFilter.ALL) {
-                selected == RomFilter.ALL && !hasActiveModFilter
-            } else {
-                filter == selected
-            }
-            WatermelonChip(
-                label = displayText,
-                selected = isSelected,
-                selectedBg = accentColor,
-                onClick = { onFilterSelected(filter) },
-            )
-        }
+        StormPlatformDropdown(
+            selectedValue = selectedCategory,
+            options = categoryOptions,
+            onSelected = onFilterSelected,
+            isActive = (!isPlatformFilter && selected != RomFilter.ALL) || hasActiveModFilter,
+            modifier = Modifier.weight(1f),
+        )
+        StormPlatformDropdown(
+            selectedValue = selectedPlatform,
+            options = platformOptions,
+            onSelected = onFilterSelected,
+            isActive = isPlatformFilter,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
@@ -493,9 +511,7 @@ fun LibrarySectionHeader(
                     .clip(RoundedCornerShape(8.dp))
                     .clickable(onClick = onNavigateUp),
             ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.rom_browser_navigate_up), tint = colors.text2, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(3.dp))
-                Icon(Icons.Filled.Folder, contentDescription = null, tint = colors.green, modifier = Modifier.size(17.dp))
+                Icon(Icons.Filled.Folder, contentDescription = stringResource(R.string.rom_browser_navigate_up), tint = colors.green, modifier = Modifier.size(17.dp))
                 Spacer(Modifier.width(5.dp))
                 Text(
                     text = title,
@@ -1358,9 +1374,7 @@ fun BreadcrumbBar(
                     .clickable(onClick = onNavigateUp)
                     .padding(end = 8.dp),
             ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.rom_browser_navigate_up), tint = colors.text2, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(3.dp))
-                Icon(Icons.Filled.Folder, contentDescription = null, tint = colors.green, modifier = Modifier.size(17.dp))
+                Icon(Icons.Filled.Folder, contentDescription = stringResource(R.string.rom_browser_navigate_up), tint = colors.green, modifier = Modifier.size(17.dp))
             }
         }
         val text = when {

@@ -367,13 +367,13 @@ class AndroidRetroAchievementsRepository(
         forceRefresh: Boolean,
     ): Result<RAUserGameData?> {
         val gameIdResult = getGameIdFromGameHash(gameHash, forceRefreshHashLibrary = forceRefresh)
-        if (gameIdResult.isFailure) return Result.failure(gameIdResult.exceptionOrNull()!!)
+        if (gameIdResult.isFailure) return Result.failure(gameIdResult.exceptionOrNull() ?: IllegalStateException("RA gameId failed"))
         val gameId = gameIdResult.getOrThrow() ?: return Result.success(null)
         val currentMetadata = CurrentGameSetMetadata(gameId, retroAchievementsDao.getGameSetMetadata(gameId.id))
         val gameDataResult = fetchGameData(gameId, gameHash, currentMetadata, forceRefresh)
-        if (gameDataResult.isFailure) return Result.failure(gameDataResult.exceptionOrNull()!!)
+        if (gameDataResult.isFailure) return Result.failure(gameDataResult.exceptionOrNull() ?: IllegalStateException("RA gameData failed"))
         val userUnlocksResult = fetchGameUserUnlockedAchievements(gameId, forHardcoreMode, currentMetadata, forceRefresh)
-        if (userUnlocksResult.isFailure) return Result.failure(userUnlocksResult.exceptionOrNull()!!)
+        if (userUnlocksResult.isFailure) return Result.failure(userUnlocksResult.exceptionOrNull() ?: IllegalStateException("RA unlocks failed"))
         return Result.success(buildUserGameData(gameDataResult.getOrThrow(), userUnlocksResult.getOrThrow(), forHardcoreMode))
     }
 

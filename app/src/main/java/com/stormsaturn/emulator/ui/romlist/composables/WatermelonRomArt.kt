@@ -53,9 +53,7 @@ import com.stormsaturn.emulator.ui.romlist.RomDisplayNameManager
 val SaturnBoxArtAspectRatio: Float = 512f / 458f
 
 fun romDisplayName(rom: Rom): String {
-    if (!rom.config.customName.isNullOrBlank()) {
-        return rom.config.customName!!
-    }
+    rom.config.customName?.takeIf { it.isNotBlank() }?.let { return it }
     ArcadeTitleResolver.resolveOrNull(rom.fileName)?.let { return it }
     if (RomDisplayNameManager.currentMode == "internal_name" && rom.name.isNotBlank()) {
         return rom.name
@@ -461,7 +459,9 @@ fun WatermelonRomArt(
         }
     }
 
-    val effectiveBoxArtUrl = boxArtUrl?.takeIf { it.isNotBlank() } ?: localCachedBoxArtPath?.takeIf { it.isNotBlank() }
+    val effectiveBoxArtUrl = boxArtUrl?.takeIf { it.isNotBlank() }
+        ?: localCachedBoxArtPath?.takeIf { it.isNotBlank() }
+        ?: rom.sgwCoverUrl?.takeIf { rom.isCloudSgw && it.isNotBlank() }
     val alternateUrls = remember(effectiveBoxArtUrl, boxArtRepository, rom.uri) {
         if (effectiveBoxArtUrl != null) {
             boxArtRepository?.getAlternateCoverUrls(effectiveBoxArtUrl, rom).orEmpty()

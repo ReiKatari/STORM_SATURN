@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -61,6 +62,8 @@ fun DiscSwapperDialog(
     onResumeGame: (() -> Unit)? = null,
 ) {
     val colors = watermelon
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
     val safeDiscCount = discCount.coerceAtLeast(1)
     val safeCurrentIdx = currentDiscIndex.coerceIn(0, safeDiscCount - 1)
     BackHandler(onBack = onDismiss)
@@ -92,9 +95,10 @@ fun DiscSwapperDialog(
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .displayCutoutPadding()
-                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .padding(horizontal = 16.dp, vertical = if (isLandscape) 4.dp else 6.dp)
                 .widthIn(max = 540.dp)
                 .fillMaxWidth()
+                .then(if (isLandscape) Modifier.fillMaxHeight() else Modifier)
                 .focusProperties { canFocus = false }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -106,12 +110,12 @@ fun DiscSwapperDialog(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 160.dp, max = 560.dp)
+                    .then(if (isLandscape) Modifier.weight(1f).fillMaxHeight() else Modifier.heightIn(min = 160.dp, max = 560.dp))
                     .clip(RoundedCornerShape(20.dp))
                     .background(colors.surface)
                     .border(1.dp, colors.line, RoundedCornerShape(20.dp)),
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = if (isLandscape) Modifier.fillMaxSize() else Modifier.fillMaxWidth()) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
@@ -193,6 +197,7 @@ fun DiscSwapperDialog(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .then(if (isLandscape) Modifier.weight(1f) else Modifier)
                             .verticalScroll(rememberScrollState())
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -256,6 +261,8 @@ fun DiscSwapperDialog(
                     }
                 }
             }
+            Spacer(Modifier.height(if (isLandscape) 4.dp else 6.dp))
+            com.stormsaturn.emulator.ui.common.UnifiedBackButton(onClick = onDismiss)
         }
     }
 }

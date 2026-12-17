@@ -14,16 +14,24 @@ namespace StormSaturn.Core.Subsystems;
 public sealed class BezelEntry
 {
     public string Id { get; set; } = string.Empty;
+    public string Platform { get; set; } = "saturn";
     public string System { get; set; } = "ALL";
-    public string VariantStyle { get; set; } = "side_art";
+    public string VariantStyle { get; set; } = "hardware_art";
     public string Title { get; set; } = string.Empty;
     public string AssetFile { get; set; } = string.Empty;
+    public string PortraitAssetFile { get; set; } = string.Empty;
     public int CutLeft { get; set; }
     public int CutTop { get; set; }
     public int CutRight { get; set; }
     public int CutBottom { get; set; }
-    public int CanvasW { get; set; } = 1280;
-    public int CanvasH { get; set; } = 720;
+    public int CanvasW { get; set; } = 1600;
+    public int CanvasH { get; set; } = 900;
+    public int PortraitCutLeft { get; set; }
+    public int PortraitCutTop { get; set; }
+    public int PortraitCutRight { get; set; }
+    public int PortraitCutBottom { get; set; }
+    public int PortraitCanvasW { get; set; } = 720;
+    public int PortraitCanvasH { get; set; } = 1600;
     public string AccentHex { get; set; } = "#38BDF8";
 
     [JsonIgnore]
@@ -31,6 +39,9 @@ public sealed class BezelEntry
 
     [JsonIgnore]
     public string FullPath { get; set; } = string.Empty;
+
+    [JsonIgnore]
+    public string PortraitFullPath { get; set; } = string.Empty;
 }
 
 [JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true, WriteIndented = true)]
@@ -114,7 +125,21 @@ public sealed class BezelCatalogService
         return File.Exists(trimmed);
     }
 
-    public BezelEntry? FindBezel(string? key)
+    private static readonly Dictionary<string, string> s_legacyBezelStyleMap = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["side_saturn_jp_hw"] = "hardware_art",
+        ["side_saturn_skeleton"] = "classic_cartridge",
+        ["bp_saturn_classic"] = "retro_magazine",
+        ["duimon_saturn_gray"] = "super_border",
+        ["duimon_saturn_white"] = "hardware_art",
+        ["duimon_saturn_gold"] = "retro_magazine",
+        ["side_stv_titan"] = "hardware_art",
+        ["duimon_stv_arcade"] = "cyber_arcade",
+        ["duimon_pvm20"] = "museum_dark",
+        ["univ_storm_carbon"] = "super_border",
+    };
+
+    public BezelEntry? FindBezel(string? key, SaturnPlatformKind? platform = null)
     {
         if (string.IsNullOrWhiteSpace(key) || string.Equals(key.Trim(), "none", StringComparison.OrdinalIgnoreCase))
         {
@@ -128,6 +153,13 @@ public sealed class BezelCatalogService
             var found = _entries.FirstOrDefault(e => string.Equals(e.Id, trimmed, StringComparison.OrdinalIgnoreCase));
             if (found != null) return found;
             found = _entries.FirstOrDefault(e => string.Equals(e.FullPath, trimmed, StringComparison.OrdinalIgnoreCase));
+            if (found != null) return found;
+
+            string pKey = MapPlatformKey(platform ?? SaturnPlatformKind.SegaSaturn);
+            string mappedStyle = s_legacyBezelStyleMap.TryGetValue(trimmed, out var legacyStyle) ? legacyStyle : trimmed;
+            found = _entries.FirstOrDefault(e => string.Equals(e.Id, $"{pKey}__{mappedStyle}", StringComparison.OrdinalIgnoreCase))
+                 ?? _entries.FirstOrDefault(e => string.Equals(e.Platform, pKey, StringComparison.OrdinalIgnoreCase)
+                                               && string.Equals(e.VariantStyle, mappedStyle, StringComparison.OrdinalIgnoreCase));
             if (found != null) return found;
         }
 
@@ -148,15 +180,17 @@ public sealed class BezelCatalogService
         return null;
     }
 
-    public SKBitmap? LoadBezelBitmap(string key)
+    public SKBitmap? LoadBezelBitmap(string key, bool isPortrait = false, SaturnPlatformKind? platform = null)
     {
         if (string.IsNullOrWhiteSpace(key) || string.Equals(key.Trim(), "none", StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }
 
-        var entry = FindBezel(key);
-        string path = entry?.FullPath ?? (File.Exists(key) ? key : string.Empty);
+        var entry = FindBezel(key, platform);
+        string path = isPortrait && entry != null && !string.IsNullOrWhiteSpace(entry.PortraitFullPath) && File.Exists(entry.PortraitFullPath)
+            ? entry.PortraitFullPath
+            : (entry?.FullPath ?? (File.Exists(key) ? key : string.Empty));
         if (string.IsNullOrEmpty(path) || !File.Exists(path))
         {
             return null;
@@ -320,15 +354,16 @@ public sealed class BezelCatalogService
             {
                 if (string.IsNullOrWhiteSpace(item.Id) || string.IsNullOrWhiteSpace(item.AssetFile))
                     continue;
-                string rel = item.AssetFile.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
-                string full = Path.Combine(assetsRoot, rel);
-                if (!File.Exists(full))
-                {
-                    full = Path.Combine(assetsDir, Path.GetFileName(rel));
-                }
+                string full = ResolveBundledAssetPath(assetsDir, assetsRoot, item.AssetFile);
                 if (File.Exists(full))
                 {
                     item.FullPath = full;
+                    if (!string.IsNullOrWhiteSpace(item.PortraitAssetFile))
+                    {
+                        string pFull = ResolveBundledAssetPath(assetsDir, assetsRoot, item.PortraitAssetFile);
+                        if (File.Exists(pFull))
+                            item.PortraitFullPath = pFull;
+                    }
                     item.IsCustom = false;
                     _entries.Add(item);
                 }
@@ -542,8 +577,32 @@ public sealed class BezelCatalogService
         return candidates.FirstOrDefault(Directory.Exists);
     }
 
+    private static string ResolveBundledAssetPath(string assetsDir, string assetsRoot, string assetFile)
+    {
+        string rel = assetFile.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
+        string full = Path.Combine(assetsRoot, rel);
+        if (File.Exists(full)) return full;
+        string prefix = "bezels" + Path.DirectorySeparatorChar;
+        if (rel.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            string sub = Path.Combine(assetsDir, rel[prefix.Length..]);
+            if (File.Exists(sub)) return sub;
+        }
+        return Path.Combine(assetsDir, Path.GetFileName(rel));
+    }
+
+    public static string MapPlatformKey(SaturnPlatformKind platform) => platform switch
+    {
+        SaturnPlatformKind.VSaturn => "v_saturn",
+        SaturnPlatformKind.HiSaturn => "hi_saturn",
+        SaturnPlatformKind.SegaStv => "stv",
+        _ => "saturn",
+    };
+
     public static string MapPlatformCode(SaturnPlatformKind platform) => platform switch
     {
+        SaturnPlatformKind.VSaturn => "V_SATURN",
+        SaturnPlatformKind.HiSaturn => "HI_SATURN",
         SaturnPlatformKind.SegaStv => "STV",
         _ => "SATURN",
     };

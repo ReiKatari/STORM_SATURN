@@ -1029,11 +1029,12 @@ class GameTranslationOverlayView @JvmOverloads constructor(
                     return true
                 }
                 if (dictSpeakRect.contains(x, y)) {
-                    onSpeakWordRequested?.invoke(activeDictionaryResult!!.query)
+                    activeDictionaryResult?.query?.let { onSpeakWordRequested?.invoke(it) }
                     return true
                 }
                 if (dictCopyRect.contains(x, y)) {
-                    val textToCopy = "${activeDictionaryResult!!.query}\n${activeDictionaryResult!!.fullTranslation}"
+                    val dictRes = activeDictionaryResult
+                val textToCopy = if (dictRes != null) "${dictRes.query}\n${dictRes.fullTranslation}" else ""
                     val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
                     clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Game Dictionary", textToCopy))
                     android.widget.Toast.makeText(context, context.getString(R.string.translator_copied_to_clipboard), android.widget.Toast.LENGTH_SHORT).show()

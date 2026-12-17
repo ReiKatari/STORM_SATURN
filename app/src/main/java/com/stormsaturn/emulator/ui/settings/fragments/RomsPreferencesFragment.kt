@@ -49,9 +49,10 @@ class RomsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
 
     private var clearRomCachePreference: Preference? = null
     private val volumeFolderLauncher = registerForActivityResult(
-        com.stormsaturn.emulator.common.contracts.DirectoryPickerContract(com.stormsaturn.emulator.common.Permission.READ_WRITE),
-    ) { uri ->
-        if (uri != null) {
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val uri = result.data?.data
+        if (result.resultCode == android.app.Activity.RESULT_OK && uri != null) {
             val ctx = context ?: return@registerForActivityResult
             uriPermissionManager.persistDirectoryPermissions(uri, com.stormsaturn.emulator.common.Permission.READ_WRITE)
             val prefs = PreferenceManager.getDefaultSharedPreferences(ctx)
@@ -97,7 +98,9 @@ class RomsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
             androidx.appcompat.app.AlertDialog.Builder(ctx)
                 .setTitle(R.string.storage_volumes_quick_title)
                 .setItems(labels) { _, idx ->
-                    volumeFolderLauncher.launch(volumes[idx].rootTreeUri)
+                    volumeFolderLauncher.launch(
+                        com.stormsaturn.emulator.utils.RemovableStorageHelper.createVolumePickerIntent(volumes[idx]),
+                    )
                 }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()

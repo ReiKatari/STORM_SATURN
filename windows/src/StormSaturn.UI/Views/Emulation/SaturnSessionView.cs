@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -44,8 +45,11 @@ public sealed class SaturnSessionView : Grid
     private readonly TextBlock _pauseLabel;
     private readonly TextBlock _stopLabel;
     private readonly Button _rwBtn;
+    private readonly Button _ffBtn;
     private readonly Button _ldBtn;
     private readonly Button _discBtn;
+    private SpeedHotkeyGestureController? _rwGesture;
+    private SpeedHotkeyGestureController? _ffGesture;
     private Button? _slowdownPillBtn;
     private readonly List<(float Mult, Button Btn, TextBlock Label)> _speedPills = [];
     private readonly Grid _stageHost;
@@ -115,13 +119,24 @@ public sealed class SaturnSessionView : Grid
         _touchLabel = touchPair.Label;
         actionsWrap.Children.Add(touchPair.Btn);
 
-        var rwBtn = CreateHudPill(AuroraIconKind.RewindVortex, LocalizationService.T("HudRewind"), Color.Parse("#38BDF8"), PerformRewind);
+        var rwBtn = CreateHudPill(AuroraIconKind.RewindVortex, FormatRewindLabel(), Color.Parse("#38BDF8"), null);
         _rwBtn = rwBtn.Btn;
         _rwLabel = rwBtn.Label;
+        _rwGesture = AttachSpeedHotkeyGestures(
+            button: _rwBtn,
+            isCurrentlyActive: () => StormSaturnUiState.Instance.Emulator.IsRewindActive,
+            onSetActive: SetRewindActiveFromHotkey,
+            onOpenSpeedWheel: () => OpenSpeedRadialWheel(isRewind: true));
         actionsWrap.Children.Add(rwBtn.Btn);
 
-        var ffPair = CreateHudPill(AuroraIconKind.FastForwardBolt, $"{LocalizationService.T("HudFfPrefix")} (1x)", Color.Parse("#F59E0B"), ToggleFastForward);
+        var ffPair = CreateHudPill(AuroraIconKind.FastForwardBolt, $"{LocalizationService.T("HudFfPrefix")} (1x)", Color.Parse("#F59E0B"), null);
+        _ffBtn = ffPair.Btn;
         _ffText = ffPair.Label;
+        _ffGesture = AttachSpeedHotkeyGestures(
+            button: _ffBtn,
+            isCurrentlyActive: () => StormSaturnUiState.Instance.Emulator.IsEffectiveFastForward,
+            onSetActive: SetFastForwardActiveFromHotkey,
+            onOpenSpeedWheel: () => OpenSpeedRadialWheel(isRewind: false));
         actionsWrap.Children.Add(ffPair.Btn);
 
         actionsWrap.Children.Add(BuildSpeedControlGroup());
@@ -342,17 +357,18 @@ public sealed class SaturnSessionView : Grid
         emu.RaChallengePrimedChanged += (_, title, primed) => Dispatcher.UIThread.Post(() => UpdateChallengePill(title, primed));
         emu.RaMeasuredProgressUpdated += (_, title, val, target, fmt) => Dispatcher.UIThread.Post(() => ShowMeasuredPill(title, val, target, fmt));
         emu.RaLeaderboardUpdated += (_, title, score, fmt, type) => Dispatcher.UIThread.Post(() => UpdateLeaderboardPill(title, score, fmt, type));
+        emu.XInputHotkeyTriggered += action => Dispatcher.UIThread.Post(() => HandleXInputHotkeyAction(action));
 
         KeyDown += OnViewKeyDown;
         KeyUp += OnViewKeyUp;
-        LostFocus += (_, _) => { _keyboardMask = 0; _touchMask = 0; PushMasks(); };
+        LostFocus += (_, _) => { _keyboardMask = 0; _touchMask = 0; PushMasks(); StormSaturnUiState.Instance.Emulator.SetKeyboardRewindHeld(false); };
         LocalizationService.LanguageChanged += _ => Dispatcher.UIThread.Post(ApplyLocalization);
     }
 
     private void ApplyLocalization()
     {
         _touchLabel.Text = LocalizationService.T("HudTouchPad");
-        _rwLabel.Text = LocalizationService.T("HudRewind");
+        _rwLabel.Text = FormatRewindLabel();
         _discLabel.Text = LocalizationService.T("HudSwapDisc");
         _cheatsLabel.Text = LocalizationService.T("HudCheatsRam");
         _slotsLabel.Text = LocalizationService.T("HudSlots11");
@@ -397,6 +413,8 @@ public sealed class SaturnSessionView : Grid
     {
         _fgLoopActive = false;
         _fgLoopScheduled = false;
+        _rwGesture?.OnCancel();
+        _ffGesture?.OnCancel();
         _uiTimer.Stop();
         _viewport.ResetHistory();
         _raBannerTimer.Stop();
@@ -519,6 +537,13 @@ public sealed class SaturnSessionView : Grid
                 : new SolidColorBrush(Color.FromArgb(55, 255, 255, 255));
             lbl.Foreground = blocked ? new SolidColorBrush(Color.Parse("#94A3B8")) : Brushes.White;
         }
+        bool rwActive = emu.IsRewindActive;
+        _rwBtn.Background = new SolidColorBrush(rwActive ? Color.FromArgb(165, 56, 189, 248) : Color.FromArgb(46, 56, 189, 248));
+        _rwBtn.BorderBrush = new SolidColorBrush(rwActive ? Color.Parse("#38BDF8") : Color.FromArgb(145, 56, 189, 248));
+
+        bool ffActive = emu.IsEffectiveFastForward;
+        _ffBtn.Background = new SolidColorBrush(ffActive ? Color.FromArgb(165, 245, 158, 11) : Color.FromArgb(46, 245, 158, 11));
+        _ffBtn.BorderBrush = new SolidColorBrush(ffActive ? Color.Parse("#F59E0B") : Color.FromArgb(145, 245, 158, 11));
     }
 
     public void SetupVerifyUiPreview()
@@ -559,6 +584,15 @@ public sealed class SaturnSessionView : Grid
             InvalidateStageLayout();
         }
         _touchOverlay.SetVisualPressedMask(_keyboardMask | _touchMask | gpMask);
+        if (emu.IsEffectiveFastForward)
+        {
+            _ffText.Text = $"{LocalizationService.T("HudFfPrefix")} ({Math.Max(emu.SpeedMultiplier, settings.FastForwardMultiplier):0.#}x)";
+        }
+        else if (!emu.IsFastForward)
+        {
+            _ffText.Text = $"{LocalizationService.T("HudFfPrefix")} (1x)";
+        }
+        UpdateSpeedControlVisuals();
 
         var m = StormSaturnUiState.Instance.LastMetrics;
         if (m.Width > 0)
@@ -660,7 +694,17 @@ public sealed class SaturnSessionView : Grid
         _skinCanvas.UpdateSkin(effSkin, vp, s.SkinNightDimming, activeBezel, s.BezelBrightness, activePlat);
         bool gpConn = StormSaturnUiState.Instance.Emulator.Gamepad.IsConnected;
         bool effectiveTouch = s.ShowTouchControls && s.ShowTouchOverlay && !(s.HideTouchOnGamepad && gpConn);
-        _touchOverlay.Configure(s.ButtonTheme, s.BezelStyle, s.PadTypeP1, s.OverlayOpacity, s.OverlayScale, effectiveTouch, vp, prof.ShowShoulders, activePlat == SaturnPlatformKind.SegaStv);
+        _touchOverlay.Configure(
+            s.ButtonTheme,
+            s.BezelStyle,
+            s.PadTypeP1,
+            s.OverlayOpacity,
+            s.OverlayScale,
+            effectiveTouch,
+            vp,
+            prof.ShowShoulders,
+            activePlat == SaturnPlatformKind.SegaStv,
+            s.NormalizeLeftControlMode(activePlat == SaturnPlatformKind.SegaStv));
 
         if (!string.IsNullOrEmpty(activeBezel))
         {
@@ -697,10 +741,237 @@ public sealed class SaturnSessionView : Grid
         StormSaturnUiState.Instance.NotifySkinOrOverlayChanged();
     }
 
+    private static string FormatRewindLabel()
+    {
+        float spd = Math.Clamp(StormSaturnUiState.Instance.Settings.RewindSpeedMultiplier, 0.5f, 4.0f);
+        string baseLbl = LocalizationService.T("HudRewind");
+        return Math.Abs(spd - 1.0f) < 0.05f ? baseLbl : $"{baseLbl} ({spd:0.#}x)";
+    }
+
+    private void CycleRewindSpeed()
+    {
+        float[] speeds = [0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f];
+        var s = StormSaturnUiState.Instance.Settings;
+        int curIdx = Array.FindIndex(speeds, x => Math.Abs(x - s.RewindSpeedMultiplier) < 0.08f);
+        float next = speeds[(curIdx + 1) % speeds.Length];
+        s.RewindSpeedMultiplier = next;
+        StormSaturnUiState.Instance.Emulator.SetRewindSpeedMultiplier(next);
+        StormSaturnUiState.Instance.SaveSettings();
+        _rwLabel.Text = FormatRewindLabel();
+        StormSaturnUiState.Instance.NotifyStatus($"{LocalizationService.T("LblRewindSpeed")}: {next:0.#}x");
+    }
+
+    private void SetRewindActiveFromHotkey(bool active)
+    {
+        var emu = StormSaturnUiState.Instance.Emulator;
+        if (active && emu.IsHardcoreMode)
+        {
+            StormSaturnUiState.Instance.NotifyStatus(LocalizationService.T("PauseRewindHardcoreBlocked"));
+            emu.SetRewindToggled(false);
+            UpdateSpeedControlVisuals();
+            return;
+        }
+        if (active && emu.IsFastForward)
+        {
+            emu.SetFastForward(false, 1.0f);
+            _ffText.Text = $"{LocalizationService.T("HudFfPrefix")} (1x)";
+        }
+        emu.SetRewindToggled(active);
+        UpdateSpeedControlVisuals();
+    }
+
+    private void SetFastForwardActiveFromHotkey(bool active)
+    {
+        var emu = StormSaturnUiState.Instance.Emulator;
+        var s = StormSaturnUiState.Instance.Settings;
+        if (active && emu.IsRewindActive)
+        {
+            emu.SetRewindToggled(false);
+            emu.SetPointerRewindHeld(false);
+        }
+        emu.SetFastForward(active, s.FastForwardMultiplier);
+        _ffText.Text = active ? $"{LocalizationService.T("HudFfPrefix")} ({emu.SpeedMultiplier:0.#}x)" : $"{LocalizationService.T("HudFfPrefix")} (1x)";
+        UpdateSpeedControlVisuals();
+    }
+
+    private SpeedHotkeyGestureController AttachSpeedHotkeyGestures(
+        Button button,
+        Func<bool> isCurrentlyActive,
+        Action<bool> onSetActive,
+        Action onOpenSpeedWheel)
+    {
+        var controller = new SpeedHotkeyGestureController(isCurrentlyActive, onSetActive, onOpenSpeedWheel);
+        button.AddHandler(InputElement.PointerPressedEvent, (_, pe) =>
+        {
+            var props = pe.GetCurrentPoint(button).Properties;
+            if (props.IsRightButtonPressed)
+            {
+                AuroraTactileFeedbackService.Instance.PlayClick();
+                onOpenSpeedWheel();
+                pe.Handled = true;
+                return;
+            }
+            if (props.IsLeftButtonPressed)
+            {
+                AuroraTactileFeedbackService.Instance.PlayClick();
+                controller.OnDown();
+                pe.Handled = true;
+            }
+        }, RoutingStrategies.Tunnel);
+
+        button.AddHandler(InputElement.PointerReleasedEvent, (_, pe) =>
+        {
+            var pt = pe.GetPosition(button);
+            bool inside = pt.X >= -6 && pt.X <= button.Bounds.Width + 6 &&
+                          pt.Y >= -6 && pt.Y <= button.Bounds.Height + 6;
+            controller.OnUp(inside);
+            pe.Handled = true;
+        }, RoutingStrategies.Tunnel);
+
+        button.PointerCaptureLost += (_, _) => controller.OnCancel();
+        return controller;
+    }
+
+    private void OpenSpeedRadialWheel(bool isRewind)
+    {
+        var s = StormSaturnUiState.Instance.Settings;
+        var emu = StormSaturnUiState.Instance.Emulator;
+        float[] speeds = isRewind ? [0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f] : [1.5f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f];
+        float cur = isRewind ? s.RewindSpeedMultiplier : s.FastForwardMultiplier;
+        Color accent = Color.Parse(isRewind ? "#38BDF8" : "#F59E0B");
+        string title = isRewind ? LocalizationService.T("LblRewindSpeed") : LocalizationService.T("LblFastForwardSpeed");
+
+        const double wheelSize = 248.0;
+        const double orbitR = 86.0;
+        const double nodeSize = 52.0;
+        double center = wheelSize / 2.0;
+
+        var wheelCanvas = new Canvas { Width = wheelSize, Height = wheelSize };
+        wheelCanvas.Children.Add(new Avalonia.Controls.Shapes.Ellipse
+        {
+            Width = wheelSize,
+            Height = wheelSize,
+            Fill = new SolidColorBrush(Color.FromArgb(230, 11, 18, 32)),
+            Stroke = new SolidColorBrush(Color.FromArgb(140, accent.R, accent.G, accent.B)),
+            StrokeThickness = 2
+        });
+
+        var hub = new Border
+        {
+            Width = 68,
+            Height = 68,
+            CornerRadius = new CornerRadius(34),
+            Background = new SolidColorBrush(Color.Parse("#0E1728")),
+            BorderBrush = new SolidColorBrush(accent),
+            BorderThickness = new Thickness(2),
+            Child = new TextBlock
+            {
+                Text = $"{cur:0.#}x",
+                FontSize = 13,
+                FontWeight = FontWeight.Black,
+                Foreground = Brushes.White,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            }
+        };
+        Canvas.SetLeft(hub, center - 34);
+        Canvas.SetTop(hub, center - 34);
+        wheelCanvas.Children.Add(hub);
+
+        for (int i = 0; i < speeds.Length; i++)
+        {
+            float mult = speeds[i];
+            bool isSel = Math.Abs(cur - mult) < 0.08f;
+            double angle = (-90.0 + i * (360.0 / speeds.Length)) * (Math.PI / 180.0);
+            double x = center + Math.Cos(angle) * orbitR - nodeSize / 2.0;
+            double y = center + Math.Sin(angle) * orbitR - nodeSize / 2.0;
+
+            var nodeBtn = new Button
+            {
+                Width = nodeSize,
+                Height = nodeSize,
+                CornerRadius = new CornerRadius(nodeSize / 2.0),
+                Background = new SolidColorBrush(isSel ? accent : Color.Parse("#162033")),
+                BorderBrush = new SolidColorBrush(isSel ? Colors.White : Color.FromArgb(165, accent.R, accent.G, accent.B)),
+                BorderThickness = new Thickness(isSel ? 2 : 1.2),
+                Cursor = new Cursor(StandardCursorType.Hand),
+                Content = new TextBlock
+                {
+                    Text = $"{mult:0.#}x",
+                    FontSize = 12,
+                    FontWeight = FontWeight.Black,
+                    Foreground = new SolidColorBrush(isSel ? Color.Parse("#07101C") : Colors.White),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                }
+            };
+            nodeBtn.Click += (_, _) =>
+            {
+                AuroraTactileFeedbackService.Instance.PlayClick();
+                if (isRewind)
+                {
+                    s.RewindSpeedMultiplier = mult;
+                    emu.SetRewindSpeedMultiplier(mult);
+                    _rwLabel.Text = FormatRewindLabel();
+                    StormSaturnUiState.Instance.NotifyStatus($"{LocalizationService.T("LblRewindSpeed")}: {mult:0.#}x");
+                }
+                else
+                {
+                    s.FastForwardMultiplier = mult;
+                    if (emu.IsFastForward)
+                    {
+                        emu.SetFastForward(true, mult);
+                        _ffText.Text = $"{LocalizationService.T("HudFfPrefix")} ({emu.SpeedMultiplier:0.#}x)";
+                    }
+                    StormSaturnUiState.Instance.NotifyStatus($"{LocalizationService.T("LblFastForwardSpeed")}: {mult:0.#}x");
+                }
+                StormSaturnUiState.Instance.SaveSettings();
+                UpdateSpeedControlVisuals();
+                CloseSubModal();
+            };
+            Canvas.SetLeft(nodeBtn, x);
+            Canvas.SetTop(nodeBtn, y);
+            wheelCanvas.Children.Add(nodeBtn);
+        }
+
+        var titleChip = new Border
+        {
+            Padding = new Thickness(14, 6),
+            CornerRadius = new CornerRadius(12),
+            Background = new SolidColorBrush(Color.FromArgb(238, 11, 18, 32)),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(180, accent.R, accent.G, accent.B)),
+            BorderThickness = new Thickness(1),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Child = new TextBlock
+            {
+                Text = title,
+                FontSize = 13,
+                FontWeight = FontWeight.Bold,
+                Foreground = new SolidColorBrush(accent)
+            }
+        };
+
+        _subModalContent.Content = new StackPanel
+        {
+            Spacing = 12,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Children = { titleChip, wheelCanvas }
+        };
+        _subModalBackdrop.IsVisible = true;
+        _subModalBackdrop.IsHitTestVisible = true;
+    }
+
     private void PerformRewind()
     {
         if (StormSaturnUiState.Instance.Emulator.IsHardcoreMode) return;
-        if (StormSaturnUiState.Instance.Emulator.RewindStep()) PushFrameToViewport();
+        int steps = Math.Clamp((int)Math.Round(StormSaturnUiState.Instance.Settings.RewindSpeedMultiplier), 1, 4);
+        bool any = false;
+        for (int i = 0; i < steps; i++)
+        {
+            if (StormSaturnUiState.Instance.Emulator.RewindStep()) any = true;
+            else break;
+        }
+        if (any) PushFrameToViewport();
     }
 
     private void ToggleFastForward()
@@ -964,7 +1235,7 @@ public sealed class SaturnSessionView : Grid
         sp.Children.Add(volLabel);
         sp.Children.Add(volSlider);
 
-        // Touch Overlay Toggle
+        // Touch Overlay Toggle + Left Control Mode Selector
         var touchChk = new CheckBox
         {
             Content = LocalizationService.T("ChkShowTouchPad"),
@@ -976,6 +1247,34 @@ public sealed class SaturnSessionView : Grid
             st.NotifySkinOrOverlayChanged();
         };
         sp.Children.Add(touchChk);
+
+        bool isStvNow = s.GetActiveConsolePlatform(st.SelectedGame?.PlatformKind) == SaturnPlatformKind.SegaStv;
+        var allowedLeftModes = SaturnSettings.GetAllowedLeftControlModes(isStvNow);
+        var currentLeftMode = s.NormalizeLeftControlMode(isStvNow);
+        var leftModeBox = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+        foreach (var lm in allowedLeftModes)
+        {
+            string lbl = (isStvNow, lm) switch
+            {
+                (true, SaturnLeftControlMode.FloatingStick) => LocalizationService.T("LeftModeFloatingArcade"),
+                (true, _) => LocalizationService.T("LeftModeArcadeLever"),
+                (false, SaturnLeftControlMode.VirtualStick) => LocalizationService.T("LeftModeStick"),
+                (false, SaturnLeftControlMode.FloatingStick) => LocalizationService.T("LeftModeFloating"),
+                _ => LocalizationService.T("LeftModeDpad"),
+            };
+            leftModeBox.Items.Add(lbl);
+        }
+        leftModeBox.SelectedIndex = Math.Max(0, Array.IndexOf(allowedLeftModes, currentLeftMode));
+        leftModeBox.SelectionChanged += (_, _) =>
+        {
+            if (leftModeBox.SelectedIndex >= 0 && leftModeBox.SelectedIndex < allowedLeftModes.Length)
+            {
+                s.LeftControlMode = allowedLeftModes[leftModeBox.SelectedIndex];
+                st.NotifySkinOrOverlayChanged();
+            }
+        };
+        sp.Children.Add(new TextBlock { Text = LocalizationService.T("LblLeftControlMode"), FontSize = 12, Foreground = StormThemeBrushes.SecondaryText });
+        sp.Children.Add(leftModeBox);
 
         var closeBtn = new AuroraVolumetricButton { Height = 34, Width = 140, HorizontalAlignment = HorizontalAlignment.Right };
         closeBtn.Content = new TextBlock { Text = LocalizationService.T("ActionClose"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -1032,6 +1331,10 @@ public sealed class SaturnSessionView : Grid
 
     private void SetPauseOverlay(bool paused)
     {
+        if (paused)
+        {
+            StormSaturnUiState.Instance.Emulator.SetKeyboardRewindHeld(false);
+        }
         StormSaturnUiState.Instance.SetPaused(paused);
         if (paused)
         {
@@ -1353,6 +1656,36 @@ public sealed class SaturnSessionView : Grid
 
     private void PushMasks() => StormSaturnUiState.Instance.Emulator.SetKeyboardMask(_keyboardMask);
 
+    private void HandleXInputHotkeyAction(string action)
+    {
+        if (!StormSaturnUiState.Instance.IsEmulationActive) return;
+        if (string.Equals(action, "OpenMenu", StringComparison.OrdinalIgnoreCase))
+        {
+            if (_subModalBackdrop.IsVisible) CloseSubModal();
+            else SetPauseOverlay(!_pauseOverlay.IsVisible);
+            return;
+        }
+        if (_pauseOverlay.IsVisible || _subModalBackdrop.IsVisible) return;
+        switch (action.ToUpperInvariant())
+        {
+            case "FASTFORWARDTOGGLE":
+                ToggleFastForward();
+                break;
+            case "QUICKSAVE":
+                PerformQuickSave(_activeSlot);
+                break;
+            case "QUICKLOAD":
+                PerformQuickLoad(_activeSlot);
+                break;
+            case "SWAPDISC":
+                OpenDiscSwapperModal();
+                break;
+            case "SCREENSHOT":
+                TakeScreenshot();
+                break;
+        }
+    }
+
     private void OnViewKeyDown(object? sender, KeyEventArgs e)
     {
         var s = StormSaturnUiState.Instance.Settings;
@@ -1404,9 +1737,27 @@ public sealed class SaturnSessionView : Grid
             e.Handled = true;
             return;
         }
-        if (Matches(e.Key, s.KeyBindings, "Rewind", Key.Back)) { PerformRewind(); e.Handled = true; return; }
+        if (Matches(e.Key, s.KeyBindings, "Rewind", Key.Back))
+        {
+            if (StormSaturnUiState.Instance.Emulator.IsHardcoreMode)
+            {
+                StormSaturnUiState.Instance.NotifyStatus(LocalizationService.T("PauseRewindHardcoreBlocked"));
+            }
+            else
+            {
+                StormSaturnUiState.Instance.Emulator.SetKeyboardRewindHeld(true);
+            }
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.T && MapKeyToMask(e.Key, s.KeyBindings) == 0) { PerformAiTranslateFrame(); e.Handled = true; return; }
 
+        if (Matches(e.Key, s.KeyBindings, "Rewind", Key.Back))
+        {
+            StormSaturnUiState.Instance.Emulator.SetKeyboardRewindHeld(false);
+            e.Handled = true;
+            return;
+        }
         uint bit = MapKeyToMask(e.Key, s.KeyBindings);
         if (bit != 0)
         {
@@ -1547,7 +1898,7 @@ public sealed class SaturnSessionView : Grid
         if (type is SaturnRaEventType.LboardTriggered or SaturnRaEventType.LboardCanceled) _raLeaderboardTimer.Start();
     }
 
-    private static (Button Btn, TextBlock Label) CreateHudPill(AuroraIconKind icon, string text, Color accent, Action onClick)
+    private static (Button Btn, TextBlock Label) CreateHudPill(AuroraIconKind icon, string text, Color accent, Action? onClick)
     {
         var lbl = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center };
         var stack = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, VerticalAlignment = VerticalAlignment.Center };
@@ -1565,7 +1916,10 @@ public sealed class SaturnSessionView : Grid
             Cursor = new Cursor(StandardCursorType.Hand),
             Content = stack
         };
-        btn.Click += (_, _) => { AuroraTactileFeedbackService.Instance.PlayClick(); onClick(); };
+        if (onClick != null)
+        {
+            btn.Click += (_, _) => { AuroraTactileFeedbackService.Instance.PlayClick(); onClick(); };
+        }
         return (btn, lbl);
     }
 }

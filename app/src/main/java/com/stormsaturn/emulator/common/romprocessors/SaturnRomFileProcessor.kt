@@ -81,6 +81,11 @@ open class SaturnRomFileProcessor(
     }
 
     override suspend fun getRealRomUri(rom: Rom): Uri? {
+        if (rom.isCloudSgw || rom.uri.scheme.equals("sgw", ignoreCase = true)) {
+            return com.stormsaturn.emulator.sgw.SgwDirectPlayManager
+                .findCachedPlayableFile(context, rom)
+                ?.let { Uri.fromFile(it) }
+        }
         val existingPath = resolveLocalFilePath(rom.uri)
         if (existingPath != null && File(existingPath).isFile) {
             return Uri.fromFile(File(existingPath))
@@ -99,21 +104,74 @@ open class SaturnRomFileProcessor(
     }
 
     private fun resolveParentDocumentDir(rom: Rom): DocumentFile? {
-        val treeUri = rom.parentTreeUri ?: return null
-        val rootDoc = runCatching { DocumentFile.fromTreeUri(context, treeUri) }.getOrNull() ?: return null
-        val treeDocId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull() ?: return rootDoc
+        val candidateTreeUris = buildList {
+            rom.parentTreeUri?.let { add(it) }
+            val persisted = runCatching { context.contentResolver.persistedUriPermissions }.getOrDefault(emptyList())
+            val romAuth = rom.uri.authority
+            for (perm in persisted) {
+                if (!perm.isReadPermission) continue
+                if (perm.uri != rom.parentTreeUri && (romAuth == null || perm.uri.authority == romAuth)) {
+                    add(perm.uri)
+                }
+            }
+        }
+        if (candidateTreeUris.isEmpty()) return null
+
         val romDocId = runCatching {
             if (DocumentsContract.isDocumentUri(context, rom.uri)) DocumentsContract.getDocumentId(rom.uri) else null
-        }.getOrNull() ?: return rootDoc
+        }.getOrNull()
 
-        if (romDocId == treeDocId || !romDocId.startsWith(treeDocId)) return rootDoc
-        val relTail = romDocId.removePrefix(treeDocId).trimStart('/')
-        val dirSegments = relTail.split('/').dropLast(1).filter { it.isNotBlank() }
-        var cur: DocumentFile? = rootDoc
-        for (seg in dirSegments) {
-            cur = cur?.findFile(seg) ?: return rootDoc
+        for (treeUri in candidateTreeUris) {
+            val rootDoc = runCatching { DocumentFile.fromTreeUri(context, treeUri) }.getOrNull() ?: continue
+            if (runCatching { rootDoc.exists() }.getOrDefault(false).not()) continue
+            val treeDocId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull()
+
+            if (treeDocId != null && romDocId != null) {
+                if (romDocId == treeDocId) return rootDoc
+                if (romDocId.startsWith(treeDocId)) {
+                    val relTail = romDocId.removePrefix(treeDocId).trimStart('/', ':')
+                    val dirSegments = relTail.split('/').dropLast(1).filter { it.isNotBlank() }
+                    var cur: DocumentFile? = rootDoc
+                    var resolved = true
+                    for (seg in dirSegments) {
+                        cur = runCatching { cur?.findFile(seg) }.getOrNull()
+                        if (cur == null) {
+                            resolved = false
+                            break
+                        }
+                    }
+                    if (resolved && cur != null) return cur
+                }
+            }
+
+            // Fallback for opaque or non-path USB OTG document IDs / missing parentTreeUri
+            val foundParent = findParentInSafTree(rootDoc, rom.uri, romDocId)
+            if (foundParent != null) return foundParent
+            if (treeUri == rom.parentTreeUri) return rootDoc
         }
-        return cur ?: rootDoc
+        return null
+    }
+
+    private fun findParentInSafTree(rootDoc: DocumentFile, targetUri: Uri, targetDocId: String?): DocumentFile? {
+        val queue = ArrayDeque<DocumentFile>()
+        queue.add(rootDoc)
+        var visited = 0
+        while (queue.isNotEmpty() && visited < 1500) {
+            val cur = queue.removeFirst()
+            visited++
+            val children = runCatching { cur.listFiles() }.getOrNull() ?: continue
+            for (child in children) {
+                if (child.uri == targetUri) return cur
+                if (targetDocId != null) {
+                    val childDocId = runCatching { DocumentsContract.getDocumentId(child.uri) }.getOrNull()
+                    if (childDocId == targetDocId) return cur
+                }
+                if (child.isDirectory) {
+                    queue.add(child)
+                }
+            }
+        }
+        return null
     }
 
     private fun stageReferencedDiscSiblings(
@@ -178,7 +236,7 @@ open class SaturnRomFileProcessor(
         }
         if (referencedNames.isEmpty()) return
         val parentDoc = resolveParentDocumentDir(rom) ?: return
-        val children by lazy { parentDoc.listFiles() }
+        val children by lazy { runCatching { parentDoc.listFiles() }.getOrDefault(emptyArray()) }
         for (ref in referencedNames) {
             val cleanRef = ref.replace('\\', '/').substringAfterLast('/').trim()
             if (cleanRef.isEmpty()) continue

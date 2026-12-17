@@ -3,13 +3,11 @@
     <string name="v792_pause_customizer_title">Configurazione menu di pausa</string>
     <string name="v792_pause_customizer_subtitle">Personalizza ordine e visibilità delle voci</string>
     <string name="v792_pause_customizer_btn">Configura</string>
-    <string name="v792_pause_badge_standard">Standard</string>
     <string name="v792_pause_badge_extended">Esteso</string>
     <string name="v792_pause_reset_defaults">Ripristina predefiniti</string>
     <string name="v792_pause_done">Fatto</string>
     <string name="v792_pause_move_up">Sposta su</string>
     <string name="v792_pause_move_down">Sposta giù</string>
-    <string name="v792_pause_item_visible">Mostra nel menu di pausa</string>
     <string name="v792_pause_settings_protected">Sempre attivo</string>
     <string name="v792_general_pause_menu_title">Gestione sottomenu di pausa</string>
     <string name="v792_general_pause_menu_summary">Configura ordine e visibilità voci di pausa</string>
@@ -24,8 +22,6 @@
     <string name="v793_summary_autoload">Caricamento automatico</string>
     <string name="v793_summary_interval_save">Salvataggio a intervalli</string>
     <string name="v793_summary_standard_mode">Modalità standard</string>
-    <string name="v793_summary_custom_bios">BIOS personalizzato</string>
-    <string name="v793_summary_builtin_drastic_bios">BIOS integrato</string>
     <string name="v793_summary_skin">Skin</string>
     <string name="v793_summary_touch">Tocco</string>
     <string name="v793_summary_vibration">Vibrazione</string>
@@ -47,9 +43,6 @@
     <string name="v793_general_import_layouts_opt">📥 Importa layout (.stormlayout / layouts.json)</string>
     <string name="v793_general_layouts_saved_fmt">Layout esportati: %1$s</string>
     <string name="v793_general_layouts_imported_fmt">Layout importati: %1$d</string>
-    <string name="v793_bios_unit_kb">KB</string>
-    <string name="v793_bios_expected">previsto</string>
-    <string name="v793_bios_missing">mancante</string>
     <string name="v794_cat_main_emulation_hardware">Emulazione e hardware</string>
     <string name="v794_cat_main_features_tools">Traduttore, trucchi e obiettivi</string>
     <string name="v794_cat_main_library_data">Libreria e salvataggi</string>
@@ -62,24 +55,11 @@
     <string name="v794_video_preset_ultra">Qualità ultra (4x, shader accurati)</string>
     <string name="v794_video_preset_applied">Profilo grafico applicato: %s</string>
     <string name="v794_cat_general_pause_menu">Menu di pausa e strumenti</string>
-    <string name="v794_audio_dsp_preset_title">Profili audio (Preset DSP)</string>
-    <string name="v794_audio_dsp_preset_summary">Selezione rapida di preset per equalizzatore ed effetti</string>
-    <string name="v794_audio_preset_studio">Originale da studio</string>
-    <string name="v794_audio_preset_cyber_bass">Bassi profondi (Cyber Bass)</string>
-    <string name="v794_audio_preset_spatial_3d">Palcoscenico spaziale 3D</string>
-    <string name="v794_audio_preset_night_mode">Modalità notte (Soft Limit)</string>
-    <string name="v794_audio_preset_applied">Profilo audio applicato: %s</string>
-    <string name="v794_cat_cfw_mode">Modalità firmware e BIOS</string>
-    <string name="v794_cat_cfw_ds_bios">Immagini BIOS e firmware Sega Saturn</string>
-    <string name="v794_cat_cfw_dsi_bios">Immagini BIOS, NAND e firmware Saturn</string>
 
     <!-- v800 Manual Update Checker -->
     <string name="v800_check_updates_title">Controlla aggiornamenti</string>
     <string name="v800_check_updates_summary">Controlla nuove versioni di STORM SATURN su GitHub</string>
     <string name="v800_checking_updates">Controllo aggiornamenti in corso…</string>
-    <string name="v800_update_available_title">Aggiornamento disponibile: %s</string>
-    <string name="v800_update_download">Scarica aggiornamento</string>
-    <string name="v800_update_later">Più tardi</string>
     <string name="v800_update_up_to_date_title">Ultima versione installata</string>
     <string name="v800_update_up_to_date_msg">STORM SATURN %s è attualmente la versione più recente.</string>
     <string name="v800_update_error">Impossibile verificare gli aggiornamenti. Controlla la connessione internet.</string>

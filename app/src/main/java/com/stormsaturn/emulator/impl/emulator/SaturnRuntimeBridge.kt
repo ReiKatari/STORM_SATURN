@@ -17,6 +17,9 @@ object SaturnRuntimeBridge {
 
     private val activeAchievementIds = CopyOnWriteArrayList<Long>()
 
+    @Volatile
+    var onSessionDetachStop: (() -> Unit)? = null
+
     fun attachSession(handle: Long, gameId: Long, achievementIds: List<Long>) {
         activeHandle = handle
         activeGameId = gameId
@@ -25,6 +28,8 @@ object SaturnRuntimeBridge {
     }
 
     fun detachSession() {
+        runCatching { onSessionDetachStop?.invoke() }
+        onSessionDetachStop = null
         activeHandle = 0L
         activeGameId = 0L
         activeAchievementIds.clear()

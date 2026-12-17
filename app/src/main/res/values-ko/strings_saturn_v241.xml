@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="saturn_overlay_picker_title">터치 오버레이 및 스틱 모드</string>
+    <string name="saturn_overlay_picker_subtitle">왼쪽 조작 방식, 게임패드 연결 시 자동 숨김 및 투명도</string>
+    <string name="saturn_left_control_mode_title">왼쪽 조작 방식</string>
+    <string name="saturn_left_mode_dpad">클래식 십자키</string>
+    <string name="saturn_left_mode_dpad_desc">세가 새턴 8방향 방향 패드</string>
+    <string name="saturn_left_mode_stick">가상 스틱</string>
+    <string name="saturn_left_mode_stick_desc">화면 고정 아날로그 스틱</string>
+    <string name="saturn_left_mode_floating">투명 플로팅 스틱</string>
+    <string name="saturn_left_mode_floating_desc">화면 왼쪽 절반 어디서나 터치하여 조작</string>
+    <string name="saturn_left_mode_arcade_lever">8방향 아케이드 레버</string>
+    <string name="saturn_left_mode_arcade_lever_desc">고정형 8방향 아케이드 캐비닛 레버</string>
+    <string name="saturn_left_mode_floating_arcade">투명 플로팅 아케이드 스틱</string>
+    <string name="saturn_left_mode_floating_arcade_desc">화면 왼쪽 절반 어디서나 아케이드 레버 조작</string>
+    <string name="saturn_pad_type_p2_title">플레이어 2 컨트롤러 유형</string>
+    <string name="saturn_pause_netplay_tile">넷플레이</string>
+</resources>

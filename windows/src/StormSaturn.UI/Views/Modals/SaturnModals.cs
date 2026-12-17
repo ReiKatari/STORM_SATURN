@@ -284,7 +284,7 @@ public sealed class GameDetailsModal : AuroraGlassCard
         };
         actionsRow.Children.Add(favBtn);
 
-        if (!string.IsNullOrWhiteSpace(_game.FilePath) && File.Exists(_game.FilePath))
+        if (!_game.IsCloudSgw && !string.IsNullOrWhiteSpace(_game.FilePath) && File.Exists(_game.FilePath))
         {
             var folderBtn = new AuroraVolumetricButton { Height = 30, Padding = new Thickness(12, 0) };
             folderBtn.Content = new TextBlock { Text = LocalizationService.T("DetailsOpenFolder"), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center };
@@ -305,29 +305,13 @@ public sealed class GameDetailsModal : AuroraGlassCard
             Foreground = StormThemeBrushes.Accent
         });
 
-        var coreBox = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
-        coreBox.Items.Add(LocalizationService.F("DetailsGlobalDefaultFmt", SaturnCoreCatalog.GetDescriptor(s.PreferredCore).DisplayName));
-        foreach (var c in SaturnCoreCatalog.AllCores)
+        stack.Children.Add(new TextBlock
         {
-            coreBox.Items.Add($"{c.DisplayName} - {(SaturnCoreCatalog.IsCoreAvailable(c.Id, s.YmirStandalonePath) ? LocalizationService.T("CoreStatusReady") : LocalizationService.T("CoreStatusMissing"))}");
-        }
-
-        int selIdx = 0;
-        if (s.PerGameCores.TryGetValue(_game.FilePath, out int ovId))
-        {
-            for (int i = 0; i < SaturnCoreCatalog.AllCores.Count; i++)
-            {
-                if ((int)SaturnCoreCatalog.AllCores[i].Id == ovId) { selIdx = i + 1; break; }
-            }
-        }
-        coreBox.SelectedIndex = selIdx;
-        coreBox.SelectionChanged += (_, _) =>
-        {
-            if (coreBox.SelectedIndex <= 0) s.PerGameCores.Remove(_game.FilePath);
-            else s.PerGameCores[_game.FilePath] = (int)SaturnCoreCatalog.AllCores[coreBox.SelectedIndex - 1].Id;
-            StormSaturnUiState.Instance.SaveSettings(notify: true);
-        };
-        stack.Children.Add(coreBox);
+            Text = "STORM CORE",
+            FontSize = 11.5,
+            FontWeight = FontWeight.SemiBold,
+            Foreground = StormThemeBrushes.SecondaryText
+        });
 
         var modelBox = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 4, 0, 0) };
         string[] modelLabels = ["Global Default", "Auto (By Disc)", "Sega Saturn", "Sega ST-V"];

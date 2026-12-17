@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="saturn_overlay_picker_title">Overlay tatil e analogico</string>
+    <string name="saturn_overlay_picker_subtitle">Modo de controle esquerdo, ocultar com controle e opacidade</string>
+    <string name="saturn_left_control_mode_title">Modo de controle esquerdo</string>
+    <string name="saturn_left_mode_dpad">D-Pad classico</string>
+    <string name="saturn_left_mode_dpad_desc">Direcional de 8 vias do Sega Saturn</string>
+    <string name="saturn_left_mode_stick">Analogico virtual</string>
+    <string name="saturn_left_mode_stick_desc">Manche analogico fixo na tela</string>
+    <string name="saturn_left_mode_floating">Analogico flutuante invisivel</string>
+    <string name="saturn_left_mode_floating_desc">Toque em qualquer ponto da metade esquerda</string>
+    <string name="saturn_left_mode_arcade_lever">Alavanca arcade 8 vias</string>
+    <string name="saturn_left_mode_arcade_lever_desc">Manche arcade fixo de 8 direcoes</string>
+    <string name="saturn_left_mode_floating_arcade">Analogico arcade flutuante invisivel</string>
+    <string name="saturn_left_mode_floating_arcade_desc">Controle em qualquer ponto da metade esquerda</string>
+    <string name="saturn_pad_type_p2_title">Tipo de controle Jogador 2</string>
+    <string name="saturn_pause_netplay_tile">Jogo em rede</string>
+</resources>

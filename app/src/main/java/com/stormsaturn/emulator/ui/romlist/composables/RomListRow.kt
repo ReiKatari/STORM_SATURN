@@ -142,17 +142,7 @@ fun RomListRow(
                     boxArtLoading = boxArtLoading,
                     modifier = Modifier.fillMaxSize(),
                 )
-                val consoleSystem = remember(rom.uri, rom.fileName, rom.name, rom.developerName, rom.productId, rom.format, rom.config.consoleModel) {
-                    resolveRomConsoleSystem(context, rom)
-                }
-                val platformColor = saturnPlatformColor(consoleSystem)
-                StormCoverPlatformPill(
-                    text = consoleSystem.badgeLabel,
-                    accentColor = platformColor,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(3.dp),
-                )
+                // Platform cover badge intentionally removed per unified STORM cover standard
                 if (rom.isFavorite) {
                     Box(
                         modifier = Modifier
@@ -230,6 +220,17 @@ fun RomListRow(
                             text = discBadge,
                             bg = pills.purpleBg,
                             textColor = pills.purpleText,
+                            fontSize = 8.5.sp,
+                            mono = true,
+                            horizontalPadding = 5.dp,
+                            verticalPadding = 1.5.dp,
+                        )
+                    }
+                    if (rom.isCloudSgw) {
+                        StormColorPill(
+                            text = "SGW",
+                            bg = colors.greenDim,
+                            textColor = colors.green,
                             fontSize = 8.5.sp,
                             mono = true,
                             horizontalPadding = 5.dp,

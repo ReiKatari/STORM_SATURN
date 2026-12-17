@@ -23,7 +23,10 @@ object SaturnBiosDirectoryResolver {
         "sega_101.bin",
         "mpr-17933.bin",
         "hisaturn.bin",
+        "vsaturn.bin",
         "stvbios.zip",
+        "mpr-18811-mx.ic1",
+        "mpr-19367-mx.ic1",
     )
 
     fun extractBundledBiosIfNeeded(context: Context, targetDir: File) {

@@ -955,26 +955,31 @@ STORM_SATURN_API int storm_saturn_sync_bios_aliases(const char* system_dir) {
     std::string jp_path = storm::storm_join_path(dir, "sega_101.bin");
     std::string us_path = storm::storm_join_path(dir, "mpr-17933.bin");
     std::string gen_path = storm::storm_join_path(dir, "saturn_bios.bin");
-    std::string kronos_dir = storm::storm_join_path(dir, "kronos");
-    std::string kronos_path = storm::storm_join_path(kronos_dir, "saturn_bios.bin");
     std::string stv_path = storm::storm_join_path(dir, "stvbios.zip");
-    std::string kronos_stv_path = storm::storm_join_path(kronos_dir, "stvbios.zip");
 
-    std::vector<uint8_t> jp_bytes, us_bytes, gen_bytes;
-    bool has_jp = storm::storm_read_file_bytes(jp_path.c_str(), jp_bytes) && jp_bytes.size() >= 512u * 1024u;
-    bool has_us = storm::storm_read_file_bytes(us_path.c_str(), us_bytes) && us_bytes.size() >= 512u * 1024u;
-    bool has_gen = storm::storm_read_file_bytes(gen_path.c_str(), gen_bytes) && gen_bytes.size() >= 512u * 1024u;
-    bool has_stv = storm::storm_file_exists_utf8(stv_path.c_str());
+    // Fast stat check first (SAT-016): avoid reading 512 KiB files on every launch when aliases already exist
+    const bool has_jp_sz = storm::storm_file_size_utf8(jp_path.c_str()) >= 512u * 1024u;
+    const bool has_us_sz = storm::storm_file_size_utf8(us_path.c_str()) >= 512u * 1024u;
+    const bool has_gen_sz = storm::storm_file_size_utf8(gen_path.c_str()) >= 512u * 1024u;
+    const bool has_stv = storm::storm_file_exists_utf8(stv_path.c_str());
 
-    if (!has_jp && !has_us && !has_gen && !has_stv) {
+    if (!has_jp_sz && !has_us_sz && !has_gen_sz && !has_stv) {
         return STORM_ERR_BIOS_MISSING;
     }
+    if (has_jp_sz && has_us_sz && has_gen_sz) {
+        return 0;
+    }
+
+    std::vector<uint8_t> jp_bytes, us_bytes, gen_bytes;
+    bool has_jp = has_jp_sz && storm::storm_read_file_bytes(jp_path.c_str(), jp_bytes) && jp_bytes.size() >= 512u * 1024u;
+    bool has_us = has_us_sz && storm::storm_read_file_bytes(us_path.c_str(), us_bytes) && us_bytes.size() >= 512u * 1024u;
+    bool has_gen = has_gen_sz && storm::storm_read_file_bytes(gen_path.c_str(), gen_bytes) && gen_bytes.size() >= 512u * 1024u;
 
     int synced = 0;
 
     // Never poison regions by copying sega_101.bin (JP) <-> mpr-17933.bin (US/EU)!
     // Only saturn_bios.bin may alias into the matching region slot if classified.
-    if (has_gen) {
+    if (has_gen && (!has_jp || !has_us)) {
         int gen_region = classify_saturn_bios_bytes(gen_bytes.data(), gen_bytes.size());
         if (!has_jp && gen_region == 1) {
             if (storm::storm_write_file_bytes(jp_path.c_str(), gen_bytes.data(), gen_bytes.size())) {
@@ -999,21 +1004,6 @@ STORM_SATURN_API int storm_saturn_sync_bios_aliases(const char* system_dir) {
     if (!has_gen && preferred_gen != nullptr) {
         if (storm::storm_write_file_bytes(gen_path.c_str(), preferred_gen->data(), preferred_gen->size())) {
             ++synced;
-        }
-    }
-    if (preferred_gen != nullptr && !storm::storm_file_exists_utf8(kronos_path.c_str())) {
-        storm::storm_mkdir_utf8(kronos_dir.c_str());
-        if (storm::storm_write_file_bytes(kronos_path.c_str(), preferred_gen->data(), preferred_gen->size())) {
-            ++synced;
-        }
-    }
-    if (has_stv && !storm::storm_file_exists_utf8(kronos_stv_path.c_str())) {
-        std::vector<uint8_t> stv_bytes;
-        if (storm::storm_read_file_bytes(stv_path.c_str(), stv_bytes) && !stv_bytes.empty()) {
-            storm::storm_mkdir_utf8(kronos_dir.c_str());
-            if (storm::storm_write_file_bytes(kronos_stv_path.c_str(), stv_bytes.data(), stv_bytes.size())) {
-                ++synced;
-            }
         }
     }
 

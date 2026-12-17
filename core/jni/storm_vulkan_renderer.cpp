@@ -267,6 +267,11 @@ struct VkFuncs {
         using_custom_driver = false;
         using_direct_icd = false;
 
+        if (custom_driver_path.empty()) {
+            // SAT-032: prevent PanVK/malisx2 overrides from leaking into system Vulkan driver
+            unsetenv("PAN_I_WANT_A_BROKEN_VULKAN_DRIVER");
+            unsetenv("PAN_MESA_DEBUG");
+        }
         if (!custom_driver_path.empty()) {
             // ARM Mali PanVK / Panfrost / malisx2 Mesa overrides (Bifrost v7 / Valhall v9-v11 / 5th Gen v12-v13)
             if (contains_ci(custom_driver_path, "panvk") ||
@@ -1005,23 +1010,36 @@ public:
                                  post.frame_gen_alpha > 0.01f &&
                                  post.frame_gen_alpha < 0.99f;
         const bool want_fsr = can_gpu_pp && !ff_active && !librashader_has_preset() &&
-                              (post.fsr_mode == 1 || post.fsr_mode == 2);
+                              (post.fsr_mode >= 1 && post.fsr_mode <= 5);
         const bool want_3d = can_gpu_pp && !ff_active &&
                              post.depth_3d_mode > 0 && post.depth_3d_factor > 0.01f;
 
-        int dx0 = std::clamp(vp_x, 0, sw - 1);
-        int dx1 = std::clamp(vp_x + vp_w, dx0 + 1, sw);
-        int dy0 = std::clamp(vp_y, 0, sh - 1);
-        int dy1 = std::clamp(vp_y + vp_h, dy0 + 1, sh);
+        // SAT-030: Safely fit viewport inside swap_extent_ even during transient orientation frames
+        int safe_x = vp_x;
+        int safe_y = vp_y;
+        int safe_w = vp_w;
+        int safe_h = vp_h;
+        if (safe_w > sw || safe_h > sh) {
+            const float fit = std::min(static_cast<float>(sw) / static_cast<float>(std::max(1, safe_w)),
+                                       static_cast<float>(sh) / static_cast<float>(std::max(1, safe_h)));
+            safe_w = std::max(1, static_cast<int>(std::lround(static_cast<float>(safe_w) * fit)));
+            safe_h = std::max(1, static_cast<int>(std::lround(static_cast<float>(safe_h) * fit)));
+            safe_x = (sw - safe_w) / 2;
+            safe_y = (sh - safe_h) / 2;
+        }
+        int dx0 = std::clamp(safe_x, 0, sw - 1);
+        int dx1 = std::clamp(safe_x + safe_w, dx0 + 1, sw);
+        int dy0 = std::clamp(safe_y, 0, sh - 1);
+        int dy1 = std::clamp(safe_y + safe_h, dy0 + 1, sh);
         if (dx1 <= dx0 || dy1 <= dy0 || swap_extent_.width == 0 || swap_extent_.height == 0) return true;
         uint32_t dst_w = static_cast<uint32_t>(dx1 - dx0);
         uint32_t dst_h = static_cast<uint32_t>(dy1 - dy0);
 
         if (!ensure_source_image_locked(fi, static_cast<uint32_t>(w), static_cast<uint32_t>(h))) return true;
-        if (can_gpu_pp && (fg_midpoint || (want_fsr && post.fsr_mode == 2))) {
+        if (can_gpu_pp && (fg_midpoint || (want_fsr && post.fsr_mode >= 2))) {
             ensure_offscreen_target_locked(pp_prev_, static_cast<uint32_t>(w), static_cast<uint32_t>(h));
         }
-        const bool want_librashader = !want_fsr && !want_3d && librashader_has_preset() &&
+        const bool want_librashader = !want_fsr && librashader_has_preset() &&
                                       ensure_shader_out_image_locked(dst_w, dst_h);
 
         uint32_t img_idx = 0;
@@ -1152,7 +1170,7 @@ public:
                 active_h = dst_h;
                 active_layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
                 native_fsr_used = true;
-            } else if (post.fsr_mode == 2 &&
+            } else if (post.fsr_mode >= 2 &&
                        ensure_offscreen_target_locked(pp_stage_, st_w, st_h) &&
                        ensure_offscreen_target_locked(pp_history_, st_w, st_h) &&
                        ensure_offscreen_target_locked(pp_rcas_, dst_w, dst_h)) {

@@ -119,14 +119,15 @@ object FileUtils {
             volumePath = volumePath.substring(0, volumePath.length - 1)
         }
         var documentPath = getDocumentPathFromTreeUri(treeUri)
-        if (documentPath!!.endsWith(File.separator)) {
+        if (documentPath?.endsWith(File.separator) == true) {
             documentPath = documentPath.substring(0, documentPath.length - 1)
         }
-        return if (documentPath.isNotEmpty()) {
-            if (documentPath.startsWith(File.separator)) {
-                volumePath + documentPath
+        val docPath = documentPath.orEmpty()
+        return if (docPath.isNotEmpty()) {
+            if (docPath.startsWith(File.separator)) {
+                volumePath + docPath
             } else {
-                volumePath + File.separator + documentPath
+                volumePath + File.separator + docPath
             }
         } else {
             volumePath
@@ -146,7 +147,7 @@ object FileUtils {
                 // Reading the environment var avoids hard coding the case of the "downloads" folder.
                 return Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath
             }
-            val mStorageManager = context.getSystemService<StorageManager>()!!
+            val mStorageManager = requireNotNull(context.getSystemService<StorageManager>())
             val storageVolumeClazz = Class.forName("android.os.storage.StorageVolume")
             val getVolumeList = mStorageManager.javaClass.getMethod("getVolumeList")
             val getUuid = storageVolumeClazz.getMethod("getUuid")

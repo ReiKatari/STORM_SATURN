@@ -6,6 +6,7 @@ import com.stormsaturn.emulator.extensions.showImmersive
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.hardware.input.InputManager
 import android.os.Bundle
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -16,6 +17,11 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -85,8 +91,28 @@ class InputSetupActivity : AppCompatActivity() {
 
         setContent {
             StormTheme {
+                var connectedDevices by remember { mutableStateOf(queryConnectedGamepadNames()) }
+                DisposableEffect(Unit) {
+                    val im = getSystemService(Context.INPUT_SERVICE) as? InputManager
+                    val listener = object : InputManager.InputDeviceListener {
+                        override fun onInputDeviceAdded(deviceId: Int) {
+                            connectedDevices = queryConnectedGamepadNames()
+                        }
+                        override fun onInputDeviceRemoved(deviceId: Int) {
+                            connectedDevices = queryConnectedGamepadNames()
+                        }
+                        override fun onInputDeviceChanged(deviceId: Int) {
+                            connectedDevices = queryConnectedGamepadNames()
+                        }
+                    }
+                    im?.registerInputDeviceListener(listener, null)
+                    onDispose {
+                        im?.unregisterInputDeviceListener(listener)
+                    }
+                }
                 InputSetupScreen(
                     viewModel = viewModel,
+                    connectedControllerNames = connectedDevices,
                     onBackClick = { onBackPressedDispatcher.onBackPressed() },
                     onAutoMapClick = ::autoMapStandardGamepadWithFeedback,
                     onClearAllClick = ::showClearAllConfirmDialog,
@@ -105,17 +131,46 @@ class InputSetupActivity : AppCompatActivity() {
         }
     }
 
+    private fun queryConnectedGamepadNames(): List<String> {
+        val names = mutableListOf<String>()
+        for (id in InputDevice.getDeviceIds()) {
+            val dev = InputDevice.getDevice(id) ?: continue
+            if (dev.isVirtual) continue
+            val sources = dev.sources
+            val isGamepad = (sources and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
+                (sources and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
+            if (isGamepad) {
+                names += dev.name?.takeIf { it.isNotBlank() } ?: "Gamepad $id"
+            }
+        }
+        return names
+    }
+
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
         val inputAssignment = viewModel.inputUnderAssignment.value
         if (inputAssignment != null && event.isControllerMotionEvent()) {
             if (event.action == MotionEvent.ACTION_MOVE) {
-                val joystickAxes = event.device?.motionRanges
+                val deviceAxes = event.device?.motionRanges
                     ?.asSequence()
                     ?.filter { it.isJoystickOrGamepadRange() }
                     ?.map { it.axis }
-                    ?.distinct()
                     ?.toList()
                     ?: emptyList()
+                val fallbackAxes = listOf(
+                    MotionEvent.AXIS_Z,
+                    MotionEvent.AXIS_RZ,
+                    MotionEvent.AXIS_RX,
+                    MotionEvent.AXIS_RY,
+                    MotionEvent.AXIS_X,
+                    MotionEvent.AXIS_Y,
+                    MotionEvent.AXIS_HAT_X,
+                    MotionEvent.AXIS_HAT_Y,
+                    MotionEvent.AXIS_LTRIGGER,
+                    MotionEvent.AXIS_RTRIGGER,
+                    MotionEvent.AXIS_BRAKE,
+                    MotionEvent.AXIS_GAS,
+                )
+                val joystickAxes = (deviceAxes + fallbackAxes).distinct()
                 var initializedBaseline = false
                 for (axis in joystickAxes) {
                     val key = event.deviceId to axis

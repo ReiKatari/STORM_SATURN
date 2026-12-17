@@ -12,7 +12,6 @@
         <item>jsdelivr</item>
         <item>ghproxy</item>
     </string-array>
-    <string name="cheats_download_mirror_title">Download mirror</string>
     <string name="cheats_mirror_auto">Auto (all mirrors in order)</string>
     <string name="cheats_mirror_github_raw">GitHub (DeadSkullzJr)</string>
     <string name="cheats_mirror_jsdelivr">jsDelivr CDN</string>

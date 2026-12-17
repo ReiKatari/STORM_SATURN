@@ -84,6 +84,11 @@ class CompressedSaturnRomFileProcessor(
     }
 
     override suspend fun getRealRomUri(rom: Rom): Uri? {
+        if (rom.isCloudSgw || rom.uri.scheme.equals("sgw", ignoreCase = true)) {
+            return com.stormsaturn.emulator.sgw.SgwDirectPlayManager
+                .findCachedPlayableFile(context, rom)
+                ?.let { Uri.fromFile(it) }
+        }
         if (kind == ArchiveKind.ZIP) {
             val localPath = resolveLocalFilePath(rom.uri)
             if (!localPath.isNullOrBlank()) {
@@ -234,8 +239,8 @@ class CompressedSaturnRomFileProcessor(
             if (ext in discExts) return false
             if (base.endsWith(".12") || base.endsWith(".13") || base.endsWith(".ic13") ||
                 base.contains(".ic") ||
-                base.startsWith("epr-") || base.startsWith("mpr-") ||
-                base.startsWith("fpr") || base.startsWith("opr-") ||
+                base.startsWith("epr") || base.startsWith("mpr") ||
+                base.startsWith("fpr") || base.startsWith("opr") || base.startsWith("stv") ||
                 base.endsWith(".14") || base.endsWith(".15")) {
                 hasStvChip = true
             }
@@ -260,11 +265,11 @@ class CompressedSaturnRomFileProcessor(
                         val base = entry.name.substringAfterLast('/').substringAfterLast('\\').lowercase(Locale.US)
                         val ext = base.substringAfterLast('.', "")
                         if (ext in discExts) return false
-                        if (entry.size > 32L * 1024L * 1024L) return false
+                        if (entry.size > 64L * 1024L * 1024L) return false
                         if (base.endsWith(".12") || base.endsWith(".13") || base.endsWith(".ic13") ||
                             base.contains(".ic") ||
-                            base.startsWith("epr-") || base.startsWith("mpr-") ||
-                            base.startsWith("fpr") || base.startsWith("opr-") ||
+                            base.startsWith("epr") || base.startsWith("mpr") ||
+                            base.startsWith("fpr") || base.startsWith("opr") || base.startsWith("stv") ||
                             base.endsWith(".14") || base.endsWith(".15")) {
                             hasStvChip = true
                         }

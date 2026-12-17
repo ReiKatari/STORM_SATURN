@@ -100,7 +100,8 @@ class RoomCheatsRepository(
     }
 
     override fun getFolderCheats(folder: CheatFolder): Flow<List<Cheat>> {
-        return database.cheatDao().getFolderCheats(folder.id!!).map {
+        val fid = folder.id ?: return kotlinx.coroutines.flow.flowOf(emptyList())
+        return database.cheatDao().getFolderCheats(fid).map {
             it.map { cheat ->
                 Cheat(
                     cheat.id,
@@ -165,7 +166,7 @@ class RoomCheatsRepository(
     override suspend fun addCheatFolder(folderName: String, game: Game) {
         val cheatFolderEntity = CheatFolderEntity(
             id = null,
-            gameId = game.id!!,
+            gameId = requireNotNull(game.id),
             name = folderName,
         )
 
@@ -300,7 +301,7 @@ class RoomCheatsRepository(
     override suspend fun addCheat(folder: CheatFolder, cheat: Cheat) {
         val cheatEntity = CheatEntity(
             id = null,
-            cheatFolderId = folder.id!!,
+            cheatFolderId = requireNotNull(folder.id),
             cheatDatabaseId = cheat.cheatDatabaseId,
             name = cheat.name,
             description = cheat.description,
@@ -315,7 +316,7 @@ class RoomCheatsRepository(
     override suspend fun addCustomCheat(folder: CheatFolder, cheatForm: CheatSubmissionForm) {
         val cheatEntity = CheatEntity(
             id = null,
-            cheatFolderId = folder.id!!,
+            cheatFolderId = requireNotNull(folder.id),
             cheatDatabaseId = CheatDatabaseEntity.CUSTOM_CHEATS_DATABASE_ID,
             name = cheatForm.name,
             description = cheatForm.description,
@@ -328,7 +329,8 @@ class RoomCheatsRepository(
     }
 
     override suspend fun updateCheat(cheat: Cheat) {
-        val originalEntity = database.cheatDao().getCheat(cheat.id!!) ?: return
+        val cid = cheat.id ?: return
+        val originalEntity = database.cheatDao().getCheat(cid) ?: return
         val updatedCheatEntity = CheatEntity(
             id = cheat.id,
             cheatFolderId = originalEntity.cheatFolderId,

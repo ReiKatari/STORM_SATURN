@@ -63,6 +63,8 @@ fun SaturnQuickSlotsOverlay(
     onResumeGame: (() -> Unit)? = null,
 ) {
     val colors = watermelon
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
     var refreshKey by remember { mutableIntStateOf(0) }
     val slots = remember { (1..11).toList() }
 
@@ -87,14 +89,17 @@ fun SaturnQuickSlotsOverlay(
                     false
                 }
             },
-        contentAlignment = Alignment.BottomCenter,
+        contentAlignment = if (isLandscape) Alignment.Center else Alignment.BottomCenter,
     ) {
         Column(
             modifier = Modifier
                 .widthIn(max = 840.dp)
                 .fillMaxWidth()
+                .then(if (isLandscape) Modifier.fillMaxHeight() else Modifier)
+                .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(bottom = 16.dp)
+                .displayCutoutPadding()
+                .padding(vertical = if (isLandscape) 4.dp else 6.dp)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -105,17 +110,16 @@ fun SaturnQuickSlotsOverlay(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .heightIn(max = 460.dp)
-                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                    .then(if (isLandscape) Modifier.weight(1f).fillMaxHeight() else Modifier.weight(1f, fill = false).heightIn(max = 460.dp))
+                    .padding(horizontal = 14.dp, vertical = 4.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .background(colors.surface)
                     .border(1.dp, colors.line, RoundedCornerShape(20.dp)),
             ) {
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 14.dp),
+                        .then(if (isLandscape) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
+                        .padding(vertical = if (isLandscape) 8.dp else 14.dp),
                 ) {
                     // Header Bar (STORM DS parity)
                     Row(
@@ -282,7 +286,7 @@ fun SaturnQuickSlotsOverlay(
                                 ) {
                                     if (thumbBitmap != null) {
                                         Image(
-                                            bitmap = thumbBitmap!!,
+                                            bitmap = requireNotNull(thumbBitmap),
                                             contentDescription = null,
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier.fillMaxSize(),
@@ -392,7 +396,7 @@ fun SaturnQuickSlotsOverlay(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(if (isLandscape) 4.dp else 6.dp))
             UnifiedBackButton(onClick = onDismiss)
         }
     }

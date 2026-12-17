@@ -28,7 +28,10 @@ namespace StormSaturn.UI.Views.Library;
 /// </summary>
 public sealed class SaturnLibraryView : Grid
 {
-    private readonly WrapPanel _chipsPanel;
+    private readonly StackPanel _chipsPanel;
+    private readonly ComboBox _catCombo;
+    private readonly ComboBox _platCombo;
+    private bool _updatingDropdowns;
     private readonly WrapPanel _modChipsPanel;
     private readonly WrapPanel _cardsWrap;
     private readonly StackPanel _listPanel;
@@ -133,21 +136,48 @@ public sealed class SaturnLibraryView : Grid
         Children.Add(_sgwUpdatesBanner);
         Grid.SetRow(_sgwUpdatesBanner, 1);
 
-        // Filter & View Mode Toolbar
+        // Unified STORM Ecosystem 2-Dropdown Filter Bar (Category + Hardware-Accurate Platform Icons)
         var barGrid = new Grid { Margin = new Thickness(0, 4, 0, 8), ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 10 };
-        _chipsPanel = new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        AddFilterChip(SaturnLibraryFilter.All, AuroraIconKind.FilterFunnel, "FilterAll", Color.Parse("#38BDF8"));
-        AddFilterChip(SaturnLibraryFilter.Favorites, AuroraIconKind.StarFavorite, "FilterFavorites", Color.Parse("#EF4444"));
-        AddFilterChip(SaturnLibraryFilter.Recent, AuroraIconKind.RecentClock, "FilterRecent", Color.Parse("#8B5CF6"));
-        AddFilterChip(SaturnLibraryFilter.Unplayed, AuroraIconKind.FilterFunnel, "FilterUnplayed", Color.Parse("#6366F1"));
-        AddFilterChip(SaturnLibraryFilter.HasSaves, AuroraIconKind.SaveSlotRibbon, "FilterHasSaves", Color.Parse("#14B8A6"));
-        AddFilterChip(SaturnLibraryFilter.MultiDisc, AuroraIconKind.ResetCycle, "FilterMultiDisc", Color.Parse("#06B6D4"));
-        AddFilterChip(SaturnLibraryFilter.RetroAchievements, AuroraIconKind.TrophyCrown, "FilterRA", Color.Parse("#FACC15"));
-        AddFilterChip(SaturnLibraryFilter.RussianTranslations, AuroraIconKind.LanguageWorld, "FilterRus", Color.Parse("#10B981"));
-        AddFilterChip(SaturnLibraryFilter.SegaSaturn, AuroraIconKind.RomCartridge, "FilterPlatformSaturn", Color.Parse("#3B82F6"));
-        AddFilterChip(SaturnLibraryFilter.VSaturn, AuroraIconKind.RomCartridge, "JVC Victor V-Saturn", Color.Parse("#6366F1"));
-        AddFilterChip(SaturnLibraryFilter.HiSaturn, AuroraIconKind.RomCartridge, "Hitachi Hi-Saturn", Color.Parse("#8B5CF6"));
-        AddFilterChip(SaturnLibraryFilter.SegaStv, AuroraIconKind.RomCartridge, "FilterPlatformStv", Color.Parse("#0891B2"));
+        _chipsPanel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+        _catCombo = new ComboBox
+        {
+            MinWidth = 205,
+            Height = 34,
+            CornerRadius = new CornerRadius(10),
+            VerticalAlignment = VerticalAlignment.Center,
+            Cursor = new Cursor(StandardCursorType.Hand)
+        };
+        _platCombo = new ComboBox
+        {
+            MinWidth = 215,
+            Height = 34,
+            CornerRadius = new CornerRadius(10),
+            VerticalAlignment = VerticalAlignment.Center,
+            Cursor = new Cursor(StandardCursorType.Hand)
+        };
+        _catCombo.SelectionChanged += (_, _) =>
+        {
+            if (_updatingDropdowns) return;
+            if (_catCombo.SelectedItem is ComboBoxItem { Tag: SaturnLibraryFilter f })
+            {
+                AuroraTactileFeedbackService.Instance.PlayClick();
+                StormSaturnUiState.Instance.SetFilter(f);
+                UpdateChipStyles();
+            }
+        };
+        _platCombo.SelectionChanged += (_, _) =>
+        {
+            if (_updatingDropdowns) return;
+            if (_platCombo.SelectedItem is ComboBoxItem { Tag: SaturnLibraryFilter f })
+            {
+                AuroraTactileFeedbackService.Instance.PlayClick();
+                StormSaturnUiState.Instance.SetFilter(f);
+                UpdateChipStyles();
+            }
+        };
+        RebuildFilterDropdowns();
+        _chipsPanel.Children.Add(_catCombo);
+        _chipsPanel.Children.Add(_platCombo);
         barGrid.Children.Add(_chipsPanel);
 
         var rightWrap = new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -306,11 +336,82 @@ public sealed class SaturnLibraryView : Grid
         _gridToggleLabel.Text = LocalizationService.T("ViewModeGrid");
         _listToggleLabel.Text = LocalizationService.T("ViewModeList");
         _sgwBannerDismissLabel.Text = LocalizationService.T("SgwUpdatesDismiss");
-        foreach (var (_, key, _, _, lbl) in _chips) lbl.Text = LocalizationService.T(key);
+        RebuildFilterDropdowns();
         UpdateViewBtnStyles();
         _lastModChipsKey = string.Empty;
         RefreshContinueBar();
         RefreshGames();
+    }
+
+    private static void SelectByTag(ComboBox cb, SaturnLibraryFilter target)
+    {
+        for (int i = 0; i < cb.Items.Count; i++)
+        {
+            if (cb.Items[i] is ComboBoxItem { Tag: SaturnLibraryFilter f } && f == target)
+            {
+                cb.SelectedIndex = i;
+                return;
+            }
+        }
+        if (cb.Items.Count > 0) cb.SelectedIndex = 0;
+    }
+
+    private void RebuildFilterDropdowns()
+    {
+        _updatingDropdowns = true;
+        try
+        {
+            _catCombo.Items.Clear();
+            var cats = new (SaturnLibraryFilter F, string Icon, string Label)[]
+            {
+                (SaturnLibraryFilter.All, "ic_cat_all_games.png", LocalizationService.T("FilterAll")),
+                (SaturnLibraryFilter.Favorites, "ic_cat_favorites.png", LocalizationService.T("FilterFavorites")),
+                (SaturnLibraryFilter.Recent, "ic_cat_recent.png", LocalizationService.T("FilterRecent")),
+                (SaturnLibraryFilter.Unplayed, "ic_cat_unplayed.png", LocalizationService.T("FilterUnplayed")),
+                (SaturnLibraryFilter.HasSaves, "ic_cat_saves.png", LocalizationService.T("FilterHasSaves")),
+                (SaturnLibraryFilter.RussianTranslations, "ic_cat_translations.png", LocalizationService.T("FilterRus")),
+                (SaturnLibraryFilter.RetroAchievements, "ic_cat_achievements.png", LocalizationService.T("FilterRA")),
+            };
+            foreach (var (f, ico, lbl) in cats)
+            {
+                _catCombo.Items.Add(new ComboBoxItem { Tag = f, Content = StormDropdownIcons.BuildRow(ico, lbl) });
+            }
+
+            string platAllLabel = LocalizationService.CurrentLanguage switch
+            {
+                "ru" => "Платформа: Все",
+                "de" => "Plattform: Alle",
+                "es" => "Plataforma: Todas",
+                "fr" => "Plateforme : Toutes",
+                "id" => "Platform: Semua",
+                "it" => "Piattaforma: Tutte",
+                "ja" => "プラットフォーム: すべて",
+                "pt" => "Plataforma: Todas",
+                "zh" => "平台: 全部",
+                "hi" => "प्लेटफ़ॉर्म: सभी",
+                "ko" => "플랫폼: 전체",
+                _ => "Platform: All"
+            };
+            _platCombo.Items.Clear();
+            var plats = new (SaturnLibraryFilter F, string Icon, string Label)[]
+            {
+                (SaturnLibraryFilter.All, "ic_plat_all.png", platAllLabel),
+                (SaturnLibraryFilter.SegaSaturn, "ic_plat_saturn.png", LocalizationService.T("FilterPlatformSaturn")),
+                (SaturnLibraryFilter.VSaturn, "ic_plat_vsaturn.png", "JVC V-Saturn"),
+                (SaturnLibraryFilter.HiSaturn, "ic_plat_hisaturn.png", "Hitachi Hi-Saturn"),
+                (SaturnLibraryFilter.SegaStv, "ic_plat_stv.png", LocalizationService.T("FilterPlatformStv")),
+            };
+            foreach (var (f, ico, lbl) in plats)
+            {
+                _platCombo.Items.Add(new ComboBoxItem { Tag = f, Content = StormDropdownIcons.BuildRow(ico, lbl) });
+            }
+
+            var active = StormSaturnUiState.Instance.ActiveFilter;
+            bool isPlat = active is SaturnLibraryFilter.SegaSaturn or SaturnLibraryFilter.VSaturn or SaturnLibraryFilter.HiSaturn or SaturnLibraryFilter.SegaStv;
+            SelectByTag(_catCombo, isPlat ? SaturnLibraryFilter.All : active);
+            SelectByTag(_platCombo, isPlat ? active : SaturnLibraryFilter.All);
+        }
+        finally { _updatingDropdowns = false; }
     }
 
     private void AddFilterChip(SaturnLibraryFilter filter, AuroraIconKind icon, string locKey, Color accent)
@@ -376,13 +477,14 @@ public sealed class SaturnLibraryView : Grid
     {
         var active = StormSaturnUiState.Instance.ActiveFilter;
         string? activeMod = StormSaturnUiState.Instance.ActiveModFilter;
-        foreach (var (f, _, acc, chip, lbl) in _chips)
+        _updatingDropdowns = true;
+        try
         {
-            bool sel = f == active && (f != SaturnLibraryFilter.All || string.IsNullOrEmpty(activeMod));
-            chip.Background = sel ? new SolidColorBrush(Color.FromArgb(80, acc.R, acc.G, acc.B)) : StormThemeBrushes.RowSurface;
-            chip.BorderBrush = sel ? new SolidColorBrush(acc) : StormThemeBrushes.SubtleBorder;
-            lbl.Foreground = sel ? StormThemeBrushes.PrimaryText : StormThemeBrushes.BodyText;
+            bool isPlat = active is SaturnLibraryFilter.SegaSaturn or SaturnLibraryFilter.VSaturn or SaturnLibraryFilter.HiSaturn or SaturnLibraryFilter.SegaStv;
+            SelectByTag(_catCombo, isPlat ? SaturnLibraryFilter.All : active);
+            SelectByTag(_platCombo, isPlat ? active : SaturnLibraryFilter.All);
         }
+        finally { _updatingDropdowns = false; }
         foreach (var (modFilter, chip, lbl) in _modChips)
         {
             bool sel = string.Equals(modFilter, activeMod, StringComparison.OrdinalIgnoreCase);
@@ -449,8 +551,7 @@ public sealed class SaturnLibraryView : Grid
             _continueSub.Text = LocalizationService.T("LibraryHeroEmpty");
             return;
         }
-        var core = SaturnEmulatorSession.ResolveCoreForGame(g, StormSaturnUiState.Instance.Settings);
-        string coreName = SaturnCoreCatalog.GetDescriptor(core).DisplayName;
+        string coreName = "STORM CORE";
         _continueTitle.Text = g.GetDisplayTitle();
         _continueSub.Text = $"{g.Format} | {g.RegionBadgeCode} | {coreName} | {LocalizationService.T("PlaytimeLabel")}: {g.GetFormattedPlayTime()}";
     }
@@ -490,7 +591,7 @@ public sealed class SaturnLibraryView : Grid
             ctaWrap.Children.Add(pickBtn);
             try
             {
-                foreach (var drv in DriveInfo.GetDrives().Where(d => d.IsReady && d.DriveType is DriveType.Fixed or DriveType.Removable).Take(4))
+                foreach (var drv in SaturnLibraryService.EnumerateReadyDrives().Take(4))
                 {
                     string drvRoot = drv.RootDirectory.FullName;
                     string label = string.IsNullOrWhiteSpace(drv.VolumeLabel) ? drv.DriveType.ToString() : drv.VolumeLabel;
@@ -562,7 +663,7 @@ public sealed class SaturnLibraryView : Grid
         }
         else
         {
-            artGrid.Children.Add(new StackPanel
+            var fallbackPanel = new StackPanel
             {
                 VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -573,7 +674,40 @@ public sealed class SaturnLibraryView : Grid
                     new AuroraVectorIcon { Kind = AuroraIconKind.RomCartridge, Size = 34, HorizontalAlignment = HorizontalAlignment.Center },
                     new TextBlock { Text = game.GetCleanTitle(), FontSize = 11.5, FontWeight = FontWeight.Bold, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap, MaxWidth = 146, TextAlignment = TextAlignment.Center }
                 }
-            });
+            };
+            artGrid.Children.Add(fallbackPanel);
+            if (game.IsCloudSgw && s.ShowLibretroCovers && !string.IsNullOrWhiteSpace(game.SgwCoverUrl))
+            {
+                var asyncImg = new Image { Stretch = Stretch.UniformToFill, IsVisible = false };
+                artGrid.Children.Add(asyncImg);
+                _ = Task.Run(async () =>
+                {
+                    var item = new StormSaturn.Core.Subsystems.SgwSaturnItem
+                    {
+                        GameId = game.SgwGameId,
+                        PlatformId = game.SgwPlatformId,
+                        Title = game.Title,
+                        OriginalTitle = game.Title,
+                        CoverUrl = game.SgwCoverUrl,
+                        Regions = [game.RegionBadgeCode]
+                    };
+                    string? path = await StormSaturnUiState.Instance.StoreService.EnsureCatalogCoverCachedAsync(item).ConfigureAwait(false);
+                    if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
+                    {
+                        var loadedBmp = BitmapHelper.TryLoadBitmap(path, 240);
+                        if (loadedBmp != null)
+                        {
+                            game.CoverLocalPath = path;
+                            Dispatcher.UIThread.Post(() =>
+                            {
+                                asyncImg.Source = loadedBmp;
+                                asyncImg.IsVisible = true;
+                                fallbackPanel.IsVisible = false;
+                            });
+                        }
+                    }
+                });
+            }
         }
 
         // Authentic Sega Saturn Long Jewel Case left plastic ribbed spine with vertical -90deg SEGA SATURN text
@@ -637,7 +771,7 @@ public sealed class SaturnLibraryView : Grid
             TextTrimming = TextTrimming.CharacterEllipsis
         });
 
-        var metaRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        var metaRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 2 };
         metaRow.Children.Add(new TextBlock
         {
             Text = $"{game.Format} | {game.GetFormattedPlayTime()}",
@@ -657,6 +791,21 @@ public sealed class SaturnLibraryView : Grid
         favBtn.Click += (_, e) => { e.Handled = true; StormSaturnUiState.Instance.ToggleFavorite(game); };
         metaRow.Children.Add(favBtn);
         Grid.SetColumn(favBtn, 1);
+
+        var ctxMenu = BuildGameContextMenu(game);
+        var moreBtn = new Button
+        {
+            Width = 24,
+            Height = 26,
+            Padding = new Thickness(0),
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            Cursor = new Cursor(StandardCursorType.Hand),
+            Content = new TextBlock { Text = "...", FontSize = 13, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.SecondaryText, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center }
+        };
+        moreBtn.Click += (_, e) => { e.Handled = true; StormSaturnUiState.Instance.SelectGame(game); ctxMenu.Open(moreBtn); };
+        metaRow.Children.Add(moreBtn);
+        Grid.SetColumn(moreBtn, 2);
         content.Children.Add(metaRow);
 
         var card = new Border
@@ -669,7 +818,7 @@ public sealed class SaturnLibraryView : Grid
             BorderBrush = ReferenceEquals(StormSaturnUiState.Instance.SelectedGame, game) ? StormThemeBrushes.Accent : StormThemeBrushes.SubtleBorder,
             BorderThickness = new Thickness(ReferenceEquals(StormSaturnUiState.Instance.SelectedGame, game) ? 1.8 : 1),
             Cursor = new Cursor(StandardCursorType.Hand),
-            ContextMenu = BuildGameContextMenu(game),
+            ContextMenu = ctxMenu,
             Child = content
         };
 
@@ -688,7 +837,7 @@ public sealed class SaturnLibraryView : Grid
 
     private Control BuildListRow(SaturnGameRecord game, SaturnSettings s)
     {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), ColumnSpacing = 12 };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto,Auto"), ColumnSpacing = 10 };
         var titleCol = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         titleCol.Children.Add(new TextBlock { Text = game.GetDisplayTitle(), FontSize = 13, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.PrimaryText });
         titleCol.Children.Add(new TextBlock { Text = $"{game.ProductId} | {game.Format} | {game.GetFormattedPlayTime()}", FontSize = 10.5, Foreground = StormThemeBrushes.SecondaryText });
@@ -711,6 +860,21 @@ public sealed class SaturnLibraryView : Grid
         grid.Children.Add(playBtn);
         Grid.SetColumn(playBtn, 3);
 
+        var ctxMenu = BuildGameContextMenu(game);
+        var moreBtn = new Button
+        {
+            Width = 28,
+            Height = 28,
+            Padding = new Thickness(0),
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            Cursor = new Cursor(StandardCursorType.Hand),
+            Content = new TextBlock { Text = "...", FontSize = 14, FontWeight = FontWeight.Bold, Foreground = StormThemeBrushes.SecondaryText, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center }
+        };
+        moreBtn.Click += (_, e) => { e.Handled = true; StormSaturnUiState.Instance.SelectGame(game); ctxMenu.Open(moreBtn); };
+        grid.Children.Add(moreBtn);
+        Grid.SetColumn(moreBtn, 4);
+
         var rowBorder = new Border
         {
             Padding = new Thickness(12, 8),
@@ -718,7 +882,7 @@ public sealed class SaturnLibraryView : Grid
             Background = StormThemeBrushes.RowSurface,
             BorderBrush = StormThemeBrushes.SubtleBorder,
             BorderThickness = new Thickness(1),
-            ContextMenu = BuildGameContextMenu(game),
+            ContextMenu = ctxMenu,
             Child = grid
         };
         rowBorder.PointerPressed += (_, e) =>
@@ -744,20 +908,24 @@ public sealed class SaturnLibraryView : Grid
         cm.Items.Add(CreateMenuItem(LocalizationService.T("CtxGameConfig"), () => StormSaturnUiState.Instance.RequestGameDetails(game, 1)));
         cm.Items.Add(CreateMenuItem(LocalizationService.T("CtxGameCheats"), () => StormSaturnUiState.Instance.RequestGameDetails(game, 2)));
         cm.Items.Add(CreateMenuItem(LocalizationService.T("CtxGameSaves"), () => StormSaturnUiState.Instance.RequestGameDetails(game, 4)));
-        if (!string.IsNullOrWhiteSpace(game.FilePath) && File.Exists(game.FilePath))
+        if (!game.IsCloudSgw)
         {
             cm.Items.Add(new Separator());
-            cm.Items.Add(CreateMenuItem(LocalizationService.T("CtxOpenFolder"), () =>
+            if (!string.IsNullOrWhiteSpace(game.FilePath) && File.Exists(game.FilePath))
             {
-                try
+                cm.Items.Add(CreateMenuItem(LocalizationService.T("CtxOpenFolder"), () =>
                 {
-                    if (OperatingSystem.IsWindows())
+                    try
                     {
-                        Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{game.FilePath}\"") { UseShellExecute = true });
+                        if (OperatingSystem.IsWindows())
+                        {
+                            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{game.FilePath}\"") { UseShellExecute = true });
+                        }
                     }
-                }
-                catch { }
-            }));
+                    catch { }
+                }));
+            }
+            cm.Items.Add(CreateMenuItem(LocalizationService.T("CtxDeleteGame"), () => StormSaturnUiState.Instance.RequestDeleteGame(game)));
         }
         return cm;
     }
@@ -772,7 +940,7 @@ public sealed class SaturnLibraryView : Grid
     private static WrapPanel BuildBadgesWrap(SaturnGameRecord game, SaturnSettings s, bool includeSgwBadge = true)
     {
         var wrap = new WrapPanel { Orientation = Orientation.Horizontal };
-        if (s.ShowPlatformBadge)
+        if (false && s.ShowPlatformBadge)
         {
             string platHex = game.PlatformKind switch
             {
@@ -802,6 +970,7 @@ public sealed class SaturnLibraryView : Grid
         }
         if (s.ShowCartBadge && !string.IsNullOrEmpty(game.CartBadgeText)) wrap.Children.Add(MakeBadge(game.CartBadgeText, "#8B5CF6"));
         if (s.ShowCartBadge && game.Supports3DPad) wrap.Children.Add(MakeBadge("3D PAD", "#6366F1"));
+        if (game.IsCloudSgw) wrap.Children.Add(MakeBadge("SGW", "#059669"));
         if (includeSgwBadge && s.ShowSgwUpdateBadge && StormSaturnUiState.Instance.GetUpdateForGame(game) != null) wrap.Children.Add(MakeBadge(LocalizationService.T("BadgeSgwUpdate"), "#F97316"));
         return wrap;
     }

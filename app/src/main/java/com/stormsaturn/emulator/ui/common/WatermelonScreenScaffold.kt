@@ -87,6 +87,8 @@ fun WatermelonScreenScaffold(
             }
         },
         bottomBar = {
+            val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+            val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
             Column(
                 modifier = Modifier
                     .background(colors.bg)
@@ -96,7 +98,7 @@ fun WatermelonScreenScaffold(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 12.dp, bottom = 16.dp),
+                        .padding(vertical = if (isLandscape) 4.dp else 6.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     UnifiedBackButton(onClick = onBack)

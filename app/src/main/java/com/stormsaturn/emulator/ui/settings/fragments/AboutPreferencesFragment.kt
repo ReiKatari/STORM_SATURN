@@ -79,7 +79,7 @@ class AboutPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
                         "Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n" +
                         "RAM: $ramFormatted\n" +
                         "Vulkan API: $vkApiStr (min 1.0)\n" +
-                        "OpenGL ES: $glesStr (min 3.2)"
+                        "OpenGL ES: $glesStr (min 2.0)"
                 }
             val cm = requireContext().getSystemService(ClipboardManager::class.java)
             cm?.setPrimaryClip(ClipData.newPlainText("STORM SATURN Diagnostics", report))
@@ -93,7 +93,7 @@ class AboutPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         }
 
         findPreference<Preference>("credits_unified_core")?.setOnPreferenceClickListener {
-            openExternalUrl("https://github.com/ReiKatari/STORM_SATURN")
+            openExternalUrl("https://github.com/StrikerX3/Ymir")
             true
         }
 

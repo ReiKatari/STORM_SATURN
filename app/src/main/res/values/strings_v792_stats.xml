@@ -4,7 +4,6 @@
     <string name="v792_stats_tab_analytics">Analytics and records</string>
     <string name="v792_stats_tab_daily_log">Daily log</string>
     <string name="v792_stats_level">Level %1$d</string>
-    <string name="v792_stats_rank_title">%1$s</string>
     <string name="v792_stats_rank_prefix">Rank: %1$s</string>
     <string name="v792_stats_xp_progress">%1$d / %2$d XP</string>
     <string name="v792_stats_kpi_streak">Streak</string>
@@ -24,15 +23,11 @@
     <string name="v792_stats_chart_title">Daily activity</string>
     <string name="v792_stats_chart_period_7d">7 days</string>
     <string name="v792_stats_chart_period_30d">30 days</string>
-    <string name="v792_stats_chart_style_bars">Bars</string>
-    <string name="v792_stats_chart_style_line">Line</string>
     <string name="v792_stats_chart_hint">Tap a bar or point for details</string>
     <string name="v792_stats_chart_tooltip">%1$s: %2$s (%3$d sessions)</string>
-    <string name="v792_stats_chart_empty">No activity for this period</string>
     <string name="v792_stats_search_hint">Search game or code...</string>
     <string name="v792_stats_filter_platform_all">All</string>
     <string name="v792_stats_filter_platform_nds">Saturn</string>
-    <string name="v792_stats_filter_platform_dsi">Saturn HB</string>
     <string name="v792_stats_sort_time">By time</string>
     <string name="v792_stats_sort_launches">By launches</string>
     <string name="v792_stats_sort_recent">Recent</string>
@@ -45,7 +40,6 @@
     <string name="v792_stats_biorhythm_afternoon">Afternoon (12:00-18:00)</string>
     <string name="v792_stats_biorhythm_evening">Evening (18:00-00:00)</string>
     <string name="v792_stats_biorhythm_night">Night (00:00-06:00)</string>
-    <string name="v792_stats_biorhythm_peak">Peak activity time: %1$s</string>
     <string name="v792_stats_platform_title">Platform distribution</string>
     <string name="v792_stats_platform_nds_label">Sega Saturn</string>
     <string name="v792_stats_platform_dsi_label">Saturn Homebrew</string>
@@ -53,7 +47,6 @@
     <string name="v792_stats_milestones_title">Milestones and records</string>
     <string name="v792_stats_milestones_unlocked_count">%1$d of %2$d unlocked</string>
     <string name="v792_stats_ms_unlocked">Unlocked</string>
-    <string name="v792_stats_ms_in_progress">In progress</string>
     <string name="v792_stats_ms_first_launch_title">First launch</string>
     <string name="v792_stats_ms_first_launch_desc">Launch any game for the first time</string>
     <string name="v792_stats_ms_5h_title">Saturn enthusiast</string>
@@ -70,7 +63,6 @@
     <string name="v792_stats_ms_session_2h_desc">Single session longer than 2 hours</string>
     <string name="v792_stats_ms_sessions_50_title">Seasoned gamer</string>
     <string name="v792_stats_ms_sessions_50_desc">Complete 50 gaming sessions</string>
-    <string name="v792_stats_export_tooltip">Export extended statistics</string>
     <string name="v792_stats_filter_platform_multi_disc">Multi-Disc</string>
     <string name="v792_stats_filter_platform_translated_rus">RUS</string>
 </resources>

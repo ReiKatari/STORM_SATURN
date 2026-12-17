@@ -9,7 +9,6 @@
     <string name="v792_pause_done">完了</string>
     <string name="v792_pause_move_up">上へ移動</string>
     <string name="v792_pause_move_down">下へ移動</string>
-    <string name="v792_pause_item_visible">ポーズメニューに表示</string>
     <string name="v792_pause_settings_protected">常時有効</string>
     <string name="v792_general_pause_menu_title">ポーズサブメニュー管理</string>
     <string name="v792_general_pause_menu_summary">ポーズ項目の表示と順序の管理</string>
@@ -24,8 +23,6 @@
     <string name="v793_summary_autoload">自動ロード</string>
     <string name="v793_summary_interval_save">インターバルセーブ</string>
     <string name="v793_summary_standard_mode">標準モード</string>
-    <string name="v793_summary_custom_bios">カスタムBIOS</string>
-    <string name="v793_summary_builtin_drastic_bios">内蔵BIOS</string>
     <string name="v793_summary_skin">スキン</string>
     <string name="v793_summary_touch">タッチ</string>
     <string name="v793_summary_vibration">振動</string>
@@ -47,9 +44,6 @@
     <string name="v793_general_import_layouts_opt">📥 レイアウトをインポート (.stormlayout / layouts.json)</string>
     <string name="v793_general_layouts_saved_fmt">レイアウトを保存しました: %1$s</string>
     <string name="v793_general_layouts_imported_fmt">インポートされたレイアウト: %1$d</string>
-    <string name="v793_bios_unit_kb">KB</string>
-    <string name="v793_bios_expected">必要</string>
-    <string name="v793_bios_missing">未検出</string>
     <string name="v794_cat_main_emulation_hardware">エミュレーションとハードウェア</string>
     <string name="v794_cat_main_features_tools">翻訳、チート、実績</string>
     <string name="v794_cat_main_library_data">ライブラリとセーブデータ</string>
@@ -62,24 +56,11 @@
     <string name="v794_video_preset_ultra">ウルトラ画質 (4x, 高精度シェーダー)</string>
     <string name="v794_video_preset_applied">グラフィックプリセットを適用しました: %s</string>
     <string name="v794_cat_general_pause_menu">ポーズメニューとツール</string>
-    <string name="v794_audio_dsp_preset_title">オーディオプロファイル (DSPプリセット)</string>
-    <string name="v794_audio_dsp_preset_summary">イコライザーとエフェクトのプリセットをすばやく選択</string>
-    <string name="v794_audio_preset_studio">スタジオオリジナル</string>
-    <string name="v794_audio_preset_cyber_bass">ディープバス (Cyber Bass)</string>
-    <string name="v794_audio_preset_spatial_3d">3D空間ステージ</string>
-    <string name="v794_audio_preset_night_mode">ナイトモード (Soft Limit)</string>
-    <string name="v794_audio_preset_applied">オーディオプリセットを適用しました: %s</string>
-    <string name="v794_cat_cfw_mode">ファームウェアモードとBIOS</string>
-    <string name="v794_cat_cfw_ds_bios">Sega Saturn BIOSおよびファームウェアイメージ</string>
-    <string name="v794_cat_cfw_dsi_bios">Saturn BIOS、NANDおよびファームウェアイメージ</string>
 
     <!-- v800 Manual Update Checker -->
     <string name="v800_check_updates_title">アップデートを確認</string>
     <string name="v800_check_updates_summary">GitHubでSTORM SATURNの最新バージョンを確認します</string>
     <string name="v800_checking_updates">アップデートを確認中…</string>
-    <string name="v800_update_available_title">利用可能なアップデート: %s</string>
-    <string name="v800_update_download">アップデートをダウンロード</string>
-    <string name="v800_update_later">後で</string>
     <string name="v800_update_up_to_date_title">最新バージョンです</string>
     <string name="v800_update_up_to_date_msg">STORM SATURN %s は現在最新のバージョンです。</string>
     <string name="v800_update_error">アップデートの確認に失敗しました。ネットワーク接続を確認してください。</string>

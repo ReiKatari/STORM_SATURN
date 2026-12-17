@@ -416,12 +416,12 @@ class StormSaturnRegressionFixesTest {
     fun `STORM CORE 2_0_7 unifies into single libstormsaturn_so with HLE BIOS, A64 SH2 JIT, and HW VDP renderer`() {
         for (engine in com.stormsaturn.emulator.domain.model.SaturnCoreEngine.entries) {
             assertEquals("libstormsaturn.so", engine.soFileName)
-            assertEquals("2.1.1", engine.version)
+            assertEquals("2.4.1", engine.version)
             assertTrue(engine.displayName.contains("STORM CORE"))
         }
 
         val header = resolveCoreFile("core/include/storm_saturn_core.h").readText(Charsets.UTF_8)
-        assertTrue(header.contains("#define STORM_SATURN_VERSION_STRING \"2.1.1\""))
+        assertTrue(header.contains("#define STORM_SATURN_VERSION_STRING \"2.4.1\""))
         assertTrue(header.contains("storm_saturn_set_rewind_active"))
 
         val cmake = resolveCoreFile("core/CMakeLists.txt").readText(Charsets.UTF_8)
@@ -607,5 +607,32 @@ class StormSaturnRegressionFixesTest {
         assertTrue(boxArtRepo.contains("FBNeo_-_Arcade_Games"))
         assertTrue(boxArtRepo.contains("FBNeo%20-%20Arcade%20Games"))
         assertTrue(boxArtRepo.contains("sanitizeLibretroThumbnailName"))
+    }
+
+    @Test
+    fun `v2_4_0 UI localization, full-screen dialogs, RA badges wording, and core-selector removal hold`() {
+        val ruFixes = resolveAppFile("src/main/res/values-b+ru/strings_v820_settings_fixes.xml").readText(Charsets.UTF_8)
+        assertTrue(ruFixes.contains("бейджи RetroAchievements"))
+        assertFalse(ruFixes.contains("обложки RetroAchievements"))
+
+        val layoutsScreen = resolveAppFile("src/main/java/com/stormsaturn/emulator/ui/layouts/ui/LayoutsScreen.kt").readText(Charsets.UTF_8)
+        assertFalse(layoutsScreen.contains("name = \"Default\""))
+        assertFalse(layoutsScreen.contains("name = \"Custom Layout\""))
+
+        val videoPrefs = resolveAppFile("src/main/java/com/stormsaturn/emulator/ui/settings/fragments/VideoPreferencesFragment.kt").readText(Charsets.UTF_8)
+        assertTrue(videoPrefs.contains("BezelRepository.resolveLocalizedTitle"))
+
+        val bezelPicker = resolveAppFile("src/main/java/com/stormsaturn/emulator/ui/emulator/skin/SaturnBezelPickerDialog.kt").readText(Charsets.UTF_8)
+        assertTrue(bezelPicker.contains("fullScreen = true"))
+        assertTrue(bezelPicker.contains("saturn_image_bezel_none"))
+
+        val layoutOverlay = resolveAppFile("src/main/java/com/stormsaturn/emulator/ui/emulator/ui/SaturnScreenLayoutOverlay.kt").readText(Charsets.UTF_8)
+        assertTrue(layoutOverlay.contains("fullScreen: Boolean = true"))
+        assertTrue(layoutOverlay.contains("IntrinsicSize.Max"))
+        assertTrue(layoutOverlay.contains("fillMaxHeight()"))
+
+        val winSettings = resolveCoreFile("windows/src/StormSaturn.UI/Views/Settings/SettingsView.cs").readText(Charsets.UTF_8)
+        assertFalse(winSettings.contains("SaturnCoreCatalog.AllCores"))
+        assertTrue(winSettings.contains("LocalizedDisplayName"))
     }
 }

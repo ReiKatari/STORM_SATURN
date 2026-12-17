@@ -2,7 +2,6 @@
 <resources>
     <string name="translator_backlog_and_glossary_title">Журнал реплик и пользовательский словарь</string>
     <string name="translator_backlog_title">Журнал реплик</string>
-    <string name="translator_glossary_title">Пользовательский словарь</string>
     <string name="translator_backlog_tab_history">История реплик (до 50)</string>
     <string name="translator_backlog_tab_glossary">Словарь имён и терминов</string>
     <string name="translator_backlog_action_speak">Озвучить</string>

@@ -41,7 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.preference.PreferenceManager
@@ -71,6 +71,7 @@ fun SaturnScreenLayoutOverlay(
     onOpenLayoutEditor: () -> Unit,
     onOpenSkinPicker: () -> Unit,
     onOpenBezelPicker: (() -> Unit)? = null,
+    onOpenOverlayPicker: (() -> Unit)? = null,
     onOpenButtonThemePicker: () -> Unit,
     onDismiss: () -> Unit,
     onResumeGame: (() -> Unit)? = null,
@@ -85,9 +86,12 @@ fun SaturnScreenLayoutOverlay(
     currentOffsetXPercent: Int? = null,
     currentOffsetYPercent: Int? = null,
     onScreenGeometryChanged: ((fillFullscreen: Boolean, zoom: Int, width: Int, height: Int, offsetX: Int, offsetY: Int) -> Unit)? = null,
+    fullScreen: Boolean = true,
 ) {
     val context = LocalContext.current
     val colors = watermelon
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
     val prefs = remember(context) { PreferenceManager.getDefaultSharedPreferences(context) }
     var selectedAspect by remember(currentAspectRatio) { mutableStateOf(currentAspectRatio) }
     var selectedOrientation by remember(currentOrientationLock) { mutableStateOf(currentOrientationLock) }
@@ -189,11 +193,17 @@ fun SaturnScreenLayoutOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = if (colors.isDark) 0.82f else 0.65f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onDismiss,
+            .background(if (fullScreen) colors.surface else Color.Black.copy(alpha = if (colors.isDark) 0.82f else 0.65f))
+            .then(
+                if (fullScreen) {
+                    Modifier
+                } else {
+                    Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismiss,
+                    )
+                },
             )
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown &&
@@ -205,16 +215,22 @@ fun SaturnScreenLayoutOverlay(
                     false
                 }
             },
-        contentAlignment = Alignment.BottomCenter,
+        contentAlignment = if (isLandscape && !fullScreen) Alignment.Center else Alignment.BottomCenter,
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 760.dp)
-                .fillMaxWidth()
+                .then(
+                    when {
+                        fullScreen -> Modifier.fillMaxSize()
+                        isLandscape -> Modifier.widthIn(max = 760.dp).fillMaxWidth().fillMaxHeight()
+                        else -> Modifier.widthIn(max = 760.dp).fillMaxWidth()
+                    },
+                )
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .displayCutoutPadding()
-                .padding(bottom = 16.dp)
+                .imePadding()
+                .then(if (fullScreen) Modifier else Modifier.padding(vertical = if (isLandscape) 4.dp else 6.dp))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -224,19 +240,33 @@ fun SaturnScreenLayoutOverlay(
         ) {
             val maxSheetHeight = (LocalConfiguration.current.screenHeightDp * 0.85f).dp
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .heightIn(max = maxSheetHeight)
-                    .padding(horizontal = 14.dp, vertical = 6.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(colors.surface)
-                    .border(1.dp, colors.line, RoundedCornerShape(20.dp)),
+                modifier = when {
+                    fullScreen -> Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .background(colors.surface)
+                    isLandscape -> Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(colors.surface)
+                        .border(1.dp, colors.line, RoundedCornerShape(20.dp))
+                    else -> Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .heightIn(max = maxSheetHeight)
+                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(colors.surface)
+                        .border(1.dp, colors.line, RoundedCornerShape(20.dp))
+                },
             ) {
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 14.dp, horizontal = 16.dp),
+                        .then(if (fullScreen || isLandscape) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
+                        .padding(vertical = if (isLandscape) 8.dp else 14.dp, horizontal = 16.dp),
                 ) {
                     Row(
                         modifier = Modifier
@@ -293,8 +323,7 @@ fun SaturnScreenLayoutOverlay(
                                         fontFamily = SpaceGrotesk,
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        softWrap = false,
+                                        softWrap = true,
                                     )
                                 }
                             }
@@ -391,7 +420,9 @@ fun SaturnScreenLayoutOverlay(
                     // 2. Orientation Lock Section
                     OverlaySectionLabel(stringResource(R.string.saturn_screen_orientation_lock))
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         orientationChoices.forEach { (key, title) ->
@@ -399,6 +430,7 @@ fun SaturnScreenLayoutOverlay(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
+                                    .fillMaxHeight()
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(if (active) colors.greenDim else colors.surface2)
                                     .border(1.dp, if (active) colors.green else colors.line, RoundedCornerShape(10.dp))
@@ -413,10 +445,11 @@ fun SaturnScreenLayoutOverlay(
                                     text = title,
                                     fontFamily = SpaceGrotesk,
                                     fontSize = 12.sp,
+                                    lineHeight = 16.sp,
                                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                     color = if (active) colors.green else colors.text,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                    softWrap = true,
                                 )
                             }
                         }
@@ -539,6 +572,14 @@ fun SaturnScreenLayoutOverlay(
                             accent = colors.text,
                             onClick = onOpenSkinPicker,
                         )
+                        if (onOpenOverlayPicker != null) {
+                            OverlayActionButton(
+                                icon = Icons.Filled.VideogameAsset,
+                                label = stringResource(R.string.saturn_overlay_picker_title),
+                                accent = colors.green,
+                                onClick = onOpenOverlayPicker,
+                            )
+                        }
                         OverlayActionButton(
                             icon = Icons.Filled.VideogameAsset,
                             label = stringResource(R.string.button_color_theme_title),
@@ -550,8 +591,11 @@ fun SaturnScreenLayoutOverlay(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(if (isLandscape) 4.dp else 6.dp))
             UnifiedBackButton(onClick = onDismiss)
+            if (fullScreen) {
+                Spacer(modifier = Modifier.height(if (isLandscape) 4.dp else 6.dp))
+            }
         }
     }
 }
@@ -627,13 +671,15 @@ private fun OverlaySectionLabel(text: String) {
 private fun OverlayChoiceRow(
     label: String,
     selected: Boolean,
+    modifier: Modifier = Modifier,
     icon: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val colors = watermelon
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .height(IntrinsicSize.Max)
             .clip(RoundedCornerShape(14.dp))
             .background(if (selected) colors.greenDim else colors.surface2)
             .border(
@@ -672,12 +718,14 @@ private fun OverlayActionButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
     accent: Color,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val colors = watermelon
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .height(IntrinsicSize.Max)
             .clip(RoundedCornerShape(14.dp))
             .background(colors.surface2)
             .border(1.dp, colors.line, RoundedCornerShape(14.dp))
@@ -694,6 +742,7 @@ private fun OverlayActionButton(
             fontWeight = FontWeight.SemiBold,
             color = colors.text,
             softWrap = true,
+            modifier = Modifier.weight(1f),
         )
     }
 }

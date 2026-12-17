@@ -25,6 +25,7 @@ import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Info
@@ -70,6 +71,7 @@ fun RomContextMenu(
     onLaunchRom: (Rom) -> Unit = {},
     onPickCustomCover: ((Rom) -> Unit)? = null,
     onClearCustomCover: ((Rom) -> Unit)? = null,
+    onDeleteRom: ((Rom) -> Unit)? = null,
 ) {
     if (rom == null) return
     val colors = watermelon
@@ -213,7 +215,7 @@ fun RomContextMenu(
                                 onDismiss()
                             },
                         )
-                        if (onPickCustomCover != null) {
+                        if (!rom.isCloudSgw && onPickCustomCover != null) {
                             ContextItem(
                                 icon = Icons.Filled.Image,
                                 iconTint = colors.text2,
@@ -225,7 +227,7 @@ fun RomContextMenu(
                                 },
                             )
                         }
-                        if (hasCustomCover && onClearCustomCover != null) {
+                        if (!rom.isCloudSgw && hasCustomCover && onClearCustomCover != null) {
                             ContextItem(
                                 icon = Icons.Filled.Delete,
                                 iconTint = colors.red,
@@ -252,6 +254,18 @@ fun RomContextMenu(
                                 showTechnicalInfo = true
                             },
                         )
+                        if (!rom.isCloudSgw && onDeleteRom != null) {
+                            ContextItem(
+                                icon = Icons.Filled.DeleteForever,
+                                iconTint = colors.red,
+                                label = stringResource(R.string.rom_action_delete_game),
+                                subtitle = stringResource(R.string.rom_action_delete_game_sub),
+                                onClick = {
+                                    onDeleteRom(rom)
+                                    onDismiss()
+                                },
+                            )
+                        }
                     }
                 }
             }

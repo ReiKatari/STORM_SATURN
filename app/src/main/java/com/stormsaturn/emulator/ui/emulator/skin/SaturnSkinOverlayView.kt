@@ -411,10 +411,13 @@ fun SaturnSkinOverlayView(
     val activeBezel = remember(useImageBezel, consoleSystem, imageBezelId) {
         if (useImageBezel) BezelRepository.resolveActiveBezel(context, consoleSystem, imageBezelId) else null
     }
-    var bezelBmp by remember(activeBezel?.cacheKey) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(useImageBezel, activeBezel?.cacheKey) {
+    val isPortraitBezel = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp >= it.screenWidthDp }
+    var bezelBmp by remember(activeBezel?.cacheKey, isPortraitBezel) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(useImageBezel, activeBezel?.cacheKey, isPortraitBezel) {
         bezelBmp = if (useImageBezel && activeBezel != null) {
-            withContext(Dispatchers.IO) { BezelRepository.loadBezelBitmap(context, activeBezel) }
+            withContext(Dispatchers.IO) {
+                BezelRepository.loadBezelBitmapForOrientation(context, activeBezel.cacheKey, isPortraitBezel)
+            }
         } else {
             null
         }
@@ -469,6 +472,7 @@ fun SaturnSkinOverlayView(
                             h = hInt.toFloat(),
                             viewport = rect,
                             bezel = loadedDef,
+                            bezelTitle = BezelRepository.localizedTitle(context, loadedDef),
                             bmp = loadedBmp,
                             alphaFactor = bezelAlpha,
                         )
@@ -522,6 +526,7 @@ private fun DrawScope.drawArtisticImageBezelFrame(
     h: Float,
     viewport: Rect,
     bezel: ImageBezelDef,
+    bezelTitle: String,
     bmp: Bitmap,
     alphaFactor: Float,
 ) {
@@ -534,12 +539,22 @@ private fun DrawScope.drawArtisticImageBezelFrame(
 
     val bw = bmp.width.coerceAtLeast(4)
     val bh = bmp.height.coerceAtLeast(4)
-    val sx = bw.toFloat() / bezel.canvasW.coerceAtLeast(1)
-    val sy = bh.toFloat() / bezel.canvasH.coerceAtLeast(1)
-    val cLeft = (bezel.cutLeft * sx).roundToInt().coerceIn(1, bw - 2)
-    val cTop = (bezel.cutTop * sy).roundToInt().coerceIn(0, bh - 2)
-    val cRight = (bezel.cutRight * sx).roundToInt().coerceIn(cLeft + 1, bw - 1)
-    val cBottom = (bezel.cutBottom * sy).roundToInt().coerceIn(cTop + 1, bh)
+    val usePortraitMetrics = (w < h) &&
+        bezel.portraitAssetFile.isNotBlank() &&
+        bezel.portraitCutRight > bezel.portraitCutLeft &&
+        bezel.portraitCutBottom > bezel.portraitCutTop
+    val refW = if (usePortraitMetrics) bezel.portraitCanvasW.coerceAtLeast(1) else bezel.canvasW.coerceAtLeast(1)
+    val refH = if (usePortraitMetrics) bezel.portraitCanvasH.coerceAtLeast(1) else bezel.canvasH.coerceAtLeast(1)
+    val rawCutL = if (usePortraitMetrics) bezel.portraitCutLeft else bezel.cutLeft
+    val rawCutT = if (usePortraitMetrics) bezel.portraitCutTop else bezel.cutTop
+    val rawCutR = if (usePortraitMetrics) bezel.portraitCutRight else bezel.cutRight
+    val rawCutB = if (usePortraitMetrics) bezel.portraitCutBottom else bezel.cutBottom
+    val sx = bw.toFloat() / refW
+    val sy = bh.toFloat() / refH
+    val cLeft = (rawCutL * sx).roundToInt().coerceIn(1, bw - 2)
+    val cTop = (rawCutT * sy).roundToInt().coerceIn(0, bh - 2)
+    val cRight = (rawCutR * sx).roundToInt().coerceIn(cLeft + 1, bw - 1)
+    val cBottom = (rawCutB * sy).roundToInt().coerceIn(cTop + 1, bh)
 
     val accent = parseBezelAccent(bezel.accentHex)
     val dim = 1.0f
@@ -798,7 +813,7 @@ private fun DrawScope.drawArtisticImageBezelFrame(
                         letterSpacing = 0.04f
                     }
                     val baseline = badgeTop + badgeH * 0.5f - (paint.descent() + paint.ascent()) * 0.5f
-                    canvas.nativeCanvas.drawText(bezel.title, w * 0.5f, baseline, paint)
+                    canvas.nativeCanvas.drawText(bezelTitle, w * 0.5f, baseline, paint)
                 }
             }
 

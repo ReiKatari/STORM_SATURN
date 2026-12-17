@@ -2,7 +2,6 @@
 <resources>
     <string name="translator_backlog_and_glossary_title">セリフ履歴とユーザー用語集</string>
     <string name="translator_backlog_title">セリフ履歴</string>
-    <string name="translator_glossary_title">ユーザー用語集</string>
     <string name="translator_backlog_tab_history">セリフ履歴（最大50件）</string>
     <string name="translator_backlog_tab_glossary">人名・用語辞典</string>
     <string name="translator_backlog_action_speak">読み上げ</string>

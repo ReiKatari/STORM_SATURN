@@ -15,7 +15,7 @@ $releasesDir = Join-Path $repoRoot "releases"
 if (-not (Test-Path $payloadDir)) { New-Item -ItemType Directory -Path $payloadDir -Force | Out-Null }
 if (-not (Test-Path $releasesDir)) { New-Item -ItemType Directory -Path $releasesDir -Force | Out-Null }
 
-$appVersion = "2.3.0"
+$appVersion = "2.4.1"
 try {
     [xml]$projXml = Get-Content $desktopProj
     $verNode = ($projXml.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ } | Select-Object -First 1)
@@ -90,9 +90,15 @@ if (-not (Test-Path $appExe)) { throw "Missing published executable: $appExe" }
 
 # Step 3: Locate CN=STORM TEAM Master Certificate & Sign Binaries
 Write-Host "[3/6] Signing desktop binaries with CN=STORM TEAM certificate..." -ForegroundColor Yellow
+$trustedThumb = "D996584B7CA0B17D2A348D321D06F1071CA46E58"
 $cert = Get-ChildItem Cert:\CurrentUser\My, Cert:\LocalMachine\My -ErrorAction SilentlyContinue |
-    Where-Object { $_.HasPrivateKey -and $_.Subject -like "*CN=STORM TEAM*" } |
+    Where-Object { $_.HasPrivateKey -and $_.Thumbprint -eq $trustedThumb } |
     Select-Object -First 1
+if (-not $cert) {
+    $cert = Get-ChildItem Cert:\CurrentUser\My, Cert:\LocalMachine\My -ErrorAction SilentlyContinue |
+        Where-Object { $_.HasPrivateKey -and $_.Subject -like "*CN=STORM TEAM*" } |
+        Select-Object -First 1
+}
 if (-not $cert) {
     throw "CRITICAL ERROR: CN=STORM TEAM certificate with private key not found in CurrentUser\My or LocalMachine\My!"
 }
@@ -139,7 +145,7 @@ function Invoke-StormSign([string]$TargetPath) {
     }
 }
 
-Get-ChildItem $publishDir -Recurse -File | Unblock-File -ErrorAction SilentlyContinue
+# (Unblock-File skipped for freshly built output - avoids 15-45s scan)
 Invoke-StormSign $appExe
 if (Test-Path $appDll) { Invoke-StormSign $appDll }
 if (Test-Path $coreDll) { Invoke-StormSign $coreDll }

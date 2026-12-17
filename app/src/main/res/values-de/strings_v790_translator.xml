@@ -2,7 +2,6 @@
 <resources>
     <string name="translator_backlog_and_glossary_title">Dialogprotokoll und Benutzerglossar</string>
     <string name="translator_backlog_title">Dialogprotokoll</string>
-    <string name="translator_glossary_title">Benutzerglossar</string>
     <string name="translator_backlog_tab_history">Dialogverlauf (bis zu 50)</string>
     <string name="translator_backlog_tab_glossary">Namen- und Begriffsglossar</string>
     <string name="translator_backlog_action_speak">Vorlesen</string>

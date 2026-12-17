@@ -2,9 +2,6 @@
 <resources>
     <string name="about_credits_drivers_vulkan_summary">Khronos Group (Vulkan, OpenGL ES, SPIR-V)、Mesa Freedreno / Turnip、malisx2 PanVK 与 bylaws (libadrenotools)</string>
     <string name="about_credits_drivers_vulkan_title">Vulkan、Mesa Turnip、PanVK 与 libadrenotools</string>
-    <string name="bezel_auto_fit_screen_summary">Adapt hardware bezel framing automatically to portrait and landscape aspect ratios</string>
-    <string name="bezel_auto_fit_screen_title">Auto-fit bezel to screen</string>
-    <string name="credits_drivers_vulkan">Vulkan, Mesa Turnip, PanVK and libadrenotools</string>
     <string name="input_disable_touch_controls_summary">隐藏屏幕上的所有虚拟按钮、十字键和摇杆</string>
     <string name="input_disable_touch_controls_title">禁用触摸控制</string>
     <string name="input_fast_forward_mode_hold">按住（按住期间加速）</string>
@@ -12,12 +9,9 @@
     <string name="input_fast_forward_mode_toggle">切换（按一次开/关）</string>
     <string name="input_hide_touch_on_gamepad_summary">连接实体手柄时自动隐藏所有屏幕虚拟按键</string>
     <string name="input_hide_touch_on_gamepad_title">连接手柄时自动隐藏触控</string>
-    <string name="input_lock_screen_view">切换屏幕视图锁定</string>
     <string name="menu_covers_and_badges">Covers &amp; Badges</string>
     <string name="mp_settings_open_hub_summary">管理本地房间、Sega Saturn 个人资料和 WFC 网络</string>
     <string name="mp_settings_open_hub_title">多人联机与 DS 个人资料</string>
-    <string name="pause_quick_auto_hide_gamepad">手柄连接时隐藏</string>
-    <string name="pause_quick_touch_controls">触控按键</string>
     <string name="saturn_console_auto">Auto (Detect from Disc)</string>
     <string name="saturn_console_model_title">Console Hardware Model</string>
     <string name="saturn_console_sega_saturn">Sega Saturn</string>
@@ -29,7 +23,6 @@
     <string name="saturn_overclock_desc_fmt">%1$s - 基于原机 28.6 MHz 按比例调整双 SH-2 时钟预算。</string>
     <string name="saturn_pause_sec_screen">SCREEN &amp; CONTROLS</string>
     <string name="saturn_pause_sec_states">SAVES &amp; TIME</string>
-    <string name="saturn_pause_sec_system">SYSTEM</string>
     <string name="saturn_pause_sec_tools">TOOLS &amp; SETTINGS</string>
     <string name="saturn_perf_desc_auto">Balances dual SH-2 clocks and thermal throttling dynamically for smooth 60 FPS.</string>
     <string name="saturn_perf_desc_balanced">Steady mid-high core affinity with ADPF pacing for consistent frame times.</string>
@@ -44,9 +37,6 @@
     <string name="saturn_threaded_scsp_summary">Run Saturn 32-channel SCSP audio synthesizer on a dedicated worker thread</string>
     <string name="saturn_threaded_scsp_title">Threaded SCSP Sound DSP</string>
     <string name="screen_view_lock_title">锁定屏幕视图</string>
-    <string name="screen_view_locked_blocked_toast">屏幕视图已锁定，请先解锁再更改布局或旋转。</string>
-    <string name="screen_view_locked_toast">屏幕视图已锁定</string>
-    <string name="screen_view_unlocked_toast">屏幕视图已解锁</string>
     <string name="shader_cat_analog_fx">模拟与复古特效</string>
     <string name="shader_cat_crt">CRT 显示器</string>
     <string name="shader_cat_featured">精选着色器</string>
@@ -54,14 +44,12 @@
     <string name="shader_cat_pixel">像素与平滑</string>
     <string name="shader_cat_upscale_aa">超分辨率与抗锯齿</string>
     <string name="storage_volume_internal">内部存储</string>
-    <string name="storage_volume_microsd">MicroSD</string>
     <string name="storage_volume_usb">USB OTG</string>
     <string name="storage_volumes_quick_summary">直接选择内部存储、MicroSD 或 USB OTG</string>
     <string name="storage_volumes_quick_title">快速存储卷选择</string>
     <string name="storm_compiler_mode_balanced">均衡模式</string>
     <string name="storm_compiler_mode_extreme">Extreme Overclock</string>
     <string name="storm_compiler_mode_safe">Safe Interpreter</string>
-    <string name="storm_compiler_mode_title">STORM COMPILER</string>
     <string name="storm_exec_profile_auto_hybrid">Auto Hybrid (Balanced)</string>
     <string name="storm_exec_profile_hw_upscale">Performance + 3D Upscale (HW)</string>
     <string name="storm_exec_profile_max_accuracy">Maximum Accuracy (SW+JIT)</string>
@@ -79,10 +67,6 @@
     <string name="multiplayer">多人联机</string>
     <string name="mp_hub_title">世嘉土星局域网 / NetLink 会话</string>
     <string name="mp_status_idle">未连接 (就绪)</string>
-    <string name="mp_status_ready">会话已激活</string>
-    <string name="mp_mode_host">创建</string>
-    <string name="mp_mode_join">加入</string>
-    <string name="mp_mode_netlink">NetLink</string>
     <string name="mp_room_label">房间名称</string>
     <string name="mp_host_ip_label">主机 IP</string>
     <string name="mp_port_label">UDP 端口</string>

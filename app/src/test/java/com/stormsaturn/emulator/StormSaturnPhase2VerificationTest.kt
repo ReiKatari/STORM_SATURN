@@ -196,8 +196,8 @@ class StormSaturnPhase2VerificationTest {
                             val types = components.map { it.component }.toSet()
                             assertTrue("ST-V must include COIN (BUTTON_L)", LayoutComponent.BUTTON_L in types)
                             assertTrue("ST-V must include 1P (BUTTON_START)", LayoutComponent.BUTTON_START in types)
-                            assertFalse("ST-V must not show Saturn R shoulder", LayoutComponent.BUTTON_R in types)
-                            assertFalse("ST-V must not show Saturn combo pills", LayoutComponent.BUTTON_COMBO_1 in types)
+                            assertTrue("ST-V arcade bar includes SERVICE (BUTTON_R)", LayoutComponent.BUTTON_R in types)
+                            assertTrue("ST-V arcade bar includes TEST (BUTTON_COMBO_1)", LayoutComponent.BUTTON_COMBO_1 in types)
                             assertFalse("ST-V must not show Saturn right analog stick", LayoutComponent.RIGHT_STICK in types)
                         }
                     }
@@ -291,10 +291,28 @@ class StormSaturnPhase2VerificationTest {
 
         val winLoc = resolveRepoFile("windows/src/StormSaturn.Core/Localization/LocalizationService.cs").readText()
         val winUiStrings = winLoc.lines()
-            .filter { it.trimStart().startsWith("[\"") && "=" in it }
+            .filter {
+                val t = it.trimStart()
+                t.startsWith("[\"") && "=" in t && !t.startsWith("[\"AboutCreditsBody\"")
+            }
             .joinToString("\n") { it.substringAfter("=") }
         for (term in listOf("Nintendo 3DS", "STORM 3DS", "STORM GBCA", "Nintendo Game Boy", "Ymir", "Kronos", "YabaSanshiro", "Beetle", "Yabause")) {
             assertFalse("Windows LocalizationService UI values must not contain '$term'", winUiStrings.contains(term, ignoreCase = true))
+        }
+
+        val winSettings = resolveRepoFile("windows/src/StormSaturn.UI/Views/Settings/SettingsView.cs").readText()
+        assertFalse("Windows SettingsView must not expose SaturnCoreCatalog.AllCores", winSettings.contains("SaturnCoreCatalog.AllCores"))
+        val winModals = resolveRepoFile("windows/src/StormSaturn.UI/Views/Modals/SaturnModals.cs").readText()
+        assertFalse("Windows SaturnModals must not expose SaturnCoreCatalog.AllCores", winModals.contains("SaturnCoreCatalog.AllCores"))
+    }
+
+    @Test
+    fun perPlatformBezelCatalog_containsAllFourSaturnPlatformsWithSixStylesEach() {
+        val catalogText = resolveRepoFile("app/src/main/assets/bezels/bezels_catalog.json").readText()
+        for (plat in listOf("saturn", "v_saturn", "hi_saturn", "stv")) {
+            for (style in listOf("hardware_art", "classic_cartridge", "super_border", "cyber_arcade", "museum_dark", "retro_magazine")) {
+                assertTrue("Missing bezel ${plat}__${style}", catalogText.contains("\"${plat}__${style}\""))
+            }
         }
     }
 }

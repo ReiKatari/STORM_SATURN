@@ -13,12 +13,6 @@
     <string name="feature_stats_menu_title">Statistik pemain</string>
     <string name="feature_stats_title">Statistik pemain</string>
     <string name="feature_stats_subtitle">Waktu bermain, jumlah dijalankan, dan aktivitas harian</string>
-    <string name="feature_stats_total_play_time">Total waktu bermain</string>
-    <string name="feature_stats_games_played">Game dimainkan</string>
-    <string name="feature_stats_total_launches">Total dijalankan</string>
-    <string name="feature_stats_daily_chart_title">Waktu bermain harian (7 hari terakhir)</string>
-    <string name="feature_stats_top_by_time">Game teratas menurut waktu bermain</string>
-    <string name="feature_stats_top_by_launches">Game teratas menurut jumlah dijalankan</string>
     <string name="feature_stats_launches_count">Dijalankan: %1$d</string>
     <string name="feature_stats_time_hm">%1$dj %2$dm</string>
     <string name="feature_stats_time_m">%1$dm</string>

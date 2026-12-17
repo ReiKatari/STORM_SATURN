@@ -64,6 +64,110 @@ public static partial class RetroArchSkslShaderEngine
         }
     }
 
+    private static readonly HashSet<string> s_internalPassFiles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "stock.slang",
+        "fsr1-easu.slang",
+        "fsr1-rcas.slang",
+        "fsr3-temporal.slang",
+        "rewind.slang",
+    };
+
+    private static readonly Dictionary<string, string> s_aliasCanonicalStems = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["dot"] = "handheld/dot",
+        ["handheld/dot"] = "handheld/dot",
+        ["crt-lottes"] = "crt/crt-lottes",
+        ["crt/crt-lottes"] = "crt/crt-lottes",
+        ["crt-lottes-fast"] = "crt/crt-lottes-fast",
+        ["crt/crt-lottes-fast"] = "crt/crt-lottes-fast",
+        ["crt-geom"] = "crt/crt-geom",
+        ["crt/crt-geom"] = "crt/crt-geom",
+        ["crt-easymode"] = "crt/crt-easymode",
+        ["crt/crt-easymode"] = "crt/crt-easymode",
+        ["zfast-crt"] = "crt/zfast-crt",
+        ["crt/zfast-crt"] = "crt/zfast-crt",
+        ["lcd-grid-v2"] = "handheld/lcd-grid-v2",
+        ["handheld/lcd-grid-v2"] = "handheld/lcd-grid-v2",
+        ["sabr-v3"] = "edge-smoothing/sabr/sabr",
+        ["edge-smoothing/sabr/sabr"] = "edge-smoothing/sabr/sabr",
+        ["vhs-retro"] = "vhs/vhs",
+        ["vhs/vhs"] = "vhs/vhs",
+    };
+
+    private static bool IsInternalPassShader(string baseDir, string fullPath)
+    {
+        string rel = Path.GetRelativePath(baseDir, fullPath).Replace('\\', '/');
+        if (rel.Contains("/shaders/", StringComparison.OrdinalIgnoreCase) ||
+            rel.StartsWith("shaders/", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+        return s_internalPassFiles.Contains(Path.GetFileName(fullPath));
+    }
+
+    public static string GetCanonicalShaderKey(string baseDir, string fullPath, bool isCustom)
+    {
+        if (isCustom)
+        {
+            return "custom:" + Path.GetFullPath(fullPath).Replace('\\', '/').ToLowerInvariant();
+        }
+        string rel = Path.GetRelativePath(baseDir, fullPath).Replace('\\', '/').TrimStart('/');
+        string ext = Path.GetExtension(rel);
+        string noExt = ext.Length > 0 ? rel[..^ext.Length] : rel;
+        if (s_aliasCanonicalStems.TryGetValue(noExt, out var canonical))
+        {
+            return "canonical:" + canonical;
+        }
+        return "preset:" + noExt.ToLowerInvariant();
+    }
+
+    public static int ResolveSelectedShaderIndex(IReadOnlyList<string> candidates, string? currentPath)
+    {
+        if (string.IsNullOrWhiteSpace(currentPath) || candidates.Count == 0) return -1;
+        string trimmed = currentPath.Trim();
+        string? normalizedFull = null;
+        try { normalizedFull = Path.GetFullPath(trimmed); } catch { }
+
+        if (normalizedFull != null)
+        {
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                try
+                {
+                    if (string.Equals(Path.GetFullPath(candidates[i]), normalizedFull, StringComparison.OrdinalIgnoreCase))
+                        return i;
+                }
+                catch { }
+            }
+        }
+
+        string normRel = trimmed.Replace('\\', '/').TrimStart('/');
+        for (int i = 0; i < candidates.Count; i++)
+        {
+            string candNorm = candidates[i].Replace('\\', '/');
+            if (candNorm.EndsWith("/" + normRel, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(candNorm, normRel, StringComparison.OrdinalIgnoreCase))
+            {
+                return i;
+            }
+        }
+
+        string ext = Path.GetExtension(normRel);
+        string noExt = ext.Length > 0 ? normRel[..^ext.Length] : normRel;
+        string targetStem = s_aliasCanonicalStems.TryGetValue(noExt, out var mapped) ? mapped : noExt;
+        for (int i = 0; i < candidates.Count; i++)
+        {
+            string candNorm = candidates[i].Replace('\\', '/');
+            string candExt = Path.GetExtension(candNorm);
+            string candNoExt = candExt.Length > 0 ? candNorm[..^candExt.Length] : candNorm;
+            if (candNoExt.EndsWith("/" + targetStem, StringComparison.OrdinalIgnoreCase))
+                return i;
+        }
+
+        return -1;
+    }
+
     public static List<string> DiscoverAllShaders()
     {
         var dirs = new[]
@@ -75,51 +179,45 @@ public static partial class RetroArchSkslShaderEngine
             SaturnPaths.RetroArchPackDirectory,
         };
 
-        var found = new List<string>();
-        var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var seenBundledNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var candidates = new List<(string FullPath, string BaseDir, bool IsCustom, int Rank)>();
+        var seenFullPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (string d in dirs)
         {
             if (!Directory.Exists(d)) continue;
-            bool isUserOrPack = string.Equals(d, SaturnPaths.CustomShadersDirectory, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(d, SaturnPaths.RetroArchPackDirectory, StringComparison.OrdinalIgnoreCase);
-            var opt = SearchOption.AllDirectories;
+            bool isCustom = string.Equals(d, SaturnPaths.CustomShadersDirectory, StringComparison.OrdinalIgnoreCase);
+            bool isPack = string.Equals(d, SaturnPaths.RetroArchPackDirectory, StringComparison.OrdinalIgnoreCase);
+            int dirRank = isCustom ? 30 : (isPack ? 20 : 0);
 
-            foreach (string ext in new[] { "*.slangp", "*.glslp" })
+            foreach (string ext in new[] { "*.slangp", "*.glslp", "*.slang", "*.glsl" })
             {
-                foreach (string f in Directory.EnumerateFiles(d, ext, opt).OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
+                int extRank = ext switch
+                {
+                    "*.slangp" => 0,
+                    "*.glslp" => 1,
+                    "*.slang" => 2,
+                    _ => 3
+                };
+                foreach (string f in Directory.EnumerateFiles(d, ext, SearchOption.AllDirectories).OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
                 {
                     string full = Path.GetFullPath(f);
-                    string name = Path.GetFileName(f);
-                    if (isUserOrPack ? seenPaths.Add(full) : (seenBundledNames.Add(name) && seenPaths.Add(full)))
-                    {
-                        found.Add(full);
-                    }
+                    if (!seenFullPaths.Add(full)) continue;
+                    if (!isCustom && IsInternalPassShader(d, full)) continue;
+                    string rel = Path.GetRelativePath(d, full).Replace('\\', '/');
+                    int subDirBias = rel.Contains('/') ? 0 : 5;
+                    candidates.Add((full, d, isCustom, dirRank + extRank + subDirBias));
                 }
             }
+        }
 
-            foreach (string ext in new[] { "*.glsl", "*.slang" })
+        var found = new List<string>();
+        var seenCanonicalKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in candidates.OrderBy(c => c.Rank).ThenBy(c => c.FullPath, StringComparer.OrdinalIgnoreCase))
+        {
+            string key = GetCanonicalShaderKey(item.BaseDir, item.FullPath, item.IsCustom);
+            if (seenCanonicalKeys.Add(key))
             {
-                foreach (string f in Directory.EnumerateFiles(d, ext, opt).OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
-                {
-                    string full = Path.GetFullPath(f);
-                    string name = Path.GetFileName(f);
-                    string stem = Path.GetFileNameWithoutExtension(f);
-                    bool isDotGlsl = string.Equals(name, "dot.glsl", StringComparison.OrdinalIgnoreCase);
-                    bool hasMatchingPreset = !isDotGlsl && (
-                        seenBundledNames.Contains(stem + ".slangp")
-                        || seenBundledNames.Contains(stem + ".glslp")
-                        || File.Exists(Path.ChangeExtension(full, ".slangp"))
-                        || File.Exists(Path.ChangeExtension(full, ".glslp")));
-
-                    if (hasMatchingPreset) continue;
-
-                    if (isUserOrPack ? seenPaths.Add(full) : (seenBundledNames.Add(name) && seenPaths.Add(full)))
-                    {
-                        found.Add(full);
-                    }
-                }
+                found.Add(item.FullPath);
             }
         }
 

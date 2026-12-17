@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="saturn_overlay_picker_title">触屏叠加与摇杆模式</string>
+    <string name="saturn_overlay_picker_subtitle">左侧操控方式、手柄连接自动隐藏与透明度</string>
+    <string name="saturn_left_control_mode_title">左侧操控方式</string>
+    <string name="saturn_left_mode_dpad">经典十字键</string>
+    <string name="saturn_left_mode_dpad_desc">世嘉土星 8 向十字方向键</string>
+    <string name="saturn_left_mode_stick">虚拟摇杆</string>
+    <string name="saturn_left_mode_stick_desc">固定屏幕模拟摇杆</string>
+    <string name="saturn_left_mode_floating">隐形浮动摇杆</string>
+    <string name="saturn_left_mode_floating_desc">轻触屏幕左半区任意位置即可操控</string>
+    <string name="saturn_left_mode_arcade_lever">8 向街机摇杆</string>
+    <string name="saturn_left_mode_arcade_lever_desc">固定 8 向街机框体操纵杆</string>
+    <string name="saturn_left_mode_floating_arcade">隐形浮动街机摇杆</string>
+    <string name="saturn_left_mode_floating_arcade_desc">可在屏幕左半区任意位置触发街机摇杆</string>
+    <string name="saturn_pad_type_p2_title">玩家 2 控制器类型</string>
+    <string name="saturn_pause_netplay_tile">联机对战</string>
+</resources>

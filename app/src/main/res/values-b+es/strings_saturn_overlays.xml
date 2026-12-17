@@ -21,7 +21,6 @@
     <string name="saturn_ram_switch_softcore">Cambiar a Softcore</string>
     <string name="saturn_ram_reset_search">Reiniciar búsqueda</string>
     <string name="saturn_screen_orientation_lock">Bloqueo de orientación</string>
-    <string name="saturn_orientation_auto">Auto</string>
     <string name="saturn_orientation_portrait">Vertical</string>
     <string name="saturn_orientation_landscape">Horizontal</string>
     <string name="saturn_edit_layout">Abrir editor de diseño</string>
@@ -40,7 +39,6 @@
     <string name="saturn_region_europe">EUR (PAL)</string>
     <string name="saturn_region_taiwan_korea">TWN / KOR</string>
     <string name="saturn_hardcore_badge">HARDCORE</string>
-    <string name="saturn_softcore_badge">SOFTCORE</string>
     <string name="saturn_hud_fps_fmt">FPS: %1$.1f</string>
     <string name="saturn_hardcore_reset">Modo Hardcore activado - Saturn reiniciada</string>
     <string name="saturn_ra_unlocked_fmt">Logro desbloqueado! (#%1$d)</string>

@@ -14,17 +14,12 @@
     <string name="rom_info_file_name_label">File name</string>
     <string name="rom_info_file_size_label">File size</string>
     <string name="rom_info_platform_label">Platform</string>
-    <string name="rom_info_game_code_label">Cartridge code</string>
     <string name="rom_info_play_time_label">Play time</string>
     <string name="rom_info_last_played_label">Last played</string>
     <string name="rom_info_never_played">Never</string>
-    <string name="feature_stats_sort_time">By time</string>
-    <string name="feature_stats_sort_launches">By launches</string>
-    <string name="feature_stats_sort_recent">Recent</string>
     <string name="cheats_search_hint">Search cheats...</string>
     <string name="cheats_disable_all">Disable all</string>
     <string name="cheats_disable_all_confirm_title">Disable all cheats</string>
     <string name="cheats_disable_all_confirm_message">Are you sure you want to disable all active cheats for this game?</string>
-    <string name="cheats_all_disabled_toast">All cheats disabled</string>
     <string name="error_cheat_line_format">Line %1$d: Action Replay format required (XXXXXXXX YYYYYYYY)</string>
 </resources>

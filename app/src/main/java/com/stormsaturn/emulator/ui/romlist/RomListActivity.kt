@@ -127,8 +127,17 @@ class RomListActivity : AppCompatActivity() {
         val lower = docName.lowercase()
         val vm = viewModel
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching {
-                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            val writeGranted = runCatching {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+                true
+            }.getOrDefault(false)
+            if (!writeGranted) {
+                runCatching {
+                    contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
             }
             val rom = vm.getRomAtUri(uri)
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {

@@ -40,7 +40,10 @@ public sealed record SaturnSkinPalette(
     bool IsTranslucent,
     bool IsMetallic,
     string BrandTitle
-);
+)
+{
+    public string LocalizedDisplayName => LocalizationService.GetSkinName(Skin, DisplayName);
+}
 
 /// <summary>
 /// Procedural 30-skin Sega Saturn 3D Console Chassis & Bezel renderer using SkiaSharp 3.119.4 (SKFont, zero CS0618).
@@ -437,7 +440,7 @@ public sealed class SaturnSkinCanvasControl : Control
             return wb;
         }
 
-        var bmp = BezelCatalogService.Instance.LoadBezelBitmap(entry.Id);
+        var bmp = BezelCatalogService.Instance.LoadBezelBitmap(entry.Id, isPortrait: false, platform: platform);
         if (bmp != null)
         {
             FitAspect(w * 0.72, h * 0.88, 4.0 / 3.0, out double sw, out double sh);
@@ -471,8 +474,9 @@ public sealed class SaturnSkinCanvasControl : Control
 
         if (!string.IsNullOrEmpty(imageBezelKey))
         {
-            var entry = BezelCatalogService.Instance.FindBezel(imageBezelKey);
-            var bmp = BezelCatalogService.Instance.LoadBezelBitmap(imageBezelKey);
+            bool usePortrait = w < h && !isPreview;
+            var entry = BezelCatalogService.Instance.FindBezel(imageBezelKey, platform);
+            var bmp = BezelCatalogService.Instance.LoadBezelBitmap(imageBezelKey, isPortrait: usePortrait, platform: platform);
             if (bmp != null)
             {
                 DrawArtisticBezel(canvas, w, h, screenRect, platform, bmp, entry, nightDimming, bezelBrightness, isPreview);
@@ -491,6 +495,8 @@ public sealed class SaturnSkinCanvasControl : Control
 
     private static string GetPlatformDisplayName(SaturnPlatformKind platform) => platform switch
     {
+        SaturnPlatformKind.VSaturn => "VICTOR V-SATURN",
+        SaturnPlatformKind.HiSaturn => "HITACHI Hi-SATURN",
         SaturnPlatformKind.SegaStv => "SEGA ST-V TITAN",
         _ => "SEGA SATURN",
     };
@@ -514,10 +520,12 @@ public sealed class SaturnSkinCanvasControl : Control
 
         float bw = bezelBmp.Width;
         float bh = bezelBmp.Height;
-        float cutL = Math.Clamp(entry?.CutLeft ?? (bw * 0.133f), 1f, bw * 0.45f);
-        float cutT = Math.Clamp(entry?.CutTop ?? (bh * 0.014f), 0f, bh * 0.35f);
-        float cutR = Math.Clamp(entry?.CutRight ?? (bw * 0.867f), cutL + 16f, bw - 1f);
-        float cutB = Math.Clamp(entry?.CutBottom ?? (bh * 0.986f), cutT + 16f, bh);
+        bool usePortraitCut = w < h && !isPreview && entry != null && !string.IsNullOrEmpty(entry.PortraitFullPath)
+            && entry.PortraitCutRight > entry.PortraitCutLeft && entry.PortraitCutBottom > entry.PortraitCutTop;
+        float cutL = Math.Clamp(usePortraitCut ? entry!.PortraitCutLeft : (entry?.CutLeft ?? (bw * 0.172f)), 1f, bw * 0.45f);
+        float cutT = Math.Clamp(usePortraitCut ? entry!.PortraitCutTop : (entry?.CutTop ?? (bh * 0.062f)), 0f, bh * 0.35f);
+        float cutR = Math.Clamp(usePortraitCut ? entry!.PortraitCutRight : (entry?.CutRight ?? (bw * 0.828f)), cutL + 16f, bw - 1f);
+        float cutB = Math.Clamp(usePortraitCut ? entry!.PortraitCutBottom : (entry?.CutBottom ?? (bh * 0.938f)), cutT + 16f, bh);
 
         float sx = (float)screenRect.X;
         float sy = (float)screenRect.Y;
@@ -713,7 +721,9 @@ public sealed class SaturnSkinCanvasControl : Control
             };
             canvas.DrawRect(new SKRect(0f, 0f, w, marqueeH), marqueeVignette);
 
-            string titleText = entry?.Title ?? GetPlatformDisplayName(platform);
+            string titleText = entry != null
+                ? (entry.IsCustom ? entry.Title : LocalizationService.GetBezelTitle(entry.Platform, entry.VariantStyle, entry.Title))
+                : GetPlatformDisplayName(platform);
             using var mType = SKTypeface.FromFamilyName("Segoe UI", SKFontStyleWeight.Bold, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright);
             using var mFont = new SKFont(mType, isPreview ? 7.5f : Math.Clamp(marqueeH * 0.19f, 11f, 17f));
             using var mPaint = new SKPaint { Color = SKColors.White, IsAntialias = true };

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="v790_ram_cheat_finder_tab">RAMチート検索</string>
-    <string name="v790_ram_finder_title">メモリスキャナー</string>
     <string name="v790_ram_bitness_8">8ビット (1バイト)</string>
     <string name="v790_ram_bitness_16">16ビット (2バイト)</string>
     <string name="v790_ram_bitness_32">32ビット (4バイト)</string>
@@ -19,17 +18,11 @@
     <string name="v790_ram_prev_val">前回: %1$s</string>
     <string name="v790_ram_btn_test">テスト</string>
     <string name="v790_ram_btn_create_cheat">チート作成</string>
-    <string name="v790_ram_test_success">RAMに書き込みました</string>
-    <string name="v790_ram_test_fail">書き込み失敗</string>
     <string name="v790_ram_cheat_created">チートを作成してクリップボードにコピーしました！</string>
     <string name="v790_ram_enter_value">値を入力...</string>
     <string name="v790_ram_cheat_name">RAM 0x%1$08X</string>
     <string name="v790_ram_hex_input">HEX</string>
     <string name="v790_ram_dec_input">DEC</string>
     <string name="v790_ram_not_ready">エミュレータのRAMが利用できません</string>
-    <string name="v790_ram_searching">メモリをスキャン中...</string>
-    <string name="mic_agc_noise_gate_title">適応型ノイズゲートとマイクAGC</string>
-    <string name="mic_agc_noise_gate_summary">DCノイズ低減、環境雑音抑制、および音量自動正規化</string>
-    <string name="v790_vulkan_pipeline_cache_status">Vulkanシェーダーパイプラインキャッシュ有効</string>
     <string name="v790_ram_value_required">値の入力が必要です</string>
 </resources>

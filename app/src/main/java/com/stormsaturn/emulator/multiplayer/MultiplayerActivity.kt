@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -29,7 +30,6 @@ import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Wifi
@@ -52,6 +52,8 @@ import com.stormsaturn.emulator.NativeCoreLoader
 import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.core.NativeSaturnCore
 import com.stormsaturn.emulator.impl.emulator.SaturnRuntimeBridge
+import com.stormsaturn.emulator.ui.common.UnifiedBackButton
+import com.stormsaturn.emulator.ui.common.WatermelonRowSeparator
 import com.stormsaturn.emulator.ui.theme.AppThemeManager
 import com.stormsaturn.emulator.ui.theme.StormTheme
 import com.stormsaturn.emulator.ui.theme.watermelon
@@ -70,7 +72,13 @@ private data class DiscoveredRoomUi(
 
 class MultiplayerActivity : AppCompatActivity() {
 
-    private val relayClient = StormInternetRelayClient()
+    companion object {
+        private val liveSessionRelayClient = StormInternetRelayClient()
+    }
+
+    private val ownedRelayClient = StormInternetRelayClient()
+    private val relayClient: StormInternetRelayClient
+        get() = if (SaturnRuntimeBridge.activeHandle != 0L && ownedHandle == 0L) liveSessionRelayClient else ownedRelayClient
 
     @Volatile
     private var ownedHandle: Long = 0L
@@ -85,7 +93,9 @@ class MultiplayerActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        relayClient.dispose()
+        if (ownedHandle != 0L || SaturnRuntimeBridge.activeHandle == 0L) {
+            ownedRelayClient.dispose()
+        }
         val handle = ownedHandle
         if (handle != 0L) {
             runCatching { NativeCoreLoader.netplayStop(handle) }
@@ -130,7 +140,9 @@ class MultiplayerActivity : AppCompatActivity() {
 
                 DisposableEffect(Unit) {
                     onDispose {
-                        relayClient.stopPump(closeIfHost = true)
+                        if (ownedHandle != 0L || SaturnRuntimeBridge.activeHandle == 0L) {
+                            relayClient.stopPump(closeIfHost = true)
+                        }
                     }
                 }
 
@@ -243,6 +255,12 @@ class MultiplayerActivity : AppCompatActivity() {
                                         val slot = if (hostRole) 0 else 1
                                         if (handle != 0L) {
                                             NativeCoreLoader.netplayStartInternet(handle, nativeMode, cleanCode, slot, gameTitle)
+                                            if (ownedHandle == 0L && SaturnRuntimeBridge.activeHandle == handle) {
+                                                SaturnRuntimeBridge.onSessionDetachStop = {
+                                                    liveSessionRelayClient.stopPump(closeIfHost = true)
+                                                    runCatching { NativeCoreLoader.netplayStop(handle) }
+                                                }
+                                            }
                                         }
                                         relayClient.startNativePump(handle)
                                         true to cleanCode
@@ -265,15 +283,14 @@ class MultiplayerActivity : AppCompatActivity() {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .systemBarsPadding()
-                            .padding(16.dp)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                            .systemBarsPadding(),
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                            IconButton(onClick = { finish() }) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = colors.text)
-                            }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                        ) {
                             Text(
                                 text = stringResource(R.string.multiplayer),
                                 color = colors.text,
@@ -285,6 +302,16 @@ class MultiplayerActivity : AppCompatActivity() {
                                 Icon(Icons.Filled.Wifi, contentDescription = null, tint = accent)
                             }
                         }
+                        WatermelonRowSeparator()
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
 
                         Column(
                             modifier = Modifier
@@ -535,6 +562,17 @@ class MultiplayerActivity : AppCompatActivity() {
                                     }
                                 }
                             }
+                        }
+                        }
+                        WatermelonRowSeparator()
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(colors.bg)
+                                .padding(vertical = if (androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }) 4.dp else 6.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            UnifiedBackButton(onClick = { finish() })
                         }
                     }
                 }

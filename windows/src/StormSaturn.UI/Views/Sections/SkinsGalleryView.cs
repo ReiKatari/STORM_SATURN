@@ -26,7 +26,8 @@ namespace StormSaturn.UI.Views.Sections;
 /// </summary>
 public sealed class SkinsGalleryView : Grid
 {
-    private readonly StackPanel _tabsRow;
+    private readonly ComboBox _platCombo;
+    private bool _updatingPlatCombo;
     private readonly StackPanel _bodyStack;
     private readonly TextBlock _titleText;
     private readonly TextBlock _subtitleText;
@@ -49,11 +50,38 @@ public sealed class SkinsGalleryView : Grid
         titleCol.Children.Add(_subtitleText);
         hGrid.Children.Add(titleCol);
 
-        _tabsRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-        AddSystemTab(0, "Sega Saturn");
-        AddSystemTab(1, "Sega ST-V");
-        hGrid.Children.Add(_tabsRow);
-        Grid.SetColumn(_tabsRow, 1);
+        _platCombo = new ComboBox
+        {
+            MinWidth = 220,
+            Height = 36,
+            CornerRadius = new CornerRadius(10),
+            VerticalAlignment = VerticalAlignment.Center,
+            Cursor = new Cursor(StandardCursorType.Hand)
+        };
+        (int Idx, string Label, string Icon)[] platItems =
+        [
+            (0, "Sega Saturn", "ic_plat_saturn.png"),
+            (1, "JVC V-Saturn", "ic_plat_vsaturn.png"),
+            (2, "Hitachi Hi-Saturn", "ic_plat_hisaturn.png"),
+            (3, "Sega ST-V", "ic_plat_stv.png"),
+        ];
+        foreach (var (idx, lbl, ico) in platItems)
+        {
+            _platCombo.Items.Add(new ComboBoxItem { Tag = idx, Content = StormDropdownIcons.BuildRow(ico, lbl) });
+        }
+        _platCombo.SelectedIndex = 0;
+        _platCombo.SelectionChanged += (_, _) =>
+        {
+            if (_updatingPlatCombo) return;
+            if (_platCombo.SelectedItem is ComboBoxItem { Tag: int idx } && idx != _selectedSystemTab)
+            {
+                AuroraTactileFeedbackService.Instance.PlayClick();
+                _selectedSystemTab = idx;
+                RefreshBody();
+            }
+        };
+        hGrid.Children.Add(_platCombo);
+        Grid.SetColumn(_platCombo, 1);
 
         headerCard.Content = hGrid;
         Children.Add(headerCard);
@@ -77,15 +105,15 @@ public sealed class SkinsGalleryView : Grid
                 {
                     hGrid.ColumnDefinitions = new ColumnDefinitions("*");
                     hGrid.RowDefinitions = new RowDefinitions("Auto,Auto");
-                    Grid.SetColumn(_tabsRow, 0);
-                    Grid.SetRow(_tabsRow, 1);
+                    Grid.SetColumn(_platCombo, 0);
+                    Grid.SetRow(_platCombo, 1);
                 }
                 else
                 {
                     hGrid.ColumnDefinitions = new ColumnDefinitions("*,Auto");
                     hGrid.RowDefinitions = new RowDefinitions("Auto");
-                    Grid.SetColumn(_tabsRow, 1);
-                    Grid.SetRow(_tabsRow, 0);
+                    Grid.SetColumn(_platCombo, 1);
+                    Grid.SetRow(_platCombo, 0);
                 }
                 ApplyOvGridLayout();
             }
@@ -126,50 +154,32 @@ public sealed class SkinsGalleryView : Grid
         }
     }
 
-    private void AddSystemTab(int idx, string code)
-    {
-        var b = new Border
-        {
-            Height = 36,
-            Padding = new Thickness(16, 4),
-            CornerRadius = new CornerRadius(10),
-            BorderThickness = new Thickness(1.5),
-            Cursor = new Cursor(StandardCursorType.Hand),
-            Child = new TextBlock { Text = code, FontSize = 12.5, FontWeight = FontWeight.Bold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center }
-        };
-        b.PointerPressed += (_, _) =>
-        {
-            AuroraTactileFeedbackService.Instance.PlayClick();
-            _selectedSystemTab = idx;
-            RefreshBody();
-        };
-        _tabsRow.Children.Add(b);
-    }
-
     public void RefreshBody()
     {
         bool isRu = string.Equals(LocalizationService.CurrentLanguage, "ru", StringComparison.OrdinalIgnoreCase);
         _titleText.Foreground = StormThemeBrushes.Accent;
         _subtitleText.Foreground = StormThemeBrushes.SecondaryText;
 
-        Color[] tabColors = [Color.Parse("#3B82F6"), Color.Parse("#0891B2")];
-        for (int i = 0; i < _tabsRow.Children.Count; i++)
+        _updatingPlatCombo = true;
+        try
         {
-            if (_tabsRow.Children[i] is Border b)
+            if (_selectedSystemTab >= 0 && _selectedSystemTab < _platCombo.Items.Count)
             {
-                bool sel = i == _selectedSystemTab;
-                Color c = tabColors[i];
-                b.Background = sel ? new SolidColorBrush(Color.FromArgb(200, c.R, c.G, c.B)) : StormThemeBrushes.RowSurface;
-                b.BorderBrush = new SolidColorBrush(sel ? c : Color.FromArgb(80, c.R, c.G, c.B));
-                if (b.Child is TextBlock tb) tb.Foreground = sel ? Brushes.White : StormThemeBrushes.BodyText;
+                _platCombo.SelectedIndex = _selectedSystemTab;
             }
+        }
+        finally
+        {
+            _updatingPlatCombo = false;
         }
 
         _bodyStack.Children.Clear();
         var s = StormSaturnUiState.Instance.Settings;
         SaturnPlatformKind plat = _selectedSystemTab switch
         {
-            1 => SaturnPlatformKind.SegaStv,
+            1 => SaturnPlatformKind.VSaturn,
+            2 => SaturnPlatformKind.HiSaturn,
+            3 => SaturnPlatformKind.SegaStv,
             _ => SaturnPlatformKind.SegaSaturn,
         };
         var prof = s.GetOverlayProfileForPlatform(plat);
@@ -234,7 +244,9 @@ public sealed class SkinsGalleryView : Grid
             {
                 _selectedSystemTab = nextPlat switch
                 {
-                    SaturnPlatformKind.SegaStv => 1,
+                    SaturnPlatformKind.VSaturn => 1,
+                    SaturnPlatformKind.HiSaturn => 2,
+                    SaturnPlatformKind.SegaStv => 3,
                     _ => 0,
                 };
                 RefreshBody();
@@ -269,8 +281,11 @@ public sealed class SkinsGalleryView : Grid
 
         controlsCol.Children.Add(CreateCombo(
             LocalizationService.T("LblButtonTheme34"),
-            SaturnTouchOverlayControl.AllButtonThemes.Select(b => b.DisplayName).ToArray(),
-            Math.Clamp((int)prof.ButtonTheme, 0, SaturnTouchOverlayControl.AllButtonThemes.Count - 1),
+            SaturnTouchOverlayControl.AllButtonThemes.Select(b => b.LocalizedDisplayName).ToArray(),
+            Math.Clamp(
+                SaturnTouchOverlayControl.AllButtonThemes.Select((b, idx) => (b, idx)).FirstOrDefault(x => x.b.Theme == prof.ButtonTheme).idx,
+                0,
+                SaturnTouchOverlayControl.AllButtonThemes.Count - 1),
             idx =>
             {
                 prof.ButtonTheme = SaturnTouchOverlayControl.AllButtonThemes[idx].Theme;
@@ -513,14 +528,9 @@ public sealed class SkinsGalleryView : Grid
         var shaderFiles = RetroArchSkslShaderEngine.DiscoverAllShaders();
         var shaderLabels = new List<string> { LocalizationService.T("SlangNone") };
         shaderLabels.AddRange(shaderFiles.Select(Path.GetFileName)!);
-        int shaderIdx = 0;
         string curShader = !string.IsNullOrWhiteSpace(prof.RetroArchShaderPath) ? prof.RetroArchShaderPath : s.SlangpShaderPath;
-        if (!string.IsNullOrWhiteSpace(curShader))
-        {
-            int found = shaderFiles.FindIndex(f => string.Equals(f, curShader, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(Path.GetFileName(f), Path.GetFileName(curShader), StringComparison.OrdinalIgnoreCase));
-            if (found >= 0) shaderIdx = found + 1;
-        }
+        int matchedShader = RetroArchSkslShaderEngine.ResolveSelectedShaderIndex(shaderFiles, curShader);
+        int shaderIdx = matchedShader >= 0 ? matchedShader + 1 : 0;
         screenStack.Children.Add(CreateCombo("RetroArch Shader (.glsl/.glslp/.slang/.slangp)", shaderLabels.ToArray(), shaderIdx, idx =>
         {
             prof.RetroArchShaderPath = idx == 0 ? string.Empty : shaderFiles[idx - 1];
@@ -559,7 +569,9 @@ public sealed class SkinsGalleryView : Grid
         if (_studioLivePreview == null) return;
         SaturnPlatformKind plat = platOverride ?? _selectedSystemTab switch
         {
-            1 => SaturnPlatformKind.SegaStv,
+            1 => SaturnPlatformKind.VSaturn,
+            2 => SaturnPlatformKind.HiSaturn,
+            3 => SaturnPlatformKind.SegaStv,
             _ => SaturnPlatformKind.SegaSaturn,
         };
         var skinPal = SaturnSkinCanvasControl.GetPalette(prof.ConsoleSkin);
@@ -615,7 +627,7 @@ public sealed class SkinsGalleryView : Grid
         stack.Children.Add(preview);
         stack.Children.Add(new TextBlock
         {
-            Text = pal.Skin == SaturnConsoleSkin.None ? LocalizationService.T("ShellNone") : pal.DisplayName,
+            Text = pal.Skin == SaturnConsoleSkin.None ? LocalizationService.T("ShellNone") : pal.LocalizedDisplayName,
             FontSize = 11.5,
             FontWeight = isSelected ? FontWeight.Bold : FontWeight.SemiBold,
             Foreground = StormThemeBrushes.PrimaryText,
@@ -651,7 +663,7 @@ public sealed class SkinsGalleryView : Grid
                 Children =
                 {
                     new Image { Source = bmp, Height = 86, Stretch = Stretch.Uniform },
-                    new TextBlock { Text = pal.DisplayName, FontSize = 11, FontWeight = selected ? FontWeight.Bold : FontWeight.SemiBold, Foreground = StormThemeBrushes.PrimaryText, TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Center }
+                    new TextBlock { Text = pal.LocalizedDisplayName, FontSize = 11, FontWeight = selected ? FontWeight.Bold : FontWeight.SemiBold, Foreground = StormThemeBrushes.PrimaryText, TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Center }
                 }
             }
         };

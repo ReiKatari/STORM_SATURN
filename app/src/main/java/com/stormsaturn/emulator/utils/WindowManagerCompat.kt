@@ -11,7 +11,7 @@ import androidx.core.content.getSystemService
 object WindowManagerCompat {
 
     fun getWindowSize(context: Context): Point {
-        val windowService = context.getSystemService<WindowManager>()!!
+        val windowService = requireNotNull(context.getSystemService<WindowManager>())
 
         var cutout: DisplayCutout? = null
         val sizePoint = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

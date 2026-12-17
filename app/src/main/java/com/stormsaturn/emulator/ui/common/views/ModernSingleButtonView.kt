@@ -79,8 +79,10 @@ class ModernSingleButtonView @JvmOverloads constructor(
 
     private var buttonScale = 1.0f
     private var buttonGlow = 0.0f
-    private var isToggledOn: Boolean = true
+    private var toggleGlow = 0.0f
+    private var isToggledOn: Boolean = false
     private var animator: ValueAnimator? = null
+    private var toggleAnimator: ValueAnimator? = null
     private val pressInterpolator = android.view.animation.DecelerateInterpolator(1.5f)
     private val releaseInterpolator = android.view.animation.OvershootInterpolator(1.3f)
     var isStvArcadeMode: Boolean = false
@@ -96,7 +98,29 @@ class ModernSingleButtonView @JvmOverloads constructor(
     fun setToggleState(enabled: Boolean) {
         if (isToggledOn != enabled) {
             isToggledOn = enabled
-            invalidate()
+            val isDynamicToggle = component == LayoutComponent.BUTTON_FAST_FORWARD_TOGGLE ||
+                component == LayoutComponent.BUTTON_REWIND ||
+                component == LayoutComponent.BUTTON_TOGGLE_ANALOG_STICK ||
+                component == LayoutComponent.BUTTON_TRANSLATE ||
+                component == LayoutComponent.BUTTON_LOCK_ROTATION ||
+                component == LayoutComponent.BUTTON_TOGGLE_EXTRA_BUTTONS
+            if (isDynamicToggle) {
+                toggleAnimator?.cancel()
+                val startVal = toggleGlow
+                val targetVal = if (enabled) 1.0f else 0.0f
+                toggleAnimator = ValueAnimator.ofFloat(startVal, targetVal).apply {
+                    duration = 220L
+                    interpolator = android.view.animation.DecelerateInterpolator(1.4f)
+                    addUpdateListener { va ->
+                        toggleGlow = (va.animatedValue as Float).coerceIn(0f, 1f)
+                        invalidate()
+                    }
+                    start()
+                }
+            } else {
+                toggleGlow = 0.0f
+                invalidate()
+            }
         }
     }
 
@@ -153,6 +177,8 @@ class ModernSingleButtonView @JvmOverloads constructor(
         holdTimerRunnable = null
         animator?.cancel()
         animator = null
+        toggleAnimator?.cancel()
+        toggleAnimator = null
         isStickyLocked = false
         super.onDetachedFromWindow()
     }
@@ -160,10 +186,10 @@ class ModernSingleButtonView @JvmOverloads constructor(
     private fun getLabel(): String {
         return when (component) {
             LayoutComponent.BUTTON_L -> if (isStvArcadeMode) "COIN" else "L"
-            LayoutComponent.BUTTON_R -> "R"
+            LayoutComponent.BUTTON_R -> if (isStvArcadeMode) "SVC" else "R"
             LayoutComponent.BUTTON_START -> if (isStvArcadeMode) "1P" else "START"
             LayoutComponent.BUTTON_DISC_SWAP -> "DISC"
-            LayoutComponent.BUTTON_COMBO_1 -> "ABC"
+            LayoutComponent.BUTTON_COMBO_1 -> if (isStvArcadeMode) "TEST" else "ABC"
             LayoutComponent.BUTTON_COMBO_2 -> "XYZ"
             else -> ""
         }
@@ -220,9 +246,10 @@ class ModernSingleButtonView @JvmOverloads constructor(
         val normalStroke = palette.housingStroke
         val activeStroke = palette.accentGlow
 
-        strokePaint.color = lerpColor(normalStroke, activeStroke, buttonGlow)
+        val effGlow = kotlin.math.max(buttonGlow, toggleGlow)
+        strokePaint.color = lerpColor(normalStroke, activeStroke, effGlow)
         activeGlowPaint.color = Color.argb(
-            (buttonGlow * 170f).toInt().coerceIn(0, 255),
+            (effGlow * 175f).toInt().coerceIn(0, 255),
             Color.red(palette.accentGlow),
             Color.green(palette.accentGlow),
             Color.blue(palette.accentGlow),
@@ -293,7 +320,7 @@ class ModernSingleButtonView @JvmOverloads constructor(
             canvas.drawRoundRect(rect, rx, rx, bgPaint)
             bgPaint.shader = null
             canvas.drawLine(rect.left + rx, rect.top + 2f, rect.right - rx, rect.top + 2f, rimHighlightPaint)
-            canvas.drawRoundRect(rect, rx, rx, if (buttonGlow > 0.2f) activeStrokePaint else strokePaint)
+            canvas.drawRoundRect(rect, rx, rx, if (effGlow > 0.2f) activeStrokePaint else strokePaint)
 
             drawTextLabel(canvas, cx, cy, getLabel(), min(w, h) * 0.31f, w - padding * 4, buttonStyle)
         } else {
@@ -301,13 +328,17 @@ class ModernSingleButtonView @JvmOverloads constructor(
             // Drop shadow
             canvas.drawRoundRect(RectF(rect.left + 2f, rect.top + 3.5f, rect.right + 2f, rect.bottom + 3.5f), rx, rx, shadowPaint)
 
-            val offTop = if (isToggledOn) baseTop else Color.parseColor("#B3222732")
-            val offBot = if (isToggledOn) baseBot else Color.parseColor("#B314171E")
+            val offTop = Color.parseColor("#D9232936")
+            val offBot = Color.parseColor("#D9141822")
             apply3dGradient(
                 rect,
-                lerpColor(offTop, activeTop, buttonGlow),
-                lerpColor(offBot, activeBot, buttonGlow),
+                lerpColor(offTop, activeTop, effGlow),
+                lerpColor(offBot, activeBot, effGlow),
             )
+            if (effGlow > 0.02f) {
+                val glowRect = RectF(rect.left - 3f, rect.top - 3f, rect.right + 3f, rect.bottom + 3f)
+                canvas.drawRoundRect(glowRect, rx + 3f, rx + 3f, activeGlowPaint)
+            }
             if (buttonGlow > 0f) {
                 val glowRect = RectF(rect.left - 3f, rect.top - 3f, rect.right + 3f, rect.bottom + 3f)
                 canvas.drawRoundRect(glowRect, rx + 3f, rx + 3f, activeGlowPaint)
@@ -315,7 +346,7 @@ class ModernSingleButtonView @JvmOverloads constructor(
             canvas.drawRoundRect(rect, rx, rx, bgPaint)
             bgPaint.shader = null
             canvas.drawLine(rect.left + rx, rect.top + 2f, rect.right - rx, rect.top + 2f, rimHighlightPaint)
-            canvas.drawRoundRect(rect, rx, rx, if (buttonGlow > 0.2f) activeStrokePaint else strokePaint)
+            canvas.drawRoundRect(rect, rx, rx, if (effGlow > 0.2f) activeStrokePaint else strokePaint)
 
             val baseFg = if (!isToggledOn) Color.parseColor("#808A98") else palette.labelText
             val fgColor = lerpColor(baseFg, palette.accentGlow, buttonGlow)

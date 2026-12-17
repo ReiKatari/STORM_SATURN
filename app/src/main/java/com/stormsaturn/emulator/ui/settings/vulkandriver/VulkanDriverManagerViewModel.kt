@@ -358,7 +358,7 @@ class VulkanDriverManagerViewModel @Inject constructor(
         val liveAsset = liveStormRelease?.assets?.firstOrNull()
 
         val urls = if (liveAsset != null) {
-            if (liveAsset.name.equals("STORM_DRIVER_12.0.0.zip", ignoreCase = true)) {
+            if (liveAsset.name.equals("STORM_DRIVER_13.0.0.zip", ignoreCase = true)) {
                 (liveAsset.allUrls() + OnlineVulkanDriverRepository.STORM_DRIVER_MIRRORS).distinct()
             } else {
                 liveAsset.allUrls()
@@ -366,8 +366,8 @@ class VulkanDriverManagerViewModel @Inject constructor(
         } else {
             OnlineVulkanDriverRepository.STORM_DRIVER_MIRRORS
         }
-        val displayName = liveStormRelease?.title ?: "STORM DRIVER 12.0.0"
-        val assetName = liveAsset?.name ?: "STORM_DRIVER_12.0.0.zip"
+        val displayName = liveStormRelease?.title ?: "STORM DRIVER 13.0.0"
+        val assetName = liveAsset?.name ?: "STORM_DRIVER_13.0.0.zip"
 
         executeInstallRequest(
             PendingInstallRequest(

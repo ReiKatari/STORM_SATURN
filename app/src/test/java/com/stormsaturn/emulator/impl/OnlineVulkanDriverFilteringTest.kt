@@ -128,7 +128,7 @@ class OnlineVulkanDriverFilteringTest {
                 "storm_driver",
                 "STORM DRIVER",
                 DriverRepoCategory.STORM,
-                listOf(releaseWithAsset("storm_driver", "STORM DRIVER 12.0.0", "12.0.0", "STORM_DRIVER_12.0.0.zip")),
+                listOf(releaseWithAsset("storm_driver", "STORM DRIVER 13.0.0", "13.0.0", "STORM_DRIVER_13.0.0.zip")),
             ),
         )
 
@@ -162,7 +162,7 @@ class OnlineVulkanDriverFilteringTest {
                 "storm_driver",
                 "STORM DRIVER",
                 DriverRepoCategory.STORM,
-                listOf(releaseWithAsset("storm_driver", "STORM DRIVER 12.0.0", "12.0.0", "STORM_DRIVER_12.0.0.zip")),
+                listOf(releaseWithAsset("storm_driver", "STORM DRIVER 13.0.0", "13.0.0", "STORM_DRIVER_13.0.0.zip")),
             ),
         )
 
@@ -207,7 +207,7 @@ class OnlineVulkanDriverFilteringTest {
                 "storm_driver",
                 "STORM DRIVER",
                 DriverRepoCategory.STORM,
-                listOf(releaseWithAsset("storm_driver", "STORM DRIVER 12.0.0", "12.0.0", "STORM_DRIVER_12.0.0.zip")),
+                listOf(releaseWithAsset("storm_driver", "STORM DRIVER 13.0.0", "13.0.0", "STORM_DRIVER_13.0.0.zip")),
             ),
         )
 

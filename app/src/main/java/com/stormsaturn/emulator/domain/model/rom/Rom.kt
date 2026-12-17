@@ -27,6 +27,18 @@ data class Rom(
     val recommendedCartridge: SaturnCartridge = SaturnCartridge.AUTO,
     val supports3dPad: Boolean = false,
     val isTranslatedRus: Boolean = false,
+    val isCloudSgw: Boolean = false,
+    val sgwGameId: Int = 0,
+    val sgwPlatformId: Int = 246,
+    val sgwDownloadUrl: String = "",
+    val sgwFallbackUrls: List<String> = emptyList(),
+    val sgwCoverUrl: String? = null,
+    val sgwFileSizeBytes: Long = 0L,
+    val sgwFileName: String = "",
+    val sgwIsStormTeam: Boolean = false,
+    val sgwTranslator: String = "",
+    val sgwVersion: String = "",
+    val sgwHasRetroAchievements: Boolean = false,
 ) {
     val isMultiDisc: Boolean
         get() = discCount > 1

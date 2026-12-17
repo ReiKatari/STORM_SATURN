@@ -2,7 +2,6 @@
 <resources>
     <string name="translator_backlog_and_glossary_title">Riwayat dialog dan glosarium pengguna</string>
     <string name="translator_backlog_title">Riwayat dialog</string>
-    <string name="translator_glossary_title">Glosarium pengguna</string>
     <string name="translator_backlog_tab_history">Riwayat dialog (hingga 50)</string>
     <string name="translator_backlog_tab_glossary">Glosarium nama dan istilah</string>
     <string name="translator_backlog_action_speak">Ucapkan</string>

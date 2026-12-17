@@ -93,6 +93,17 @@ class InputPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             true
         }
 
+        findPreference<Preference>("input_overlay_picker")?.setOnPreferenceClickListener {
+            val prefs = preferenceManager.sharedPreferences
+            val isStv = prefs?.getString("console_model", "auto")
+                ?.equals("sega_stv", ignoreCase = true) == true
+            com.stormsaturn.emulator.ui.emulator.ui.SaturnOverlayPickerDialog.show(
+                context = requireContext(),
+                isArcadeSystem = isStv,
+            )
+            true
+        }
+
         findPreference<ListPreference>("pref_motion_gyro_mode")?.apply {
             val lang = resources.configuration.locales.get(0)?.language?.lowercase().orEmpty()
             title = when (lang) {

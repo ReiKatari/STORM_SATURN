@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="saturn_overlay_picker_title">Overlay touch e stick</string>
+    <string name="saturn_overlay_picker_subtitle">Modalita sinistra, nascondi con gamepad e opacita</string>
+    <string name="saturn_left_control_mode_title">Modalita controllo sinistro</string>
+    <string name="saturn_left_mode_dpad">Croce direzionale classica</string>
+    <string name="saturn_left_mode_dpad_desc">Croce direzionale Sega Saturn a 8 direzioni</string>
+    <string name="saturn_left_mode_stick">Stick virtuale</string>
+    <string name="saturn_left_mode_stick_desc">Stick analogico fisso su schermo</string>
+    <string name="saturn_left_mode_floating">Stick flottante invisibile</string>
+    <string name="saturn_left_mode_floating_desc">Tocca un punto qualsiasi nella meta sinistra</string>
+    <string name="saturn_left_mode_arcade_lever">Leva arcade a 8 vie</string>
+    <string name="saturn_left_mode_arcade_lever_desc">Joystick arcade fisso a 8 direzioni</string>
+    <string name="saturn_left_mode_floating_arcade">Stick arcade flottante invisibile</string>
+    <string name="saturn_left_mode_floating_arcade_desc">Controlla da tutta la meta sinistra dello schermo</string>
+    <string name="saturn_pad_type_p2_title">Tipo controller Giocatore 2</string>
+    <string name="saturn_pause_netplay_tile">Netplay</string>
+</resources>

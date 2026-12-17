@@ -934,13 +934,14 @@ public:
             else if (filter_mode == STORM_VIDEO_FILTER_FSR3) eff_fsr = 2;
         }
 
-        if ((eff_fsr == 1 || eff_fsr == 2) && prog_rcas_) {
+        if (eff_fsr >= 1 && eff_fsr <= 5 && prog_rcas_) {
+            const int eff_fsr_kind = (eff_fsr == 1) ? 1 : 2;
             float q_scale = fsr_quality_scale(post.fsr_quality);
             int st_w = std::max(1, std::clamp(static_cast<int>(std::lround(static_cast<float>(vp_w) * q_scale)), std::min(w, vp_w), std::max(w, vp_w)));
             int st_h = std::max(1, std::clamp(static_cast<int>(std::lround(static_cast<float>(vp_h) * q_scale)), std::min(h, vp_h), std::max(h, vp_h)));
             float sharp = std::clamp(post.rcas_sharpness + fsr_quality_sharpness_bias(post.fsr_quality), 0.0f, 1.0f);
 
-            if (eff_fsr == 1 && prog_easu_ && ensure_stage_fbos(st_w, st_h, false)) {
+            if (eff_fsr_kind == 1 && prog_easu_ && ensure_stage_fbos(st_w, st_h, false)) {
                 glBindFramebuffer(GL_FRAMEBUFFER, fbo_stage1_);
                 glViewport(0, 0, st_w, st_h);
                 glUseProgram(prog_easu_);

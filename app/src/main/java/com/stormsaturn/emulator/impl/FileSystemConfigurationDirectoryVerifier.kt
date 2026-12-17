@@ -26,7 +26,7 @@ class FileSystemConfigurationDirectoryVerifier(
 
         val candidateDirs = buildList {
             if (directory != null && directory.scheme == "file" && !directory.path.isNullOrBlank()) {
-                add(File(directory.path!!))
+                directory.path?.let { add(File(it)) }
             }
             val root = StormSaturnApplication.resolveSaturnRootDir(context)
             add(File(root, "bios"))

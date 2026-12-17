@@ -7,8 +7,6 @@
     <string name="pref_input_turbo_15hz">15 Hz (デフォルト)</string>
     <string name="pref_input_turbo_20hz">20 Hz</string>
     <string name="pref_input_turbo_30hz">30 Hz</string>
-    <string name="turbo_toast_enabled_format">ゲームパッド連射: オン (%d Hz)</string>
-    <string name="turbo_toast_disabled">ゲームパッド連射: オフ</string>
     <string name="input_slow_motion">スローモーション</string>
     <string name="input_frame_advance">コマ送り</string>
     <string name="input_take_screenshot">スクリーンショット</string>
@@ -18,7 +16,6 @@
     <string name="action_layout_multiselect">複数選択</string>
     <string name="action_layout_multiselect_summary">複数のボタンをまとめて選択して移動</string>
     <string name="action_layout_live_test">ボタン入力をテスト</string>
-    <string name="action_layout_live_test_summary">ボタンとマルチタッチのリアルタイムテスト</string>
     <string name="live_test_status_idle">テストモード: 画面上のボタンを押してください • 戻るで終了</string>
     <string name="live_test_status_pressed_format">テストモード: 入力中 [%s] • 戻るで終了</string>
     <string name="live_test_exit">テスト終了</string>

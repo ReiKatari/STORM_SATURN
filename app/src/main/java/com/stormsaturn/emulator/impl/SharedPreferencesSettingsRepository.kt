@@ -59,6 +59,9 @@ class SharedPreferencesSettingsRepository(
     companion object {
         private const val TAG = "SPSettingsRepository"
         private const val CONTROLLER_CONFIG_FILE = "controller_config.json"
+        private const val CONTROLLER_CONFIG_P2_FILE = "controller_config_p2.json"
+        private const val PREF_PLAYER_PORTS_SWAPPED = "input_player_ports_swapped"
+        private const val PREF_REWIND_SPEED_MULTIPLIER = "rewind_speed_multiplier"
         private val EmptyShaderConfig = RetroArchShaderConfiguration(
             presetPath = null,
             sourceResolution = RetroArchShaderSourceResolution.VULKAN_IR,
@@ -190,7 +193,8 @@ class SharedPreferencesSettingsRepository(
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
     )
 
-    private val controllerConfigurationState = MutableStateFlow(loadControllerConfiguration())
+    private val controllerConfigurationState = MutableStateFlow(loadControllerConfiguration(CONTROLLER_CONFIG_FILE))
+    private val controllerConfigurationP2State = MutableStateFlow(loadControllerConfiguration(CONTROLLER_CONFIG_P2_FILE))
 
     init {
         migrateLegacyPreferences()
@@ -340,6 +344,7 @@ class SharedPreferencesSettingsRepository(
             showBootScreen = showBootScreen(),
             internalDirectory = StormSaturnApplication.resolveSaturnRootDir(context).absolutePath,
             fastForwardSpeedMultiplier = romConfig.fastForwardSpeedMultiplier ?: getFastForwardSpeedMultiplier(),
+            rewindSpeedMultiplier = getRewindSpeedMultiplier(),
             frameLimitSpeedMultiplier = getFrameLimitSpeedMultiplier(),
             rewindEnabled = isRewindEnabled(),
             rewindPeriodSeconds = getRewindPeriodSeconds(),
@@ -426,6 +431,13 @@ class SharedPreferencesSettingsRepository(
         preferences.edit { putString("saturn_pad_type_p1", padType.nativeId.toString()) }
     }
 
+    override fun getSaturnPadTypeP2(): SaturnPadType =
+        SaturnPadType.fromNativeId(preferences.getString("saturn_pad_type_p2", "0")?.toIntOrNull())
+
+    override fun setSaturnPadTypeP2(padType: SaturnPadType) {
+        preferences.edit { putString("saturn_pad_type_p2", padType.nativeId.toString()) }
+    }
+
     override fun isHleBiosFallbackEnabled(): Boolean =
         preferences.getBoolean("saturn_hle_bios_fallback", true)
 
@@ -455,6 +467,21 @@ class SharedPreferencesSettingsRepository(
 
     override fun getFastForwardSpeedMultiplier(): Float {
         return preferences.getString("fast_forward_speed_multiplier", "-1.0")?.toFloatOrNull() ?: -1f
+    }
+
+    override fun setFastForwardSpeedMultiplier(multiplier: Float) {
+        preferences.edit().putString("fast_forward_speed_multiplier", multiplier.toString()).apply()
+    }
+
+    override fun getRewindSpeedMultiplier(): Float {
+        val raw = runCatching { preferences.getString(PREF_REWIND_SPEED_MULTIPLIER, null)?.toFloatOrNull() }.getOrNull()
+            ?: runCatching { preferences.getFloat(PREF_REWIND_SPEED_MULTIPLIER, 1.0f) }.getOrNull()
+            ?: 1.0f
+        return raw.coerceIn(0.5f, 4.0f)
+    }
+
+    override fun setRewindSpeedMultiplier(multiplier: Float) {
+        preferences.edit().putString(PREF_REWIND_SPEED_MULTIPLIER, multiplier.coerceIn(0.5f, 4.0f).toString()).apply()
     }
 
     override fun getFrameLimitSpeedMultiplier(): Float = 1f
@@ -565,6 +592,16 @@ class SharedPreferencesSettingsRepository(
 
     override fun observeRaBadgesEnabled(): Flow<Boolean> =
         observePreference("rom_ra_badges_enabled") { isRaBadgesEnabled() }
+
+    override fun isSgwDirectPlayEnabled(): Boolean =
+        preferences.getBoolean("sgw_direct_play_enabled", false)
+
+    override fun setSgwDirectPlayEnabled(enabled: Boolean) {
+        preferences.edit { putBoolean("sgw_direct_play_enabled", enabled) }
+    }
+
+    override fun observeSgwDirectPlayEnabled(): Flow<Boolean> =
+        observePreference("sgw_direct_play_enabled") { isSgwDirectPlayEnabled() }
 
     override fun getCurrentVideoRenderer(): VideoRenderer {
         val defaultRenderer = if (runCatching { NativeSaturnCore.nativeVkProbeSupport() }.getOrDefault(true)) {
@@ -981,8 +1018,8 @@ class SharedPreferencesSettingsRepository(
     }
 
     @OptIn(ExperimentalSerializationApi::class)
-    private fun loadControllerConfiguration(): ControllerConfiguration {
-        val file = File(File(StormSaturnApplication.resolveSaturnRootDir(context), "settings"), CONTROLLER_CONFIG_FILE)
+    private fun loadControllerConfiguration(fileName: String): ControllerConfiguration {
+        val file = File(File(StormSaturnApplication.resolveSaturnRootDir(context), "settings"), fileName)
         if (file.isFile) {
             runCatching {
                 file.inputStream().use { stream ->
@@ -1005,6 +1042,35 @@ class SharedPreferencesSettingsRepository(
                 json.encodeToStream(ControllerConfigurationDto.fromControllerConfiguration(controllerConfiguration), stream)
             }
         }
+    }
+
+    override fun getControllerConfigurationP2(): ControllerConfiguration = controllerConfigurationP2State.value
+    override fun observeControllerConfigurationP2(): StateFlow<ControllerConfiguration> = controllerConfigurationP2State.asStateFlow()
+
+    @OptIn(ExperimentalSerializationApi::class)
+    override fun setControllerConfigurationP2(controllerConfiguration: ControllerConfiguration) {
+        controllerConfigurationP2State.value = controllerConfiguration
+        runCatching {
+            val dir = File(StormSaturnApplication.resolveSaturnRootDir(context), "settings").apply { mkdirs() }
+            File(dir, CONTROLLER_CONFIG_P2_FILE).outputStream().use { stream ->
+                json.encodeToStream(ControllerConfigurationDto.fromControllerConfiguration(controllerConfiguration), stream)
+            }
+        }
+    }
+
+    override fun isPlayerPortsSwapped(): Boolean =
+        preferences.getBoolean(PREF_PLAYER_PORTS_SWAPPED, false)
+
+    override fun setPlayerPortsSwapped(swapped: Boolean) {
+        preferences.edit().putBoolean(PREF_PLAYER_PORTS_SWAPPED, swapped).apply()
+    }
+
+    override fun swapPlayerConfigurations() {
+        val curP1 = controllerConfigurationState.value.copy()
+        val curP2 = controllerConfigurationP2State.value.copy()
+        setControllerConfiguration(curP2)
+        setControllerConfigurationP2(curP1)
+        setPlayerPortsSwapped(!isPlayerPortsSwapped())
     }
 
     override fun getSelectedLayoutId(): UUID {

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="saturn_overlay_picker_title">Touch-Overlay und Stick-Modus</string>
+    <string name="saturn_overlay_picker_subtitle">Linker Steuerungsmodus, Gamepad-Ausblendung und Transparenz</string>
+    <string name="saturn_left_control_mode_title">Linker Steuerungsmodus</string>
+    <string name="saturn_left_mode_dpad">Klassisches Steuerkreuz</string>
+    <string name="saturn_left_mode_dpad_desc">8-Wege-Steuerkreuz fuer Sega Saturn</string>
+    <string name="saturn_left_mode_stick">Virtueller Stick</string>
+    <string name="saturn_left_mode_stick_desc">Fester Analog-Stick auf dem Bildschirm</string>
+    <string name="saturn_left_mode_floating">Unsichtbarer Floating-Stick</string>
+    <string name="saturn_left_mode_floating_desc">Beliebige Stelle der linken Bildschirmhaelfte beruehren</string>
+    <string name="saturn_left_mode_arcade_lever">8-Wege-Arcade-Hebel</string>
+    <string name="saturn_left_mode_arcade_lever_desc">Fester 8-Wege-Arcade-Joystick</string>
+    <string name="saturn_left_mode_floating_arcade">Unsichtbarer Floating-Arcade-Stick</string>
+    <string name="saturn_left_mode_floating_arcade_desc">Steuerung ueberall in der linken Bildschirmhaelfte</string>
+    <string name="saturn_pad_type_p2_title">Spieler-2-Controller-Typ</string>
+    <string name="saturn_pause_netplay_tile">Netplay</string>
+</resources>

@@ -87,13 +87,13 @@ class RetroAchievementsPreferencesFragment : BasePreferenceFragment(), Preferenc
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.pref_retroachievements, rootKey)
 
-        val accountPreference = findPreference<Preference>("ra_login")!!
-        val profilePreference = findPreference<RetroAchievementsProfilePreference>("ra_profile")!!
-        val retroAchievementsEnabledPreference = findPreference<SwitchPreference>("ra_enabled")!!
-        val hardcoreModePreference = findPreference<SwitchPreference>("ra_hardcore_enabled")!!
+        val accountPreference = requireNotNull(findPreference<Preference>("ra_login"))
+        val profilePreference = requireNotNull(findPreference<RetroAchievementsProfilePreference>("ra_profile"))
+        val retroAchievementsEnabledPreference = requireNotNull(findPreference<SwitchPreference>("ra_enabled"))
+        val hardcoreModePreference = requireNotNull(findPreference<SwitchPreference>("ra_hardcore_enabled"))
         hardcoreModePreference.setSummarySafe(getString(R.string.v780_ra_hardcore_mode_detailed_summary))
-        val richPresencePreference = findPreference<SwitchPreference>("ra_rich_presence")!!
-        val unofficialPreference = findPreference<SwitchPreference>("ra_unofficial_enabled")!!
+        val richPresencePreference = requireNotNull(findPreference<SwitchPreference>("ra_rich_presence"))
+        val unofficialPreference = requireNotNull(findPreference<SwitchPreference>("ra_unofficial_enabled"))
         retroAchievementsEnabledPreference.isVisible = false
         richPresencePreference.isVisible = false
         unofficialPreference.isEnabled = !hardcoreModePreference.isChecked
@@ -101,20 +101,20 @@ class RetroAchievementsPreferencesFragment : BasePreferenceFragment(), Preferenc
             richPresencePreference.isChecked = true
             unofficialPreference.isChecked = false
         }
-        val offlineBackendPreference = findPreference<ListPreference>("ra_offline_backend")!!
-        val builtInOfflinePreference = findPreference<SwitchPreference>("ra_offline_softcore_enabled")!!
-        val notificationSoundPreference = findPreference<ListPreference>("ra_notification_sound")!!
-        val syncPendingPreference = findPreference<Preference>("ra_sync_pending_submissions")!!
-        val testConnectionPreference = findPreference<Preference>("ra_test_connection")!!
+        val offlineBackendPreference = requireNotNull(findPreference<ListPreference>("ra_offline_backend"))
+        val builtInOfflinePreference = requireNotNull(findPreference<SwitchPreference>("ra_offline_softcore_enabled"))
+        val notificationSoundPreference = requireNotNull(findPreference<ListPreference>("ra_notification_sound"))
+        val syncPendingPreference = requireNotNull(findPreference<Preference>("ra_sync_pending_submissions"))
+        val testConnectionPreference = requireNotNull(findPreference<Preference>("ra_test_connection"))
         val integrationPreferences = listOf(
             hardcoreModePreference,
             unofficialPreference,
-            findPreference<SwitchPreference>("ra_encore_enabled")!!,
+            requireNotNull(findPreference<SwitchPreference>("ra_encore_enabled")),
             offlineBackendPreference,
             builtInOfflinePreference,
-            findPreference<SwitchPreference>("ra_active_challenge_indicators")!!,
-            findPreference<SwitchPreference>("ra_progress_indicators")!!,
-            findPreference<SwitchPreference>("ra_leaderboard_indicators")!!,
+            requireNotNull(findPreference<SwitchPreference>("ra_active_challenge_indicators")),
+            requireNotNull(findPreference<SwitchPreference>("ra_progress_indicators")),
+            requireNotNull(findPreference<SwitchPreference>("ra_leaderboard_indicators")),
         )
 
         hardcoreModePreference.addOnPreferenceChangeListener { _, newValue ->

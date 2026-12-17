@@ -148,6 +148,8 @@ public sealed class StormSaturnMainView : Grid
         StormSaturnUiState.Instance.UpdateCheckRequested += manual => _ = CheckUpdatesAsync(manual);
         StormSaturnUiState.Instance.GameDetailsRequested += ShowGameDetails;
         StormSaturnUiState.Instance.HardcoreConfirmationRequested += ShowHardcoreConfirmModal;
+        StormSaturnUiState.Instance.DeleteGameRequested += ShowDeleteConfirmModal;
+        StormSaturnUiState.Instance.CloudStreamLaunchRequested += ShowCloudStreamModal;
         LocalizationService.LanguageChanged += _ => ApplyHeaderTextsAndTheme();
         StormThemeBrushes.BindTheme(this, ApplyHeaderTextsAndTheme);
 
@@ -328,7 +330,7 @@ public sealed class StormSaturnMainView : Grid
         var sp = new StackPanel { Spacing = 10 };
         sp.Children.Add(new TextBlock { Text = $"STORM SATURN {LocalizationService.AppVersion}", FontSize = 18, FontWeight = FontWeight.Black, Foreground = StormThemeBrushes.Accent });
         sp.Children.Add(new TextBlock { Text = LocalizationService.T("AppSubtitle"), FontSize = 12.5, Foreground = StormThemeBrushes.PrimaryText, TextWrapping = TextWrapping.Wrap });
-        sp.Children.Add(new TextBlock { Text = LocalizationService.F("AboutEnginesFmt", "STORM CORE, STORM COMPILER, librashader, Oboe, rcheevos 12.5.0"), FontSize = 11.5, Foreground = StormThemeBrushes.SecondaryText, TextWrapping = TextWrapping.Wrap });
+        sp.Children.Add(new TextBlock { Text = LocalizationService.F("AboutEnginesFmt", "Ymir (StrikerX3), librashader, libchdr, Zstd, rcheevos 12.5.0"), FontSize = 11.5, Foreground = StormThemeBrushes.SecondaryText, TextWrapping = TextWrapping.Wrap });
         sp.Children.Add(new TextBlock { Text = LocalizationService.F("AboutNativeVerFmt", NativeSaturnInterop.IsAvailable ? NativeSaturnInterop.GetVersionString() : LocalizationService.T("AboutNotLoaded")), FontSize = 11.5, Foreground = StormThemeBrushes.SecondaryText });
 
         var closeBtn = new AuroraVolumetricButton { Height = 32, Width = 140, HorizontalAlignment = HorizontalAlignment.Right };
@@ -344,6 +346,162 @@ public sealed class StormSaturnMainView : Grid
         var modal = new GameDetailsModal(game, initialTab);
         modal.CloseRequested += () => _modalHost.Dismiss();
         _modalHost.Show(modal);
+    }
+
+    private void ShowDeleteConfirmModal(StormSaturn.Core.Configuration.SaturnGameRecord game)
+    {
+        var card = new AuroraGlassCard { Width = 460, Padding = new Thickness(22), SpotlightEnabled = true };
+        var sp = new StackPanel { Spacing = 10 };
+        sp.Children.Add(new TextBlock
+        {
+            Text = LocalizationService.T("RomDeleteConfirmTitle"),
+            FontSize = 17,
+            FontWeight = FontWeight.Black,
+            Foreground = new SolidColorBrush(Color.Parse("#EF4444"))
+        });
+        sp.Children.Add(new TextBlock
+        {
+            Text = game.GetDisplayTitle(),
+            FontSize = 13.5,
+            FontWeight = FontWeight.Bold,
+            Foreground = StormThemeBrushes.PrimaryText,
+            TextWrapping = TextWrapping.Wrap
+        });
+        sp.Children.Add(new TextBlock
+        {
+            Text = game.FileName,
+            FontSize = 11,
+            FontFamily = new FontFamily("Consolas, monospace"),
+            Foreground = StormThemeBrushes.SecondaryText,
+            TextWrapping = TextWrapping.Wrap
+        });
+        sp.Children.Add(new TextBlock
+        {
+            Text = LocalizationService.T("RomDeleteConfirmBody"),
+            FontSize = 12,
+            Foreground = StormThemeBrushes.SecondaryText,
+            TextWrapping = TextWrapping.Wrap
+        });
+
+        var btnRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 0) };
+        var cancelBtn = new AuroraVolumetricButton { Height = 34, Padding = new Thickness(14, 0) };
+        cancelBtn.Content = new TextBlock { Text = LocalizationService.T("HcModalCancel"), VerticalAlignment = VerticalAlignment.Center };
+        cancelBtn.Click += (_, _) => _modalHost.Dismiss();
+
+        var deleteBtn = new AuroraVolumetricButton { Height = 34, Padding = new Thickness(16, 0) };
+        deleteBtn.Content = new TextBlock { Text = LocalizationService.T("CtxDeleteGame"), FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(Color.Parse("#EF4444")), VerticalAlignment = VerticalAlignment.Center };
+        deleteBtn.Click += (_, _) =>
+        {
+            _modalHost.Dismiss();
+            StormSaturnUiState.Instance.DeleteLocalGame(game);
+        };
+        btnRow.Children.Add(cancelBtn);
+        btnRow.Children.Add(deleteBtn);
+        sp.Children.Add(btnRow);
+        card.Content = sp;
+        _modalHost.Show(card);
+    }
+
+    private void ShowCloudStreamModal(StormSaturn.Core.Configuration.SaturnGameRecord game)
+    {
+        var cts = new CancellationTokenSource();
+        var card = new AuroraGlassCard { Width = 460, Padding = new Thickness(22), SpotlightEnabled = true };
+        var sp = new StackPanel { Spacing = 10 };
+        sp.Children.Add(new TextBlock
+        {
+            Text = game.GetDisplayTitle(),
+            FontSize = 16,
+            FontWeight = FontWeight.Black,
+            Foreground = StormThemeBrushes.Accent,
+            TextWrapping = TextWrapping.Wrap
+        });
+        var statusLabel = new TextBlock
+        {
+            Text = LocalizationService.T("SgwStreamConnecting"),
+            FontSize = 12,
+            Foreground = StormThemeBrushes.SecondaryText
+        };
+        var bar = new ProgressBar { Minimum = 0, Maximum = 100, Height = 6, IsIndeterminate = true };
+        sp.Children.Add(statusLabel);
+        sp.Children.Add(bar);
+
+        var cancelBtn = new AuroraVolumetricButton { Height = 32, Padding = new Thickness(14, 0), HorizontalAlignment = HorizontalAlignment.Right };
+        cancelBtn.Content = new TextBlock { Text = LocalizationService.T("SgwCancelBtn"), VerticalAlignment = VerticalAlignment.Center };
+        cancelBtn.Click += (_, _) =>
+        {
+            cts.Cancel();
+            _modalHost.Dismiss();
+        };
+        sp.Children.Add(cancelBtn);
+        card.Content = sp;
+
+        void OnHostClosed(object? s, EventArgs e)
+        {
+            _modalHost.Closed -= OnHostClosed;
+            try { cts.Cancel(); } catch { }
+        }
+        _modalHost.Closed += OnHostClosed;
+        _modalHost.Show(card);
+
+        var progress = new Progress<SgwDownloadProgress>(p =>
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (p.TotalBytes > 0)
+                {
+                    bar.IsIndeterminate = false;
+                    bar.Value = Math.Clamp(100.0 * p.DownloadedBytes / p.TotalBytes, 0.0, 100.0);
+                    string dlMb = $"{p.DownloadedBytes / (1024.0 * 1024.0):0.1}";
+                    string totMb = $"{p.TotalBytes / (1024.0 * 1024.0):0.1}";
+                    statusLabel.Text = $"{p.StatusText} {dlMb} / {totMb} MB";
+                }
+                else
+                {
+                    bar.IsIndeterminate = true;
+                    statusLabel.Text = p.StatusText;
+                }
+            });
+        });
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                string playable = await SgwDirectPlayService.StreamToCacheAsync(
+                    game,
+                    StormSaturnUiState.Instance.StoreService,
+                    progress,
+                    cts.Token).ConfigureAwait(false);
+                Dispatcher.UIThread.Post(() =>
+                {
+                    _modalHost.Closed -= OnHostClosed;
+                    _modalHost.Dismiss();
+                    game.ResolvedStreamFilePath = playable;
+                    StormSaturnUiState.Instance.StartEmulation(game);
+                });
+            }
+            catch (OperationCanceledException)
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    _modalHost.Closed -= OnHostClosed;
+                    _modalHost.Dismiss();
+                });
+            }
+            catch (Exception ex)
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    _modalHost.Closed -= OnHostClosed;
+                    _modalHost.Dismiss();
+                    StormSaturnUiState.Instance.NotifyStatus(ex.Message);
+                });
+            }
+            finally
+            {
+                cts.Dispose();
+            }
+        });
     }
 
     private void ShowHardcoreConfirmModal(Action onConfirm, Action? onCancel)

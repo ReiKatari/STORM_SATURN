@@ -62,12 +62,13 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 fun showSettingsComposeDialog(
     context: Context,
     onDismiss: (() -> Unit)? = null,
+    fullScreen: Boolean = false,
     content: @Composable (dismiss: () -> Unit) -> Unit
 ): Dialog {
     val dialog = ComponentDialog(context, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
     dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
     dialog.window?.apply {
-        setBackgroundDrawable(ColorDrawable(AndroidColor.TRANSPARENT))
+        setBackgroundDrawable(ColorDrawable(if (fullScreen) AndroidColor.BLACK else AndroidColor.TRANSPARENT))
         setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         installImmersiveGuard()
     }
@@ -112,9 +113,111 @@ fun SettingsDialogScaffold(
     subtitle: String? = null,
     icon: ImageVector = Icons.Filled.Tune,
     onDismiss: () -> Unit,
+    fullScreen: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LocalWatermelonColors.current
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
+
+    if (fullScreen) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(colors.bg)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .displayCutoutPadding()
+                .imePadding(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.Top,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(colors.surface)
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = if (isLandscape) 8.dp else 12.dp,
+                            bottom = if (isLandscape) 8.dp else 10.dp,
+                        ),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(colors.surface2)
+                            .border(1.dp, colors.line, RoundedCornerShape(10.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = colors.green,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = title,
+                            color = colors.text,
+                            fontFamily = SpaceGrotesk,
+                            fontSize = 16.sp,
+                            lineHeight = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            softWrap = true,
+                        )
+                        if (subtitle != null) {
+                            Spacer(Modifier.height(if (isLandscape) 2.dp else 4.dp))
+                            Text(
+                                text = subtitle,
+                                color = colors.text2,
+                                fontFamily = SpaceGrotesk,
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                softWrap = true,
+                            )
+                        }
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(colors.line)
+                )
+
+                content()
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(colors.line)
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.bg)
+                    .padding(vertical = if (isLandscape) 4.dp else 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                com.stormsaturn.emulator.ui.common.UnifiedBackButton(
+                    onClick = onDismiss,
+                )
+            }
+        }
+        return
+    }
 
     Box(
         modifier = Modifier
@@ -133,14 +236,14 @@ fun SettingsDialogScaffold(
                 .navigationBarsPadding()
                 .displayCutoutPadding()
                 .imePadding(),
-            contentAlignment = Alignment.BottomCenter,
+            contentAlignment = if (isLandscape) Alignment.Center else Alignment.BottomCenter,
         ) {
-            val maxPanelHeight = maxHeight * 0.85f
+            val maxPanelHeight = if (isLandscape) maxHeight else maxHeight * 0.85f
             Column(
                 modifier = Modifier
                     .widthIn(max = 760.dp)
                     .fillMaxWidth()
-                    .padding(bottom = 16.dp)
+                    .then(if (isLandscape) Modifier.fillMaxHeight().padding(vertical = 4.dp) else Modifier.padding(bottom = 6.dp))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -151,20 +254,29 @@ fun SettingsDialogScaffold(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .heightIn(max = maxPanelHeight)
-                    .padding(start = 14.dp, end = 14.dp, top = 20.dp, bottom = 12.dp)
+                    .then(if (isLandscape) Modifier.weight(1f).fillMaxHeight() else Modifier.weight(1f, fill = false).heightIn(max = maxPanelHeight))
+                    .padding(
+                        start = 14.dp,
+                        end = 14.dp,
+                        top = if (isLandscape) 4.dp else 12.dp,
+                        bottom = if (isLandscape) 4.dp else 6.dp,
+                    )
                     .clip(RoundedCornerShape(20.dp))
                     .background(colors.surface)
                     .border(1.2.dp, colors.line, RoundedCornerShape(20.dp)),
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = if (isLandscape) Modifier.fillMaxSize() else Modifier.fillMaxWidth()) {
                     // Header Bar
                     Row(
                         verticalAlignment = Alignment.Top,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp),
+                            .padding(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = if (isLandscape) 10.dp else 14.dp,
+                                bottom = if (isLandscape) 8.dp else 12.dp,
+                            ),
                     ) {
                         Box(
                             modifier = Modifier
@@ -594,6 +706,12 @@ fun SettingsRewindDialogContent(
         val normalized = if (rawWindow in 1..9) rawWindow * 10 else rawWindow
         mutableIntStateOf(normalized.coerceIn(10, 300))
     }
+    var rewindSpeed by remember {
+        val raw = runCatching { sharedPreferences.getString("rewind_speed_multiplier", null)?.toFloatOrNull() }.getOrNull()
+            ?: runCatching { sharedPreferences.getFloat("rewind_speed_multiplier", 1.0f) }.getOrNull()
+            ?: 1.0f
+        mutableFloatStateOf(raw.coerceIn(0.5f, 4.0f))
+    }
 
     val maxStates = (rewindWindow / rewindPeriod).coerceAtLeast(1)
     val approxMemoryMb = maxStates * 20
@@ -745,6 +863,68 @@ fun SettingsRewindDialogContent(
                         ),
                         modifier = Modifier.fillMaxWidth(),
                     )
+                }
+
+                // Rewind Speed Multiplier Selector Card
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.surface2)
+                        .border(1.dp, colors.line, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.rewind_speed_title),
+                            color = colors.text,
+                            fontFamily = SpaceGrotesk,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Text(
+                            text = "${if (rewindSpeed % 1f == 0f) rewindSpeed.toInt().toString() else rewindSpeed.toString()}x",
+                            color = colors.green,
+                            fontFamily = WatermelonMono,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        val speeds = listOf(0.5f to "0.5x", 1.0f to "1x", 1.5f to "1.5x", 2.0f to "2x", 3.0f to "3x", 4.0f to "4x")
+                        speeds.forEach { (spd, label) ->
+                            val selected = kotlin.math.abs(rewindSpeed - spd) < 0.08f
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (selected) colors.green else colors.bg)
+                                    .border(1.dp, if (selected) colors.green else colors.line, RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        rewindSpeed = spd
+                                        sharedPreferences.edit().putString("rewind_speed_multiplier", spd.toString()).apply()
+                                    }
+                                    .padding(vertical = 7.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = label,
+                                    color = if (selected) colors.bg else colors.text2,
+                                    fontFamily = WatermelonMono,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    }
                 }
 
                 // Memory Info Card

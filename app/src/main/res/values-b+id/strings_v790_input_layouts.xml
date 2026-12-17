@@ -7,8 +7,6 @@
     <string name="pref_input_turbo_15hz">15 Hz (Bawaan)</string>
     <string name="pref_input_turbo_20hz">20 Hz</string>
     <string name="pref_input_turbo_30hz">30 Hz</string>
-    <string name="turbo_toast_enabled_format">Turbo gamepad: Nyala (%d Hz)</string>
-    <string name="turbo_toast_disabled">Turbo gamepad: Mati</string>
     <string name="input_slow_motion">Gerak lambat</string>
     <string name="input_frame_advance">Maju per bingkai</string>
     <string name="input_take_screenshot">Ambil tangkapan layar</string>
@@ -18,7 +16,6 @@
     <string name="action_layout_multiselect">Pilih banyak</string>
     <string name="action_layout_multiselect_summary">Pilih dan geser beberapa tombol bersamaan</string>
     <string name="action_layout_live_test">Uji tombol</string>
-    <string name="action_layout_live_test_summary">Pengujian interaktif tombol dan multisentuh</string>
     <string name="live_test_status_idle">Mode uji: tekan tombol di layar • Kembali untuk keluar</string>
     <string name="live_test_status_pressed_format">Mode uji: ditekan [%s] • Kembali untuk keluar</string>
     <string name="live_test_exit">Keluar uji</string>

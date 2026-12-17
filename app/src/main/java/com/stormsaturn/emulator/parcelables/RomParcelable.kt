@@ -19,14 +19,14 @@ class RomParcelable : Parcelable {
     }
 
     private constructor(parcel: Parcel) {
-        val name = parcel.readString()!!
-        val developerName = parcel.readString()!!
-        val fileName = parcel.readString()!!
-        val uri = parcel.readString()!!.toUri()
+        val name = parcel.readString().orEmpty()
+        val developerName = parcel.readString().orEmpty()
+        val fileName = parcel.readString().orEmpty()
+        val uri = parcel.readString().orEmpty().toUri()
         val parentTreeUri = parcel.readString()?.toUri()
         val lastPlayed = parcel.readLong().let { if (it == -1L) null else Date(it) }
-        val romConfig = parcel.parcelable<RomConfigParcelable>()!!.romConfig
-        val raHash = parcel.readString()!!
+        val romConfig = requireNotNull(parcel.parcelable<RomConfigParcelable>()).romConfig
+        val raHash = parcel.readString().orEmpty()
         val totalPlayTime = parcel.readLong().milliseconds
         val isFavorite = parcel.readInt() == 1
         val productId = parcel.readString() ?: ""
@@ -38,6 +38,18 @@ class RomParcelable : Parcelable {
         val recCart = SaturnCartridge.entries.getOrElse(parcel.readInt()) { SaturnCartridge.AUTO }
         val supports3d = parcel.readInt() == 1
         val isTranslatedRus = parcel.readInt() == 1
+        val isCloudSgw = parcel.readInt() == 1
+        val sgwGameId = parcel.readInt()
+        val sgwPlatformId = parcel.readInt()
+        val sgwDownloadUrl = parcel.readString().orEmpty()
+        val sgwFallbackUrls = parcel.createStringArrayList().orEmpty()
+        val sgwCoverUrl = parcel.readString()
+        val sgwFileSizeBytes = parcel.readLong()
+        val sgwFileName = parcel.readString().orEmpty()
+        val sgwIsStormTeam = parcel.readInt() == 1
+        val sgwTranslator = parcel.readString().orEmpty()
+        val sgwVersion = parcel.readString().orEmpty()
+        val sgwHasRetroAchievements = parcel.readInt() == 1
 
         rom = Rom(
             name = name,
@@ -59,6 +71,18 @@ class RomParcelable : Parcelable {
             recommendedCartridge = recCart,
             supports3dPad = supports3d,
             isTranslatedRus = isTranslatedRus,
+            isCloudSgw = isCloudSgw,
+            sgwGameId = sgwGameId,
+            sgwPlatformId = sgwPlatformId,
+            sgwDownloadUrl = sgwDownloadUrl,
+            sgwFallbackUrls = sgwFallbackUrls,
+            sgwCoverUrl = sgwCoverUrl,
+            sgwFileSizeBytes = sgwFileSizeBytes,
+            sgwFileName = sgwFileName,
+            sgwIsStormTeam = sgwIsStormTeam,
+            sgwTranslator = sgwTranslator,
+            sgwVersion = sgwVersion,
+            sgwHasRetroAchievements = sgwHasRetroAchievements,
         )
     }
 
@@ -82,6 +106,18 @@ class RomParcelable : Parcelable {
         dest.writeInt(rom.recommendedCartridge.ordinal)
         dest.writeInt(if (rom.supports3dPad) 1 else 0)
         dest.writeInt(if (rom.isTranslatedRus) 1 else 0)
+        dest.writeInt(if (rom.isCloudSgw) 1 else 0)
+        dest.writeInt(rom.sgwGameId)
+        dest.writeInt(rom.sgwPlatformId)
+        dest.writeString(rom.sgwDownloadUrl)
+        dest.writeStringList(rom.sgwFallbackUrls)
+        dest.writeString(rom.sgwCoverUrl)
+        dest.writeLong(rom.sgwFileSizeBytes)
+        dest.writeString(rom.sgwFileName)
+        dest.writeInt(if (rom.sgwIsStormTeam) 1 else 0)
+        dest.writeString(rom.sgwTranslator)
+        dest.writeString(rom.sgwVersion)
+        dest.writeInt(if (rom.sgwHasRetroAchievements) 1 else 0)
     }
 
     override fun describeContents(): Int = 0

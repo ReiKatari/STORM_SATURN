@@ -111,46 +111,43 @@ public static class ImageBezelSelectorPanel
             Grid.SetColumn(importBtn, 1);
             host.Children.Add(hdrGrid);
 
-            // System tabs: Saturn / ST-V
-            var sysRow = new WrapPanel { Orientation = Orientation.Horizontal };
-            (SaturnPlatformKind Plat, string Label, Color Accent)[] tabs =
+            // System selector dropdown with Nano Banana 3 platform icons (Zero horizontal pill strips)
+            (SaturnPlatformKind Plat, string Label, string IconFile)[] tabs =
             [
-                (SaturnPlatformKind.SegaSaturn, "Sega Saturn", Color.Parse("#3B82F6")),
-                (SaturnPlatformKind.SegaStv, "Sega ST-V", Color.Parse("#EC4899")),
+                (SaturnPlatformKind.SegaSaturn, "Sega Saturn", "ic_plat_saturn.png"),
+                (SaturnPlatformKind.VSaturn, "Victor V-Saturn", "ic_plat_vsaturn.png"),
+                (SaturnPlatformKind.HiSaturn, "Hitachi Hi-Saturn", "ic_plat_hisaturn.png"),
+                (SaturnPlatformKind.SegaStv, "Sega ST-V", "ic_plat_stv.png"),
             ];
-            foreach (var tab in tabs)
+            var sysCombo = new ComboBox
             {
-                bool sel = activePlat == tab.Plat;
-                var pill = new Border
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                Height = 36,
+                CornerRadius = new CornerRadius(10),
+                Cursor = new Cursor(StandardCursorType.Hand)
+            };
+            int selSysIdx = 0;
+            for (int i = 0; i < tabs.Length; i++)
+            {
+                sysCombo.Items.Add(new ComboBoxItem
                 {
-                    Height = 28,
-                    Margin = new Thickness(0, 0, 8, 4),
-                    Padding = new Thickness(12, 2),
-                    CornerRadius = new CornerRadius(8),
-                    Background = sel ? new SolidColorBrush(Color.FromArgb(190, tab.Accent.R, tab.Accent.G, tab.Accent.B)) : StormThemeBrushes.RowSurface,
-                    BorderBrush = new SolidColorBrush(sel ? tab.Accent : Color.FromArgb(80, tab.Accent.R, tab.Accent.G, tab.Accent.B)),
-                    BorderThickness = new Thickness(1),
-                    Cursor = new Cursor(StandardCursorType.Hand),
-                    Child = new TextBlock
-                    {
-                        Text = tab.Label,
-                        FontSize = 11.5,
-                        FontWeight = FontWeight.Bold,
-                        Foreground = sel ? Brushes.White : StormThemeBrushes.BodyText,
-                        VerticalAlignment = VerticalAlignment.Center
-                    }
-                };
-                var capturedPlat = tab.Plat;
-                pill.PointerPressed += (_, _) =>
+                    Tag = tabs[i].Plat,
+                    Content = StormDropdownIcons.BuildRow(tabs[i].IconFile, tabs[i].Label)
+                });
+                if (tabs[i].Plat == activePlat) selSysIdx = i;
+            }
+            sysCombo.SelectedIndex = selSysIdx;
+            sysCombo.SelectionChanged += (_, _) =>
+            {
+                if (sysCombo.SelectedItem is ComboBoxItem { Tag: SaturnPlatformKind capturedPlat } && capturedPlat != activePlat)
                 {
                     AuroraTactileFeedbackService.Instance.PlayClick();
                     activePlat = capturedPlat;
                     onPlatformTabChanged?.Invoke(capturedPlat);
                     Rebuild();
-                };
-                sysRow.Children.Add(pill);
-            }
-            host.Children.Add(sysRow);
+                }
+            };
+            host.Children.Add(sysCombo);
 
             // Off / Enable toggle + Auto per system toggle
             var enableToggle = new AuroraNeonCheckBox
@@ -241,7 +238,10 @@ public static class ImageBezelSelectorPanel
             {
                 var captured = entry;
                 bool sel = string.Equals(captured.Id, activeKey, StringComparison.OrdinalIgnoreCase);
-                wrap.Children.Add(CreateBezelTile(activePlat, captured, captured.Title, sel, tileW, imgW, imgH, () =>
+                string displayTitle = captured.IsCustom
+                    ? captured.Title
+                    : LocalizationService.GetBezelTitle(captured.Platform, captured.VariantStyle, captured.Title);
+                wrap.Children.Add(CreateBezelTile(activePlat, captured, displayTitle, sel, tileW, imgW, imgH, () =>
                 {
                     s.SetImageBezelForPlatform(activePlat, captured.Id);
                     StormSaturnUiState.Instance.NotifySkinOrOverlayChanged();

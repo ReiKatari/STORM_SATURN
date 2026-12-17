@@ -628,12 +628,16 @@ void Sh2JitEngine::init(ymir::Saturn& saturn, size_t cache_mb) {
 void Sh2JitEngine::set_stv_rom(const uint8_t* rom_data, size_t rom_size) {
     constexpr uint32_t kStvCartBase = 0x02000000u;
     constexpr uint32_t kStvCartMaxBytes = 0x03000000u; // 48 MiB (0x02000000..0x04FFFFFF)
+    // SAT-019: Strictly exclude the top 4 KiB page (0x04FFF000..0x04FFFFFF) from JIT fast_r_
+    // so Sega 315-5881 decryption MMIO (0x04FFFFF0..0x04FFFFFF, used by Radiant Silvergun etc.)
+    // ALWAYS traps cleanly through the SH-2 MMIO bus handler instead of reading raw ROM bytes!
+    constexpr uint32_t kStvFastMemLimit = 0x02FFF000u;
     const size_t clamped_bytes = (rom_data && rom_size > 0)
-        ? std::min<size_t>(rom_size, kStvCartMaxBytes)
+        ? std::min<size_t>(rom_size, kStvFastMemLimit)
         : 0u;
     for (uint32_t off = 0; off < kStvCartMaxBytes; off += 4096u) {
         const uint32_t page = (kStvCartBase + off) >> 12u;
-        if (off + 4096u <= clamped_bytes) {
+        if (off < kStvFastMemLimit && off + 4096u <= clamped_bytes) {
             fast_r_[page] = rom_data + off;
         } else {
             fast_r_[page] = nullptr;
@@ -1410,7 +1414,9 @@ static bool emit_single_sh2_insn(A64Emitter& a, uint16_t op, uint32_t cur_pc,
     case 0x9: { // MOV.W @(disp8, PC), Rn (only constant-fold ROM literals; WRAM literals load live)
         if (in_delay_slot) return false;
         const uint32_t lit = (cur_pc + 4u) + i8 * 2u;
-        const uint8_t* ptr = ((lit & 0x07FFFFFFu) < 0x00200000u) ? resolve_ptr(rctx, lit) : nullptr;
+        const uint32_t lit_m = lit & 0x07FFFFFFu;
+        const bool is_const_rom = (lit_m < 0x00200000u) || (lit_m >= 0x02000000u && lit_m < 0x04FFF000u);
+        const uint8_t* ptr = is_const_rom ? resolve_ptr(rctx, lit) : nullptr;
         if (ptr) {
             const int32_t val = static_cast<int16_t>(read_be16(ptr));
             a.mov_imm32(0, static_cast<uint32_t>(val));
@@ -1502,7 +1508,9 @@ static bool emit_single_sh2_insn(A64Emitter& a, uint16_t op, uint32_t cur_pc,
     case 0xD: { // MOV.L @(disp8, PC), Rn (only constant-fold ROM literals; WRAM literals load live)
         if (in_delay_slot) return false;
         const uint32_t lit = ((cur_pc + 4u) & ~3u) + i8 * 4u;
-        const uint8_t* ptr = ((lit & 0x07FFFFFFu) < 0x00200000u) ? resolve_ptr(rctx, lit) : nullptr;
+        const uint32_t lit_m = lit & 0x07FFFFFFu;
+        const bool is_const_rom = (lit_m < 0x00200000u) || (lit_m >= 0x02000000u && lit_m < 0x04FFF000u);
+        const uint8_t* ptr = is_const_rom ? resolve_ptr(rctx, lit) : nullptr;
         if (ptr) {
             const uint32_t val = read_be32(ptr);
             a.mov_imm32(0, val);

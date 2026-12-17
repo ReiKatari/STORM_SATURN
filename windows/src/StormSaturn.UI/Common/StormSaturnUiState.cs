@@ -87,6 +87,8 @@ public sealed class StormSaturnUiState
     public event Action<int>? SettingsTabRequested;
     public event Action? StoreUpdatesRequested;
     public event Action<Action, Action?>? HardcoreConfirmationRequested;
+    public event Action<SaturnGameRecord>? DeleteGameRequested;
+    public event Action<SaturnGameRecord>? CloudStreamLaunchRequested;
 
     private StormSaturnUiState()
     {
@@ -276,6 +278,51 @@ public sealed class StormSaturnUiState
 
     public void RequestStoreUpdates() => Dispatcher.UIThread.Post(() => StoreUpdatesRequested?.Invoke());
 
+    public void RequestDeleteGame(SaturnGameRecord game)
+    {
+        if (game.IsCloudSgw) return;
+        Dispatcher.UIThread.Post(() => DeleteGameRequested?.Invoke(game));
+    }
+
+    public void NotifyDirectSgwLaunchChanged()
+    {
+        if (Settings.DirectSgwLaunchEnabled && StoreGames.Count == 0)
+        {
+            var cached = StoreService.TryLoadCachedCatalogSync();
+            if (cached.Count > 0) StoreGames = cached;
+            _ = Task.Run(() => RefreshStoreAndUpdatesAsync(forceRefresh: false));
+        }
+        Dispatcher.UIThread.Post(() =>
+        {
+            FilterChanged?.Invoke();
+            StateChanged?.Invoke();
+        });
+    }
+
+    public bool DeleteLocalGame(SaturnGameRecord game)
+    {
+        if (game.IsCloudSgw) return false;
+        if (IsEmulationActive && string.Equals(Emulator.ActiveGameKey, game.FileName, StringComparison.OrdinalIgnoreCase))
+        {
+            StopEmulation();
+        }
+        bool ok = Library.DeleteLocalGame(game, Settings);
+        if (ok)
+        {
+            StoreService.RemoveInstalledMeta(game.FilePath);
+            SaturnConfigService.Save(Settings);
+            if (ReferenceEquals(SelectedGame, game)) SelectedGame = Library.AllGames.FirstOrDefault();
+            RecomputeLibraryUpdates();
+            StateChanged?.Invoke();
+            NotifyStatus(LocalizationService.F("RomDeleteSuccessFmt", game.GetDisplayTitle()));
+        }
+        else
+        {
+            NotifyStatus(LocalizationService.T("RomDeleteFailedMsg"));
+        }
+        return ok;
+    }
+
     public void ToggleFavorite(SaturnGameRecord game)
     {
         Library.ToggleFavorite(game, Settings);
@@ -293,6 +340,21 @@ public sealed class StormSaturnUiState
         }
 
         SelectGame(target);
+        if (target.IsCloudSgw)
+        {
+            string? cached = SgwDirectPlayService.FindCachedPlayableFile(target);
+            if (string.IsNullOrWhiteSpace(cached))
+            {
+                Dispatcher.UIThread.Post(() => CloudStreamLaunchRequested?.Invoke(target));
+                return false;
+            }
+            target.ResolvedStreamFilePath = cached;
+        }
+        else if (!File.Exists(target.FilePath))
+        {
+            NotifyStatus(LocalizationService.F("ErrRomFileMissingFmt", target.FileName));
+            return false;
+        }
         string biosDir = !string.IsNullOrWhiteSpace(Settings.CustomBiosDirectory) && Directory.Exists(Settings.CustomBiosDirectory)
             ? Settings.CustomBiosDirectory
             : SaturnPaths.BiosDirectory;
@@ -529,6 +591,21 @@ public sealed class StormSaturnUiState
 
     public IReadOnlyList<SaturnGameRecord> GetFilteredGames()
     {
-        return Library.Query(SearchQuery, ActiveFilter, ActiveSort, ActiveModFilter);
+        var local = Library.AllGames;
+        if (!Settings.DirectSgwLaunchEnabled)
+        {
+            return SaturnLibraryService.QueryFrom(local, SearchQuery, ActiveFilter, ActiveSort, ActiveModFilter);
+        }
+
+        if (StoreGames.Count == 0)
+        {
+            var cached = StoreService.TryLoadCachedCatalogSync();
+            if (cached.Count > 0) StoreGames = cached;
+            else _ = Task.Run(() => RefreshStoreAndUpdatesAsync(forceRefresh: false));
+        }
+
+        var cloud = SgwDirectPlayService.BuildCloudRecords(local, StoreGames, StoreService, Settings);
+        var combined = local.Concat(cloud);
+        return SaturnLibraryService.QueryFrom(combined, SearchQuery, ActiveFilter, ActiveSort, ActiveModFilter);
     }
 }

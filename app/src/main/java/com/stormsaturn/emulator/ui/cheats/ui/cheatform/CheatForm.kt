@@ -2,7 +2,9 @@ package com.stormsaturn.emulator.ui.cheats.ui.cheatform
 
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -12,6 +14,8 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -38,10 +42,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
@@ -57,11 +61,14 @@ import com.stormsaturn.emulator.ui.cheats.model.CheatFormDialogState
 import com.stormsaturn.emulator.ui.cheats.model.CheatSubmissionForm
 import com.stormsaturn.emulator.ui.common.FullScreen
 import com.stormsaturn.emulator.ui.common.MelonPreviewSet
+import com.stormsaturn.emulator.ui.common.UnifiedBackButton
+import com.stormsaturn.emulator.ui.common.WatermelonRowSeparator
 import com.stormsaturn.emulator.ui.common.component.dialog.BaseDialog
 import com.stormsaturn.emulator.ui.common.component.dialog.DialogButton
 import com.stormsaturn.emulator.ui.common.component.text.OutlinedTextFieldWithError
 import com.stormsaturn.emulator.ui.common.melonOutlinedTextFieldColors
 import com.stormsaturn.emulator.ui.theme.StormTheme
+import com.stormsaturn.emulator.ui.theme.watermelon
 
 @Composable
 fun CheatFormDialog(
@@ -166,14 +173,6 @@ private fun CheatFormFullscreenDialog(
                         val title = if (cheatFormState.isNewCheat) stringResource(R.string.new_cheat) else stringResource(R.string.edit_cheat)
                         Text(title)
                     },
-                    navigationIcon = {
-                        IconButton(onClick = onDismiss) {
-                            Icon(
-                                painter = rememberVectorPainter(Icons.Default.Close),
-                                contentDescription = stringResource(R.string.cancel),
-                            )
-                        }
-                    },
                     actions = {
                         TextButton(
                             onClick = validateAndSaveCheat,
@@ -188,6 +187,25 @@ private fun CheatFormFullscreenDialog(
                     elevation = 0.dp,
                     windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
                 )
+            },
+            bottomBar = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(watermelon.bg)
+                        .navigationBarsPadding(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    WatermelonRowSeparator()
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = if (androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }) 4.dp else 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        UnifiedBackButton(onClick = onDismiss)
+                    }
+                }
             },
             backgroundColor = MaterialTheme.colors.surface,
             contentWindowInsets = WindowInsets.safeDrawing,

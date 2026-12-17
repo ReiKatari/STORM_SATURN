@@ -38,6 +38,10 @@ import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.ui.romdetails.RomDetailsActivity
 import com.stormsaturn.emulator.ui.romlist.composables.RomBrowserScreen
 import com.stormsaturn.emulator.ui.romlist.composables.RomContextMenu
+import com.stormsaturn.emulator.ui.romlist.composables.RomDeleteConfirmDialog
+import com.stormsaturn.emulator.ui.romlist.composables.SgwStreamLaunchDialog
+import com.stormsaturn.emulator.ui.romlist.composables.romDisplayName
+import com.stormsaturn.emulator.ui.romlist.composables.showTopCenterToast
 import com.stormsaturn.emulator.ui.theme.StormTheme
 
 @AndroidEntryPoint
@@ -110,6 +114,14 @@ class RomListFragment : Fragment() {
                     val sgwUpdatesByUri by romListViewModel.sgwUpdatesByUri.collectAsState()
                     val searchQuery by romListViewModel.searchQuery.collectAsState()
                     var contextRomUri by remember { mutableStateOf<String?>(null) }
+                    var pendingDeleteRom by remember { mutableStateOf<Rom?>(null) }
+                    var isDeletingRom by remember { mutableStateOf(false) }
+                    var streamingRom by remember { mutableStateOf<Rom?>(null) }
+                    var streamBytesDownloaded by remember { mutableStateOf(0L) }
+                    var streamTotalBytes by remember { mutableStateOf(-1L) }
+                    var streamStage by remember { mutableStateOf("") }
+                    var streamCancelled by remember { mutableStateOf(false) }
+                    var activeStreamJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
                     val currentContextRom: Rom? = remember(contextRomUri, state.entries, state.continuePlaying) {
                         val target = contextRomUri ?: return@remember null
@@ -119,7 +131,38 @@ class RomListFragment : Fragment() {
                     }
 
                     val checkAndLaunch = { rom: Rom ->
-                        romSelectedListener?.invoke(rom)
+                        if (!rom.isCloudSgw) {
+                            romSelectedListener?.invoke(rom)
+                        } else if (streamingRom == null) {
+                            streamingRom = rom
+                            streamBytesDownloaded = 0L
+                            streamTotalBytes = rom.sgwFileSizeBytes.takeIf { it > 0L } ?: -1L
+                            streamStage = getString(R.string.sgw_stage_connecting)
+                            streamCancelled = false
+                            activeStreamJob = viewLifecycleOwner.lifecycleScope.launch {
+                                val res = com.stormsaturn.emulator.sgw.SgwDirectPlayManager.streamToCache(
+                                    context = requireContext(),
+                                    rom = rom,
+                                    isCancelled = { streamCancelled },
+                                    onProgress = { cur, total, stage ->
+                                        streamBytesDownloaded = cur
+                                        streamTotalBytes = total
+                                        streamStage = stage
+                                    },
+                                )
+                                streamingRom = null
+                                activeStreamJob = null
+                                if (res.isSuccess) {
+                                    romSelectedListener?.invoke(rom)
+                                } else if (!streamCancelled) {
+                                    showTopCenterToast(
+                                        requireContext(),
+                                        res.exceptionOrNull()?.message ?: getString(R.string.rom_launch_failed),
+                                        Toast.LENGTH_LONG,
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     val topContinueRom = state.continuePlaying.firstOrNull()
@@ -208,7 +251,52 @@ class RomListFragment : Fragment() {
                                 }
                             }
                         },
+                        onDeleteRom = { rom ->
+                            if (!rom.isCloudSgw) {
+                                pendingDeleteRom = rom
+                            }
+                        },
                     )
+
+                    pendingDeleteRom?.let { targetRom ->
+                        RomDeleteConfirmDialog(
+                            rom = targetRom,
+                            isDeleting = isDeletingRom,
+                            onConfirm = {
+                                if (isDeletingRom) return@RomDeleteConfirmDialog
+                                isDeletingRom = true
+                                romListViewModel.deleteRom(targetRom) { result ->
+                                    isDeletingRom = false
+                                    pendingDeleteRom = null
+                                    val ctx = context ?: return@deleteRom
+                                    val msg = when {
+                                        result.success -> getString(R.string.rom_delete_success, romDisplayName(targetRom))
+                                        result.needsWritePermission -> getString(R.string.rom_delete_need_write_permission)
+                                        else -> result.errorMessage ?: getString(R.string.rom_delete_failed)
+                                    }
+                                    showTopCenterToast(ctx, msg, Toast.LENGTH_LONG)
+                                }
+                            },
+                            onDismiss = {
+                                if (!isDeletingRom) pendingDeleteRom = null
+                            },
+                        )
+                    }
+
+                    streamingRom?.let { cloudRom ->
+                        SgwStreamLaunchDialog(
+                            rom = cloudRom,
+                            bytesDownloaded = streamBytesDownloaded,
+                            totalBytes = streamTotalBytes,
+                            stageLabel = streamStage,
+                            onCancel = {
+                                streamCancelled = true
+                                activeStreamJob?.cancel()
+                                activeStreamJob = null
+                                streamingRom = null
+                            },
+                        )
+                    }
                 }
             }
         }
