@@ -850,4 +850,5 @@
     <string name="vid_fsr_q_ultra_perf">Ultra Prestazioni (33%)</string>
     <string name="video_interlock_locked_by_skin">Bloccato con skin 3D console attiva</string>
     <string name="video_interlock_locked_by_bezel">Bloccato con cornice studio attiva</string>
+    <string name="input_assigned_controller">Controller assegnato</string>
 </resources>

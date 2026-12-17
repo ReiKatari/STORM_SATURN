@@ -741,4 +741,5 @@
     <string name="vid_fsr_q_ultra_perf">Ultra-Leistung (33%)</string>
     <string name="video_interlock_locked_by_skin">Bei aktivem 3D-Gehaeuse gesperrt</string>
     <string name="video_interlock_locked_by_bezel">Bei aktivem Studio-Rahmen gesperrt</string>
+    <string name="input_assigned_controller">Zugewiesener Controller</string>
 </resources>

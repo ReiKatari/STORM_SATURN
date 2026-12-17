@@ -547,10 +547,10 @@
     <string name="input_keep_hotkeys_on_gamepad_title">Keep hotkey buttons visible on gamepad</string>
     <string name="input_keep_hotkeys_on_gamepad_summary">When hiding touch controls for an external gamepad, keep pause and hotkey buttons visible</string>
 
-    <string name="storm_compiler_mode_auto">Auto (Recommended)</string>
-    <string name="storm_compiler_mode_compatibility">Compatibility</string>
-    <string name="storm_compiler_mode_performance">Performance (STORM TURBO)</string>
-    <string name="storm_compiler_mode_ultra">Ultra</string>
+    <string name="storm_compiler_mode_auto">Auto (Adaptive)</string>
+    <string name="storm_compiler_mode_compatibility">Compatibility (Accurate)</string>
+    <string name="storm_compiler_mode_performance">Performance (Turbo)</string>
+    <string name="storm_compiler_mode_ultra">Ultra (Maximum)</string>
     <string name="storm_compiler_mode_desc_auto">Automatically selects optimal SH-2 JIT, CD speed and cache preset for the current device.</string>
     <string name="storm_compiler_mode_desc_compatibility">Interpreter-only execution without dynamic recompilation; maximum timing accuracy and stability.</string>
     <string name="storm_compiler_mode_desc_performance">STORM TURBO: Dual SH-2 ARM64 JIT, threaded VDP1 + SCSP, fast cache and 8x CD.</string>

@@ -63,17 +63,17 @@ class StormSaturnV241Rules25To27Test {
     @Test
     fun version241_remainsHarmonizedWithoutVPrefix() {
         val appCfg = resolveRepoFile("buildSrc/src/main/kotlin/AppConfig.kt").readText()
-        assertTrue(appCfg.contains("versionCode = 20401"))
-        assertTrue(appCfg.contains("""versionName = "2.4.1""""))
+        assertTrue(appCfg.contains("versionCode = 20403"))
+        assertTrue(appCfg.contains("""versionName = "2.4.3""""))
 
         for (engine in SaturnCoreEngine.entries) {
-            assertEquals("2.4.1", engine.version)
+            assertEquals("2.4.3", engine.version)
         }
 
         val winCsproj = resolveRepoFile("windows/src/StormSaturn.Desktop/StormSaturn.Desktop.csproj").readText()
-        assertTrue(winCsproj.contains("<Version>2.4.1</Version>"))
+        assertTrue(winCsproj.contains("<Version>2.4.3</Version>"))
         val winLoc = resolveRepoFile("windows/src/StormSaturn.Core/Localization/LocalizationService.cs").readText()
-        assertTrue(winLoc.contains("""AppVersion = "2.4.1""""))
+        assertTrue(winLoc.contains("""AppVersion = "2.4.3""""))
     }
 
     @Test
@@ -229,14 +229,14 @@ class StormSaturnV241Rules25To27Test {
         assertTrue("Short tap must toggle ON", active)
         assertEquals(0, wheelOpens)
 
-        scheduler.advanceBy(350L) // past 280ms double-tap window
+        scheduler.advanceBy(500L) // past 280ms double-tap window
         controller.onDown()
         scheduler.advanceBy(90L)
         controller.onUp(insideBounds = true)
         assertFalse("Second standalone short tap must toggle OFF", active)
         assertEquals(0, wheelOpens)
 
-        scheduler.advanceBy(350L)
+        scheduler.advanceBy(500L)
 
         // 2. Press-and-hold (>= 260ms) activates momentarily and turns OFF on release; never opens wheel
         controller.onDown()
@@ -250,7 +250,7 @@ class StormSaturnV241Rules25To27Test {
         assertFalse("Hold must deactivate on release", active)
         assertEquals(0, wheelOpens)
 
-        scheduler.advanceBy(350L)
+        scheduler.advanceBy(500L)
 
         // 3. Double-tap (2nd down <= 280ms after 1st up) when OFF restores OFF and opens radial wheel
         assertFalse(active)

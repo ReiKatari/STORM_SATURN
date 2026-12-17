@@ -513,10 +513,10 @@
     <string name="input_keep_hotkeys_on_gamepad_title">Оставлять горячие клавиши при геймпаде</string>
     <string name="input_keep_hotkeys_on_gamepad_summary">При автоскрытии сенсорного геймпада оставлять кнопки паузы и быстрых действий</string>
 
-    <string name="storm_compiler_mode_auto">Авто (рекомендуется)</string>
-    <string name="storm_compiler_mode_compatibility">Совместимость</string>
-    <string name="storm_compiler_mode_performance">Производительность (STORM TURBO)</string>
-    <string name="storm_compiler_mode_ultra">Ультра</string>
+    <string name="storm_compiler_mode_auto">Авто (Адаптивный)</string>
+    <string name="storm_compiler_mode_compatibility">Совместимость (Точный)</string>
+    <string name="storm_compiler_mode_performance">Производительность (Турбо)</string>
+    <string name="storm_compiler_mode_ultra">Ультра (Максимум)</string>
     <string name="storm_compiler_mode_desc_auto">Автоматический выбор оптимальных блоков SH-2 JIT, скорости CD и кэша под устройство.</string>
     <string name="storm_compiler_mode_desc_compatibility">Точный интерпретатор без динамической рекомпиляции; максимальная совместимость и стабильность.</string>
     <string name="storm_compiler_mode_desc_performance">STORM TURBO: Dual SH-2 ARM64 JIT, многопоточные VDP1 + SCSP, быстрый кэш и CD 8x.</string>

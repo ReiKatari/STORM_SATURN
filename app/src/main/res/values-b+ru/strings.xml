@@ -1016,4 +1016,5 @@
     <string name="vid_fsr_q_ultra_perf">Ультра производительность (33%)</string>
     <string name="video_interlock_locked_by_skin">Заблокировано при активном 3D-скине консоли</string>
     <string name="video_interlock_locked_by_bezel">Заблокировано при активном безеле</string>
+    <string name="input_assigned_controller">Назначенный контроллер</string>
 </resources>

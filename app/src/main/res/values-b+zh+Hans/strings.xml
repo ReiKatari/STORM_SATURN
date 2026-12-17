@@ -896,4 +896,5 @@
     <string name="vid_fsr_q_ultra_perf">超高性能 (33%)</string>
     <string name="video_interlock_locked_by_skin">启用3D机身皮肤时已锁定</string>
     <string name="video_interlock_locked_by_bezel">启用工作室边框时已锁定</string>
+    <string name="input_assigned_controller">已分配手柄</string>
 </resources>

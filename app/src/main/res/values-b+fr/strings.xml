@@ -844,4 +844,5 @@
     <string name="vid_fsr_q_balanced">Équilibré (59%)</string>
     <string name="video_interlock_locked_by_skin">Verrouille lorsque la coque 3D est active</string>
     <string name="video_interlock_locked_by_bezel">Verrouille lorsque la bordure studio est active</string>
+    <string name="input_assigned_controller">Manette attribuée</string>
 </resources>

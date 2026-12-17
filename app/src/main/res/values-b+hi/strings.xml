@@ -935,4 +935,5 @@
     <string name="vid_fsr_q_ultra_perf">अल्ट्रा प्रदर्शन (33%)</string>
     <string name="video_interlock_locked_by_skin">3D कंसोल स्किन सक्रिय होने पर लॉक</string>
     <string name="video_interlock_locked_by_bezel">स्टूडियो बेज़ल सक्रिय होने पर लॉक</string>
+    <string name="input_assigned_controller">नियत नियंत्रक</string>
 </resources>

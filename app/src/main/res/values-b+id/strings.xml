@@ -862,4 +862,5 @@
     <string name="vid_fsr_q_ultra_perf">Performa Ultra (33%)</string>
     <string name="video_interlock_locked_by_skin">Dikunci saat Skin Konsol 3D aktif</string>
     <string name="video_interlock_locked_by_bezel">Dikunci saat Bezel Studio aktif</string>
+    <string name="input_assigned_controller">Pengontrol yang ditetapkan</string>
 </resources>

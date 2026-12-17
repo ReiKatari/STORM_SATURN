@@ -165,7 +165,7 @@ class SharedPreferencesSettingsRepository(
         ) {
             val existing = readAndRepairInstalledDrivers(preferences).filterNot { it.id == info.id } + info
             val serialized = serializeInstalledVulkanDriversJson(existing)
-            preferences.edit {
+            preferences.edit(commit = true) {
                 putString("installed_vulkan_drivers_json", serialized)
                 putString("selected_vulkan_driver_id", info.id)
                 putString("vulkan_driver_mode", "custom")
@@ -908,7 +908,11 @@ class SharedPreferencesSettingsRepository(
 
     override fun getCustomVulkanDriverDisplayName(): String? {
         val id = getSelectedVulkanDriverId() ?: return null
-        return getInstalledVulkanDrivers().firstOrNull { it.id == id }?.displayName
+        val drv = getInstalledVulkanDrivers().firstOrNull { it.id == id } ?: return null
+        val ver = drv.driverVersion?.trim()?.removePrefix("v")?.removePrefix("V")?.takeIf { it.isNotBlank() && !it.equals("unknown", ignoreCase = true) }
+        val withVer = if (ver != null && !drv.displayName.contains(ver, ignoreCase = true)) "${drv.displayName} ($ver)" else drv.displayName
+        val author = drv.author?.trim()?.takeIf { it.isNotBlank() }
+        return if (author != null && !withVer.contains(author, ignoreCase = true)) "$withVer - $author" else withVer
     }
 
     override fun setCustomVulkanDriver(

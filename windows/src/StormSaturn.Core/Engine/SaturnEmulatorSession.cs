@@ -59,6 +59,7 @@ public sealed class SaturnEmulatorSession : IDisposable
     private short _touchAnalogY;
     private float _fastForwardMult = 1.0f;
     private float _rewindSpeedMultiplier = 1.0f;
+    private volatile int _rewindInterval = 1;
     private float _rewindStepAccum;
     private volatile bool _swapPlayerPorts;
     private float _speedMultiplier = 1.0f;
@@ -253,6 +254,7 @@ public sealed class SaturnEmulatorSession : IDisposable
         cfg.rewind_enabled = (settings.RewindEnabled && !effHardcore) ? 1 : 0;
         cfg.rewind_buffer_mb = Math.Clamp(settings.RewindBufferMb, 16, 256);
         cfg.rewind_interval = Math.Clamp(settings.RewindInterval, 1, 16);
+        _rewindInterval = Math.Clamp(settings.RewindInterval <= 0 ? 1 : settings.RewindInterval, 1, 16);
 
         string biosDir = !string.IsNullOrWhiteSpace(settings.CustomBiosDirectory) && Directory.Exists(settings.CustomBiosDirectory)
             ? settings.CustomBiosDirectory
@@ -1104,7 +1106,7 @@ public sealed class SaturnEmulatorSession : IDisposable
                 int rwAvailNow = 0;
                 bool rewound = false;
                 float rwSpeed = Math.Clamp(_rewindSpeedMultiplier, 0.5f, 4.0f);
-                _rewindStepAccum += rwSpeed;
+                _rewindStepAccum += rwSpeed / Math.Max(1, _rewindInterval);
                 lock (_coreLock)
                 {
                     if (_ctx == nint.Zero || _stopRequested) break;

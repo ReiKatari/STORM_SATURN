@@ -936,4 +936,5 @@
     <string name="vid_fsr_q_ultra_perf">울트라 성능 (33%)</string>
     <string name="video_interlock_locked_by_skin">3D 콘솔 스킨 사용 중 잠금</string>
     <string name="video_interlock_locked_by_bezel">스튜디오 베젤 사용 중 잠금</string>
+    <string name="input_assigned_controller">할당된 컨트롤러</string>
 </resources>

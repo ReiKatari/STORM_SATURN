@@ -1008,4 +1008,5 @@
     <string name="vid_fsr_q_ultra_perf">Ultra Performance (33%)</string>
     <string name="video_interlock_locked_by_skin">Locked while 3D Console Skin is active</string>
     <string name="video_interlock_locked_by_bezel">Locked while Studio Bezel is active</string>
+    <string name="input_assigned_controller">Assigned controller</string>
 </resources>

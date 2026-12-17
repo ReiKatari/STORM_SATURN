@@ -132,17 +132,19 @@ class SaturnRaRuntimeBridge(
             pingJob = launch(Dispatchers.IO) {
                 while (isActive && activeHandle == handle) {
                     delay(120_000L)
-                    val rp = runCatching { NativeSaturnCore.nativeRaGetRichPresence(handle) }.getOrDefault("")
-                    postNativeRequest(
-                        NativeSaturnCore.nativeRaBuildPingRequest(
-                            auth.username,
-                            auth.token,
-                            gameData.id.id.toInt(),
-                            rp,
-                            hash,
-                            activeHardcore,
-                        ),
-                    )
+                    runCatching {
+                        val rp = NativeSaturnCore.nativeRaGetRichPresence(handle)
+                        postNativeRequest(
+                            NativeSaturnCore.nativeRaBuildPingRequest(
+                                auth.username,
+                                auth.token,
+                                gameData.id.id.toInt(),
+                                rp,
+                                hash,
+                                activeHardcore,
+                            ),
+                        )
+                    }
                 }
             }
 

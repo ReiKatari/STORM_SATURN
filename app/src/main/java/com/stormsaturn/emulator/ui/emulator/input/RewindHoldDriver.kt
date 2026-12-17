@@ -43,6 +43,7 @@ class RewindHoldDriver {
         onRewindStep: () -> Boolean,
         onFlushAudioOnRelease: () -> Unit = {},
         speedMultiplier: Float = 1.0f,
+        rewindInterval: Int = 1,
     ): FrameAction {
         if (rewindHoldActive.get() || rewindToggleActive.get()) {
             if (hardcoreMode) {
@@ -78,7 +79,7 @@ class RewindHoldDriver {
                 stepAccumulator = 0f
                 onRewindActiveChanged(true)
             }
-            val safeSpeed = speedMultiplier.coerceIn(0.5f, 4.0f)
+            val safeSpeed = speedMultiplier.coerceIn(0.5f, 4.0f) / rewindInterval.coerceIn(1, 16).toFloat()
             stepAccumulator += safeSpeed
             var steppedAny = false
             while (stepAccumulator >= 1.0f && availableRewindFrames() > 0) {

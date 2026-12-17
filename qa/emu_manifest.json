@@ -38,30 +38,31 @@
     "sgw_one_tap_verified": true,
     "save_reload_verified": true,
     "ra_hardcore_lock_verified": true,
-    "settings_zero_crashes": true
+    "settings_zero_crashes": true,
+    "tester_fixes_bug_t1_t7_verified": true
   },
-  "version": "2.4.1",
-  "version_code": 20401,
-  "artifact_path": "releases/STORM_SATURN_2.4.1.apk",
-  "artifact_sha256": "ce699ee2ba1adac8e5f92ea39171c83c47973fee6aa6ab6abaab9522e7e46228",
+  "version": "2.4.3",
+  "version_code": 20403,
+  "artifact_path": "releases/STORM_SATURN_2.4.3.apk",
+  "artifact_sha256": "9da1e2e67342196f7cff0025239ea0da86cb1f0755f96e693e8d579e136c3117",
   "release_artifacts": {
     "android_apk": {
-      "path": "releases/STORM_SATURN_2.4.1.apk",
-      "sha256": "ce699ee2ba1adac8e5f92ea39171c83c47973fee6aa6ab6abaab9522e7e46228",
-      "size_bytes": 67173687
+      "path": "releases/STORM_SATURN_2.4.3.apk",
+      "sha256": "9da1e2e67342196f7cff0025239ea0da86cb1f0755f96e693e8d579e136c3117",
+      "size_bytes": 67174339
     },
     "windows_setup": {
-      "path": "releases/STORM_SATURN_2.4.1_Setup.exe",
-      "sha256": "86cb858283aaa669df511e77b3f5b3a5d7304560b66b7e2ccd7c6601626fe9cb",
+      "path": "releases/STORM_SATURN_2.4.3_Setup.exe",
+      "sha256": "f0b69ab20bf3703683c07be2b470d9e9f046565d9455b89606902cd36e2159a3",
       "size_bytes": 144922536
     },
     "windows_zip": {
-      "path": "releases/STORM_SATURN_2.4.1_Windows_x64.zip",
-      "sha256": "e839c2ecb9f983f2a408cd0bb0fdfbe3ccd1d32e358064af29cc3917c1fef368",
-      "size_bytes": 91959237
+      "path": "releases/STORM_SATURN_2.4.3_Windows_x64.zip",
+      "sha256": "ef75d869c9ff41331ee0cc441b0cc34e99ef6548065332e1286ade6fdd492d65",
+      "size_bytes": 91959201
     }
   },
-  "verified_at_utc": "2026-12-16T22:41:26Z",
+  "verified_at_utc": "2026-12-17T13:06:15Z",
   "measured_fps_win64": {
     "Sega Saturn": 54.9,
     "Hitachi Hi-Saturn": 55.4,
@@ -69,5 +70,6 @@
     "Sega ST-V (cotton2)": 55.4,
     "Sega ST-V (rsgun)": 45.1
   },
-  "notes": "STORM SATURN 2.4.0: All 4 platforms (Sega Saturn, Hitachi Hi-Saturn, JVC V-Saturn, Sega ST-V) verified booting and rendering live frames (cotton2 55.4 FPS, rsgun 45.1 FPS, Clockwork Knight 54.9-56.0 FPS); Android unit tests 100% PASS; APK v2+v3 signed; Windows Setup.exe Authenticode Valid."
+  "notes": "STORM SATURN 2.4.0: All 4 platforms (Sega Saturn, Hitachi Hi-Saturn, JVC V-Saturn, Sega ST-V) verified booting and rendering live frames (cotton2 55.4 FPS, rsgun 45.1 FPS, Clockwork Knight 54.9-56.0 FPS); Android unit tests 100% PASS; APK v2+v3 signed; Windows Setup.exe Authenticode Valid.",
+  "previous_version": "2.4.1"
 }
