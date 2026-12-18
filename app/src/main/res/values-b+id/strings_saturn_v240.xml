@@ -89,7 +89,7 @@
     <string name="storm_compiler_mode_title">Mode STORM COMPILER</string>
     <string name="storm_compiler_mode_ultra">Ultra (STORM COMPILER Maks)</string>
     <string name="translator_notif_text">Terjemahan layar aktif</string>
-    <string name="translator_notif_title">Penerjemah Layar STORM 3DS</string>
+    <string name="translator_notif_title">Penerjemah Layar STORM SATURN</string>
     <string name="translator_tts_error_default">Kesalahan TTS</string>
     <string name="ui_ra_softcore_caps">MODE BIASA</string>
     <string name="ui_rom_hdr_format">FORMAT FILE</string>

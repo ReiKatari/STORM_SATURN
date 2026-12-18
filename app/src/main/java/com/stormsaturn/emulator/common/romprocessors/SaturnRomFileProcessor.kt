@@ -31,7 +31,8 @@ open class SaturnRomFileProcessor(
         val localFile = resolveLocalFilePath(romUri)
         val inspected = inspectLocalDisc(localFile)
 
-        val title = inspected?.title?.ifBlank { baseTitle } ?: baseTitle
+        val rawTitle = inspected?.title?.ifBlank { baseTitle } ?: baseTitle
+        val title = com.stormsaturn.emulator.impl.FileSystemRomsRepository.resolveGenericRomTitle(romUri, rawFileName, rawTitle, null)
         val maker = inspected?.maker?.ifBlank { "Sega" } ?: "Sega"
         val raHash = inspected?.raHash.orEmpty()
         val resolvedProductId = inspected?.productId?.ifBlank { extractProductIdFromText(rawFileName) }

@@ -59,7 +59,7 @@
     <string name="storage_volume_microsd">MicroSD カード</string>
     <string name="storm_compiler_mode_title">STORM COMPILER モード</string>
     <string name="translator_notif_text">画面翻訳が有効です</string>
-    <string name="translator_notif_title">STORM 3DS 画面翻訳</string>
+    <string name="translator_notif_title">STORM SATURN 画面翻訳</string>
     <string name="translator_tts_error_default">TTS 音声読み上げエラー</string>
     <string name="v820_ra_covers_fallback_gametdb_and_icon">GameTDB または ROM アイコン</string>
     <string name="version_alpha">不透明度</string>

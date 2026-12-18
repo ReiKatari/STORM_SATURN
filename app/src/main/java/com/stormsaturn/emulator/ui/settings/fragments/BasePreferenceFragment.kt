@@ -29,6 +29,7 @@ import com.stormsaturn.emulator.ui.settings.dialogs.SettingsChoiceDialogContent
 import com.stormsaturn.emulator.ui.settings.dialogs.SettingsEditTextDialogContent
 import com.stormsaturn.emulator.ui.settings.dialogs.SettingsMultiChoiceDialogContent
 import com.stormsaturn.emulator.ui.settings.dialogs.SettingsSeekBarDialogContent
+import com.stormsaturn.emulator.ui.common.settingsPreferenceKeyAccent
 import com.stormsaturn.emulator.ui.settings.dialogs.showSettingsComposeDialog
 
 abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
@@ -128,12 +129,12 @@ abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
                     val adapter = recyclerView.adapter as? PreferenceGroupAdapter
                     val pos = recyclerView.getChildAdapterPosition(view)
                     val pref = if (pos != RecyclerView.NO_POSITION) adapter?.getItem(pos) else null
-                    applyThemeToPreferenceView(view, pref is androidx.preference.PreferenceCategory)
+                    applyThemeToPreferenceView(view, pref is androidx.preference.PreferenceCategory, pref?.key)
                     view.post {
                         if (view.isAttachedToWindow && isAdded && context != null) {
                             val postPos = recyclerView.getChildAdapterPosition(view)
                             val postPref = if (postPos != RecyclerView.NO_POSITION) adapter?.getItem(postPos) else pref
-                            applyThemeToPreferenceView(view, postPref is androidx.preference.PreferenceCategory)
+                            applyThemeToPreferenceView(view, postPref is androidx.preference.PreferenceCategory, postPref?.key)
                         }
                     }
                     view.setOnFocusChangeListener { v, hasFocus ->
@@ -232,7 +233,7 @@ abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
         }
     }
 
-    private fun applyThemeToPreferenceView(view: View, isCategory: Boolean) {
+    private fun applyThemeToPreferenceView(view: View, isCategory: Boolean, prefKey: String? = null) {
         val ctx = context ?: view.context ?: return
         val colors = com.stormsaturn.emulator.ui.theme.AppThemeManager.getCurrentWatermelonColors(ctx)
         val accent = colors.green.toArgb()
@@ -261,7 +262,7 @@ abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
                 card.background = createPreferenceCardDrawable(ctx, colors, radiusDp)
             }
         }
-        tintChildControls(view, colors, thumbCsl, trackCsl, titleCsl, summaryCsl)
+        tintChildControls(view, colors, thumbCsl, trackCsl, titleCsl, summaryCsl, prefKey)
     }
 
     protected fun applyAccentColorToViews() {
@@ -279,7 +280,7 @@ abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
                 val child = rv.getChildAt(i)
                 val pos = rv.getChildAdapterPosition(child)
                 val pref = if (pos != RecyclerView.NO_POSITION) adapter?.getItem(pos) else null
-                applyThemeToPreferenceView(child, pref is androidx.preference.PreferenceCategory)
+                applyThemeToPreferenceView(child, pref is androidx.preference.PreferenceCategory, pref?.key)
             }
         }
     }
@@ -291,6 +292,7 @@ abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
         track: ColorStateList,
         titleCsl: ColorStateList,
         summaryCsl: ColorStateList,
+        prefKey: String? = null,
     ) {
         val accent = colors.green.toArgb()
         if (view is androidx.appcompat.widget.SwitchCompat) {
@@ -307,7 +309,34 @@ abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
             view.progressBackgroundTintList = ColorStateList.valueOf(colors.switchOff.toArgb())
         } else if (view is android.widget.ImageView) {
             val id = view.id
-            if (id == android.R.id.icon || id == com.stormsaturn.emulator.R.id.buttonResetDefault || view.tag == "tint_accent") {
+            if (id == android.R.id.icon) {
+                val badgeAccent = settingsPreferenceKeyAccent(prefKey)?.toArgb() ?: accent
+                androidx.core.widget.ImageViewCompat.setImageTintList(view, ColorStateList.valueOf(badgeAccent))
+                val density = view.resources.displayMetrics.density
+                val lpWidth = view.layoutParams?.width ?: 0
+                if (lpWidth >= (36 * density).toInt()) {
+                    val pad = (9f * density).toInt()
+                    view.setPadding(pad, pad, pad, pad)
+                    view.background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = 11f * density
+                        setColor((badgeAccent and 0x00FFFFFF) or 0x24000000)
+                        setStroke((1f * density).toInt().coerceAtLeast(1), (badgeAccent and 0x00FFFFFF) or 0x6B000000)
+                    }
+                } else {
+                    val parentGroup = view.parent as? ViewGroup
+                    if (parentGroup != null && parentGroup.id == androidx.preference.R.id.icon_frame) {
+                        val pad = (6f * density).toInt()
+                        parentGroup.setPadding(pad, pad, pad, pad)
+                        parentGroup.background = GradientDrawable().apply {
+                            shape = GradientDrawable.RECTANGLE
+                            cornerRadius = 10f * density
+                            setColor((badgeAccent and 0x00FFFFFF) or 0x24000000)
+                            setStroke((1f * density).toInt().coerceAtLeast(1), (badgeAccent and 0x00FFFFFF) or 0x6B000000)
+                        }
+                    }
+                }
+            } else if (id == com.stormsaturn.emulator.R.id.buttonResetDefault || view.tag == "tint_accent") {
                 androidx.core.widget.ImageViewCompat.setImageTintList(view, ColorStateList.valueOf(accent))
             }
         } else if (view is android.widget.TextView) {
@@ -325,7 +354,7 @@ abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
         }
         if (view is ViewGroup) {
             for (i in 0 until view.childCount) {
-                tintChildControls(view.getChildAt(i), colors, thumb, track, titleCsl, summaryCsl)
+                tintChildControls(view.getChildAt(i), colors, thumb, track, titleCsl, summaryCsl, prefKey)
             }
         }
     }

@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stormsaturn.emulator.R
+import com.stormsaturn.emulator.ui.common.StormSettingsIconBadge
 import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
 import com.stormsaturn.emulator.extensions.installImmersiveGuard
 import com.stormsaturn.emulator.extensions.showImmersive
@@ -148,21 +149,7 @@ fun SettingsDialogScaffold(
                             bottom = if (isLandscape) 8.dp else 10.dp,
                         ),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(colors.surface2)
-                            .border(1.dp, colors.line, RoundedCornerShape(10.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = colors.green,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
+                    StormSettingsIconBadge(icon = icon, size = 36.dp, iconSize = 20.dp)
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -278,21 +265,7 @@ fun SettingsDialogScaffold(
                                 bottom = if (isLandscape) 8.dp else 12.dp,
                             ),
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(colors.surface2)
-                                .border(1.dp, colors.line, RoundedCornerShape(10.dp)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = colors.green,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
+                        StormSettingsIconBadge(icon = icon, size = 36.dp, iconSize = 20.dp)
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(

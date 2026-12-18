@@ -53,19 +53,19 @@ class StormSaturnV241Rules21To24Test {
     @Test
     fun version241_harmonizedAcrossAndroidCoreAndWindows() {
         val appCfg = resolveRepoFile("buildSrc/src/main/kotlin/AppConfig.kt").readText()
-        assertTrue(appCfg.contains("versionCode = 20407"))
-        assertTrue(appCfg.contains("""versionName = "2.4.7""""))
+        assertTrue(appCfg.contains("versionCode = 20408"))
+        assertTrue(appCfg.contains("""versionName = "2.4.8""""))
 
         for (engine in SaturnCoreEngine.entries) {
-            assertEquals("2.4.7", engine.version)
+            assertEquals("2.4.8", engine.version)
         }
 
         val coreHeader = resolveRepoFile("core/include/storm_saturn_core.h").readText()
-        assertTrue(coreHeader.contains("""#define STORM_SATURN_VERSION_STRING "2.4.7""""))
+        assertTrue(coreHeader.contains("""#define STORM_SATURN_VERSION_STRING "2.4.8""""))
         val winPs1 = resolveRepoFile("windows/Build_Installer.ps1").readText()
-        assertTrue(winPs1.contains("""${'$'}appVersion = "2.4.7""""))
+        assertTrue(winPs1.contains("""${'$'}appVersion = "2.4.8""""))
         val winLoc = resolveRepoFile("windows/src/StormSaturn.Core/Localization/LocalizationService.cs").readText()
-        assertTrue(winLoc.contains("""AppVersion = "2.4.7""""))
+        assertTrue(winLoc.contains("""AppVersion = "2.4.8""""))
     }
 
     @Test

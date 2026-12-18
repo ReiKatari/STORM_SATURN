@@ -487,34 +487,32 @@ fun FilterChipsRow(
             iconOnlyTrigger = true,
             modifier = Modifier.weight(1f),
         )
-        if (modOptions.isNotEmpty() && onModFilterSelected != null) {
-            val allModsLabel = stringResource(R.string.rom_filter_mods_all)
-            val modDropdownOptions = buildList {
-                add(StormDropdownOption<RomModFilter>(RomModFilter.NONE, "$allModsLabel ($totalModCount)", iconRes = R.drawable.ic_mod_all))
-                modOptions.forEach { opt ->
-                    add(StormDropdownOption<RomModFilter>(RomModFilter.SPECIFIC(opt.tag), "${opt.tag} (${opt.count})", iconRes = modTagIconRes(opt.tag)))
-                }
+        val allModsLabel = stringResource(R.string.rom_filter_mods_all)
+        val modDropdownOptions = buildList {
+            add(StormDropdownOption<RomModFilter>(RomModFilter.NONE, "$allModsLabel ($totalModCount)", iconRes = R.drawable.ic_mod_all))
+            modOptions.forEach { opt ->
+                add(StormDropdownOption<RomModFilter>(RomModFilter.SPECIFIC(opt.tag), "${opt.tag} (${opt.count})", iconRes = modTagIconRes(opt.tag)))
             }
-            val activeModKey: RomModFilter = when (selectedModFilter) {
-                is RomModFilter.SPECIFIC -> modOptions.firstOrNull { it.tag.equals(selectedModFilter.tag, ignoreCase = true) }?.let { RomModFilter.SPECIFIC(it.tag) } ?: RomModFilter.NONE
-                else -> RomModFilter.NONE
-            }
-            StormIconDropdown(
-                selectedValue = activeModKey,
-                options = modDropdownOptions,
-                onSelected = { chosen ->
-                    if (chosen == RomModFilter.NONE) {
-                        if (selectedModFilter != RomModFilter.NONE) onModFilterSelected(selectedModFilter)
-                    } else {
-                        onModFilterSelected(chosen)
-                    }
-                },
-                isActive = activeModKey != RomModFilter.NONE || hasActiveModFilter,
-                accentColor = colors.green,
-                iconOnlyTrigger = true,
-                modifier = Modifier.weight(1f),
-            )
         }
+        val activeModKey: RomModFilter = when (selectedModFilter) {
+            is RomModFilter.SPECIFIC -> modOptions.firstOrNull { it.tag.equals(selectedModFilter.tag, ignoreCase = true) }?.let { RomModFilter.SPECIFIC(it.tag) } ?: RomModFilter.NONE
+            else -> RomModFilter.NONE
+        }
+        StormIconDropdown(
+            selectedValue = activeModKey,
+            options = modDropdownOptions,
+            onSelected = { chosen ->
+                if (chosen == RomModFilter.NONE) {
+                    if (selectedModFilter != RomModFilter.NONE) onModFilterSelected?.invoke(selectedModFilter)
+                } else {
+                    onModFilterSelected?.invoke(chosen)
+                }
+            },
+            isActive = activeModKey != RomModFilter.NONE || hasActiveModFilter,
+            accentColor = colors.green,
+            iconOnlyTrigger = true,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 

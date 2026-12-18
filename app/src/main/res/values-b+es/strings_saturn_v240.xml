@@ -79,7 +79,7 @@
     <string name="storm_compiler_mode_title">Modo de STORM COMPILER</string>
     <string name="storm_compiler_mode_ultra">Ultra (STORM COMPILER Máx)</string>
     <string name="translator_notif_text">Traducción en pantalla activa</string>
-    <string name="translator_notif_title">Traductor de pantalla STORM 3DS</string>
+    <string name="translator_notif_title">Traductor de pantalla STORM SATURN</string>
     <string name="translator_test_api_status_error">Error inesperado</string>
     <string name="translator_tts_error_default">Error de síntesis de voz (TTS)</string>
     <string name="ui_ra_softcore_caps">CASUAL</string>

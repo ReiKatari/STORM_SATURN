@@ -64,7 +64,7 @@ class CompressedSaturnRomFileProcessor(
         val resolvedRegion = inspected?.region?.takeIf { it != SaturnRegion.AUTO } ?: fallbackRegion.second
 
         return Rom(
-            name = inspected?.title?.ifBlank { baseTitle } ?: baseTitle,
+            name = com.stormsaturn.emulator.impl.FileSystemRomsRepository.resolveGenericRomTitle(romUri, rawFileName, inspected?.title?.ifBlank { baseTitle } ?: baseTitle, null),
             developerName = resolvedDeveloper,
             fileName = rawFileName,
             uri = romUri,

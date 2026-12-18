@@ -11,7 +11,7 @@
     "resolution": "1440x3120",
     "gpu": "Adreno (TM) 830 (Vulkan 1.3.284 / OpenGL ES 3.2)"
   },
-  "rules_version_audited": 285,
+  "rules_version_audited": 290,
   "screen_categories_verified": [
     "about_credits",
     "ingame_hud",
@@ -46,28 +46,28 @@
     "hotkey_no_overlap_verified": true,
     "windows_parity_verified": true
   },
-  "version": "2.4.7",
-  "version_code": 20407,
-  "artifact_path": "releases/STORM_SATURN_2.4.7.apk",
-  "artifact_sha256": "7769add8be5c0e550100d220a8a9f693e1d7bcc6ac40bc8d6fbcd8533605b3d8",
+  "version": "2.4.8",
+  "version_code": 20408,
+  "artifact_path": "releases/STORM_SATURN_2.4.8.apk",
+  "artifact_sha256": "0a9e83e2128870391a09a7aea3889c97172836f3e74f9843d6f243a836f108a4",
   "release_artifacts": {
     "android_apk": {
-      "path": "releases/STORM_SATURN_2.4.7.apk",
-      "sha256": "7769add8be5c0e550100d220a8a9f693e1d7bcc6ac40bc8d6fbcd8533605b3d8",
-      "size_bytes": 68195294
+      "path": "releases/STORM_SATURN_2.4.8.apk",
+      "sha256": "0a9e83e2128870391a09a7aea3889c97172836f3e74f9843d6f243a836f108a4",
+      "size_bytes": 68207069
     },
     "windows_setup": {
-      "path": "releases/STORM_SATURN_2.4.7_Setup.exe",
-      "sha256": "e0657a5bac033e21e42c905f86719bfe6291b3013e3e8406d737b9992b7c214b",
+      "path": "releases/STORM_SATURN_2.4.8_Setup.exe",
+      "sha256": "843d3219734c1041c4e903242580b498f3ab78f0ab1d9a21d63c13790462e28c",
       "size_bytes": 145225128
     },
     "windows_zip": {
-      "path": "releases/STORM_SATURN_2.4.7_Windows_x64.zip",
-      "sha256": "37670de2c31ec75eff4605bdca020d0c6386300ce4010cf1a551d8f6958fcec2",
-      "size_bytes": 92261970
+      "path": "releases/STORM_SATURN_2.4.8_Windows_x64.zip",
+      "sha256": "3387965f0e3829c705c0a9af2831324f265402903bfc5f0f3f9eee7e3ce4ea28",
+      "size_bytes": 92261874
     }
   },
-  "verified_at_utc": "2026-12-18T16:42:36Z",
+  "verified_at_utc": "2026-12-18T22:35:39Z",
   "measured_fps_win64": {
     "Sega Saturn": 54.9,
     "Hitachi Hi-Saturn": 55.4,
@@ -75,8 +75,8 @@
     "Sega ST-V (cotton2)": 55.4,
     "Sega ST-V (rsgun)": 45.1
   },
-  "notes": "EQ8 Ultra 285-rule release (Block 20: NES gold circular hotkey bar, authentic cross D-Pads, 5x 3D portrait skins per platform, auto Portrait 3D Skin / Landscape Bezel)",
-  "previous_version": "2.4.6",
+  "notes": "EQ8 Ultra 290-rule release (Block 21: foreign brand purge, 3 always-visible equal filters, no double padding, unified Settings with STORM SWITCH squircle badges, generic disc parent-folder titles, RU plural hygiene)",
+  "previous_version": "2.4.7",
   "platforms_verified": [
     {
       "platform": "Sega Saturn",

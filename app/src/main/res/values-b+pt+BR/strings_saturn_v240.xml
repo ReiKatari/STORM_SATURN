@@ -84,7 +84,7 @@
     <string name="storm_compiler_mode_title">Modo STORM COMPILER</string>
     <string name="storm_compiler_mode_ultra">Ultra (STORM COMPILER Máx)</string>
     <string name="translator_notif_text">Tradução de tela ativa</string>
-    <string name="translator_notif_title">Tradutor de Tela STORM 3DS</string>
+    <string name="translator_notif_title">Tradutor de Tela STORM SATURN</string>
     <string name="translator_tts_error_default">Erro de TTS</string>
     <string name="ui_ra_softcore_caps">CASUAL</string>
     <string name="v820_ra_covers_fallback_gametdb_and_icon">GameTDB ou ícone da ROM</string>

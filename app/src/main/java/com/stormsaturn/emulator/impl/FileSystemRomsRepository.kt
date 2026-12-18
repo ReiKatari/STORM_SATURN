@@ -46,6 +46,67 @@ class FileSystemRomsRepository(
         private const val ROM_DATA_FILE = "rom_data.json"
         private val COMPANION_IMAGE_EXTENSIONS = setOf("iso", "bin", "img", "mdf")
         private val DISC_SHEET_EXTENSIONS = setOf("cue", "ccd", "mds", "m3u")
+        private val GENERIC_ROM_BASENAMES = setOf(
+            "disc", "disk", "game", "rom", "image", "boot", "eboot", "title", "track01", "track1",
+            "cd", "cd1", "cd2", "iso",
+        )
+        private val GENERIC_PARENT_FOLDERS = setOf(
+            "saturn", "sega saturn", "st-v", "sega st-v", "stv", "vsaturn", "v-saturn", "hisaturn", "hi-saturn",
+            "emulator_games", "roms", "games", "consoles", "arcades", "handhelds",
+            "primary", "download", "downloads", "cue", "chd", "iso", "gdi", "ccd", "mds", "m3u",
+        )
+
+        fun isGenericRomTitle(raw: String?): Boolean {
+            val t = raw?.trim().orEmpty()
+            if (t.isEmpty()) return true
+            val clean = t.substringAfterLast('/').substringAfterLast('\\')
+                .lowercase()
+                .replace(Regex("""\.(?:cue|chd|iso|bin|img|ccd|mds|mdf|m3u|gdi|zip|7z|rar|tmd)$"""), "")
+                .replace('_', ' ')
+                .replace(Regex("""\s+"""), " ")
+                .trim()
+            if (clean.isEmpty() || clean in GENERIC_ROM_BASENAMES) return true
+            return Regex("""^(?:disc|disk|track|cd)\s*0*\d+$""").matches(clean)
+        }
+
+        private fun isGenericParentFolder(folder: String?): Boolean {
+            val rawLow = folder?.trim()?.lowercase().orEmpty()
+            val clean = rawLow.replace('_', ' ').replace(Regex("""\s+"""), " ").trim()
+            return clean.isEmpty() || clean in GENERIC_PARENT_FOLDERS || rawLow in GENERIC_PARENT_FOLDERS
+        }
+
+        private fun extractParentFolderFromUri(uri: Uri, fileName: String): String? {
+            if (uri.scheme.equals("file", ignoreCase = true) && !uri.path.isNullOrBlank()) {
+                return File(uri.path!!).parentFile?.name
+            }
+            val decoded = runCatching { Uri.decode(uri.lastPathSegment ?: uri.toString()) }.getOrNull().orEmpty()
+            val normalized = decoded.substringAfterLast(':').replace('\\', '/')
+            val parts = normalized.split('/').filter { it.isNotBlank() }
+            if (parts.size >= 2) {
+                val last = parts.last()
+                val candidate = if (last.equals(fileName, ignoreCase = true)) parts[parts.size - 2] else parts.last()
+                return candidate.takeIf { it.isNotBlank() }
+            }
+            return null
+        }
+
+        fun resolveGenericRomTitle(
+            uri: Uri,
+            fileName: String,
+            candidateTitle: String?,
+            parentFolderHint: String? = null,
+        ): String {
+            val trimmedCandidate = candidateTitle?.trim().orEmpty()
+            if (!isGenericRomTitle(trimmedCandidate)) {
+                return trimmedCandidate
+            }
+            val fromHint = parentFolderHint?.trim()?.takeIf { !isGenericParentFolder(it) }
+            if (fromHint != null) return fromHint
+            val fromUri = extractParentFolderFromUri(uri, fileName)?.trim()?.takeIf { !isGenericParentFolder(it) }
+            if (fromUri != null) return fromUri
+            if (trimmedCandidate.isNotEmpty()) return trimmedCandidate
+            return fileName.substringBeforeLast('.').replace('_', ' ').replace(Regex("""\s+"""), " ").trim().ifBlank { fileName }
+        }
         val AUTO_DISCOVERY_PLATFORM_DIRS = listOf(
             "/storage/emulated/0/GAMES/CONSOLES/Sega Saturn",
             "/storage/emulated/0/GAMES/ARCADES/Sega ST-V",
@@ -308,7 +369,14 @@ class FileSystemRomsRepository(
                 ?.map { it.toModel() }
                 ?: emptyList()
         }.getOrDefault(emptyList())
-        val deduped = deduplicateRoms(loaded)
+        val deduped = deduplicateRoms(loaded).map { rom ->
+            if (isGenericRomTitle(rom.name)) {
+                val resolved = resolveGenericRomTitle(rom.uri, rom.fileName, rom.name, null)
+                if (resolved != rom.name) rom.copy(name = resolved) else rom
+            } else {
+                rom
+            }
+        }
         roms.clear()
         roms.addAll(deduped)
         romsState.value = roms.toList()
@@ -400,7 +468,9 @@ class FileSystemRomsRepository(
         roms.firstOrNull { it.uri == romUri || canonicalStorageKey(it.uri.toString()) == targetKey }
             ?.let { return@withContext it }
         val processor = romFileProcessorFactory.getRomFileProcessorForDocument(romUri) ?: return@withContext null
-        val parsed = processor.getRomFromUri(romUri, null) ?: return@withContext null
+        val rawParsed = processor.getRomFromUri(romUri, null) ?: return@withContext null
+        val resolvedTitle = resolveGenericRomTitle(romUri, rawParsed.fileName, rawParsed.name, null)
+        val parsed = if (resolvedTitle != rawParsed.name) rawParsed.copy(name = resolvedTitle) else rawParsed
         val updated = deduplicateRoms(roms.toList() + parsed)
         roms.clear()
         roms.addAll(updated)
@@ -514,14 +584,23 @@ class FileSystemRomsRepository(
                 } else {
                     existing
                 }
+                val resolvedExistingTitle = resolveGenericRomTitle(child.uri, name, baseExisting.name, dir.name)
+                val needsGenericTitleRefresh = isGenericRomTitle(baseExisting.name) && resolvedExistingTitle != baseExisting.name
                 val parsedDiscFromName = com.stormsaturn.emulator.common.romprocessors.SaturnRomFileProcessor.extractDiscInfoFromText(name)
                 val needsDiscRefresh = parsedDiscFromName != null && (baseExisting.discCount <= 1 || baseExisting.discNumber != parsedDiscFromName.first)
-                if (baseExisting.retroAchievementsHash.isBlank() || baseExisting.productId.isBlank() || baseExisting.regionCode.isBlank() || needsDiscRefresh) {
+                if (baseExisting.retroAchievementsHash.isBlank() || baseExisting.productId.isBlank() || baseExisting.regionCode.isBlank() || needsDiscRefresh || needsGenericTitleRefresh) {
                     val processor = romFileProcessorFactory.getRomFileProcessorForFileExtension(ext)
                     val refreshed = processor?.getRomFromUri(child.uri, rootTreeUri)
                     if (refreshed != null) {
+                        val finalTitle = resolveGenericRomTitle(
+                            child.uri,
+                            name,
+                            if (isGenericRomTitle(baseExisting.name)) refreshed.name else baseExisting.name,
+                            dir.name,
+                        )
                         out.add(
                             baseExisting.copy(
+                                name = finalTitle,
                                 retroAchievementsHash = baseExisting.retroAchievementsHash.ifBlank { refreshed.retroAchievementsHash },
                                 productId = baseExisting.productId.ifBlank { refreshed.productId },
                                 regionCode = baseExisting.regionCode.ifBlank { refreshed.regionCode },
@@ -531,23 +610,25 @@ class FileSystemRomsRepository(
                             )
                         )
                         continue
-                    } else if (parsedDiscFromName != null) {
+                    } else if (parsedDiscFromName != null || needsGenericTitleRefresh) {
                         out.add(
                             baseExisting.copy(
-                                discNumber = if (baseExisting.discNumber <= 1) parsedDiscFromName.first else baseExisting.discNumber,
-                                discCount = maxOf(baseExisting.discCount, parsedDiscFromName.second),
+                                name = resolvedExistingTitle,
+                                discNumber = if (baseExisting.discNumber <= 1) (parsedDiscFromName?.first ?: baseExisting.discNumber) else baseExisting.discNumber,
+                                discCount = maxOf(baseExisting.discCount, parsedDiscFromName?.second ?: baseExisting.discCount),
                             )
                         )
                         continue
                     }
                 }
-                out.add(baseExisting)
+                out.add(if (resolvedExistingTitle != baseExisting.name) baseExisting.copy(name = resolvedExistingTitle) else baseExisting)
                 continue
             }
             val processor = romFileProcessorFactory.getRomFileProcessorForFileExtension(ext) ?: continue
             val parsed = processor.getRomFromUri(child.uri, rootTreeUri)
             if (parsed != null) {
-                out.add(parsed)
+                val resolvedTitle = resolveGenericRomTitle(child.uri, name, parsed.name, dir.name)
+                out.add(if (resolvedTitle != parsed.name) parsed.copy(name = resolvedTitle) else parsed)
             }
         }
     }

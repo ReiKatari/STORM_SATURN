@@ -88,7 +88,7 @@
     <string name="storm_compiler_mode_title">STORM COMPILER MODUS</string>
     <string name="storm_compiler_mode_ultra">Ultra (STORM COMPILER Maximum)</string>
     <string name="translator_notif_text">Bildschirmübersetzung aktiv</string>
-    <string name="translator_notif_title">STORM 3DS Bildschirmübersetzer</string>
+    <string name="translator_notif_title">STORM SATURN Bildschirmübersetzer</string>
     <string name="translator_tts_error_default">TTS-Fehler</string>
     <string name="ui_ra_softcore_caps">CASUAL</string>
     <string name="ui_rom_hdr_format">DATEIFORMAT</string>

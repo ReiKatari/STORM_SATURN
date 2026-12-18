@@ -82,7 +82,7 @@
     <string name="storm_compiler_mode_title">Mode STORM COMPILER</string>
     <string name="storm_compiler_mode_ultra">Ultra (STORM COMPILER Max.)</string>
     <string name="translator_notif_text">Traduction à l\'écran active</string>
-    <string name="translator_notif_title">Traducteur d\'écran STORM 3DS</string>
+    <string name="translator_notif_title">Traducteur d\'écran STORM SATURN</string>
     <string name="translator_tts_error_default">Erreur de synthèse vocale (TTS)</string>
     <string name="ui_ra_softcore_caps">DÉTENTE</string>
     <string name="ui_rom_hdr_format">FORMAT ROM</string>

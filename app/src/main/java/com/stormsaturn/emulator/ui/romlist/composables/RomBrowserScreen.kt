@@ -529,8 +529,7 @@ fun RomBrowserScreen(
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .fillMaxHeight()
-                                .padding(start = 10.dp, end = 16.dp),
+                                .fillMaxHeight(),
                         ) {
                             FilterChipsRow(
                                 selected = state.filter,
@@ -659,8 +658,7 @@ fun RomBrowserScreen(
                     // Portrait mode
                     Column(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
+                            .fillMaxWidth(),
                     ) {
                         FilterChipsRow(
                             selected = state.filter,
@@ -681,7 +679,7 @@ fun RomBrowserScreen(
                                 onRomClicked = onRomClick,
                                 onQuickResumeRom = onQuickResumeRom,
                                 onRomLongPressed = onRomLongPress,
-                                horizontalPadding = 0.dp,
+                                horizontalPadding = 16.dp,
                                 onRomFocused = onFocusedRomChanged,
                                 onRomVisible = onRomVisible,
                             )

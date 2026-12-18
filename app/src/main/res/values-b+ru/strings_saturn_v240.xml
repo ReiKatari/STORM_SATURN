@@ -5,7 +5,7 @@
     <string name="cheats_mirror_jsdelivr">Зеркало jsDelivr</string>
     <string name="input_start">В начало</string>
     <string name="label_rom_config_retroachievements">С достижениями</string>
-    <string name="retroachievements">С достижениями</string>
+    <string name="retroachievements">RetroAchievements</string>
     <string name="saturn_credits_ymir_summary">Открытый движок эмуляции Sega Saturn на C++20 от StrikerX3 (GPLv3)</string>
     <string name="saturn_credits_ymir_title">Ymir (StrikerX3)</string>
     <string name="saturn_filter_hisaturn">Hitachi Hi-Saturn</string>
@@ -18,7 +18,7 @@
     <string name="sgw_stage_installing">Установка в библиотеку</string>
     <string name="sgw_stage_updating_saves">Обновление и перенос сохранений</string>
     <string name="storm_compiler_mode_title">Режим STORM COMPILER</string>
-    <string name="translator_notif_title">Экранный переводчик STORM 3DS</string>
+    <string name="translator_notif_title">Экранный переводчик STORM SATURN</string>
     <string name="v792_stats_platform_dsi_label">Nintendo 3DS (Домашняя сборка)</string>
     <string name="v820_ra_covers_fallback_gametdb_and_icon">GameTDB или иконка ROM</string>
     <string name="video_fsr_mode_fsr3">AMD FSR 3 (Временное масштабирование + RCAS)</string>
