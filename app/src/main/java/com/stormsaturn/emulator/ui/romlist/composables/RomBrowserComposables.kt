@@ -51,13 +51,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SortByAlpha
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.ViewList
@@ -102,6 +105,7 @@ import com.stormsaturn.emulator.domain.model.rom.Rom
 import com.stormsaturn.emulator.domain.model.rom.RomModTagExtractor
 import com.stormsaturn.emulator.ui.common.StormCoverModPill
 import com.stormsaturn.emulator.ui.common.StormDropdownOption
+import com.stormsaturn.emulator.ui.common.StormIconDropdown
 import com.stormsaturn.emulator.ui.common.StormPlatformDropdown
 import com.stormsaturn.emulator.ui.common.WatermelonMark
 import com.stormsaturn.emulator.ui.theme.SpaceGrotesk
@@ -576,41 +580,31 @@ fun LibrarySectionHeader(
             )
         }
         Spacer(Modifier.width(8.dp))
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        val arrow = if (sortingOrder == SortingOrder.ASCENDING) " ↑" else " ↓"
+        val sortOptions = listOf(
+            StormDropdownOption(
+                value = SortingMode.ALPHABETICALLY,
+                label = "A-Z" + if (sortingMode == SortingMode.ALPHABETICALLY) arrow else "",
+                vectorIcon = Icons.Filled.SortByAlpha,
+            ),
+            StormDropdownOption(
+                value = SortingMode.RECENTLY_PLAYED,
+                label = stringResource(R.string.rom_sort_recent_chip) + if (sortingMode == SortingMode.RECENTLY_PLAYED) arrow else "",
+                vectorIcon = Icons.Filled.Schedule,
+            ),
+            StormDropdownOption(
+                value = SortingMode.MOST_PLAYED,
+                label = stringResource(R.string.rom_sort_most_played_chip) + if (sortingMode == SortingMode.MOST_PLAYED) arrow else "",
+                vectorIcon = Icons.Filled.BarChart,
+            ),
+        )
+        StormIconDropdown(
+            selectedValue = sortingMode,
+            options = sortOptions,
+            onSelected = onSortSelected,
             modifier = Modifier.weight(1f),
-        ) {
-            items(
-                listOf(
-                    SortingMode.ALPHABETICALLY to "A-Z",
-                    SortingMode.RECENTLY_PLAYED to null,
-                    SortingMode.MOST_PLAYED to null,
-                ),
-                key = { (mode, _) -> mode.name },
-            ) { (mode, literal) ->
-                val base = literal ?: when (mode) {
-                    SortingMode.RECENTLY_PLAYED -> stringResource(R.string.rom_sort_recent_chip)
-                    SortingMode.MOST_PLAYED -> stringResource(R.string.rom_sort_most_played_chip)
-                    else -> ""
-                }
-                val active = sortingMode == mode
-                val arrow = if (active) {
-                    if (sortingOrder == SortingOrder.ASCENDING) " ↑" else " ↓"
-                } else {
-                    ""
-                }
-                WatermelonChip(
-                    label = base.uppercase() + arrow,
-                    selected = active,
-                    selectedBg = watermelon.green,
-                    onClick = { onSortSelected(mode) },
-                    fontSize = 8.5.sp,
-                    cornerRadius = 12.dp,
-                    horizontalPadding = 8.dp,
-                    verticalPadding = 4.dp,
-                )
-            }
-        }
+            accentColor = colors.green,
+        )
         Spacer(Modifier.width(6.dp))
         Text(
             text = stringResource(R.string.rom_games_count, gamesCount),

@@ -56,6 +56,12 @@
             android:fragment="com.stormsaturn.emulator.ui.settings.fragments.RetroAchievementsPreferencesFragment" />
 
         <Preference
+            android:key="settings_home_multiplayer"
+            android:title="@string/multiplayer"
+            android:summary="@string/mp_settings_open_hub_summary"
+            app:icon="@drawable/ic_input" />
+
+        <Preference
             android:key="settings_home_cheats"
             android:title="@string/cheats"
             android:summary="@string/cheats_summary"

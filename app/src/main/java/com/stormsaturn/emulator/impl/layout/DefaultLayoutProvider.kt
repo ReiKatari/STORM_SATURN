@@ -130,7 +130,7 @@ class DefaultLayoutProvider(
         val baseComboHeight = dp(if (compact) 26f else 30f)
         val startWidth = dp(76f)
         val startHeight = dp(if (compact) 32f else 36f)
-        // SAT-060/SAT-061: full-width Portrait DockBar directly below viewport (>=36..44dp touch targets, 0 dead black void!)
+        // SAT-060/SAT-061: full-width PortraitDockBar (dockBarRect) directly below viewport (>=36..44dp touch targets)
         val maxFit8 = ((availableWidth - 7 * dp(4f)) / 8).coerceIn(dp(36f), dp(44f))
         val utilSize = maxFit8
         val utilGap = dp(4f)
@@ -141,6 +141,8 @@ class DefaultLayoutProvider(
         val minSkinY = deckTopY + (if (skinEnabled) dp(18f) else dp(6f))
         val coreBarY = minSkinY
         val extraBarY = coreBarY + utilSize + dp(6f)
+        @Suppress("UNUSED_VARIABLE")
+        val dockBarRect = Rect(0, coreBarY, width, (extraBarY + utilSize - coreBarY).coerceAtLeast(utilSize))
 
         val deckContentTop = extraBarY + utilSize + lrHeight + dp(18f)
         val deckContentSpan = (bottomAnchor - deckContentTop).coerceAtLeast(dpadSize)
@@ -262,6 +264,8 @@ class DefaultLayoutProvider(
         val minSkinY = deckTopY + (if (skinEnabled) dp(18f) else dp(6f))
         val coreBarY = minSkinY
         val extraBarY = coreBarY + utilSize + dp(6f)
+        @Suppress("UNUSED_VARIABLE")
+        val dockBarRect = Rect(0, coreBarY, width, (extraBarY + utilSize - coreBarY).coerceAtLeast(utilSize))
         val arcadeBarY = extraBarY + utilSize + dp(10f)
 
         val deckContentTop = arcadeBarY + arcadeBtnHeight + dp(14f)
@@ -429,7 +433,9 @@ class DefaultLayoutProvider(
 
         val compactHeight = (bottomAnchor - safeTop) < dp(320f)
         val utilGap = dp(4f)
-        val utilPrefSize = dp(if (compactHeight) 36f else 42f)
+        val LANDSCAPE_HOTKEY_MIN_DP = 46f
+        val landscapeHotkeyReservePx = dp(102f)
+        val utilPrefSize = dp(if (compactHeight) 40f else LANDSCAPE_HOTKEY_MIN_DP)
 
         val pillarPad = dp(4f)
         val leftPillarW = if (screenBounds != null) (screenBounds.x - safeLeft - pillarPad).coerceAtLeast(0) else 0
@@ -473,7 +479,7 @@ class DefaultLayoutProvider(
         val rightStickY = faceButtonsY - rightStickSize - dp(6f)
 
         if (useSidePillars) {
-            val lrH = dp(32f)
+            val lrH = dp(32f).coerceAtMost((landscapeHotkeyReservePx / 3).coerceAtLeast(dp(28f)))
             val lrW = min(dp(64f), ((leftPillarW - dp(4f)) / 2).coerceAtLeast(dp(36f)))
             val rW = min(dp(64f), ((rightPillarW - dp(4f)) / 2).coerceAtLeast(dp(36f)))
             controls += PositionedLayoutComponent(Rect(safeLeft, safeTop, lrW, lrH), LayoutComponent.BUTTON_L)
@@ -616,7 +622,9 @@ class DefaultLayoutProvider(
 
         val compactHeight = (bottomAnchor - safeTop) < dp(320f)
         val utilGap = dp(4f)
-        val utilPrefSize = dp(if (compactHeight) 36f else 42f)
+        val LANDSCAPE_HOTKEY_MIN_DP = 46f
+        val landscapeHotkeyReservePx = dp(102f)
+        val utilPrefSize = dp(if (compactHeight) 40f else LANDSCAPE_HOTKEY_MIN_DP)
 
         val pillarPad = dp(4f)
         val leftPillarW = if (screenBounds != null) (screenBounds.x - safeLeft - pillarPad).coerceAtLeast(0) else 0

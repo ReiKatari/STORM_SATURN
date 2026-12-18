@@ -768,11 +768,12 @@ class SharedPreferencesSettingsRepository(
     override fun isStormCompilerEnabled(): Boolean =
         preferences.getBoolean("enable_storm_compiler", true)
 
-    override fun getPerformanceMode(): Int = when (preferences.getString("performance_mode", "auto")?.lowercase()) {
-        "battery" -> com.stormsaturn.emulator.core.NativeSaturnCore.PERF_BATTERY
-        "balanced" -> com.stormsaturn.emulator.core.NativeSaturnCore.PERF_BALANCED
-        "performance" -> com.stormsaturn.emulator.core.NativeSaturnCore.PERF_PERFORMANCE
-        else -> com.stormsaturn.emulator.core.NativeSaturnCore.PERF_AUTO
+    override fun getPerformanceMode(): Int = when (preferences.getString("performance_mode", "balanced")?.lowercase()) {
+        "lite", "battery" -> com.stormsaturn.emulator.core.NativeSaturnCore.OPT_LITE
+        "balanced" -> com.stormsaturn.emulator.core.NativeSaturnCore.OPT_BALANCED
+        "performance" -> com.stormsaturn.emulator.core.NativeSaturnCore.OPT_PERFORMANCE
+        "accuracy", "high_accuracy", "auto" -> com.stormsaturn.emulator.core.NativeSaturnCore.OPT_HIGH_ACCURACY
+        else -> com.stormsaturn.emulator.core.NativeSaturnCore.OPT_BALANCED
     }
 
     override fun getSh2OverclockPct(): Int =

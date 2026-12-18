@@ -60,7 +60,7 @@ class SaturnBackAndHotkeysTest {
             )
             assertEquals(RewindHoldDriver.FrameAction.STEP_REWIND, action)
         }
-        assertEquals(6, rewindSteps)
+        assertEquals(3, rewindSteps)
         assertEquals(listOf(true), activeTransitions)
         assertEquals(0, audioFlushes)
 
@@ -86,7 +86,7 @@ class SaturnBackAndHotkeysTest {
             forwardRuns++
         }
         assertEquals(1, forwardRuns)
-        assertEquals(6, rewindSteps)
+        assertEquals(3, rewindSteps)
         assertEquals(listOf(true, false), activeTransitions)
         assertEquals(1, audioFlushes)
 

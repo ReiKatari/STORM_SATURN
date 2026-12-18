@@ -16,6 +16,10 @@ object GamepadPortRouter {
         return if (swapPorts) (1 - basePort) else basePort
     }
 
+    fun swapPlayer1And2(port: Int): Int = if (port == 0) 1 else 0
+
+    fun isPlayer2Port(port: Int): Boolean = port == 1
+
     fun combineMasksForPort(
         port: Int,
         activeVirtualPort: Int,

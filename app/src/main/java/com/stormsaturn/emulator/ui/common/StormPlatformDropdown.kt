@@ -69,6 +69,23 @@ fun StormDropdownPopupImmersiveEffect() {
 }
 
 @Composable
+fun <T> StormIconDropdown(
+    selectedValue: T,
+    options: List<StormDropdownOption<T>>,
+    onSelected: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    isActive: Boolean = false,
+    accentColor: Color = Color(AppThemeManager.getAccentColor()),
+) = StormPlatformDropdown(
+    selectedValue = selectedValue,
+    options = options,
+    onSelected = onSelected,
+    modifier = modifier,
+    isActive = isActive,
+    accentColor = accentColor,
+)
+
+@Composable
 fun <T> StormPlatformDropdown(
     selectedValue: T,
     options: List<StormDropdownOption<T>>,

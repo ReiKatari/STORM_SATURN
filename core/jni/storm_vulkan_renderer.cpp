@@ -101,6 +101,15 @@ struct VkPresentPushConstants {
     float p1[4];
 };
 
+inline void safe_close_vk_lib(void*& lib, bool is_custom_driver) {
+    if (!lib) return;
+    // Never dlclose custom Mesa/Turnip/MaliSX2/adrenotools ICDs (background util_queue threads crash if unmapped).
+    if (!is_custom_driver) {
+        dlclose(lib);
+    }
+    lib = nullptr;
+}
+
 struct VkFuncs {
     void* lib = nullptr;
     bool using_custom_driver = false;
@@ -256,10 +265,7 @@ struct VkFuncs {
     bool load_library(const std::string& custom_driver_path,
                       const std::string& native_lib_dir,
                       const std::string& tmp_dir) {
-        if (lib) {
-            dlclose(lib);
-            lib = nullptr;
-        }
+        safe_close_vk_lib(lib, using_custom_driver);
         getInstanceProcAddr = nullptr;
         getDeviceProcAddr = nullptr;
         enumerateInstanceExtensionProperties = nullptr;
@@ -340,8 +346,7 @@ struct VkFuncs {
             }
         }
         if (!getInstanceProcAddr) {
-            dlclose(lib);
-            lib = nullptr;
+            safe_close_vk_lib(lib, using_custom_driver);
             return false;
         }
         enumerateInstanceExtensionProperties = reinterpret_cast<PFN_vkEnumerateInstanceExtensionProperties>(
@@ -355,8 +360,7 @@ struct VkFuncs {
             createInstance = reinterpret_cast<PFN_vkCreateInstance>(dlsym(lib, "vkCreateInstance"));
         }
         if (!createInstance) {
-            dlclose(lib);
-            lib = nullptr;
+            safe_close_vk_lib(lib, using_custom_driver);
             getInstanceProcAddr = nullptr;
             return false;
         }
@@ -572,7 +576,7 @@ public:
         const std::string probe_drv = (cfg_mode_ == 1) ? cfg_driver_path_ : std::string();
         if (!tmp.load_library(probe_drv, cfg_hook_dir_, cfg_tmp_dir_)) return false;
         if (!tmp.has_required_instance_extensions()) {
-            if (tmp.lib) dlclose(tmp.lib);
+            safe_close_vk_lib(tmp.lib, tmp.using_custom_driver);
             return false;
         }
         uint32_t inst_ver = tmp.query_instance_version();
@@ -597,7 +601,7 @@ public:
         }
         std::string inst_ver_str = format_vk_version(inst_ver);
         if (cres != VK_SUCCESS) {
-            if (tmp.lib) dlclose(tmp.lib);
+            safe_close_vk_lib(tmp.lib, tmp.using_custom_driver);
             return false;
         }
         uint32_t count = 0;
@@ -680,7 +684,7 @@ public:
             }
         }
         if (tmp.destroyInstance) tmp.destroyInstance(inst, nullptr);
-        if (tmp.lib) dlclose(tmp.lib);
+        safe_close_vk_lib(tmp.lib, tmp.using_custom_driver);
         probe_ok_ = ok;
         return ok;
     }
@@ -1064,6 +1068,7 @@ public:
             return true;
         }
         if (img_idx >= swap_images_.size() || img_idx >= render_done_sems_.size()) {
+            recreate_frame_img_avail_locked(fi);
             need_recreate_ = true;
             return true;
         }
@@ -1385,6 +1390,7 @@ public:
         }
         VkResult sr = vk_.queueSubmit(queue_, 1, &si, fence);
         if (sr != VK_SUCCESS) {
+            recreate_frame_img_avail_locked(fi);
             need_recreate_ = true;
             if (fence) {
                 vk_.destroyFence(device_, fence, nullptr);
@@ -2057,6 +2063,18 @@ private:
         return true;
     }
 
+    void recreate_frame_img_avail_locked(int fi) {
+        if (!device_ || fi < 0 || fi >= kMaxFramesInFlight) return;
+        if (img_avail_sem_[fi] && vk_.destroySemaphore) {
+            vk_.destroySemaphore(device_, img_avail_sem_[fi], nullptr);
+            img_avail_sem_[fi] = VK_NULL_HANDLE;
+        }
+        if (vk_.createSemaphore) {
+            VkSemaphoreCreateInfo sci{ VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO, nullptr, 0 };
+            vk_.createSemaphore(device_, &sci, nullptr, &img_avail_sem_[fi]);
+        }
+    }
+
     bool recreate_swapchain_locked() {
         if (device_) vk_.deviceWaitIdle(device_);
         librashader_reset_vk();
@@ -2474,7 +2492,7 @@ private:
         if (surface_ && instance_) { vk_.destroySurfaceKHR(instance_, surface_, nullptr); surface_ = VK_NULL_HANDLE; }
         if (instance_) { vk_.destroyInstance(instance_, nullptr); instance_ = VK_NULL_HANDLE; }
         if (window_) { ANativeWindow_release(window_); window_ = nullptr; }
-        if (vk_.lib) { dlclose(vk_.lib); vk_.lib = nullptr; }
+        safe_close_vk_lib(vk_.lib, vk_.using_custom_driver);
         swap_images_.clear();
         last_uploaded_seq_ = 0;
         pp_prev_valid_ = false;

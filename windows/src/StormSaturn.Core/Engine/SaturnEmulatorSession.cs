@@ -1105,8 +1105,9 @@ public sealed class SaturnEmulatorSession : IDisposable
                 double rwStartMs = sw.Elapsed.TotalMilliseconds;
                 int rwAvailNow = 0;
                 bool rewound = false;
-                float rwSpeed = Math.Clamp(_rewindSpeedMultiplier, 0.5f, 4.0f);
-                _rewindStepAccum += rwSpeed / Math.Max(1, _rewindInterval);
+                float m = Math.Clamp(_rewindSpeedMultiplier, 0.5f, 4.0f);
+                float rwRate = m <= 0.55f ? 0.10f : m <= 1.05f ? 0.25f : m <= 1.55f ? 0.50f : m <= 2.05f ? 1.00f : m <= 3.05f ? 2.00f : 3.50f;
+                _rewindStepAccum += rwRate / Math.Max(1, _rewindInterval);
                 lock (_coreLock)
                 {
                     if (_ctx == nint.Zero || _stopRequested) break;

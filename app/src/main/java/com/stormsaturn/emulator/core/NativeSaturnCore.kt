@@ -88,6 +88,11 @@ object NativeSaturnCore {
     const val PERF_BATTERY = 1
     const val PERF_BALANCED = 2
     const val PERF_PERFORMANCE = 3
+    // Canonical 4 STORM Performance Mode profiles
+    const val OPT_LITE = PERF_BATTERY
+    const val OPT_BALANCED = PERF_BALANCED
+    const val OPT_PERFORMANCE = PERF_PERFORMANCE
+    const val OPT_HIGH_ACCURACY = PERF_AUTO
 
     const val ERR_HARDCORE_BLOCKED = -10
 

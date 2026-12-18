@@ -29,6 +29,10 @@ class MainPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.pref_main, rootKey)
+        findPreference<Preference>("settings_home_multiplayer")?.setOnPreferenceClickListener {
+            startActivity(android.content.Intent(requireContext(), com.stormsaturn.emulator.multiplayer.MultiplayerActivity::class.java))
+            true
+        }
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {

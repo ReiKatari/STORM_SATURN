@@ -30,6 +30,21 @@ import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.databinding.ActivitySettingsBinding
 import com.stormsaturn.emulator.ui.settings.fragments.MainPreferencesFragment
 
+enum class SettingsPage {
+    HOME,
+    SYSTEM,
+    VIDEO,
+    AUDIO,
+    CONTROLS,
+    GAMEPAD,
+    SAVE_FILES,
+    RETRO_ACHIEVEMENTS,
+    MULTIPLAYER,
+    LIBRARY,
+    GENERAL,
+    ABOUT,
+}
+
 @AndroidEntryPoint
 class SettingsActivity :
     AppCompatActivity(),
@@ -178,10 +193,32 @@ class SettingsActivity :
         }
 
         if (savedInstanceState == null) {
-            val entryPoint = when (intent.extras?.getString(KEY_ENTRY_POINT)) {
-                CUSTOM_FIRMWARE_ENTRY_POINT -> com.stormsaturn.emulator.ui.settings.fragments.SystemPreferencesFragment::class
-                TRANSLATOR_ENTRY_POINT -> com.stormsaturn.emulator.ui.settings.fragments.TranslatorPreferencesFragment::class
-                ROMS_ENTRY_POINT -> com.stormsaturn.emulator.ui.settings.fragments.RomsPreferencesFragment::class
+            val rawEntry = intent.extras?.getString(KEY_ENTRY_POINT)
+            val resolvedPage = when (rawEntry?.uppercase()) {
+                CUSTOM_FIRMWARE_ENTRY_POINT.uppercase(), "SYSTEM", "SYSTEM_CORE" -> SettingsPage.SYSTEM
+                "VIDEO", "VIDEO_SHADERS" -> SettingsPage.VIDEO
+                "AUDIO" -> SettingsPage.AUDIO
+                "CONTROLS", "INPUT" -> SettingsPage.CONTROLS
+                "GAMEPAD" -> SettingsPage.GAMEPAD
+                "SAVE_FILES" -> SettingsPage.SAVE_FILES
+                "RETRO_ACHIEVEMENTS", "ACHIEVEMENTS" -> SettingsPage.RETRO_ACHIEVEMENTS
+                "MULTIPLAYER", "NETPLAY" -> SettingsPage.MULTIPLAYER
+                ROMS_ENTRY_POINT.uppercase(), "LIBRARY" -> SettingsPage.LIBRARY
+                "GENERAL", "APPEARANCE" -> SettingsPage.GENERAL
+                "ABOUT", "ABOUT_UPDATES" -> SettingsPage.ABOUT
+                else -> SettingsPage.HOME
+            }
+            val entryPoint = when {
+                rawEntry == TRANSLATOR_ENTRY_POINT -> com.stormsaturn.emulator.ui.settings.fragments.TranslatorPreferencesFragment::class
+                resolvedPage == SettingsPage.SYSTEM -> com.stormsaturn.emulator.ui.settings.fragments.SystemPreferencesFragment::class
+                resolvedPage == SettingsPage.VIDEO -> com.stormsaturn.emulator.ui.settings.fragments.VideoPreferencesFragment::class
+                resolvedPage == SettingsPage.AUDIO -> com.stormsaturn.emulator.ui.settings.fragments.AudioPreferencesFragment::class
+                resolvedPage == SettingsPage.CONTROLS || resolvedPage == SettingsPage.GAMEPAD -> com.stormsaturn.emulator.ui.settings.fragments.InputPreferencesFragment::class
+                resolvedPage == SettingsPage.SAVE_FILES -> com.stormsaturn.emulator.ui.settings.fragments.SaveFilesPreferencesFragment::class
+                resolvedPage == SettingsPage.RETRO_ACHIEVEMENTS -> com.stormsaturn.emulator.ui.settings.fragments.RetroAchievementsPreferencesFragment::class
+                resolvedPage == SettingsPage.LIBRARY -> com.stormsaturn.emulator.ui.settings.fragments.RomsPreferencesFragment::class
+                resolvedPage == SettingsPage.GENERAL -> com.stormsaturn.emulator.ui.settings.fragments.GeneralPreferencesFragment::class
+                resolvedPage == SettingsPage.ABOUT -> com.stormsaturn.emulator.ui.settings.fragments.AboutPreferencesFragment::class
                 else -> MainPreferencesFragment::class
             }
 

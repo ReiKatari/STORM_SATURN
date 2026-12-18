@@ -109,6 +109,12 @@ import java.io.File
 import java.util.Locale
 import kotlin.math.roundToInt
 
+typealias StormShaderGalleryDialog = RetroArchShaderDialogs
+
+object ShaderPreviewRenderer {
+    fun renderSaturnPreview(w: Int = 320, h: Int = 180): Bitmap = buildSaturnPreviewBitmap(w, h)
+}
+
 object RetroArchShaderDialogs {
 
     fun parseParameterMap(raw: String?): MutableMap<String, Float> {
