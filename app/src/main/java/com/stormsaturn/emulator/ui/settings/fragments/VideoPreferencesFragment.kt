@@ -107,17 +107,19 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
                 val ctx = context ?: return@launch
                 val imported = com.stormsaturn.emulator.data.BezelRepository.importCustomBezelUri(ctx, uri)
                 if (imported != null) {
-                    PreferenceManager.getDefaultSharedPreferences(ctx)
-                        .edit()
-                        .putBoolean(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ENABLED, true)
-                        .putString(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ID, imported.storageId)
-                        .putBoolean("console_skin_enabled", false)
-                        .apply()
+                    val sp = PreferenceManager.getDefaultSharedPreferences(ctx)
+                    val autoOrient = sp.getBoolean("auto_skin_bezel_orientation", false)
+                    sp.edit().apply {
+                        putBoolean(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ENABLED, true)
+                        putString(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ID, imported.storageId)
+                        if (!autoOrient) putBoolean("console_skin_enabled", false)
+                    }.apply()
+                    val skinNow = if (autoOrient) sp.getBoolean("console_skin_enabled", true) else false
                     findPreference<SwitchPreference>("image_bezel_enabled")?.isChecked = true
-                    findPreference<SwitchPreference>("console_skin_enabled")?.isChecked = false
+                    findPreference<SwitchPreference>("console_skin_enabled")?.isChecked = skinNow
                     updateImageBezelPickerState(true)
-                    updateConsoleSkinPickerState(false)
-                    syncSkinBezelInterlockSummaries(bezelEnabled = true, skinEnabled = false)
+                    updateConsoleSkinPickerState(skinNow)
+                    syncSkinBezelInterlockSummaries(bezelEnabled = true, skinEnabled = skinNow, autoOrient = autoOrient)
                     Toast.makeText(ctx, getString(R.string.saturn_image_bezel_imported_fmt, imported.title), Toast.LENGTH_SHORT).show()
                 } else {
                     Toast.makeText(ctx, R.string.saturn_image_bezel_import_failed, Toast.LENGTH_SHORT).show()
@@ -129,32 +131,47 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         if (!isAdded || context == null) return@OnSharedPreferenceChangeListener
         when (key) {
             "saturn_shader_preset", "saturn_shader_filter", "saturn_shader_scale" -> updateRetroArchShaderSummary()
+            "auto_skin_bezel_orientation" -> {
+                val autoOrient = sp.getBoolean("auto_skin_bezel_orientation", false)
+                val bezelEnabled = sp.getBoolean("image_bezel_enabled", false)
+                val skinEnabled = sp.getBoolean("console_skin_enabled", false)
+                findPreference<SwitchPreference>("auto_skin_bezel_orientation")?.isChecked = autoOrient
+                findPreference<SwitchPreference>("image_bezel_enabled")?.isChecked = bezelEnabled
+                findPreference<SwitchPreference>("console_skin_enabled")?.isChecked = skinEnabled
+                updateImageBezelPickerState(bezelEnabled)
+                updateConsoleSkinPickerState(skinEnabled)
+                syncSkinBezelInterlockSummaries(bezelEnabled = bezelEnabled, skinEnabled = skinEnabled, autoOrient = autoOrient)
+            }
             "image_bezel_enabled", "image_bezel_id" -> {
+                val autoOrient = sp.getBoolean("auto_skin_bezel_orientation", false)
                 val enabled = sp.getBoolean("image_bezel_enabled", false)
                 findPreference<SwitchPreference>("image_bezel_enabled")?.isChecked = enabled
                 updateImageBezelPickerState(enabled)
-                if (enabled && sp.getBoolean("console_skin_enabled", false)) {
+                if (!autoOrient && enabled && sp.getBoolean("console_skin_enabled", false)) {
                     sp.edit().putBoolean("console_skin_enabled", false).apply()
                     findPreference<SwitchPreference>("console_skin_enabled")?.isChecked = false
                     updateConsoleSkinPickerState(false)
                 }
                 syncSkinBezelInterlockSummaries(
                     bezelEnabled = enabled,
-                    skinEnabled = if (enabled) false else sp.getBoolean("console_skin_enabled", false),
+                    skinEnabled = if (!autoOrient && enabled) false else sp.getBoolean("console_skin_enabled", false),
+                    autoOrient = autoOrient,
                 )
             }
             "console_skin_enabled" -> {
+                val autoOrient = sp.getBoolean("auto_skin_bezel_orientation", false)
                 val enabled = sp.getBoolean("console_skin_enabled", false)
                 findPreference<SwitchPreference>("console_skin_enabled")?.isChecked = enabled
                 updateConsoleSkinPickerState(enabled)
-                if (enabled && sp.getBoolean("image_bezel_enabled", false)) {
+                if (!autoOrient && enabled && sp.getBoolean("image_bezel_enabled", false)) {
                     sp.edit().putBoolean("image_bezel_enabled", false).apply()
                     findPreference<SwitchPreference>("image_bezel_enabled")?.isChecked = false
                     updateImageBezelPickerState(false)
                 }
                 syncSkinBezelInterlockSummaries(
-                    bezelEnabled = if (enabled) false else sp.getBoolean("image_bezel_enabled", false),
+                    bezelEnabled = if (!autoOrient && enabled) false else sp.getBoolean("image_bezel_enabled", false),
                     skinEnabled = enabled,
+                    autoOrient = autoOrient,
                 )
             }
             "vulkan_driver_mode", "selected_vulkan_driver_id", "installed_vulkan_drivers_json" -> {
@@ -347,22 +364,40 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         // Vulkan Driver Center (exact 5-item STORM DS parity)
         setupVulkanDriverPreferences(rendererPref?.value)
 
-        // Artistic image bezels (OFF by default) + Console 3D skin (OFF by default), mutually exclusive
+        // Auto Portrait 3D Skin <-> Landscape Bezel + Artistic Bezels + Console 3D Skin
+        val autoSkinBezelPref = findPreference<SwitchPreference>("auto_skin_bezel_orientation")
         val bezelEnabledPref = findPreference<SwitchPreference>("image_bezel_enabled")
         val bezelPickerPref = findPreference<Preference>("image_bezel_picker")
         val skinEnabledPref = findPreference<SwitchPreference>("console_skin_enabled")
         val skinPickerPref = findPreference<Preference>("console_skin_picker")
+        val initialAutoOrient = preferenceManager.sharedPreferences?.getBoolean("auto_skin_bezel_orientation", false) ?: false
         var initialSkinEnabled = preferenceManager.sharedPreferences?.getBoolean("console_skin_enabled", false) ?: false
         var initialBezelEnabled = preferenceManager.sharedPreferences?.getBoolean("image_bezel_enabled", false) ?: false
-        if (initialSkinEnabled && initialBezelEnabled) {
+        if (!initialAutoOrient && initialSkinEnabled && initialBezelEnabled) {
             initialBezelEnabled = false
             preferenceManager.sharedPreferences?.edit()?.putBoolean("image_bezel_enabled", false)?.apply()
         }
+        autoSkinBezelPref?.isChecked = initialAutoOrient
+        autoSkinBezelPref?.setOnPreferenceChangeListener { _, newValue ->
+            val enabled = newValue as? Boolean ?: false
+            settingsRepository.setAutoSkinBezelOrientationEnabled(enabled)
+            val spNow = preferenceManager.sharedPreferences
+            val curSkin = spNow?.getBoolean("console_skin_enabled", enabled) ?: enabled
+            val curBezel = spNow?.getBoolean("image_bezel_enabled", enabled) ?: enabled
+            bezelEnabledPref?.isChecked = curBezel
+            skinEnabledPref?.isChecked = curSkin
+            updateImageBezelPickerState(curBezel)
+            updateConsoleSkinPickerState(curSkin)
+            syncSkinBezelInterlockSummaries(bezelEnabled = curBezel, skinEnabled = curSkin, autoOrient = enabled)
+            true
+        }
+
         bezelEnabledPref?.isChecked = initialBezelEnabled
         updateImageBezelPickerState(initialBezelEnabled)
         bezelEnabledPref?.setOnPreferenceChangeListener { _, newValue ->
             val enabled = newValue as? Boolean ?: false
-            if (enabled) {
+            val autoOrient = preferenceManager.sharedPreferences?.getBoolean("auto_skin_bezel_orientation", false) ?: false
+            if (!autoOrient && enabled) {
                 if (skinEnabledPref?.isChecked == true) {
                     skinEnabledPref.isChecked = false
                     preferenceManager.sharedPreferences?.edit()?.putBoolean("console_skin_enabled", false)?.apply()
@@ -372,7 +407,8 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             updateImageBezelPickerState(enabled)
             syncSkinBezelInterlockSummaries(
                 bezelEnabled = enabled,
-                skinEnabled = if (enabled) false else (skinEnabledPref?.isChecked == true),
+                skinEnabled = if (!autoOrient && enabled) false else (skinEnabledPref?.isChecked == true),
+                autoOrient = autoOrient,
             )
             true
         }
@@ -391,7 +427,8 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         updateConsoleSkinPickerState(initialSkinEnabled)
         skinEnabledPref?.setOnPreferenceChangeListener { _, newValue ->
             val enabled = newValue as? Boolean ?: false
-            if (enabled) {
+            val autoOrient = preferenceManager.sharedPreferences?.getBoolean("auto_skin_bezel_orientation", false) ?: false
+            if (!autoOrient && enabled) {
                 if (bezelEnabledPref?.isChecked == true) {
                     bezelEnabledPref.isChecked = false
                     preferenceManager.sharedPreferences?.edit()?.putBoolean("image_bezel_enabled", false)?.apply()
@@ -400,12 +437,17 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             }
             updateConsoleSkinPickerState(enabled)
             syncSkinBezelInterlockSummaries(
-                bezelEnabled = if (enabled) false else (bezelEnabledPref?.isChecked == true),
+                bezelEnabled = if (!autoOrient && enabled) false else (bezelEnabledPref?.isChecked == true),
                 skinEnabled = enabled,
+                autoOrient = autoOrient,
             )
             true
         }
-        syncSkinBezelInterlockSummaries(bezelEnabled = initialBezelEnabled, skinEnabled = initialSkinEnabled)
+        syncSkinBezelInterlockSummaries(
+            bezelEnabled = initialBezelEnabled,
+            skinEnabled = initialSkinEnabled,
+            autoOrient = initialAutoOrient,
+        )
         skinPickerPref?.setOnPreferenceClickListener {
             SaturnSkinPickerDialog.show(requireContext(), settingsRepository)
             true
@@ -468,17 +510,19 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         PreferenceManager.getDefaultSharedPreferences(ctx).registerOnSharedPreferenceChangeListener(prefChangeListener)
         updateRetroArchShaderSummary()
         val sp = PreferenceManager.getDefaultSharedPreferences(ctx)
+        val autoOrient = sp.getBoolean("auto_skin_bezel_orientation", false)
         val skinEnabled = sp.getBoolean("console_skin_enabled", false)
         var bezelEnabled = sp.getBoolean("image_bezel_enabled", false)
-        if (skinEnabled && bezelEnabled) {
+        if (!autoOrient && skinEnabled && bezelEnabled) {
             bezelEnabled = false
             sp.edit().putBoolean("image_bezel_enabled", false).apply()
         }
+        findPreference<SwitchPreference>("auto_skin_bezel_orientation")?.isChecked = autoOrient
         findPreference<SwitchPreference>("image_bezel_enabled")?.isChecked = bezelEnabled
         updateImageBezelPickerState(bezelEnabled)
         findPreference<SwitchPreference>("console_skin_enabled")?.isChecked = skinEnabled
         updateConsoleSkinPickerState(skinEnabled)
-        syncSkinBezelInterlockSummaries(bezelEnabled = bezelEnabled, skinEnabled = skinEnabled)
+        syncSkinBezelInterlockSummaries(bezelEnabled = bezelEnabled, skinEnabled = skinEnabled, autoOrient = autoOrient)
         val rendererValue = findPreference<ListPreference>("video_renderer")?.value
         updateVulkanDriverCategoryState(rendererValue)
         updateFsrVisibility(findPreference<ListPreference>("video_fsr_mode")?.value, rendererValue)
@@ -520,17 +564,21 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         }
     }
 
-    private fun syncSkinBezelInterlockSummaries(bezelEnabled: Boolean, skinEnabled: Boolean) {
+    private fun syncSkinBezelInterlockSummaries(
+        bezelEnabled: Boolean,
+        skinEnabled: Boolean,
+        autoOrient: Boolean = false,
+    ) {
         val ctx = context ?: return
         findPreference<SwitchPreference>("image_bezel_enabled")?.setSummarySafe(
-            if (skinEnabled) {
+            if (!autoOrient && skinEnabled) {
                 ctx.getString(R.string.video_interlock_locked_by_skin)
             } else {
                 ctx.getString(R.string.saturn_image_bezel_enable_summary)
             },
         )
         findPreference<SwitchPreference>("console_skin_enabled")?.setSummarySafe(
-            if (bezelEnabled) {
+            if (!autoOrient && bezelEnabled) {
                 ctx.getString(R.string.video_interlock_locked_by_bezel)
             } else {
                 ctx.getString(R.string.saturn_skin_enable_3d_summary)

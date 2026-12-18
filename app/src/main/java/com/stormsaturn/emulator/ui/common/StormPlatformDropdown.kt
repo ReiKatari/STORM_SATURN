@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogWindowProvider
@@ -76,6 +77,7 @@ fun <T> StormIconDropdown(
     modifier: Modifier = Modifier,
     isActive: Boolean = false,
     accentColor: Color = Color(AppThemeManager.getAccentColor()),
+    iconOnlyTrigger: Boolean = false,
 ) = StormPlatformDropdown(
     selectedValue = selectedValue,
     options = options,
@@ -83,6 +85,7 @@ fun <T> StormIconDropdown(
     modifier = modifier,
     isActive = isActive,
     accentColor = accentColor,
+    iconOnlyTrigger = iconOnlyTrigger,
 )
 
 @Composable
@@ -93,6 +96,7 @@ fun <T> StormPlatformDropdown(
     modifier: Modifier = Modifier,
     isActive: Boolean = false,
     accentColor: Color = Color(AppThemeManager.getAccentColor()),
+    iconOnlyTrigger: Boolean = false,
 ) {
     if (options.isEmpty()) return
     val colors = watermelon
@@ -104,51 +108,59 @@ fun <T> StormPlatformDropdown(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(42.dp)
+                .height(if (iconOnlyTrigger) 40.dp else 42.dp)
                 .clip(shape)
                 .background(if (isActive) accentColor.copy(alpha = 0.16f) else colors.surface2)
                 .border(1.dp, if (isActive) accentColor else colors.line, shape)
                 .clickable { expanded = true }
-                .padding(horizontal = 10.dp),
+                .padding(horizontal = if (iconOnlyTrigger) 8.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = if (iconOnlyTrigger) {
+                Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
+            } else {
+                Arrangement.spacedBy(8.dp)
+            },
         ) {
             StormOptionLeadingIcon(
                 iconRes = activeOption.iconRes,
                 vectorIcon = activeOption.vectorIcon,
                 tint = if (isActive) accentColor else colors.text2,
+                iconSize = if (iconOnlyTrigger) 24.dp else 20.dp,
+                contentDescription = if (iconOnlyTrigger) activeOption.label else null,
             )
-            Text(
-                text = activeOption.label,
-                color = if (isActive) accentColor else colors.text,
-                fontFamily = SpaceGrotesk,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            if (activeOption.count != null) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (isActive) accentColor.copy(alpha = 0.20f) else colors.bg)
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        text = activeOption.count.toString(),
-                        color = if (isActive) accentColor else colors.text3,
-                        fontFamily = WatermelonMono,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
+            if (!iconOnlyTrigger) {
+                Text(
+                    text = activeOption.label,
+                    color = if (isActive) accentColor else colors.text,
+                    fontFamily = SpaceGrotesk,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (activeOption.count != null) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (isActive) accentColor.copy(alpha = 0.20f) else colors.bg)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = activeOption.count.toString(),
+                            color = if (isActive) accentColor else colors.text3,
+                            fontFamily = WatermelonMono,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
             }
             Icon(
                 imageVector = if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
                 contentDescription = null,
                 tint = colors.text3,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(if (iconOnlyTrigger) 16.dp else 18.dp),
             )
         }
 
@@ -224,24 +236,26 @@ private fun StormOptionLeadingIcon(
     @DrawableRes iconRes: Int?,
     vectorIcon: ImageVector?,
     tint: Color,
+    iconSize: Dp = 20.dp,
+    contentDescription: String? = null,
 ) {
     when {
         iconRes != null -> {
             Image(
                 painter = painterResource(id = iconRes),
-                contentDescription = null,
+                contentDescription = contentDescription,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
-                    .size(20.dp)
+                    .size(iconSize)
                     .clip(RoundedCornerShape(5.dp)),
             )
         }
         vectorIcon != null -> {
             Icon(
                 imageVector = vectorIcon,
-                contentDescription = null,
+                contentDescription = contentDescription,
                 tint = tint,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(iconSize),
             )
         }
     }

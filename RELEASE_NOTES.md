@@ -1,3 +1,45 @@
+# STORM SATURN 2.4.7
+
+## Русский (RU)
+- **Компактные иконочные фильтры библиотеки в одну строку:** фильтры Категорий, Платформ и MOD объединены в единую строку из выпадающих списков только с яркими 24dp иконками и стрелкой (при открытии отображаются полные названия и иконки); первым пунктом платформ всегда идет «Платформа: Все», а при каждом запуске приложения активный фильтр гарантированно сбрасывается на «Все игры».
+- **Полновысотный горизонтальный экран и эргономичное управление у краев:** игровой экран в ландшафте растягивается от верхнего до нижнего края экрана (0..height) с сохранением пропорций, а сенсорные кнопки управления и 2x2 боковые блоки горячих клавиш прижаты ближе к левому и правому краям экрана (внешний отступ 6dp) без перекрытий.
+
+## English (EN)
+- **Single-Row Icon-Only Library Filter Dropdowns:** merged Category, Platform, and optional MOD filters into one compact row showing centered 24dp icons with a 16dp chevron in a 40dp pill (keeping full icons and labels in the opened popup), with "Platform: All" first and default ALL active on launch.
+- **Full-Height Landscape Screen & Edge-Hugging Controls:** landscape gameplay stretches top-to-bottom (0..height) with preserved aspect ratio, while touch controls and 2x2 landscape hotkey wings hug the outer left and right edges (6dp outer margin) with zero overlaps.
+
+## Español (ES)
+- **STORM SATURN 2.4.7:** Filtros de biblioteca compactos en una sola fila solo con iconos, inicio siempre en Todos y Plataforma: Todas primero, pantalla horizontal a altura completa y controles junto a los bordes (margen exterior de 6dp).
+
+## Français (FR)
+- **STORM SATURN 2.4.7:** Filtres de bibliotheque compacts sur une seule ligne avec icones uniquement, demarrage toujours sur Tout et Plateforme : Toutes en premier, ecran paysage pleine hauteur et controles colles aux bords (marge 6dp).
+
+## Deutsch (DE)
+- **STORM SATURN 2.4.7:** Kompakte Bibliotheksfilter in einer Zeile nur mit Symbolen, Start immer auf Alle mit Plattform: Alle zuerst, Querformat-Bildschirm in voller Hoehe und randnahe Steuerung (6dp Aussenabstand).
+
+## Italiano (IT)
+- **STORM SATURN 2.4.7:** Filtri libreria compatti su una sola riga con sole icone, avvio sempre su Tutti e Piattaforma: Tutte per primo, schermo orizzontale a tutta altezza e controlli vicini ai bordi (margine 6dp).
+
+## Português (PT-BR)
+- **STORM SATURN 2.4.7:** Filtros da biblioteca compactos em uma linha apenas com icones, inicializacao sempre em Todos com Plataforma: Todas primeiro, tela paisagem em altura total e controles proximos as bordas (margem 6dp).
+
+## Bahasa Indonesia (ID)
+- **STORM SATURN 2.4.7:** Filter pustaka satu baris ringkas khusus ikon, selalu mulai dari Semua dengan Platform: Semua di urutan pertama, layar lanskap tinggi penuh, dan kontrol merapat ke tepi layar (margin luar 6dp).
+
+## 日本語 (JA)
+- **STORM SATURN 2.4.7:** カテゴリ・機種・MODフィルタを1行のアイコン専用ドロップダウンに統合し、起動時は常に「すべて」、機種先頭は「プラットフォーム: すべて」で開始し、横画面は高さ100%表示と外周6dpの端寄せ操作に対応しました。
+
+## 한국어 (KO)
+- **STORM SATURN 2.4.7:** 카테고리/플랫폼/MOD 필터를 한 줄 아이콘 전용 드롭다운으로 통합하고, 시작 시 항상 전체 및 플랫폼: 전체 우선으로 초기화하며, 가로 화면 전체 높이 확장 및 6dp 외곽 여백의 가장자리 밀착 조작을 적용했습니다.
+
+## 简体中文 (ZH-Hans)
+- **STORM SATURN 2.4.7:** 将分类、平台与 MOD 筛选合并为单行图标下拉栏，启动时始终默认重置为“全部”并统一首项为“平台: 全部”，横屏画面占满全高且触控按键与热键翼紧贴左右边缘（6dp 外边距）。
+
+## हिन्दी (HI)
+- **STORM SATURN 2.4.7:** श्रेणी, प्लेटफॉर्म और MOD फिल्टर को एक पंक्ति के आइकन-ओनली ड्रॉपडाउन में जोड़ा गया, ऐप लॉन्च हमेशा सभी और प्लेटफ़ॉर्म: सभी पर शुरू होता है, लैंडस्केप स्क्रीन पूरी ऊंचाई भरती है और कंट्रोल 6dp बाहरी मार्जिन के साथ किनारों के पास रहते हैं।
+
+---
+
 # STORM SATURN 2.4.6
 
 ## Русский (RU)

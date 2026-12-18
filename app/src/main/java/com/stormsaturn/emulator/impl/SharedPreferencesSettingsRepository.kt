@@ -803,6 +803,35 @@ class SharedPreferencesSettingsRepository(
         preferences.edit { putInt("console_skin_brightness", percent.coerceIn(30, 100)) }
     }
 
+    override fun isAutoSkinBezelOrientationEnabled(): Boolean =
+        preferences.getBoolean("auto_skin_bezel_orientation", false)
+
+    override fun setAutoSkinBezelOrientationEnabled(enabled: Boolean) {
+        preferences.edit {
+            putBoolean("auto_skin_bezel_orientation", enabled)
+            if (enabled) {
+                putBoolean("console_skin_enabled", true)
+                putBoolean(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ENABLED, true)
+                val curBezel = preferences.getString(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ID, null)
+                    ?.trim()
+                    .orEmpty()
+                if (curBezel.isEmpty() || curBezel.equals(com.stormsaturn.emulator.data.BezelRepository.BEZEL_ID_NONE, ignoreCase = true)) {
+                    putString(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ID, "hardware_art")
+                }
+                val curSkin = preferences.getString("console_skin_theme", null)?.trim().orEmpty()
+                if (curSkin.isEmpty() || curSkin.equals("none", ignoreCase = true)) {
+                    putString("console_skin_theme", "aurora_auto_theme")
+                }
+            } else {
+                val skinOn = preferences.getBoolean("console_skin_enabled", false)
+                val bezelOn = preferences.getBoolean(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ENABLED, false)
+                if (skinOn && bezelOn) {
+                    putBoolean(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ENABLED, false)
+                }
+            }
+        }
+    }
+
     override fun getFpsCounterPosition(): FpsCounterPosition =
         getEnumPreference("fps_counter_position", FpsCounterPosition.HIDDEN)
 

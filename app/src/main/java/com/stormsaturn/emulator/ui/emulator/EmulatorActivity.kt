@@ -274,12 +274,13 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         lifecycleScope.launch {
             val imported = com.stormsaturn.emulator.data.BezelRepository.importCustomBezelUri(this@EmulatorActivity, uri)
             if (imported != null) {
-                PreferenceManager.getDefaultSharedPreferences(this@EmulatorActivity)
-                    .edit()
-                    .putBoolean(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ENABLED, true)
-                    .putString(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ID, imported.storageId)
-                    .putBoolean("console_skin_enabled", false)
-                    .apply()
+                val spImport = PreferenceManager.getDefaultSharedPreferences(this@EmulatorActivity)
+                val autoOrientImport = spImport.getBoolean("auto_skin_bezel_orientation", false)
+                spImport.edit().apply {
+                    putBoolean(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ENABLED, true)
+                    putString(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ID, imported.storageId)
+                    if (!autoOrientImport) putBoolean("console_skin_enabled", false)
+                }.apply()
                 Toast.makeText(
                     this@EmulatorActivity,
                     getString(R.string.saturn_image_bezel_imported_fmt, imported.title),
@@ -414,6 +415,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         val skinListener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
             when (key) {
                 "console_skin_enabled",
+                "auto_skin_bezel_orientation",
                 com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ENABLED,
                 com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ID,
                 "video_fill_fullscreen",

@@ -318,6 +318,14 @@
         app:iconSpaceReserved="false">
 
         <SwitchPreference
+            android:key="auto_skin_bezel_orientation"
+            android:defaultValue="false"
+            android:title="@string/auto_skin_bezel_title"
+            android:summary="@string/auto_skin_bezel_sub"
+            android:persistent="true"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreference
             android:key="image_bezel_enabled"
             android:defaultValue="false"
             android:title="@string/saturn_image_bezel_enable"

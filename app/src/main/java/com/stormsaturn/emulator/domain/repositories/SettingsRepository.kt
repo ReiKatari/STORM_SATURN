@@ -149,6 +149,8 @@ interface SettingsRepository {
     fun setSelectedSkinTheme(themeKey: String)
     fun getSkinBrightness(): Int
     fun setSkinBrightness(percent: Int)
+    fun isAutoSkinBezelOrientationEnabled(): Boolean
+    fun setAutoSkinBezelOrientationEnabled(enabled: Boolean)
     fun getFpsCounterPosition(): FpsCounterPosition
 
     // Vulkan Driver Manager

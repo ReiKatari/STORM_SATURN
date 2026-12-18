@@ -536,15 +536,11 @@ fun RomBrowserScreen(
                                 selected = state.filter,
                                 hasActiveModFilter = state.modFilter != com.stormsaturn.emulator.domain.model.RomModFilter.NONE,
                                 onFilterSelected = onFilterSelected,
+                                selectedModFilter = state.modFilter,
+                                totalModCount = state.totalModRomsCount,
+                                modOptions = state.availableModOptions,
+                                onModFilterSelected = onModFilterSelected,
                             )
-                            if (state.availableModOptions.isNotEmpty()) {
-                                ModFilterChipsRow(
-                                    selected = state.modFilter,
-                                    totalModCount = state.totalModRomsCount,
-                                    options = state.availableModOptions,
-                                    onModFilterSelected = onModFilterSelected,
-                                )
-                            }
                             if (showSectionHeader) {
                                 val romsCount = state.entries.drop(folderCount).size
                                 LibrarySectionHeader(
@@ -670,15 +666,11 @@ fun RomBrowserScreen(
                             selected = state.filter,
                             hasActiveModFilter = state.modFilter != com.stormsaturn.emulator.domain.model.RomModFilter.NONE,
                             onFilterSelected = onFilterSelected,
+                            selectedModFilter = state.modFilter,
+                            totalModCount = state.totalModRomsCount,
+                            modOptions = state.availableModOptions,
+                            onModFilterSelected = onModFilterSelected,
                         )
-                        if (state.availableModOptions.isNotEmpty()) {
-                            ModFilterChipsRow(
-                                selected = state.modFilter,
-                                totalModCount = state.totalModRomsCount,
-                                options = state.availableModOptions,
-                                onModFilterSelected = onModFilterSelected,
-                            )
-                        }
                         if (showContinueShelf) {
                             ContinuePlayingShelf(
                                 roms = state.continuePlaying,

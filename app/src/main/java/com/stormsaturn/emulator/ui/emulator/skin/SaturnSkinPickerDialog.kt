@@ -82,6 +82,7 @@ private fun SaturnSkinPickerContent(
     val context = LocalContext.current
     val colors = LocalWatermelonColors.current
     val prefs = remember { PreferenceManager.getDefaultSharedPreferences(context) }
+    var autoSkinBezel by remember { mutableStateOf(prefs.getBoolean("auto_skin_bezel_orientation", false)) }
     var skinEnabled by remember { mutableStateOf(prefs.getBoolean("console_skin_enabled", false)) }
     var selectedKey by remember { mutableStateOf(settingsRepository.getSelectedSkinTheme()) }
     var brightness by remember { mutableIntStateOf(settingsRepository.getSkinBrightness().coerceIn(30, 100)) }
@@ -131,8 +132,47 @@ private fun SaturnSkinPickerContent(
                             skinEnabled = it
                             prefs.edit().apply {
                                 putBoolean("console_skin_enabled", it)
-                                if (it) putBoolean(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ENABLED, false)
+                                if (it && !autoSkinBezel) {
+                                    putBoolean(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ENABLED, false)
+                                }
                             }.apply()
+                        },
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(
+                            text = stringResource(R.string.auto_skin_bezel_title),
+                            color = colors.text,
+                            fontFamily = SpaceGrotesk,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = stringResource(R.string.auto_skin_bezel_sub),
+                            color = colors.text2,
+                            fontSize = 10.5.sp,
+                            lineHeight = 13.sp,
+                        )
+                    }
+                    WatermelonSwitch(
+                        checked = autoSkinBezel,
+                        onCheckedChange = { enabled ->
+                            autoSkinBezel = enabled
+                            settingsRepository.setAutoSkinBezelOrientationEnabled(enabled)
+                            if (enabled) {
+                                skinEnabled = true
+                                if (selectedKey.equals("none", ignoreCase = true)) {
+                                    selectedKey = SaturnSkinTheme.AURORA_AUTO_THEME.key
+                                }
+                            }
                         },
                     )
                 }
@@ -218,7 +258,9 @@ private fun SaturnSkinPickerContent(
                                 skinEnabled = enable
                                 prefs.edit().apply {
                                     putBoolean("console_skin_enabled", enable)
-                                    if (enable) putBoolean(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ENABLED, false)
+                                    if (enable && !autoSkinBezel) {
+                                        putBoolean(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ENABLED, false)
+                                    }
                                 }.apply()
                             }
                             .padding(8.dp),

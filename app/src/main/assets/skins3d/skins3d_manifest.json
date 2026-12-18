@@ -1,0 +1,305 @@
+{
+  "version": 1,
+  "skins": [
+    {
+      "id": "hi_saturn__classic_3d",
+      "platform": "hi_saturn",
+      "style": "classic_3d",
+      "assetFile": "hi_saturn/classic_3d.webp",
+      "dual": false,
+      "cutouts": [
+        {
+          "left": 0.0597,
+          "top": 0.1125,
+          "right": 0.9403,
+          "bottom": 0.41
+        }
+      ]
+    },
+    {
+      "id": "hi_saturn__pearl_white_3d",
+      "platform": "hi_saturn",
+      "style": "pearl_white_3d",
+      "assetFile": "hi_saturn/pearl_white_3d.webp",
+      "dual": false,
+      "cutouts": [
+        {
+          "left": 0.0597,
+          "top": 0.1125,
+          "right": 0.9403,
+          "bottom": 0.41
+        }
+      ]
+    },
+    {
+      "id": "hi_saturn__cobalt_matte_3d",
+      "platform": "hi_saturn",
+      "style": "cobalt_matte_3d",
+      "assetFile": "hi_saturn/cobalt_matte_3d.webp",
+      "dual": false,
+      "cutouts": [
+        {
+          "left": 0.0597,
+          "top": 0.1125,
+          "right": 0.9403,
+          "bottom": 0.41
+        }
+      ]
+    },
+    {
+      "id": "hi_saturn__obsidian_3d",
+      "platform": "hi_saturn",
+      "style": "obsidian_3d",
+      "assetFile": "hi_saturn/obsidian_3d.webp",
+      "dual": false,
+      "cutouts": [
+        {
+          "left": 0.0597,
+          "top": 0.1125,
+          "right": 0.9403,
+          "bottom": 0.41
+        }
+      ]
+    },
+    {
+      "id": "hi_saturn__atomic_smoke_3d",
+      "platform": "hi_saturn",
+      "style": "atomic_smoke_3d",
+      "assetFile": "hi_saturn/atomic_smoke_3d.webp",
+      "dual": false,
+      "cutouts": [
+        {
+          "left": 0.0597,
+          "top": 0.1125,
+          "right": 0.9403,
+          "bottom": 0.41
+        }
+      ]
+    },
+    {
+      "id": "saturn__classic_3d",
+      "platform": "saturn",
+      "style": "classic_3d",
+      "assetFile": "saturn/classic_3d.webp",
+      "dual": false,
+      "cutouts": [
+        {
+          "left": 0.0597,
+          "top": 0.1125,
+          "right": 0.9403,
+          "bottom": 0.41
+        }
+      ]
+    },
+    {
+      "id": "saturn__pearl_white_3d",
+      "platform": "saturn",
+      "style": "pearl_white_3d",
+      "assetFile": "saturn/pearl_white_3d.webp",
+      "dual": false,
+      "cutouts": [
+        {
+          "left": 0.0597,
+          "top": 0.1125,
+          "right": 0.9403,
+          "bottom": 0.41
+        }
+      ]
+    },
+    {
+      "id": "saturn__cobalt_matte_3d",
+      "platform": "saturn",
+      "style": "cobalt_matte_3d",
+      "assetFile": "saturn/cobalt_matte_3d.webp",
+      "dual": false,
+      "cutouts": [
+        {
+          "left": 0.0597,
+          "top": 0.1125,
+          "right": 0.9403,
+          "bottom": 0.41
+        }
+      ]
+    },
+    {
+      "id": "saturn__obsidian_3d",
+      "platform": "saturn",
+      "style": "obsidian_3d",
+      "assetFile": "saturn/obsidian_3d.webp",
+      "dual": false,
+      "cutouts": [
+        {
+          "left": 0.0597,
+          "top": 0.1125,
+          "right": 0.9403,
+          "bottom": 0.41
+        }
+      ]
+    },
+    {
+      "id": "saturn__atomic_smoke_3d",
+      "platform": "saturn",
+      "style": "atomic_smoke_3d",
+      "assetFile": "saturn/atomic_smoke_3d.webp",
+      "dual": false,
+      "cutouts": [
+        {
+          "left": 0.0597,
+          "top": 0.1125,
+          "right": 0.9403,
+          "bottom": 0.41
+        }
+      ]
+    },
+    {
+      "id": "stv__classic_3d",
+      "platform": "stv",
+      "style": "classic_3d",
+      "assetFile": "stv/classic_3d.webp",
+      "dual": false,
+      "cutouts": [
+        {
+          "left": 0.0597,
+          "top": 0.1125,
+          "right": 0.9403,
+          "bottom": 0.41
+        }
+      ]
+    },
+    {
+      "id": "stv__pearl_white_3d",
+      "platform": "stv",
+      "style": "pearl_white_3d",
+      "assetFile": "stv/pearl_white_3d.webp",
+      "dual": false,
+      "cutouts": [
+        {
+          "left": 0.0597,
+          "top": 0.1125,
+          "right": 0.9403,
+          "bottom": 0.41
+        }
+      ]
+    },
+    {
+      "id": "stv__cobalt_matte_3d",
+      "platform": "stv",
+      "style": "cobalt_matte_3d",
+      "assetFile": "stv/cobalt_matte_3d.webp",
+      "dual": false,
+      "cutouts": [
+        {
+          "left": 0.0597,
+          "top": 0.1125,
+          "right": 0.9403,
+          "bottom": 0.41
+        }
+      ]
+    },
+    {
+      "id": "stv__obsidian_3d",
+      "platform": "stv",
+      "style": "obsidian_3d",
+      "assetFile": "stv/obsidian_3d.webp",
+      "dual": false,
+      "cutouts": [
+        {
+          "left": 0.0597,
+          "top": 0.1125,
+          "right": 0.9403,
+          "bottom": 0.41
+        }
+      ]
+    },
+    {
+      "id": "stv__atomic_smoke_3d",
+      "platform": "stv",
+      "style": "atomic_smoke_3d",
+      "assetFile": "stv/atomic_smoke_3d.webp",
+      "dual": false,
+      "cutouts": [
+        {
+          "left": 0.0597,
+          "top": 0.1125,
+          "right": 0.9403,
+          "bottom": 0.41
+        }
+      ]
+    },
+    {
+      "id": "v_saturn__classic_3d",
+      "platform": "v_saturn",
+      "style": "classic_3d",
+      "assetFile": "v_saturn/classic_3d.webp",
+      "dual": false,
+      "cutouts": [
+        {
+          "left": 0.0597,
+          "top": 0.1125,
+          "right": 0.9403,
+          "bottom": 0.41
+        }
+      ]
+    },
+    {
+      "id": "v_saturn__pearl_white_3d",
+      "platform": "v_saturn",
+      "style": "pearl_white_3d",
+      "assetFile": "v_saturn/pearl_white_3d.webp",
+      "dual": false,
+      "cutouts": [
+        {
+          "left": 0.0597,
+          "top": 0.1125,
+          "right": 0.9403,
+          "bottom": 0.41
+        }
+      ]
+    },
+    {
+      "id": "v_saturn__cobalt_matte_3d",
+      "platform": "v_saturn",
+      "style": "cobalt_matte_3d",
+      "assetFile": "v_saturn/cobalt_matte_3d.webp",
+      "dual": false,
+      "cutouts": [
+        {
+          "left": 0.0597,
+          "top": 0.1125,
+          "right": 0.9403,
+          "bottom": 0.41
+        }
+      ]
+    },
+    {
+      "id": "v_saturn__obsidian_3d",
+      "platform": "v_saturn",
+      "style": "obsidian_3d",
+      "assetFile": "v_saturn/obsidian_3d.webp",
+      "dual": false,
+      "cutouts": [
+        {
+          "left": 0.0597,
+          "top": 0.1125,
+          "right": 0.9403,
+          "bottom": 0.41
+        }
+      ]
+    },
+    {
+      "id": "v_saturn__atomic_smoke_3d",
+      "platform": "v_saturn",
+      "style": "atomic_smoke_3d",
+      "assetFile": "v_saturn/atomic_smoke_3d.webp",
+      "dual": false,
+      "cutouts": [
+        {
+          "left": 0.0597,
+          "top": 0.1125,
+          "right": 0.9403,
+          "bottom": 0.41
+        }
+      ]
+    }
+  ]
+}

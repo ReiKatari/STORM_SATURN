@@ -150,7 +150,8 @@ class MainPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
             val filterLocalized = getLocalizedEntry(filter, R.array.saturn_video_filtering_values, R.array.saturn_video_filtering_options)
             val bezelEnabled = prefs.getBoolean("image_bezel_enabled", false)
             val skinEnabled = prefs.getBoolean("console_skin_enabled", false)
-            val skinStr = "${getString(R.string.v793_summary_skin)}: ${getString(if (bezelEnabled || skinEnabled) R.string.on else R.string.off)}"
+            val autoOrient = prefs.getBoolean("auto_skin_bezel_orientation", false)
+            val skinStr = "${getString(R.string.v793_summary_skin)}: ${getString(if (bezelEnabled || skinEnabled || autoOrient) R.string.on else R.string.off)}"
             pref.setSummarySafe("$rendererName • ${resolution}x • $filterLocalized • $skinStr")
         }
 

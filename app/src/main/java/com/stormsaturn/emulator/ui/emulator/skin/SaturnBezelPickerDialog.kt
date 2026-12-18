@@ -166,11 +166,12 @@ private fun SaturnBezelPickerContent(
     fun selectBezel(id: String) {
         bezelEnabled = true
         selectedBezelId = id
-        prefs.edit()
-            .putBoolean(BezelRepository.PREF_IMAGE_BEZEL_ENABLED, true)
-            .putString(BezelRepository.PREF_IMAGE_BEZEL_ID, id)
-            .putBoolean("console_skin_enabled", false)
-            .apply()
+        val autoOrient = prefs.getBoolean("auto_skin_bezel_orientation", false)
+        prefs.edit().apply {
+            putBoolean(BezelRepository.PREF_IMAGE_BEZEL_ENABLED, true)
+            putString(BezelRepository.PREF_IMAGE_BEZEL_ID, id)
+            if (!autoOrient) putBoolean("console_skin_enabled", false)
+        }.apply()
     }
 
     fun clearBezel() {
@@ -217,9 +218,10 @@ private fun SaturnBezelPickerContent(
                         checked = bezelEnabled,
                         onCheckedChange = { enabled ->
                             bezelEnabled = enabled
+                            val autoOrient = prefs.getBoolean("auto_skin_bezel_orientation", false)
                             prefs.edit().apply {
                                 putBoolean(BezelRepository.PREF_IMAGE_BEZEL_ENABLED, enabled)
-                                if (enabled) putBoolean("console_skin_enabled", false)
+                                if (enabled && !autoOrient) putBoolean("console_skin_enabled", false)
                             }.apply()
                         },
                     )

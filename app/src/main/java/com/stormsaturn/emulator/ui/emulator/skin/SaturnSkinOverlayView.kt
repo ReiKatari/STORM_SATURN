@@ -2,7 +2,9 @@ package com.stormsaturn.emulator.ui.emulator.skin
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
@@ -24,11 +26,14 @@ import kotlin.math.roundToInt
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import android.util.LruCache
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -40,9 +45,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Canvas as ComposeCanvas
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix as ComposeColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -52,10 +60,14 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.preference.PreferenceManager
+import org.json.JSONObject
 import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.domain.model.Rect
 import com.stormsaturn.emulator.ui.theme.AppThemeManager
@@ -351,6 +363,299 @@ private fun paletteFor(
     return base.copy(brandText = resolveBrandText(theme))
 }
 
+
+internal object Skin3DRepository {
+    val STYLES_3D: List<String> = listOf(
+        "classic_3d",
+        "pearl_white_3d",
+        "cobalt_matte_3d",
+        "obsidian_3d",
+        "atomic_smoke_3d",
+    )
+
+    data class Skin3DCutout(
+        val left: Float = 0.0597f,
+        val top: Float = 0.1125f,
+        val right: Float = 0.9403f,
+        val bottom: Float = 0.41f,
+    )
+
+    data class Skin3DManifestEntry(
+        val id: String,
+        val platform: String,
+        val style: String,
+        val assetFile: String,
+        val cutout: Skin3DCutout,
+    )
+
+    private val bitmapCache = object : LruCache<String, ImageBitmap>(18 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int =
+            (value.width * value.height * 4).coerceAtLeast(1)
+    }
+
+    @Volatile
+    private var manifestCache: Map<String, Skin3DManifestEntry>? = null
+
+    fun getManifestMap(context: Context): Map<String, Skin3DManifestEntry> {
+        manifestCache?.let { return it }
+        synchronized(this) {
+            manifestCache?.let { return it }
+            val parsed = runCatching {
+                val raw = context.assets.open("skins3d/skins3d_manifest.json").bufferedReader().use { it.readText() }
+                val root = JSONObject(raw)
+                val arr = root.optJSONArray("skins") ?: return@runCatching emptyMap()
+                val map = LinkedHashMap<String, Skin3DManifestEntry>(arr.length())
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    val id = obj.optString("id").trim()
+                    val platform = obj.optString("platform").trim().lowercase()
+                    val style = obj.optString("style").trim().lowercase()
+                    if (id.isEmpty() || platform.isEmpty() || style.isEmpty()) continue
+                    val cuts = obj.optJSONArray("cutouts")
+                    val c0 = if (cuts != null && cuts.length() > 0) cuts.optJSONObject(0) else null
+                    val cutout = Skin3DCutout(
+                        left = (c0?.optDouble("left", 0.0597) ?: 0.0597).toFloat().coerceIn(0.01f, 0.35f),
+                        top = (c0?.optDouble("top", 0.1125) ?: 0.1125).toFloat().coerceIn(0.01f, 0.45f),
+                        right = (c0?.optDouble("right", 0.9403) ?: 0.9403).toFloat().coerceIn(0.65f, 0.99f),
+                        bottom = (c0?.optDouble("bottom", 0.41) ?: 0.41).toFloat().coerceIn(0.25f, 0.85f),
+                    )
+                    val assetFile = obj.optString("assetFile", "$platform/$style.webp").trim()
+                    map["${platform}__${style}"] = Skin3DManifestEntry(id, platform, style, assetFile, cutout)
+                }
+                map.toMap()
+            }.getOrDefault(emptyMap())
+            manifestCache = parsed
+            return parsed
+        }
+    }
+
+    fun platformKey(system: SaturnConsoleSystem): String = when (system) {
+        SaturnConsoleSystem.V_SATURN -> "v_saturn"
+        SaturnConsoleSystem.HI_SATURN -> "hi_saturn"
+        SaturnConsoleSystem.SEGA_STV -> "stv"
+        else -> "saturn"
+    }
+
+    fun resolveStyleForTheme(theme: SaturnSkinTheme): String? = when (theme) {
+        SaturnSkinTheme.NONE -> null
+        SaturnSkinTheme.SATURN_MODEL2_JP_WHITE,
+        SaturnSkinTheme.SATURN_VIRTUA_STICK_PRO,
+        SaturnSkinTheme.ASTRO_CITY_ARCADE,
+        SaturnSkinTheme.NEW_ASTRO_CITY_LIME,
+        SaturnSkinTheme.STV_VERSUS_CITY,
+        SaturnSkinTheme.STV_BLAST_CITY,
+        SaturnSkinTheme.RADIANT_SILVERGUN,
+        SaturnSkinTheme.MINIMAL_GLASS -> "pearl_white_3d"
+        SaturnSkinTheme.SATURN_DEV_KIT_BLUE,
+        SaturnSkinTheme.PANZER_DRAGOON_AZURE,
+        SaturnSkinTheme.STORM_AURORA_MIDNIGHT,
+        SaturnSkinTheme.STV_AERO_CITY -> "cobalt_matte_3d"
+        SaturnSkinTheme.SATURN_MODEL1_BLACK,
+        SaturnSkinTheme.SATURN_MODEL2_BLACK,
+        SaturnSkinTheme.STORM_OBSIDIAN_PRO,
+        SaturnSkinTheme.VIRTUA_FIGHTER_CARBON,
+        SaturnSkinTheme.CRT_TRINITRON_PVM,
+        SaturnSkinTheme.STV_ARCADE_CAB,
+        SaturnSkinTheme.STV_RADIANT_SHMUP,
+        SaturnSkinTheme.STV_DIE_HARD_CAB,
+        SaturnSkinTheme.CASTLEVANIA_NOCTURNE -> "obsidian_3d"
+        SaturnSkinTheme.SATURN_THIS_IS_COOL_SMOKE,
+        SaturnSkinTheme.SATURN_DERBY_STALLION_CLEAR,
+        SaturnSkinTheme.STORM_CYBER_NEON,
+        SaturnSkinTheme.NIGHTS_PURPLE_DREAM,
+        SaturnSkinTheme.STV_TITAN_MOTHERBOARD,
+        SaturnSkinTheme.STV_STORM_CYBER_CAB,
+        SaturnSkinTheme.STORM_MATRIX_EMERALD,
+        SaturnSkinTheme.SATURN_SAKURA_TAISEN -> "atomic_smoke_3d"
+        SaturnSkinTheme.AURORA_AUTO_THEME,
+        SaturnSkinTheme.SATURN_MODEL1_JP_GRAY,
+        SaturnSkinTheme.HI_SATURN_MMP1,
+        SaturnSkinTheme.HI_SATURN_NAVI,
+        SaturnSkinTheme.SATURN_3D_CONTROL_PAD,
+        SaturnSkinTheme.STORM_SOLAR_GOLD,
+        SaturnSkinTheme.SEGA_RALLY_GOLD -> "classic_3d"
+    }
+
+    @StringRes
+    fun labelResForStyle(styleKey: String?): Int = when (styleKey?.lowercase()) {
+        "pearl_white_3d" -> R.string.skin_3d_pearl_white
+        "cobalt_matte_3d" -> R.string.skin_3d_cobalt_matte
+        "obsidian_3d" -> R.string.skin_3d_obsidian
+        "atomic_smoke_3d" -> R.string.skin_3d_atomic_smoke
+        else -> R.string.skin_3d_classic
+    }
+
+    fun getCutout(context: Context, system: SaturnConsoleSystem, styleKey: String): Skin3DCutout {
+        val plat = platformKey(system)
+        val key = "${plat}__${styleKey.lowercase()}"
+        return getManifestMap(context)[key]?.cutout ?: Skin3DCutout()
+    }
+
+    private fun cacheKey(system: SaturnConsoleSystem, styleKey: String, maxW: Int, maxH: Int): String {
+        val bucket = maxOf(maxW, maxH).coerceIn(256, 2400)
+        return "${platformKey(system)}_${styleKey.lowercase()}_$bucket"
+    }
+
+    fun getCachedBitmap(system: SaturnConsoleSystem, styleKey: String, maxW: Int, maxH: Int): ImageBitmap? =
+        bitmapCache.get(cacheKey(system, styleKey, maxW, maxH))
+
+    fun loadSkin3DBitmap(
+        context: Context,
+        system: SaturnConsoleSystem,
+        styleKey: String,
+        maxW: Int,
+        maxH: Int,
+    ): ImageBitmap? {
+        val plat = platformKey(system)
+        val styleLower = styleKey.lowercase()
+        val cKey = cacheKey(system, styleLower, maxW, maxH)
+        bitmapCache.get(cKey)?.let { return it }
+
+        val entry = getManifestMap(context)["${plat}__${styleLower}"]
+        val candidates = listOfNotNull(
+            "skins3d/$plat/$styleLower.webp",
+            entry?.assetFile?.let { "skins3d/$it" },
+        ).distinct()
+
+        for (rel in candidates) {
+            val bmp = runCatching {
+                context.assets.open(rel).use { stream ->
+                    val bytes = stream.readBytes()
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                    val targetMax = maxOf(maxW, maxH).coerceIn(256, 2400)
+                    var sample = 1
+                    while ((bounds.outWidth / sample) > targetMax || (bounds.outHeight / sample) > targetMax) {
+                        sample *= 2
+                    }
+                    val opts = BitmapFactory.Options().apply {
+                        inSampleSize = sample
+                        inPreferredConfig = Bitmap.Config.ARGB_8888
+                    }
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.asImageBitmap()
+                }
+            }.getOrNull()
+            if (bmp != null) {
+                bitmapCache.put(cKey, bmp)
+                return bmp
+            }
+        }
+        return null
+    }
+}
+
+private fun DrawScope.drawSkin3DWebpFrame(
+    bmp: ImageBitmap,
+    cw: Int,
+    ch: Int,
+    viewport: Rect,
+    cutout: Skin3DRepository.Skin3DCutout,
+    palette: SaturnSkinPalette,
+    brightness: Float,
+) {
+    val bw = bmp.width
+    val bh = bmp.height
+    if (bw < 16 || bh < 16 || cw <= 0 || ch <= 0) return
+
+    val vx = viewport.x.toFloat()
+    val vy = viewport.y.toFloat()
+    val vw = viewport.width.toFloat()
+    val vh = viewport.height.toFloat()
+
+    val cutL = cutout.left.coerceIn(0.01f, 0.35f)
+    val cutR = cutout.right.coerceIn(0.65f, 0.99f)
+    val cutT = cutout.top.coerceIn(0.01f, 0.45f)
+    val cutB = cutout.bottom.coerceIn(0.25f, 0.85f)
+
+    val srcCutLeft = (bw * cutL).roundToInt().coerceIn(2, bw / 2 - 2)
+    val srcCutRight = (bw * cutR).roundToInt().coerceIn(bw / 2 + 2, bw - 2)
+    val srcCutTop = (bh * cutT).roundToInt().coerceIn(2, bh / 2)
+    val srcCutBot = (bh * cutB).roundToInt().coerceIn(srcCutTop + 2, bh - 2)
+
+    val dstTopH = viewport.y.coerceIn(0, ch)
+    val dstBotY = (viewport.y + viewport.height).coerceIn(dstTopH, ch)
+    val dstBotH = (ch - dstBotY).coerceAtLeast(0)
+    val dstLeftW = viewport.x.coerceIn(0, cw)
+    val dstRightX = (viewport.x + viewport.width).coerceIn(dstLeftW, cw)
+    val dstRightW = (cw - dstRightX).coerceAtLeast(0)
+    val midDstH = (dstBotY - dstTopH).coerceAtLeast(0)
+    val midSrcH = (srcCutBot - srcCutTop).coerceAtLeast(1)
+
+    val b = brightness.coerceIn(0.30f, 1.0f)
+    val colorFilter = if (b < 0.995f) {
+        ColorFilter.colorMatrix(
+            ComposeColorMatrix(
+                floatArrayOf(
+                    b, 0f, 0f, 0f, 0f,
+                    0f, b, 0f, 0f, 0f,
+                    0f, 0f, b, 0f, 0f,
+                    0f, 0f, 0f, 1f, 0f,
+                ),
+            ),
+        )
+    } else {
+        null
+    }
+
+    val cutoutPath = Path().apply {
+        addRoundRect(
+            RoundRect(
+                left = vx,
+                top = vy,
+                right = vx + vw,
+                bottom = vy + vh,
+                cornerRadius = CornerRadius(6f, 6f),
+            ),
+        )
+    }
+
+    clipPath(path = cutoutPath, clipOp = ClipOp.Difference) {
+        drawRect(color = Color(0xFF06080E), size = Size(cw.toFloat(), ch.toFloat()))
+        if (dstTopH > 0) {
+            drawImage(
+                image = bmp,
+                srcOffset = IntOffset.Zero,
+                srcSize = IntSize(bw, srcCutTop),
+                dstOffset = IntOffset.Zero,
+                dstSize = IntSize(cw, dstTopH),
+                colorFilter = colorFilter,
+            )
+        }
+        if (dstBotH > 0 && bh - srcCutBot > 0) {
+            drawImage(
+                image = bmp,
+                srcOffset = IntOffset(0, srcCutBot),
+                srcSize = IntSize(bw, bh - srcCutBot),
+                dstOffset = IntOffset(0, dstBotY),
+                dstSize = IntSize(cw, dstBotH),
+                colorFilter = colorFilter,
+            )
+        }
+        if (midDstH > 0 && dstLeftW > 0 && srcCutLeft > 0) {
+            drawImage(
+                image = bmp,
+                srcOffset = IntOffset(0, srcCutTop),
+                srcSize = IntSize(srcCutLeft, midSrcH),
+                dstOffset = IntOffset(0, dstTopH),
+                dstSize = IntSize(dstLeftW, midDstH),
+                colorFilter = colorFilter,
+            )
+        }
+        if (midDstH > 0 && dstRightW > 0 && bw - srcCutRight > 0) {
+            drawImage(
+                image = bmp,
+                srcOffset = IntOffset(srcCutRight, srcCutTop),
+                srcSize = IntSize(bw - srcCutRight, midSrcH),
+                dstOffset = IntOffset(dstRightX, dstTopH),
+                dstSize = IntSize(dstRightW, midDstH),
+                colorFilter = colorFilter,
+            )
+        }
+    }
+
+    drawScreenWellBezel(vx, vy, vw, vh, palette, 1f)
+}
+
 @Composable
 fun SaturnSkinOverlayView(
     screenRect: Rect?,
@@ -381,6 +686,9 @@ fun SaturnSkinOverlayView(
     var imageBezelOpacity by remember {
         mutableIntStateOf(prefs.getInt(BezelRepository.PREF_IMAGE_BEZEL_OPACITY, 100).coerceIn(30, 100))
     }
+    var autoSkinBezelOrientation by remember {
+        mutableStateOf(prefs.getBoolean("auto_skin_bezel_orientation", false))
+    }
 
     if (overrideTheme == null) {
         DisposableEffect(prefs) {
@@ -394,6 +702,8 @@ fun SaturnSkinOverlayView(
                         sp.getString(key, BezelRepository.BEZEL_ID_AUTO) ?: BezelRepository.BEZEL_ID_AUTO
                     BezelRepository.PREF_IMAGE_BEZEL_OPACITY ->
                         imageBezelOpacity = sp.getInt(key, 100).coerceIn(30, 100)
+                    "auto_skin_bezel_orientation" ->
+                        autoSkinBezelOrientation = sp.getBoolean(key, false)
                 }
             }
             prefs.registerOnSharedPreferenceChangeListener(listener)
@@ -404,27 +714,69 @@ fun SaturnSkinOverlayView(
     if (screenRect == null || screenRect.width <= 0 || screenRect.height <= 0) return
     val rect = screenRect
 
-    val useImageBezel = overrideTheme == null && imageBezelEnabled
-    val use3dSkin = overrideTheme != null || (!useImageBezel && skinEnabled)
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
+        configuration.screenWidthDp > configuration.screenHeightDp
+    val isPortrait = !isLandscape
+
+    val useImageBezel: Boolean
+    val use3dSkin: Boolean
+    if (overrideTheme != null) {
+        useImageBezel = false
+        use3dSkin = true
+    } else if (autoSkinBezelOrientation) {
+        useImageBezel = isLandscape
+        use3dSkin = !isLandscape
+    } else {
+        useImageBezel = imageBezelEnabled
+        use3dSkin = !useImageBezel && skinEnabled
+    }
     if (!useImageBezel && !use3dSkin) return
 
-    val activeBezel = remember(useImageBezel, consoleSystem, imageBezelId) {
-        if (useImageBezel) BezelRepository.resolveActiveBezel(context, consoleSystem, imageBezelId) else null
+    val effectiveBezelId = if (autoSkinBezelOrientation &&
+        (imageBezelId.isBlank() || imageBezelId.equals(BezelRepository.BEZEL_ID_NONE, ignoreCase = true))
+    ) {
+        "hardware_art"
+    } else {
+        imageBezelId
     }
-    val isPortraitBezel = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenHeightDp >= it.screenWidthDp }
-    var bezelBmp by remember(activeBezel?.cacheKey, isPortraitBezel) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(useImageBezel, activeBezel?.cacheKey, isPortraitBezel) {
+    val activeBezel = remember(useImageBezel, consoleSystem, effectiveBezelId) {
+        if (useImageBezel) BezelRepository.resolveActiveBezel(context, consoleSystem, effectiveBezelId) else null
+    }
+    var bezelBmp by remember(activeBezel?.cacheKey, isPortrait) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(useImageBezel, activeBezel?.cacheKey, isPortrait) {
         bezelBmp = if (useImageBezel && activeBezel != null) {
             withContext(Dispatchers.IO) {
-                BezelRepository.loadBezelBitmapForOrientation(context, activeBezel.cacheKey, isPortraitBezel)
+                BezelRepository.loadBezelBitmapForOrientation(context, activeBezel.cacheKey, isPortrait)
             }
         } else {
             null
         }
     }
 
-    val theme = overrideTheme ?: SaturnSkinTheme.fromKey(skinThemeKey)
+    val rawTheme = overrideTheme ?: SaturnSkinTheme.fromKey(skinThemeKey)
+    val theme = if (autoSkinBezelOrientation && overrideTheme == null && rawTheme == SaturnSkinTheme.NONE) {
+        SaturnSkinTheme.AURORA_AUTO_THEME
+    } else {
+        rawTheme
+    }
     if (!useImageBezel && theme == SaturnSkinTheme.NONE) return
+
+    val effectiveSystem = remember(consoleSystem, overrideTheme, theme) {
+        if (overrideTheme != null) {
+            when {
+                theme.category == SaturnSkinCategory.STV -> SaturnConsoleSystem.SEGA_STV
+                theme == SaturnSkinTheme.HI_SATURN_MMP1 || theme == SaturnSkinTheme.HI_SATURN_NAVI -> SaturnConsoleSystem.HI_SATURN
+                else -> consoleSystem
+            }
+        } else {
+            consoleSystem
+        }
+    }
+    val styleKey = remember(theme) { Skin3DRepository.resolveStyleForTheme(theme) }
+    val skin3dCutout = remember(effectiveSystem, styleKey) {
+        if (styleKey != null) Skin3DRepository.getCutout(context, effectiveSystem, styleKey) else Skin3DRepository.Skin3DCutout()
+    }
 
     val accent = Color(AppThemeManager.getAccentColor(context))
     val palette = paletteFor(theme, accent, appColors.bg, appColors.surface, appColors.line)
@@ -439,13 +791,38 @@ fun SaturnSkinOverlayView(
 
         val loadedBmp = bezelBmp?.takeIf { !it.isRecycled }
         val loadedDef = activeBezel
+        val loaded3dBmp by produceState<ImageBitmap?>(
+            initialValue = if (use3dSkin && isPortrait && styleKey != null) {
+                Skin3DRepository.getCachedBitmap(effectiveSystem, styleKey, wInt, hInt)
+            } else {
+                null
+            },
+            use3dSkin,
+            isPortrait,
+            effectiveSystem,
+            styleKey,
+            wInt,
+            hInt,
+        ) {
+            value = if (use3dSkin && isPortrait && styleKey != null) {
+                withContext(Dispatchers.IO) {
+                    Skin3DRepository.loadSkin3DBitmap(context, effectiveSystem, styleKey, wInt, hInt)
+                }
+            } else {
+                null
+            }
+        }
 
         val cachedBitmap = remember(
             wInt,
             hInt,
             useImageBezel,
+            use3dSkin,
+            isPortrait,
             loadedDef?.cacheKey,
             loadedBmp,
+            loaded3dBmp,
+            skin3dCutout,
             bezelAlpha,
             theme,
             rect.x,
@@ -476,6 +853,16 @@ fun SaturnSkinOverlayView(
                             bmp = loadedBmp,
                             alphaFactor = bezelAlpha,
                         )
+                    } else if (use3dSkin && isPortrait && loaded3dBmp != null) {
+                        drawSkin3DWebpFrame(
+                            bmp = loaded3dBmp!!,
+                            cw = wInt,
+                            ch = hInt,
+                            viewport = rect,
+                            cutout = skin3dCutout,
+                            palette = palette,
+                            brightness = brightnessFactor,
+                        )
                     } else if (use3dSkin && theme != SaturnSkinTheme.NONE) {
                         drawSaturn3dConsoleFrame(
                             viewport = rect,
@@ -487,7 +874,7 @@ fun SaturnSkinOverlayView(
             }
         }
 
-        val pulseAlpha = if (use3dSkin && theme != SaturnSkinTheme.NONE) {
+        val pulseAlpha = if (use3dSkin && loaded3dBmp == null && theme != SaturnSkinTheme.NONE) {
             val inf = rememberInfiniteTransition(label = "saturn_skin_led")
             inf.animateFloat(
                 initialValue = 0.25f,

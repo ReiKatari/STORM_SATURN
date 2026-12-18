@@ -413,8 +413,13 @@ fun FilterChipsRow(
     selected: RomFilter,
     hasActiveModFilter: Boolean = false,
     onFilterSelected: (RomFilter) -> Unit,
+    selectedModFilter: RomModFilter = RomModFilter.NONE,
+    totalModCount: Int = 0,
+    modOptions: List<RomModFilterOption> = emptyList(),
+    onModFilterSelected: ((RomModFilter) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val colors = watermelon
     val categoryItems = remember {
         listOf(
             Triple(RomFilter.ALL, R.string.rom_filter_all, R.drawable.ic_cat_all_games),
@@ -462,24 +467,54 @@ fun FilterChipsRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        StormPlatformDropdown(
+        StormIconDropdown(
             selectedValue = selectedCategory,
             options = categoryOptions,
             onSelected = onFilterSelected,
-            isActive = (!isPlatformFilter && selected != RomFilter.ALL) || hasActiveModFilter,
+            isActive = !isPlatformFilter && selected != RomFilter.ALL,
+            iconOnlyTrigger = true,
             modifier = Modifier.weight(1f),
         )
-        StormPlatformDropdown(
+        StormIconDropdown(
             selectedValue = selectedPlatform,
             options = platformOptions,
             onSelected = onFilterSelected,
             isActive = isPlatformFilter,
+            iconOnlyTrigger = true,
             modifier = Modifier.weight(1f),
         )
+        if (modOptions.isNotEmpty() && onModFilterSelected != null) {
+            val allModsLabel = stringResource(R.string.rom_filter_mods_all)
+            val modDropdownOptions = buildList {
+                add(StormDropdownOption<RomModFilter>(RomModFilter.NONE, "$allModsLabel ($totalModCount)", iconRes = R.drawable.ic_mod_all))
+                modOptions.forEach { opt ->
+                    add(StormDropdownOption<RomModFilter>(RomModFilter.SPECIFIC(opt.tag), "${opt.tag} (${opt.count})", iconRes = modTagIconRes(opt.tag)))
+                }
+            }
+            val activeModKey: RomModFilter = when (selectedModFilter) {
+                is RomModFilter.SPECIFIC -> modOptions.firstOrNull { it.tag.equals(selectedModFilter.tag, ignoreCase = true) }?.let { RomModFilter.SPECIFIC(it.tag) } ?: RomModFilter.NONE
+                else -> RomModFilter.NONE
+            }
+            StormIconDropdown(
+                selectedValue = activeModKey,
+                options = modDropdownOptions,
+                onSelected = { chosen ->
+                    if (chosen == RomModFilter.NONE) {
+                        if (selectedModFilter != RomModFilter.NONE) onModFilterSelected(selectedModFilter)
+                    } else {
+                        onModFilterSelected(chosen)
+                    }
+                },
+                isActive = activeModKey != RomModFilter.NONE || hasActiveModFilter,
+                accentColor = colors.green,
+                iconOnlyTrigger = true,
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 
@@ -503,49 +538,6 @@ internal fun modTagIconRes(tag: String?): Int {
     }
 }
 
-@Composable
-fun ModFilterChipsRow(
-    selected: RomModFilter,
-    totalModCount: Int,
-    options: List<RomModFilterOption>,
-    onModFilterSelected: (RomModFilter) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    if (options.isEmpty()) return
-    val colors = watermelon
-    val allModsLabel = stringResource(R.string.rom_filter_mods_all)
-    val dropdownOptions = buildList {
-        add(StormDropdownOption<RomModFilter>(RomModFilter.NONE, "$allModsLabel ($totalModCount)", iconRes = R.drawable.ic_mod_all))
-        options.forEach { opt ->
-            add(StormDropdownOption<RomModFilter>(RomModFilter.SPECIFIC(opt.tag), "${opt.tag} (${opt.count})", iconRes = modTagIconRes(opt.tag)))
-        }
-    }
-    val activeKey: RomModFilter = when (selected) {
-        is RomModFilter.SPECIFIC -> options.firstOrNull { it.tag.equals(selected.tag, ignoreCase = true) }?.let { RomModFilter.SPECIFIC(it.tag) } ?: RomModFilter.NONE
-        else -> RomModFilter.NONE
-    }
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        StormPlatformDropdown(
-            selectedValue = activeKey,
-            options = dropdownOptions,
-            onSelected = { chosen ->
-                if (chosen == RomModFilter.NONE) {
-                    if (selected != RomModFilter.NONE) onModFilterSelected(selected)
-                } else {
-                    onModFilterSelected(chosen)
-                }
-            },
-            isActive = activeKey != RomModFilter.NONE,
-            accentColor = colors.green,
-            modifier = Modifier.fillMaxWidth(0.58f),
-        )
-    }
-}
 
 @Composable
 fun LibrarySectionHeader(

@@ -35,12 +35,15 @@ class DefaultLayoutProvider(
     private fun dp(value: Float): Int = screenUnitsConverter.dpToPixels(value).toInt()
 
     internal fun isConsoleSkinEnabled(): Boolean = runCatching {
-        PreferenceManager.getDefaultSharedPreferences(context).getBoolean("console_skin_enabled", false)
+        val sp = PreferenceManager.getDefaultSharedPreferences(context)
+        sp.getBoolean("auto_skin_bezel_orientation", false) ||
+            sp.getBoolean("console_skin_enabled", false)
     }.getOrDefault(false)
 
     internal fun isImageBezelEnabled(): Boolean = runCatching {
-        !isConsoleSkinEnabled() &&
-            PreferenceManager.getDefaultSharedPreferences(context).getBoolean("image_bezel_enabled", false)
+        val sp = PreferenceManager.getDefaultSharedPreferences(context)
+        (sp.getBoolean("auto_skin_bezel_orientation", false) || !isConsoleSkinEnabled()) &&
+            sp.getBoolean("image_bezel_enabled", false)
     }.getOrDefault(false)
 
     private fun resolveConfiguredAspectRatio(areaWidth: Int, areaHeight: Int): Float {
@@ -58,8 +61,8 @@ class DefaultLayoutProvider(
 
     private fun effectiveInsets(insets: Insets): Insets {
         val minBottom = dp(4f)
-        val minTop = dp(10f)
-        val minSide = dp(10f)
+        val minTop = dp(8f)
+        val minSide = dp(6f)
         return Insets(
             left = max(insets.left, minSide),
             top = max(insets.top, minTop),
