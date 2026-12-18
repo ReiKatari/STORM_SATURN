@@ -292,7 +292,7 @@ public sealed class SettingsView : Grid
         int[] cacheSizes = [32, 64, 128, 256, 512];
         int cacheIdx = Math.Max(0, Array.IndexOf(cacheSizes, s.JitCacheMb));
         engineStack.Children.Add(LabelRow(
-            isRu ? "Кэш JIT-компилятора" : "JIT Code Cache Size",
+            isRu ? "Кэш STORM COMPILER" : "STORM COMPILER Cache Size",
             MakeEnumCombo(
                 ["32 MB", "64 MB", "128 MB", "256 MB", "512 MB"],
                 cacheIdx,

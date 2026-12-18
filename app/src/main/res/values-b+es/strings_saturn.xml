@@ -253,7 +253,7 @@
     <string name="rom_ra_badges_enabled_summary">Mostrar iconos de RetroAchievements en las tarjetas de juegos</string>
     <string name="storm_compiler_cat">Compilador STORM y Rendimiento</string>
     <string name="storm_compiler_title">Motor STORM COMPILER</string>
-    <string name="storm_compiler_summary">Activa VDP multihilo, aceleración dynarec, optimización PanVK y baja latencia</string>
+    <string name="storm_compiler_summary">Activa VDP multihilo, aceleración STORM COMPILER, optimización PanVK y baja latencia</string>
     <string name="storm_perf_mode_title">Perfil de rendimiento</string>
     <string name="storm_perf_auto">Automático</string>
     <string name="storm_perf_battery">Ahorro de batería</string>
@@ -396,7 +396,7 @@
     <string name="storm_exec_profile_desc_max_accuracy">Sincronización estricta de SH-2, VDP1/VDP2 y SCU para máxima compatibilidad.</string>
     <string name="storm_exec_profile_desc_ymir_threaded">Ejecución multihilo de VDP y SCSP para menor latencia en CPU multinúcleo.</string>
     <string name="storm_compiler_mode_desc_safe">Solo intérprete sin recompilación dinámica; máxima estabilidad y seguridad RetroAchievements.</string>
-    <string name="storm_compiler_mode_desc_balanced">Bloques ARM64 SH-2 JIT equilibrados con comprobación de memoria y lector CD 4x.</string>
+    <string name="storm_compiler_mode_desc_balanced">Bloques ARM64 SH-2 STORM COMPILER equilibrados con comprobación de memoria y lector CD 4x.</string>
     <string name="storm_compiler_mode_desc_turbo">STORM TURBO: compilación Dual SH-2 + DSP con caché rápida y mayor rendimiento.</string>
     <string name="storm_compiler_mode_desc_extreme">Optimización agresiva STORM COMPILER para juegos 3D exigentes (bloqueado en RA Hardcore).</string>
     <string name="storm_compiler_mode_turbo">STORM TURBO</string>
@@ -449,8 +449,8 @@
     <string name="storm_compiler_mode_auto">Automático (Recomendado)</string>
     <string name="storm_compiler_mode_compatibility">Compatibilidad</string>
     <string name="storm_compiler_mode_performance">Rendimiento (STORM TURBO)</string>
-    <string name="storm_compiler_mode_desc_auto">Selecciona automáticamente los bloques SH-2 JIT, velocidad de CD y caché óptimos para el dispositivo.</string>
+    <string name="storm_compiler_mode_desc_auto">Selecciona automáticamente los bloques SH-2 STORM COMPILER, velocidad de CD y caché óptimos para el dispositivo.</string>
     <string name="storm_compiler_mode_desc_compatibility">Solo intérprete sin recompilación dinámica; máxima precisión de sincronización y estabilidad.</string>
-    <string name="storm_compiler_mode_desc_performance">STORM TURBO: Dual SH-2 ARM64 JIT, VDP1 + SCSP multihilo, caché rápida y CD 8x.</string>
-    <string name="storm_compiler_mode_desc_ultra">Bloques máximos de JIT, omitir caché SH-2, SCSP multihilo y CD 8x (bloqueado en Hardcore RA).</string>
+    <string name="storm_compiler_mode_desc_performance">STORM TURBO: Dual SH-2 STORM COMPILER, VDP1 + SCSP multihilo, caché rápida y CD 8x.</string>
+    <string name="storm_compiler_mode_desc_ultra">Bloques máximos de STORM COMPILER, omitir caché SH-2, SCSP multihilo y CD 8x (bloqueado en Hardcore RA).</string>
 </resources>

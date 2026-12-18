@@ -249,7 +249,7 @@
     <string name="rom_ra_badges_enabled_summary">Tampilkan ikon RetroAchievements pada kartu game</string>
     <string name="storm_compiler_cat">STORM COMPILER &amp; Performa</string>
     <string name="storm_compiler_title">Mesin STORM COMPILER</string>
-    <string name="storm_compiler_summary">Aktifkan VDP multithread, dynarec, optimasi PanVK, dan penjadwalan frame cepat</string>
+    <string name="storm_compiler_summary">Aktifkan VDP multithread, STORM COMPILER, optimasi PanVK, dan penjadwalan frame cepat</string>
     <string name="storm_perf_mode_title">Profil Performa</string>
     <string name="storm_perf_auto">Otomatis</string>
     <string name="storm_perf_battery">Hemat Baterai</string>
@@ -393,7 +393,7 @@
     <string name="storm_exec_profile_desc_max_accuracy">Sinkronisasi ketat SH-2, VDP1/VDP2, dan SCU untuk kompatibilitas maksimal.</string>
     <string name="storm_exec_profile_desc_ymir_threaded">Eksekusi multi-utas VDP dan SCSP untuk latensi bingkai terendah.</string>
     <string name="storm_compiler_mode_desc_safe">Hanya interpreter tanpa rekompilasi dinamis; stabilitas maksimal untuk RetroAchievements.</string>
-    <string name="storm_compiler_mode_desc_balanced">Blok ARM64 SH-2 JIT seimbang dengan pemeriksaan memori aman dan kecepatan CD 4x.</string>
+    <string name="storm_compiler_mode_desc_balanced">Blok ARM64 SH-2 STORM COMPILER seimbang dengan pemeriksaan memori aman dan kecepatan CD 4x.</string>
     <string name="storm_compiler_mode_desc_turbo">STORM TURBO: kompilasi Dual SH-2 + DSP dengan cache cepat dan kecepatan tinggi.</string>
     <string name="storm_compiler_mode_desc_extreme">Optimasi agresif STORM COMPILER untuk game 3D berat (dikunci di Hardcore RA).</string>
     <string name="storm_compiler_mode_turbo">STORM TURBO</string>
@@ -445,8 +445,8 @@
     <string name="storm_compiler_mode_auto">Otomatis (Disarankan)</string>
     <string name="storm_compiler_mode_compatibility">Kompatibilitas</string>
     <string name="storm_compiler_mode_performance">Performa (STORM TURBO)</string>
-    <string name="storm_compiler_mode_desc_auto">Otomatis memilih profil SH-2 JIT, kecepatan CD dan cache optimal sesuai perangkat.</string>
+    <string name="storm_compiler_mode_desc_auto">Otomatis memilih profil SH-2 STORM COMPILER, kecepatan CD dan cache optimal sesuai perangkat.</string>
     <string name="storm_compiler_mode_desc_compatibility">Eksekusi interpreter murni tanpa rekompilasi dinamis; stabilitas dan akurasi maksimal.</string>
-    <string name="storm_compiler_mode_desc_performance">STORM TURBO: Dual SH-2 ARM64 JIT, VDP1 + SCSP multithread, cache cepat dan CD 8x.</string>
-    <string name="storm_compiler_mode_desc_ultra">Blok JIT maksimal, bypass cache SH-2, SCSP multithread dan CD 8x (diblokir di Hardcore RA).</string>
+    <string name="storm_compiler_mode_desc_performance">STORM TURBO: Dual SH-2 STORM COMPILER, VDP1 + SCSP multithread, cache cepat dan CD 8x.</string>
+    <string name="storm_compiler_mode_desc_ultra">Blok STORM COMPILER maksimal, bypass cache SH-2, SCSP multithread dan CD 8x (diblokir di Hardcore RA).</string>
 </resources>

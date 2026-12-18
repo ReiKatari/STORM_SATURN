@@ -147,6 +147,31 @@ internal fun saturnPauseOptionIcon(
     SaturnPauseOption.SCREENSHOT -> Icons.Filled.CameraAlt
 }
 
+internal fun saturnPauseTileKey(option: SaturnPauseOption): String = when (option) {
+    SaturnPauseOption.QUICK_SAVE -> "quick_save"
+    SaturnPauseOption.QUICK_LOAD -> "quick_load"
+    SaturnPauseOption.SAVE_SLOTS -> "saves"
+    SaturnPauseOption.REWIND -> "rewind"
+    SaturnPauseOption.FAST_FORWARD -> "fast_forward"
+    SaturnPauseOption.DISC_SWAP -> "hardware"
+    SaturnPauseOption.AUTO_TRANSLATOR -> "translator"
+    SaturnPauseOption.CHEATS_RAM -> "cheats"
+    SaturnPauseOption.SCREEN_LAYOUT -> "screen"
+    SaturnPauseOption.CONTROLLER_MODE -> "overlay"
+    SaturnPauseOption.RETRO_ACHIEVEMENTS -> "achievements"
+    SaturnPauseOption.SETTINGS -> "settings"
+    SaturnPauseOption.RESET -> "reset"
+    SaturnPauseOption.EXIT -> "exit"
+    SaturnPauseOption.DEPTH_3D_MODE -> "video"
+    SaturnPauseOption.SKIN_3D -> "skins"
+    SaturnPauseOption.BUTTON_THEME -> "bezels"
+    SaturnPauseOption.LAYOUT_EDITOR -> "overlay"
+    SaturnPauseOption.TRANSLATOR_SETTINGS -> "sensors"
+    SaturnPauseOption.ROM_SETTINGS -> "hardware"
+    SaturnPauseOption.AUDIO_TOGGLE -> "audio"
+    SaturnPauseOption.SCREENSHOT -> "screenshot"
+}
+
 @Composable
 fun SaturnPauseMenuOverlay(
     rom: Rom?,
@@ -696,14 +721,17 @@ fun SaturnPauseMenuOverlay(
                         else -> null
                     }
                     val destructive = option == SaturnPauseOption.RESET || option == SaturnPauseOption.EXIT
+                    val locked = hardcoreActive && (option == SaturnPauseOption.QUICK_LOAD || option == SaturnPauseOption.REWIND || option == SaturnPauseOption.CHEATS_RAM)
 
                     PauseOptionTile(
+                        tileKey = saturnPauseTileKey(option),
                         label = stringResource(option.textResource),
                         icon = saturnPauseOptionIcon(option, soundEnabled),
                         badge = badge,
                         isLandscape = isLandscape,
                         compactHeight = compactHeight,
                         destructive = destructive,
+                        locked = locked,
                         focusRequester = if (option == displayedOptions.firstOrNull()) firstTileFocusRequester else null,
                         onClick = {
                             if (destructive) {
@@ -869,12 +897,14 @@ fun SaturnPauseMenuOverlay(
 
 @Composable
 private fun PauseOptionTile(
+    tileKey: String,
     label: String,
     icon: ImageVector,
     badge: String? = null,
     isLandscape: Boolean = false,
     compactHeight: Boolean = false,
     destructive: Boolean = false,
+    locked: Boolean = false,
     focusRequester: FocusRequester? = null,
     onClick: () -> Unit,
 ) {
@@ -893,7 +923,6 @@ private fun PauseOptionTile(
         destructive -> colors.red.copy(alpha = if (colors.isDark) 0.45f else 0.55f)
         else -> colors.line
     }
-    val iconColor = if (destructive) colors.red else colors.green
     val textColor = if (destructive) colors.red else colors.text
     val tileHeight = when {
         isLandscape && compactHeight -> 56.dp
@@ -919,11 +948,13 @@ private fun PauseOptionTile(
             verticalArrangement = Arrangement.Center,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconColor,
-                modifier = Modifier.size(if (compactHeight) 19.dp else 21.dp),
+            StormPauseTileIcon(
+                tileKey = tileKey,
+                fallback = icon,
+                destructive = destructive,
+                locked = locked,
+                badgeSize = if (isLandscape) 26.dp else if (compactHeight) 28.dp else 32.dp,
+                iconSize = if (isLandscape) 15.dp else if (compactHeight) 16.dp else 18.dp,
             )
             Spacer(Modifier.height(3.dp))
             Text(

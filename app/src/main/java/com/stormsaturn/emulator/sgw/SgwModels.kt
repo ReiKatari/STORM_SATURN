@@ -51,6 +51,7 @@ data class SgwDownloadVariant(
     val format: String = "",
     val fileName: String = "",
     val sizeBytes: Long = 0L,
+    val downloadUrl: String = "",
 )
 
 @Serializable
@@ -125,6 +126,8 @@ data class SgwCatalogGame(
     val translator: String? = null,
     val translationVersion: String? = null,
     val isStormTeam: Boolean = false,
+    val variants: List<SgwDownloadVariant> = emptyList(),
+    val variantsExplicitlyEmpty: Boolean = false,
 )
 
 data class SgwStoreItem(

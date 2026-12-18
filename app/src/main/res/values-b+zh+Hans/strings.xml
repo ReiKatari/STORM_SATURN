@@ -859,7 +859,7 @@
     <string name="cheats_import_finished">金手指数据库导入成功</string>
     <string name="cheats_import_failed">金手指数据库导入失败</string>
     <string name="rom_search_dir_saf_fallback_hint">无法访问该目录，请重新选择</string>
-    <string name="about_app_description">基于 STORM CORE 与 STORM COMPILER SH-2 JIT 的高性能 Android 世嘉土星与 ST-V 模拟器，支持 librashader .slangp 着色器与 RetroAchievements 12.5.0。</string>
+    <string name="about_app_description">基于 STORM CORE 与 STORM COMPILER SH-2 的高性能 Android 世嘉土星与 ST-V 模拟器，支持 librashader .slangp 着色器与 RetroAchievements 12.5.0。</string>
     <string name="about_app_summary">STORM CORE、STORM COMPILER、librashader、Vulkan 驱动与开源许可</string>
     <string name="about_fork_info_title">架构：多核土星引擎 + STORM 界面</string>
     <string name="about_fork_info_summary">基于 STORM CORE 与 STORM COMPILER 构建，集成 STORM UI Android、librashader、rcheevos 12.5.0 与 libadrenotools。</string>
@@ -897,4 +897,6 @@
     <string name="video_interlock_locked_by_skin">启用3D机身皮肤时已锁定</string>
     <string name="video_interlock_locked_by_bezel">启用工作室边框时已锁定</string>
     <string name="input_assigned_controller">已分配手柄</string>
+    <string name="library_sort_label">排序</string>
+    <string name="library_sort_platform_chip">按平台</string>
 </resources>

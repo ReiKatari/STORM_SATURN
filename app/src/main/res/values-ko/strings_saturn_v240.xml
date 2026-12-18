@@ -567,7 +567,7 @@
     <string name="storm_compiler_mode_safe">안전 인터프리터</string>
     <string name="storm_compiler_mode_title">STORM COMPILER 모드</string>
     <string name="storm_compiler_mode_turbo">STORM TURBO</string>
-    <string name="storm_compiler_summary">멀티스레드 VDP, Dynarec 가속, 고속 PanVK 플래그 및 저지연 프레임 스케줄링을 활성화합니다</string>
+    <string name="storm_compiler_summary">멀티스레드 VDP, STORM COMPILER 가속, 고속 PanVK 플래그 및 저지연 프레임 스케줄링을 활성화합니다</string>
     <string name="storm_compiler_title">STORM COMPILER 엔진</string>
     <string name="storm_exec_profile_auto_hybrid">자동 하이브리드 (균형)</string>
     <string name="storm_exec_profile_desc_auto_hybrid">HW VDP와 사이클 정확도 타이밍 사이를 자동으로 전환하는 균형 잡힌 STORM CORE 스케줄러입니다.</string>
@@ -575,14 +575,14 @@
     <string name="storm_exec_profile_desc_max_accuracy">최대 호환성을 위한 엄격한 SH-2, VDP1/VDP2 및 SCU 타이밍 동기화입니다.</string>
     <string name="storm_exec_profile_desc_ymir_threaded">멀티코어 CPU에서 최소 프레임 지연을 위한 전용 멀티스레드 VDP 및 SCSP 실행입니다.</string>
     <string name="storm_exec_profile_hw_upscale">성능 + 3D 업스케일 (HW)</string>
-    <string name="storm_exec_profile_max_accuracy">최대 정확도 (SW+JIT)</string>
+    <string name="storm_exec_profile_max_accuracy">최대 정확도 (SW + STORM COMPILER)</string>
     <string name="storm_exec_profile_title">실행 프로필</string>
     <string name="storm_exec_profile_ymir_threaded">저지연 멀티스레드</string>
     <string name="storm_fast_cd_summary">디스크 로딩 지연을 줄입니다 (FMV 싱크가 어긋나면 비활성화하세요)</string>
     <string name="storm_fast_cd_title">고속 CD-ROM 탐색 및 미리 읽기</string>
     <string name="storm_import_restore_summary">JSON 가져오기, 폴더 백업, STORM FOLDER 또는 .stormlayout 복원</string>
     <string name="storm_import_restore_title">설정 / 레이아웃 가져오기 및 복원</string>
-    <string name="storm_jit_cache_mb_title">STORM JIT 코드 캐시</string>
+    <string name="storm_jit_cache_mb_title">STORM COMPILER 코드 캐시</string>
     <string name="storm_perf_auto">자동 (적응형)</string>
     <string name="storm_perf_balanced">균형</string>
     <string name="storm_perf_battery">배터리 절약</string>

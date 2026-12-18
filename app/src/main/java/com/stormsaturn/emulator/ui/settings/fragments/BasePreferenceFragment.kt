@@ -448,7 +448,7 @@ abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
         }
     }
 
-    private fun resolvePreferenceIcon(key: String?): ImageVector {
+    protected fun resolvePreferenceIcon(key: String?): ImageVector {
         if (key == null) return Icons.Filled.Tune
         val k = key.lowercase()
         return when {

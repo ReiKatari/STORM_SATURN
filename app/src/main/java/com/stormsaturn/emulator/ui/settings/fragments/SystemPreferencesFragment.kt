@@ -12,6 +12,8 @@ import androidx.preference.SwitchPreference
 import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.domain.repositories.SettingsRepository
 import com.stormsaturn.emulator.ui.settings.PreferenceFragmentTitleProvider
+import com.stormsaturn.emulator.ui.settings.dialogs.SettingsChoiceDialogContent
+import com.stormsaturn.emulator.ui.settings.dialogs.showSettingsComposeDialog
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -84,6 +86,32 @@ class SystemPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTi
     override fun onResume() {
         super.onResume()
         updateHardcoreOverclockState()
+    }
+
+    override fun showStyledListPreferenceDialog(preference: ListPreference) {
+        val ctx = context ?: return
+        val entries = preference.entries ?: return
+        val entryValues = preference.entryValues ?: return
+        val currentValue = preference.value
+        val icon = resolvePreferenceIcon(preference.key)
+
+        showSettingsComposeDialog(ctx, fullScreen = true) { dismiss ->
+            SettingsChoiceDialogContent(
+                title = preference.title?.toString() ?: "",
+                subtitle = runCatching { preference.summary?.toString() }.getOrNull()?.takeIf { it != "%s" },
+                icon = icon,
+                options = entries.toList(),
+                values = entryValues.toList(),
+                selectedValue = currentValue,
+                onSelect = { newValue ->
+                    if (preference.callChangeListener(newValue)) {
+                        preference.value = newValue
+                    }
+                },
+                onDismiss = dismiss,
+                fullScreen = true,
+            )
+        }
     }
 
     private fun setupUnifiedCoreAndCompiler() {

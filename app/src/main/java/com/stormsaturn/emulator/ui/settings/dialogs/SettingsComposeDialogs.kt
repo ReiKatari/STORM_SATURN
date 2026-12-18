@@ -350,6 +350,7 @@ fun SettingsChoiceDialogContent(
     selectedValue: String?,
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
+    fullScreen: Boolean = false,
 ) {
     val colors = LocalWatermelonColors.current
 
@@ -358,6 +359,7 @@ fun SettingsChoiceDialogContent(
         subtitle = subtitle,
         icon = icon,
         onDismiss = onDismiss,
+        fullScreen = fullScreen,
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp),

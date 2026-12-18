@@ -11,7 +11,7 @@
     "resolution": "1440x3120",
     "gpu": "Adreno (TM) 830 (Vulkan 1.3.284 / OpenGL ES 3.2)"
   },
-  "rules_version_audited": 270,
+  "rules_version_audited": 280,
   "screen_categories_verified": [
     "about_credits",
     "ingame_hud",
@@ -46,28 +46,28 @@
     "hotkey_no_overlap_verified": true,
     "windows_parity_verified": true
   },
-  "version": "2.4.5",
-  "version_code": 20405,
-  "artifact_path": "releases/STORM_SATURN_2.4.5.apk",
-  "artifact_sha256": "40ad6f12c9952b2900d196331d240fa1ec67120da9422e1558a59e020fc7c798",
+  "version": "2.4.6",
+  "version_code": 20406,
+  "artifact_path": "releases/STORM_SATURN_2.4.6.apk",
+  "artifact_sha256": "2abe1635a93caffb1ea46d6c364c3443d0d9917595d61a0ba3748cfd5da28448",
   "release_artifacts": {
     "android_apk": {
-      "path": "releases/STORM_SATURN_2.4.5.apk",
-      "sha256": "40ad6f12c9952b2900d196331d240fa1ec67120da9422e1558a59e020fc7c798",
-      "size_bytes": 67179507
+      "path": "releases/STORM_SATURN_2.4.6.apk",
+      "sha256": "2abe1635a93caffb1ea46d6c364c3443d0d9917595d61a0ba3748cfd5da28448",
+      "size_bytes": 67508599
     },
     "windows_setup": {
-      "path": "releases/STORM_SATURN_2.4.5_Setup.exe",
-      "sha256": "28b754f28848e1fbeb161bd79c686e7e0b4659bf91e9d3ad421f1aa286d9d320",
-      "size_bytes": 144922536
+      "path": "releases/STORM_SATURN_2.4.6_Setup.exe",
+      "sha256": "88e0dc21d737864add343f6ea9c5892191806ec56665047bd524b44284378d87",
+      "size_bytes": 145225128
     },
     "windows_zip": {
-      "path": "releases/STORM_SATURN_2.4.5_Windows_x64.zip",
-      "sha256": "c2a56c65acfceabc62f18a47be2941c161f20fae597612857b37f3bfb39dd9ed",
-      "size_bytes": 91959417
+      "path": "releases/STORM_SATURN_2.4.6_Windows_x64.zip",
+      "sha256": "15938321b18e605815b2ce86734fd992499cf21f83244d8a0ef7b779bb1e6bbf",
+      "size_bytes": 92261865
     }
   },
-  "verified_at_utc": "2026-12-18T03:16:08Z",
+  "verified_at_utc": "2026-12-18T11:35:33Z",
   "measured_fps_win64": {
     "Sega Saturn": 54.9,
     "Hitachi Hi-Saturn": 55.4,
@@ -75,8 +75,8 @@
     "Sega ST-V (cotton2)": 55.4,
     "Sega ST-V (rsgun)": 45.1
   },
-  "notes": "EQ8 Ultra: Vulkan semaphore & safe ICD stability, true slow-motion rewind 0.5x=0.10f (Android+Windows), 12-page SettingsPage + Multiplayer hub, 4 canonical Performance Modes, >=46dp landscape hotkeys + 102dp reserve, STORM GCW Sort Bar, Shader Gallery & 2P parity",
-  "previous_version": "2.4.4",
+  "notes": "EQ8 Ultra 280-rule release: added below-screen colored animated in-game hotkey bar + landscape wings, updated Pause Menu with StormPauseTileIcon, upgraded Settings & STORM COMPILER dialogs to fullscreen Cyber Dark, added SGW 404 fallback + fileExists guard, SELinux-safe MaliSX2 + panvkPreferred, TV-only exit, no top SGW banner, MOD dropdown, full-width 4-option Sort bar, compact title",
+  "previous_version": "2.4.5",
   "platforms_verified": [
     {
       "platform": "SEGA_SATURN",

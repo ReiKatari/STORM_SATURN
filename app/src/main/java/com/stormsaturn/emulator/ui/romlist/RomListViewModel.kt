@@ -916,6 +916,7 @@ class RomListViewModel @Inject constructor(
                 SortingMode.ALPHABETICALLY -> buildAlphabeticalRomComparator(sortingOrder)
                 SortingMode.RECENTLY_PLAYED -> buildRecentlyPlayedRomComparator(sortingOrder)
                 SortingMode.MOST_PLAYED -> buildMostPlayedRomComparator(sortingOrder)
+                SortingMode.PLATFORM -> buildPlatformRomComparator(sortingOrder)
             }
             roms.sortedWith { o1, o2 -> comparator.compare(o1.rom, o2.rom) }
         }.getOrElse {
@@ -984,6 +985,16 @@ class RomListViewModel @Inject constructor(
                 o2.totalPlayTime.compareTo(o1.totalPlayTime)
             }
             if (playTimeComparison != 0) playTimeComparison else nameComparator.compare(o1, o2)
+        }
+    }
+
+    private fun buildPlatformRomComparator(sortingOrder: SortingOrder): Comparator<Rom> {
+        val nameComparator = buildAlphabeticalRomComparator(SortingOrder.ASCENDING)
+        return Comparator { o1, o2 ->
+            val p1 = com.stormsaturn.emulator.ui.romlist.composables.resolveRomConsoleSystem(defaultPrefs, o1).ordinal
+            val p2 = com.stormsaturn.emulator.ui.romlist.composables.resolveRomConsoleSystem(defaultPrefs, o2).ordinal
+            val cmp = if (sortingOrder == SortingOrder.ASCENDING) p1.compareTo(p2) else p2.compareTo(p1)
+            if (cmp != 0) cmp else nameComparator.compare(o1, o2)
         }
     }
 

@@ -301,7 +301,9 @@ object SgwGameUpdateChecker {
                     matchedOldRelease = matchedRelease?.takeIf { latestTr != null && isOlderThanLatest(it, latestTr) },
                 )
                 if (updateCandidate != null) {
-                    var uScore = 0
+                    val hasDownloadableSource = (latestTr != null && (latestTr.fileUrl.isNotBlank() || latestTr.id > 0)) ||
+                        item.catalogGame?.variants?.isNotEmpty() == true
+                    var uScore = if (hasDownloadableSource) 600 else 0
                     if (idMatch) uScore += 500
                     if (serialMatch) uScore += 300
                     if (codeNameMatch) uScore += 80
@@ -473,6 +475,10 @@ object SgwGameUpdateChecker {
         if (choices.isEmpty()) return null
 
         val latestTr = item.latestTranslation
+        val hasBrokenEmptyCatalog = item.catalogGame?.variantsExplicitlyEmpty == true &&
+            (latestTr == null || (latestTr.fileUrl.isBlank() && latestTr.id <= 0)) &&
+            item.catalogGame.variants.isEmpty()
+        if (hasBrokenEmptyCatalog) return null
         val remoteTrVer = SgwVersionComparator.cleanVersionString(item.effectiveTranslationVersion)
         val catalogVer = SgwVersionComparator.cleanVersionString(item.version)
 

@@ -181,7 +181,6 @@ class VulkanDriverManagerViewModel @Inject constructor(
         val panfrostKernel = AdrenoVulkanDriverSupport.hasPanfrostOrPanthorKernel()
         val malisx2Supported = AdrenoVulkanDriverSupport.isMalisx2Supported(
             maliArch = maliArch,
-            hasKbaseKernel = maliKbase || panfrostKernel,
         )
         val turnipCapable = AdrenoVulkanDriverSupport.isAdrenoTurnipCapable(subFamily)
         val gpuDesc = AdrenoVulkanDriverSupport.getDeviceGpuDescription()

@@ -950,7 +950,7 @@
     <string name="cheats_import_finished">チートデータベースのインポートが完了しました</string>
     <string name="cheats_import_failed">チートデータベースのインポートに失敗しました</string>
     <string name="rom_search_dir_saf_fallback_hint">ディレクトリにアクセスできませんでした。もう一度選択してください</string>
-    <string name="about_app_description">STORM CORE と STORM COMPILER SH-2 JIT、librashader による RetroArch .slangp シェーダー、RetroAchievements 12.5.0 を搭載した高性能 Android 用セガサターン / ST-V エミュレーター。</string>
+    <string name="about_app_description">STORM CORE と STORM COMPILER SH-2、librashader による RetroArch .slangp シェーダー、RetroAchievements 12.5.0 を搭載した高性能 Android 用セガサターン / ST-V エミュレーター。</string>
     <string name="about_app_summary">STORM CORE、STORM COMPILER、librashader、Vulkan ドライバ、ライセンス</string>
     <string name="about_fork_info_title">構成：マルチコアサターンエンジン + STORM UI</string>
     <string name="about_fork_info_summary">STORM CORE と STORM COMPILER を基盤に、STORM UI Android、librashader、rcheevos 12.5.0、libadrenotools を統合。</string>
@@ -988,4 +988,6 @@
     <string name="video_interlock_locked_by_skin">3D本体スキン有効時はロックされます</string>
     <string name="video_interlock_locked_by_bezel">スタジオベゼル有効時はロックされます</string>
     <string name="input_assigned_controller">割り当てコントローラー</string>
+    <string name="library_sort_label">並び替え</string>
+    <string name="library_sort_platform_chip">プラットフォーム別</string>
 </resources>

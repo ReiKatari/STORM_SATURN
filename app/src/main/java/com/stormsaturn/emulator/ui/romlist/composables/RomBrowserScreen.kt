@@ -458,48 +458,7 @@ fun RomBrowserScreen(
                     )
                 }
 
-                if (!state.isSearchActive && sgwUpdatesByUri.isNotEmpty()) {
-                    var bannerDismissed by rememberSaveable(sgwUpdatesByUri.size) { mutableStateOf(false) }
-                    if (!bannerDismissed) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 4.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(colors.greenDim)
-                                .border(1.dp, colors.green, RoundedCornerShape(10.dp))
-                                .clickable { onOpenSgwStore(true, null) }
-                                .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.sgw_banner_updates_available, sgwUpdatesByUri.size),
-                                color = colors.text,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                text = stringResource(R.string.sgw_banner_open_updates),
-                                color = colors.green,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 4.dp),
-                            )
-                            IconButton(
-                                onClick = { bannerDismissed = true },
-                                modifier = Modifier.size(40.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Close,
-                                    contentDescription = stringResource(R.string.close),
-                                    tint = colors.text2,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                        }
-                    }
-                }
+
 
                 BreadcrumbBar(
                     breadcrumbs = state.breadcrumbs,

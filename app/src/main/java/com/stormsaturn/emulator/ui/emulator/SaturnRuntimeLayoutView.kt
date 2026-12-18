@@ -91,6 +91,7 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
     private var translateActive: Boolean = false
     private var rotationLockedActive: Boolean = false
     private var enableHapticFeedback: Boolean = true
+    private var composeHotkeyDockActive: Boolean = true
     private var inputAlpha: Float = 0.65f
     private var currentUiLayout: UILayout? = null
 
@@ -398,7 +399,21 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
                 comp == LayoutComponent.BUTTON_START ||
                 (stvArcadeMode && comp == LayoutComponent.BUTTON_COMBO_1)
 
+            val isLegacyDockHotkey = comp == LayoutComponent.BUTTON_PAUSE ||
+                comp == LayoutComponent.BUTTON_TOGGLE_EXTRA_BUTTONS ||
+                comp == LayoutComponent.BUTTON_QUICK_SAVE ||
+                comp == LayoutComponent.BUTTON_QUICK_LOAD ||
+                comp == LayoutComponent.BUTTON_REWIND ||
+                comp == LayoutComponent.BUTTON_FAST_FORWARD_TOGGLE ||
+                comp == LayoutComponent.BUTTON_DISC_SWAP ||
+                comp == LayoutComponent.BUTTON_TOGGLE_ANALOG_STICK ||
+                comp == LayoutComponent.BUTTON_TRANSLATE ||
+                comp == LayoutComponent.BUTTON_SCREENSHOT ||
+                comp == LayoutComponent.BUTTON_LOCK_ROTATION ||
+                comp == LayoutComponent.BUTTON_RESET ||
+                comp == LayoutComponent.BUTTON_TOGGLE_SOFT_INPUT
             val shouldShow = when {
+                composeHotkeyDockActive && isLegacyDockHotkey -> false
                 comp == LayoutComponent.ANALOG_STICK -> !isFloatingMode && analogPadActive && isSoftInputVisible && !hideGameplayButtons
                 comp == LayoutComponent.RIGHT_STICK -> rightStickEnabled && isSoftInputVisible && !hideGameplayButtons
                 comp == LayoutComponent.DPAD -> !isFloatingMode && !analogPadActive && isSoftInputVisible && !hideGameplayButtons

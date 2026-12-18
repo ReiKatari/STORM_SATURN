@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="about_app_description">Android के लिए उच्च-प्रदर्शन Sega Saturn और ST-V एमुलेटर - STORM CORE, STORM COMPILER SH-2 JIT, librashader और RetroAchievements 12.5.0 द्वारा संचालित।</string>
+    <string name="about_app_description">Android के लिए उच्च-प्रदर्शन Sega Saturn और ST-V एमुलेटर - STORM CORE, STORM COMPILER SH-2, librashader और RetroAchievements 12.5.0 द्वारा संचालित।</string>
     <string name="about_app_summary">STORM CORE, STORM COMPILER, librashader, Vulkan ड्राइवर और लाइसेंस</string>
     <string name="about_app_title">ऐप के बारे में</string>
     <string name="about_credits_drivers_vulkan_summary">Khronos Group (Vulkan, OpenGL ES, SPIR-V), Mesa Freedreno / Turnip, malisx2 PanVK और bylaws (libadrenotools कस्टम ड्राइवर लोडर)</string>
@@ -678,9 +678,9 @@
     <string name="storage_volumes_quick_summary">इंटरनल स्टोरेज, MicroSD या USB OTG चुनें</string>
     <string name="storage_volumes_quick_title">त्वरित स्टोरेज वॉल्यूम</string>
     <string name="storm_compiler_mode_balanced">संतुलित</string>
-    <string name="storm_compiler_mode_desc_balanced">सुरक्षित मेमोरी जांच और 4x CD गति के साथ संतुलित ARM64 SH-2 JIT ब्लॉक।</string>
+    <string name="storm_compiler_mode_desc_balanced">सुरक्षित मेमोरी जांच और 4x CD गति के साथ संतुलित ARM64 SH-2 STORM COMPILER ब्लॉक।</string>
     <string name="storm_jit_cache_mb_summary">%1$d MB डायनामिक SH-2 ट्रांसलेशन कैश</string>
-    <string name="storm_unified_core_summary">ARM64 SH-2 JIT, HW VDP1/VDP2 1x-8x और 16:9 वाइडस्क्रीन के साथ एकीकृत C++20 इंजन</string>
+    <string name="storm_unified_core_summary">ARM64 SH-2 STORM COMPILER, HW VDP1/VDP2 1x-8x और 16:9 वाइडस्क्रीन के साथ एकीकृत C++20 इंजन</string>
     <string name="submitting_achievements">RetroAchievements सबमिट हो रहे हैं…</string>
     <string name="sustained_performance_mode">निरंतर प्रदर्शन मोड</string>
     <string name="sustained_performance_mode_summary">सक्षम होने पर, अधिकतम प्रदर्शन थोड़ा कम होगा लेकिन थर्मल थ्रॉटलिंग कम होगी।</string>
@@ -923,10 +923,10 @@
     <string name="storm_compiler_mode_compatibility">संगतता</string>
     <string name="storm_compiler_mode_performance">प्रदर्शन (STORM TURBO)</string>
     <string name="storm_compiler_mode_ultra">अल्ट्रा</string>
-    <string name="storm_compiler_mode_desc_auto">डिवाइस के लिए सर्वश्रेष्ठ SH-2 JIT, CD गति और कैश प्रोफाइल स्वचालित चुनता है।</string>
+    <string name="storm_compiler_mode_desc_auto">डिवाइस के लिए सर्वश्रेष्ठ SH-2 STORM COMPILER, CD गति और कैश प्रोफाइल स्वचालित चुनता है।</string>
     <string name="storm_compiler_mode_desc_compatibility">बिना डायनेमिक रीकंपाइलेशन के शुद्ध इंटरप्रेटर निष्पादन; अधिकतम स्थिरता।</string>
-    <string name="storm_compiler_mode_desc_performance">STORM TURBO: Dual SH-2 ARM64 JIT, थ्रेडेड VDP1 + SCSP, फास्ट कैश और 8x CD।</string>
-    <string name="storm_compiler_mode_desc_ultra">अधिकतम JIT ब्लॉक, फास्ट SH-2 कैश, थ्रेडेड SCSP और 8x CD (Hardcore RA में अवरुद्ध)।</string>
+    <string name="storm_compiler_mode_desc_performance">STORM TURBO: Dual SH-2 STORM COMPILER, थ्रेडेड VDP1 + SCSP, फास्ट कैश और 8x CD।</string>
+    <string name="storm_compiler_mode_desc_ultra">अधिकतम STORM COMPILER ब्लॉक, फास्ट SH-2 कैश, थ्रेडेड SCSP और 8x CD (Hardcore RA में अवरुद्ध)।</string>
     <string name="vid_fsr_q_native">नेटिव AA (100%)</string>
     <string name="vid_fsr_q_super">सुपर क्वालिटी (80%)</string>
     <string name="vid_fsr_q_quality">क्वालिटी (67%)</string>
@@ -936,4 +936,6 @@
     <string name="video_interlock_locked_by_skin">3D कंसोल स्किन सक्रिय होने पर लॉक</string>
     <string name="video_interlock_locked_by_bezel">स्टूडियो बेज़ल सक्रिय होने पर लॉक</string>
     <string name="input_assigned_controller">नियत नियंत्रक</string>
+    <string name="library_sort_label">क्रमबद्ध</string>
+    <string name="library_sort_platform_chip">प्लेटफॉर्म के अनुसार</string>
 </resources>

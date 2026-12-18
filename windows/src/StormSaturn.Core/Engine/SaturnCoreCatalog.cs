@@ -96,7 +96,7 @@ public static class SaturnCoreCatalog
             SupportsHighResGl: true,
             SupportsRetroAchievements: true,
             SupportsStvArcade: false,
-            Summary: "STORM CORE high-resolution 3D renderer (1x-8x) with STORM COMPILER SH-2 dynarec and widescreen support"
+            Summary: "STORM CORE high-resolution 3D renderer (1x-8x) with STORM COMPILER SH-2 and widescreen support"
         ),
         new(
             SaturnCoreId.Yabause,

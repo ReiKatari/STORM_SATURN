@@ -397,7 +397,7 @@
     <string name="storm_exec_profile_desc_max_accuracy">严格同步 SH-2、VDP1/VDP2 与 SCU 时序，实现最高兼容性。</string>
     <string name="storm_exec_profile_desc_ymir_threaded">多核 CPU 专用多线程 VDP 与 SCSP 执行，实现最低帧延迟。</string>
     <string name="storm_compiler_mode_desc_safe">仅使用解释器而不进行动态重编译；稳定性最高且保障 RetroAchievements 安全。</string>
-    <string name="storm_compiler_mode_desc_balanced">均衡的 ARM64 SH-2 JIT 编译块，兼顾内存安全校验与 4x 光驱读取。</string>
+    <string name="storm_compiler_mode_desc_balanced">均衡的 ARM64 SH-2 STORM COMPILER 编译块，兼顾内存安全校验与 4x 光驱读取。</string>
     <string name="storm_compiler_mode_desc_turbo">STORM TURBO：双 SH-2 + DSP 代码块编译，具备高速缓存与更高吞吐量。</string>
     <string name="storm_compiler_mode_desc_extreme">针对大型 3D 游戏的激进 STORM COMPILER 优化（Hardcore RA 模式下锁定）。</string>
     <string name="storm_compiler_mode_turbo">STORM TURBO</string>
@@ -452,8 +452,8 @@
     <string name="storm_compiler_mode_compatibility">兼容模式</string>
     <string name="storm_compiler_mode_performance">性能模式 (STORM TURBO)</string>
     <string name="storm_compiler_mode_ultra">极致模式</string>
-    <string name="storm_compiler_mode_desc_auto">根据当前设备自动选择最佳 SH-2 JIT 块大小、缓存和光驱读取倍速。</string>
+    <string name="storm_compiler_mode_desc_auto">根据当前设备自动选择最佳 SH-2 STORM COMPILER 块大小、缓存和光驱读取倍速。</string>
     <string name="storm_compiler_mode_desc_compatibility">纯解释器执行，不启用动态重编译；最高时序精度与稳定性。</string>
-    <string name="storm_compiler_mode_desc_performance">STORM TURBO：双 SH-2 ARM64 JIT、多线程 VDP1 + SCSP、高速缓存与 8x 光驱。</string>
-    <string name="storm_compiler_mode_desc_ultra">最大 JIT 编译块、快速 SH-2 缓存、多线程 SCSP 与 8x 光驱（Hardcore RA 禁用）。</string>
+    <string name="storm_compiler_mode_desc_performance">STORM TURBO：双 SH-2 ARM64 STORM COMPILER、多线程 VDP1 + SCSP、高速缓存与 8x 光驱。</string>
+    <string name="storm_compiler_mode_desc_ultra">最大 STORM COMPILER 编译块、快速 SH-2 缓存、多线程 SCSP 与 8x 光驱（Hardcore RA 禁用）。</string>
 </resources>

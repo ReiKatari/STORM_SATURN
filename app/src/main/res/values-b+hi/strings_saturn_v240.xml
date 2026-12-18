@@ -576,14 +576,14 @@
     <string name="storm_exec_profile_desc_max_accuracy">अधिकतम संगतता के लिए सख्त SH-2, VDP1/VDP2 और SCU टाइमिंग सिंक्रनाइज़ेशन।</string>
     <string name="storm_exec_profile_desc_ymir_threaded">मल्टी-कोर CPU पर न्यूनतम फ़्रेम विलंबता के लिए समर्पित मल्टी-थ्रेडेड VDP और SCSP निष्पादन।</string>
     <string name="storm_exec_profile_hw_upscale">प्रदर्शन + 3D अपस्केल (HW)</string>
-    <string name="storm_exec_profile_max_accuracy">अधिकतम सटीकता (SW+JIT)</string>
+    <string name="storm_exec_profile_max_accuracy">अधिकतम सटीकता (SW + STORM COMPILER)</string>
     <string name="storm_exec_profile_title">निष्पादन प्रोफ़ाइल</string>
     <string name="storm_exec_profile_ymir_threaded">कम-विलंबता थ्रेडेड</string>
     <string name="storm_fast_cd_summary">डिस्क लोडिंग विलंब कम करें (यदि FMV असिंक हों तो अक्षम करें)</string>
     <string name="storm_fast_cd_title">तेज़ CD-ROM सीक और रीड-अहेड</string>
     <string name="storm_import_restore_summary">JSON इम्पोर्ट करें, फ़ोल्डर बैकअप, STORM FOLDER या .stormlayout रीस्टोर करें</string>
     <string name="storm_import_restore_title">सेटिंग्स / लेआउट इम्पोर्ट और रीस्टोर करें</string>
-    <string name="storm_jit_cache_mb_title">STORM JIT कोड कैश</string>
+    <string name="storm_jit_cache_mb_title">STORM COMPILER कोड कैश</string>
     <string name="storm_perf_auto">ऑटो (अनुकूली)</string>
     <string name="storm_perf_balanced">संतुलित</string>
     <string name="storm_perf_battery">बैटरी सेवर</string>

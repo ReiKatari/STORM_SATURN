@@ -252,7 +252,7 @@
     <string name="rom_ra_badges_enabled_summary">ゲームカードにRetroAchievementsアイコンを表示</string>
     <string name="storm_compiler_cat">STORM コンパイラとパフォーマンス</string>
     <string name="storm_compiler_title">STORM コンパイラエンジン</string>
-    <string name="storm_compiler_summary">マルチスレッドVDP、Dynarec高速化、Mali PanVK最適化を有効化</string>
+    <string name="storm_compiler_summary">マルチスレッドVDP、STORM COMPILER高速化、Mali PanVK最適化を有効化</string>
     <string name="storm_perf_mode_title">パフォーマンスモード</string>
     <string name="storm_perf_auto">自動 (適応)</string>
     <string name="storm_perf_battery">省電力</string>
@@ -397,7 +397,7 @@
     <string name="storm_exec_profile_desc_max_accuracy">SH-2・VDP1/VDP2・SCU を厳密同期し、最大の互換性を実現。</string>
     <string name="storm_exec_profile_desc_ymir_threaded">マルチコア CPU 向けに VDP と SCSP を並列実行し低遅延を実現。</string>
     <string name="storm_compiler_mode_desc_safe">動的再コンパイルなしのインタプリタ実行。最大の安定性と RetroAchievements 安全性を確保。</string>
-    <string name="storm_compiler_mode_desc_balanced">安全なメモリ検証と 4x CD 読込を備えた標準 ARM64 SH-2 JIT。</string>
+    <string name="storm_compiler_mode_desc_balanced">安全なメモリ検証と 4x CD 読込を備えた標準 ARM64 SH-2 STORM COMPILER。</string>
     <string name="storm_compiler_mode_desc_turbo">STORM TURBO: 高速キャッシュを備えたデュアル SH-2 + DSP ブロックコンパイル。</string>
     <string name="storm_compiler_mode_desc_extreme">高負荷な 3D タイトル向けの積極的な STORM COMPILER 最適化 (Hardcore RA ではロック)。</string>
     <string name="storm_compiler_mode_turbo">STORM TURBO</string>
@@ -452,8 +452,8 @@
     <string name="storm_compiler_mode_compatibility">互換性優先</string>
     <string name="storm_compiler_mode_performance">パフォーマンス (STORM TURBO)</string>
     <string name="storm_compiler_mode_ultra">ウルトラ</string>
-    <string name="storm_compiler_mode_desc_auto">端末に最適な SH-2 JIT ブロック・キャッシュ・CD 読込速度を自動選択します。</string>
+    <string name="storm_compiler_mode_desc_auto">端末に最適な SH-2 STORM COMPILER ブロック・キャッシュ・CD 読込速度を自動選択します。</string>
     <string name="storm_compiler_mode_desc_compatibility">動的再コンパイルなしのインタプリタ専用実行。最高の互換性と安定性。</string>
-    <string name="storm_compiler_mode_desc_performance">STORM TURBO: デュアル SH-2 ARM64 JIT、マルチスレッド VDP1 + SCSP、高速キャッシュ、8x CD。</string>
-    <string name="storm_compiler_mode_desc_ultra">最大 JIT ブロック長、高速 SH-2 キャッシュ、マルチスレッド SCSP、8x CD（Hardcore RA では無効）。</string>
+    <string name="storm_compiler_mode_desc_performance">STORM TURBO: デュアル SH-2 ARM64 STORM COMPILER、マルチスレッド VDP1 + SCSP、高速キャッシュ、8x CD。</string>
+    <string name="storm_compiler_mode_desc_ultra">最大 STORM COMPILER ブロック長、高速 SH-2 キャッシュ、マルチスレッド SCSP、8x CD（Hardcore RA では無効）。</string>
 </resources>

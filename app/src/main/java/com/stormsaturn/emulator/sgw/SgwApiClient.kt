@@ -28,7 +28,7 @@ object SgwApiClient {
         "https://storm-games.world",
     )
 
-    private const val USER_AGENT = "STORM-SATURN/2.1.1 (Android)"
+    private const val USER_AGENT = "STORM-SATURN/2.4.6 (Android)"
     private const val CACHE_TTL_MS = 10 * 60_000L
 
     private val REGION_TOKEN_REGEX = Regex("""[\[\(]([A-Za-z\s]{2,24}(?:[,/+][A-Za-z\s]{2,24})*)[\]\)]""")
@@ -134,6 +134,7 @@ object SgwApiClient {
                         format = obj.optCleanString("format"),
                         fileName = obj.optCleanString("fileName"),
                         sizeBytes = obj.optLong("sizeBytes", 0L),
+                        downloadUrl = obj.optCleanString("downloadUrl").ifBlank { obj.optCleanString("url") },
                     ),
                 )
             }
@@ -154,7 +155,12 @@ object SgwApiClient {
     }
 
     fun resolveAbsoluteUrl(urlOrPath: String, host: String = PRIMARY_HOSTS.first()): String {
-        val trimmed = urlOrPath.trim().replace(" ", "%20")
+        val trimmed = urlOrPath.trim().let { u ->
+            val qIdx = u.indexOf('?')
+            val pathPart = if (qIdx >= 0) u.substring(0, qIdx) else u
+            val queryPart = if (qIdx >= 0) u.substring(qIdx) else ""
+            pathPart.replace(" ", "%20").replace("[", "%5B").replace("]", "%5D").replace("#", "%23") + queryPart.replace(" ", "%20")
+        }
         if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) {
             return trimmed
         }
@@ -232,9 +238,9 @@ object SgwApiClient {
             // Fresh download: probe Range support and race 4 concurrent slices when >= 4 MB.
             if (!destPartFile.exists() || destPartFile.length() == 0L) {
                 val probe = ParallelRangeDownloader.probeUrl(downloadClient, url, USER_AGENT)
-                if (probe.httpCode == 404) {
-                    lastStatusCode = 404
-                    lastErrorMessage = "HTTP 404"
+                if (probe.httpCode in setOf(404, 403, 410)) {
+                    lastStatusCode = probe.httpCode
+                    lastErrorMessage = "HTTP ${probe.httpCode}"
                     continue
                 }
                 if (probe.ok &&
@@ -457,6 +463,9 @@ object SgwApiClient {
                     .ifBlank { requestedPlatform.label }
                 val platform = SgwPlatform.fromPlatformIdOrName(platformId, platformName) ?: continue
 
+                if (obj.has("fileExists") && !obj.optBoolean("fileExists", true) && !obj.optBoolean("hasFile", false)) {
+                    continue
+                }
                 val id = obj.optInt("id", 0)
                 val siteTitle = obj.optCleanString("title")
                     .ifBlank { obj.optCleanString("correctTitle") }
@@ -477,6 +486,23 @@ object SgwApiClient {
                 val fileSizeBytes = obj.optLong("fileSizeBytes", 0L).takeIf { it > 0L }
                     ?: obj.optLong("fileSize", 0L).takeIf { it > 0L }
                     ?: obj.optLong("sizeBytes", 0L)
+                val inlineVariantsArr = obj.optJSONArray("variants")
+                val variantsExplicitlyEmpty = obj.has("variants") && (inlineVariantsArr == null || inlineVariantsArr.length() == 0)
+                val inlineVariants = buildList {
+                    if (inlineVariantsArr != null) {
+                        for (vIdx in 0 until inlineVariantsArr.length()) {
+                            val vObj = inlineVariantsArr.optJSONObject(vIdx) ?: continue
+                            add(
+                                SgwDownloadVariant(
+                                    format = vObj.optCleanString("format"),
+                                    fileName = vObj.optCleanString("fileName"),
+                                    sizeBytes = vObj.optLong("sizeBytes", 0L),
+                                    downloadUrl = vObj.optCleanString("downloadUrl").ifBlank { vObj.optCleanString("url") },
+                                ),
+                            )
+                        }
+                    }
+                }
 
                 add(
                     SgwCatalogGame(
@@ -509,6 +535,8 @@ object SgwApiClient {
                         translator = modsInfo.translator.takeIf { it.isNotBlank() },
                         translationVersion = modsInfo.translationVersion.takeIf { it.isNotBlank() },
                         isStormTeam = modsInfo.isStormTeam,
+                        variants = inlineVariants,
+                        variantsExplicitlyEmpty = variantsExplicitlyEmpty,
                     ),
                 )
             }
@@ -670,7 +698,15 @@ object SgwApiClient {
             val resolvedCrc = bestTr?.game?.crc?.takeIf { it.isNotBlank() } ?: game.crc.orEmpty()
             val resolvedMd5 = bestTr?.game?.md5?.takeIf { it.isNotBlank() } ?: game.md5.orEmpty()
 
-            val dlUrls = buildDownloadUrlList(gameId = game.id, translationRelease = bestTr, hasCatalogFile = hasCatalogDownload)
+            val prefCatalogVariant = selectPreferredVariant(game.variants)
+            val dlUrls = buildDownloadUrlList(
+                gameId = game.id,
+                translationRelease = bestTr,
+                hasCatalogFile = hasCatalogDownload,
+                preferredFormat = prefCatalogVariant?.format,
+                preferredVariantUrl = prefCatalogVariant?.downloadUrl,
+                variants = game.variants,
+            )
 
             items.add(
                 SgwStoreItem(
@@ -782,23 +818,28 @@ object SgwApiClient {
         translationRelease: SgwTranslationRelease?,
         hasCatalogFile: Boolean,
         preferredFormat: String? = null,
+        preferredVariantUrl: String? = null,
+        variants: List<SgwDownloadVariant> = emptyList(),
     ): List<String> {
         val urls = LinkedHashSet<String>()
         if (translationRelease != null) {
             if (translationRelease.fileUrl.isNotBlank()) urls.add(translationRelease.fileUrl)
             if (translationRelease.id > 0) urls.add("/dl/${translationRelease.id}")
-            if (gameId > 0) urls.add("/dl/game/$gameId")
+        }
+        if (gameId > 0) {
+            urls.add("/dl/game/$gameId")
+        }
+        if (!preferredVariantUrl.isNullOrBlank()) {
+            urls.add(preferredVariantUrl)
+        }
+        variants.forEach { v ->
+            if (v.downloadUrl.isNotBlank()) urls.add(v.downloadUrl)
         }
         if (gameId > 0) {
             if (!preferredFormat.isNullOrBlank()) {
                 urls.add("/api/games/$gameId/download?format=$preferredFormat")
             }
-            if (hasCatalogFile || translationRelease == null) {
-                urls.add("/api/games/$gameId/download")
-            }
-            if (translationRelease == null) {
-                urls.add("/dl/game/$gameId")
-            } else if (!hasCatalogFile) {
+            if (hasCatalogFile || translationRelease == null || !hasCatalogFile) {
                 urls.add("/api/games/$gameId/download")
             }
         }

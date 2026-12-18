@@ -91,7 +91,7 @@
             android:visibility="gone"
             app:layout_constraintTop_toTopOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
-            tools:text="Vulkan | 640x480 (2x) | JIT 100%" />
+            tools:text="Vulkan | 640x480 (2x) | STORM COMPILER 100%" />
     </androidx.constraintlayout.widget.ConstraintLayout>
 
     <!-- Pause / RetroAchievements / Save States / Cheats / Rewind / Disc Swap Compose Layer -->

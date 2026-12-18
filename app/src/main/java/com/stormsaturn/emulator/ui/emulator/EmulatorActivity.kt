@@ -96,6 +96,7 @@ import com.stormsaturn.emulator.ui.emulator.ui.DiscSwapperDialog
 import com.stormsaturn.emulator.ui.emulator.ui.SaturnAchievementListDialog
 import com.stormsaturn.emulator.ui.emulator.ui.SaturnCheatsRamOverlay
 import com.stormsaturn.emulator.ui.emulator.ui.SaturnOverlayPickerDialog
+import com.stormsaturn.emulator.ui.emulator.ui.SaturnHotkeyDockOverlay
 import com.stormsaturn.emulator.ui.emulator.ui.SaturnPauseMenuOverlay
 import com.stormsaturn.emulator.ui.emulator.ui.SaturnQuickSlotsOverlay
 import com.stormsaturn.emulator.ui.emulator.ui.SaturnScreenLayoutOverlay
@@ -222,6 +223,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     private val rewindResumeRunnable = Runnable {
         rewindTapActive = false
         if (!rewindHoldActive.get()) {
+            rewindActiveState = false
             binding.viewLayoutControls.setRewindActive(false)
             val h = nativeHandle
             if (h != 0L) {
@@ -329,6 +331,9 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     private var fastForwardMultiplierState by mutableStateOf(-1f)
     private var showRewindWheel by mutableStateOf(false)
     private var rewindSpeedMultiplierState by mutableStateOf(1.0f)
+    private var rewindActiveState by mutableStateOf(false)
+    private var hotkeyDockVisibleState by mutableStateOf(true)
+    private var hotkeyDockOpacityState by mutableStateOf(0.85f)
     @Volatile private var gamepadDeadzoneThreshold: Int = 4915
     private var availableLayoutsState by mutableStateOf<List<LayoutConfiguration>>(emptyList())
     private var activeLayoutIdState by mutableStateOf(LayoutConfiguration.DEFAULT_ID)
@@ -444,14 +449,20 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                         }.getOrDefault(
                             com.stormsaturn.emulator.domain.model.input.SoftInputBehaviour.HIDE_SYSTEM_BUTTONS_WHEN_CONTROLLERS_CONNECTED,
                         )
+                        val disableT = sp2.getBoolean("input_disable_touch_controls", false)
+                        val hideOnGp2 = sp2.getBoolean("input_hide_touch_on_gamepad", true)
+                        val keepHk2 = sp2.getBoolean("input_keep_hotkeys_on_gamepad", true)
+                        val gpConn2 = connectedControllerManager.hasPhysicalGamepad.value
+                        hotkeyDockOpacityState = (sp2.getInt("input_opacity", 75).coerceIn(25, 100) / 100f)
+                        hotkeyDockVisibleState = !disableT && (!gpConn2 || !hideOnGp2 || keepHk2)
                         binding.viewLayoutControls.configureSettings(
                             softInputBehaviour = beh,
                             inputAlpha = (sp2.getInt("input_opacity", 75).coerceIn(15, 100) / 100f),
                             hapticEnabled = sp2.getBoolean("input_touch_haptic_feedback_enabled", true),
-                            controllersConnected = connectedControllerManager.hasPhysicalGamepad.value,
-                            disableAllTouch = sp2.getBoolean("input_disable_touch_controls", false),
-                            hideTouchOnGamepad = sp2.getBoolean("input_hide_touch_on_gamepad", true),
-                            keepHotkeysOnGamepad = sp2.getBoolean("input_keep_hotkeys_on_gamepad", true),
+                            controllersConnected = gpConn2,
+                            disableAllTouch = disableT,
+                            hideTouchOnGamepad = hideOnGp2,
+                            keepHotkeysOnGamepad = keepHk2,
                         )
                     }
                 }
@@ -749,6 +760,10 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 val disableTouch = sp.getBoolean("input_disable_touch_controls", false)
                 val hideOnGp = sp.getBoolean("input_hide_touch_on_gamepad", true)
                 val keepHotkeys = sp.getBoolean("input_keep_hotkeys_on_gamepad", true)
+                hotkeyDockOpacityState = alpha.coerceIn(0.35f, 1.0f)
+                hotkeyDockVisibleState = !disableTouch &&
+                    behaviour != com.stormsaturn.emulator.domain.model.input.SoftInputBehaviour.ALWAYS_INVISIBLE &&
+                    (!gpConn || !hideOnGp || keepHotkeys)
                 binding.viewLayoutControls.configureSettings(
                     softInputBehaviour = behaviour,
                     inputAlpha = alpha,
@@ -821,7 +836,46 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         binding.composeEmulatorOverlay.setContent {
             StormTheme {
                 val cfg = activeConfig
+                val ffActiveCompose by viewModel.fastForwardActive.collectAsState()
+                val analogActiveCompose by viewModel.analogPadActive.collectAsState()
                 Box(modifier = Modifier.fillMaxSize()) {
+                    SaturnHotkeyDockOverlay(
+                        saturnViewportRect = saturnViewportRect,
+                        fastForwardActive = ffActiveCompose,
+                        rewindActive = rewindActiveState,
+                        isAnalog3dPad = analogActiveCompose || (padTypeP1State == SaturnPadType.CONTROL_PAD_3D),
+                        discCount = discCountState,
+                        inputAlpha = hotkeyDockOpacityState,
+                        visible = hotkeyDockVisibleState && !pauseMenuVisible && !showScreenLayoutOverlay && !showSlotsDialog && !showDiscSwapDialog && !showRamCheatDialog && !showAchievementsDialog && !showBootScreenState,
+                        onOpenMenu = { togglePauseMenu() },
+                        onQuickSave = { performQuickSave(viewModel.activeQuickSlot.value) },
+                        onQuickSaveLongPress = {
+                            setEmulationPaused(true)
+                            showSlotsDialog = true
+                        },
+                        onQuickLoad = { performQuickLoad(viewModel.activeQuickSlot.value) },
+                        onQuickLoadLongPress = {
+                            setEmulationPaused(true)
+                            showSlotsDialog = true
+                        },
+                        onSetFastForwardActive = { active ->
+                            setFastForwardDirect(active)
+                            showBanner(getString(if (viewModel.fastForwardActive.value) R.string.saturn_fast_forward_on else R.string.saturn_fast_forward_off))
+                        },
+                        onOpenFastForwardWheel = { showFastForwardWheel = true },
+                        onSetRewindActive = { active -> setRewindFromTouch(active) },
+                        onOpenRewindWheel = { showRewindWheel = true },
+                        onScreenshot = { performTakeScreenshot() },
+                        onOpenLayout = {
+                            setEmulationPaused(true)
+                            showScreenLayoutOverlay = true
+                        },
+                        onDiscSwap = {
+                            setEmulationPaused(true)
+                            openDiscSwapper()
+                        },
+                        onToggleAnalog = { toggleAnalogPadMode() },
+                    )
                     if (showBootScreenState) {
                         val coreLabel = cfg?.coreEngine?.displayName ?: SaturnCoreEngine.UNIFIED.displayName
                         Saturn3DBootScreen(
@@ -2300,7 +2354,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 ?.takeIf { it.isNotBlank() }
             val compilerTag = telemetry ?: if (cfg?.stormCompilerEnabled != false) {
                 val oc = cfg?.sh2OverclockPct ?: 100
-                "JIT ${oc}%"
+                "STORM COMPILER ${oc}%"
             } else {
                 "INT"
             }
@@ -3028,6 +3082,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             return
         }
         rewindTapActive = true
+        rewindActiveState = true
         binding.viewLayoutControls.setRewindActive(true)
         rewindResumeHandler.removeCallbacks(rewindResumeRunnable)
         NativeSaturnCore.nativeSetRewindActive(h, true)

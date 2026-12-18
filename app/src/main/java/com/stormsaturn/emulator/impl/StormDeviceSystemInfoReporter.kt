@@ -88,7 +88,7 @@ object StormDeviceSystemInfoReporter {
                 appendLine("  Disc Format: ${rom.format} (Disc ${rom.discNumber}/${rom.discCount})")
                 appendLine("  Recommended Cartridge: ${rom.recommendedCartridge.displayName}")
                 appendLine("  Video Renderer: $videoRenderer")
-                appendLine("  SH-2 Cache / Dynarec: $jitEnabled")
+                appendLine("  SH-2 Cache / STORM COMPILER: $jitEnabled")
                 appendLine("  HLE BIOS Fallback: $customBiosEnabled")
                 appendLine("  Saturn BIOS Status: $dsiBiosStatus")
                 if (dsiWareBootMode != null) {
@@ -293,7 +293,7 @@ object StormDeviceSystemInfoReporter {
             appendLine("Execution Status: ${if (success) "SUCCESSFUL / RUNNING" else "FAILED / ERROR"}")
             appendLine("Console Type: Sega Saturn (${rom.region.code})")
             appendLine("Video Renderer: $videoRenderer")
-            appendLine("SH-2 Cache / Dynarec: ${if (jitEnabled) "ENABLED" else "DISABLED"}")
+            appendLine("SH-2 Cache / STORM COMPILER: ${if (jitEnabled) "ENABLED" else "DISABLED"}")
             appendLine("HLE BIOS Fallback: ${if (customBiosEnabled) "ENABLED" else "DISABLED"}")
             appendLine("Saturn BIOS Status: $dsiBiosStatus")
             appendLine("--------------------------------------------------------------------------------")

@@ -809,7 +809,7 @@
     <string name="cheats_import_finished">Base de codes de triche importée avec succès</string>
     <string name="cheats_import_failed">Échec de l\'importation de la base de codes</string>
     <string name="rom_search_dir_saf_fallback_hint">Impossible d\'accéder au répertoire, veuillez le sélectionner à nouveau</string>
-    <string name="about_app_description">Émulateur Sega Saturn et ST-V haute performance pour Android propulsé par STORM CORE, STORM COMPILER SH-2 JIT, shaders RetroArch .slangp via librashader et RetroAchievements 12.5.0.</string>
+    <string name="about_app_description">Émulateur Sega Saturn et ST-V haute performance pour Android propulsé par STORM CORE, STORM COMPILER SH-2, shaders RetroArch .slangp via librashader et RetroAchievements 12.5.0.</string>
     <string name="about_app_summary">STORM CORE, STORM COMPILER, librashader, pilotes Vulkan et licences</string>
     <string name="about_fork_info_title">Architecture : Moteur Multi-Cœurs Saturn + UI STORM UI</string>
     <string name="about_fork_info_summary">Construit sur STORM CORE et STORM COMPILER avec STORM UI Android, librashader, rcheevos 12.5.0 et libadrenotools.</string>
@@ -845,4 +845,6 @@
     <string name="video_interlock_locked_by_skin">Verrouille lorsque la coque 3D est active</string>
     <string name="video_interlock_locked_by_bezel">Verrouille lorsque la bordure studio est active</string>
     <string name="input_assigned_controller">Manette attribuée</string>
+    <string name="library_sort_label">Tri</string>
+    <string name="library_sort_platform_chip">Par plateforme</string>
 </resources>

@@ -825,7 +825,7 @@
     <string name="cheats_import_finished">Basis data cheat berhasil diimpor</string>
     <string name="cheats_import_failed">Gagal mengimpor basis data cheat</string>
     <string name="rom_search_dir_saf_fallback_hint">Tidak dapat mengakses direktori, silakan pilih lagi</string>
-    <string name="about_app_description">Emulator Sega Saturn &amp; ST-V berkinerja tinggi untuk Android dengan STORM CORE, STORM COMPILER SH-2 JIT, shader RetroArch .slangp via librashader dan RetroAchievements 12.5.0.</string>
+    <string name="about_app_description">Emulator Sega Saturn &amp; ST-V berkinerja tinggi untuk Android dengan STORM CORE, STORM COMPILER SH-2, shader RetroArch .slangp via librashader dan RetroAchievements 12.5.0.</string>
     <string name="about_app_summary">STORM CORE, STORM COMPILER, librashader, driver Vulkan dan lisensi</string>
     <string name="about_fork_info_title">Arsitektur: Mesin Multi-Core Saturn + UI STORM UI</string>
     <string name="about_fork_info_summary">Dibangun di atas STORM CORE dan STORM COMPILER dengan STORM UI Android, librashader, rcheevos 12.5.0 dan libadrenotools.</string>
@@ -863,4 +863,6 @@
     <string name="video_interlock_locked_by_skin">Dikunci saat Skin Konsol 3D aktif</string>
     <string name="video_interlock_locked_by_bezel">Dikunci saat Bezel Studio aktif</string>
     <string name="input_assigned_controller">Pengontrol yang ditetapkan</string>
+    <string name="library_sort_label">Urutkan</string>
+    <string name="library_sort_platform_chip">Per platform</string>
 </resources>

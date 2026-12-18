@@ -457,12 +457,16 @@ object SgwRomInstaller {
             else -> "${sanitizeFileName(item.title)}.$fallbackExt"
         }
 
-        val urls = SgwApiClient.buildDownloadUrlList(
-            gameId = item.gameId,
-            translationRelease = tr,
-            hasCatalogFile = hasCatalogFile,
-            preferredFormat = preferred?.format,
-        )
+        val urls = (
+            SgwApiClient.buildDownloadUrlList(
+                gameId = item.gameId,
+                translationRelease = tr,
+                hasCatalogFile = hasCatalogFile,
+                preferredFormat = preferred?.format,
+                preferredVariantUrl = preferred?.downloadUrl,
+                variants = variants,
+            ) + item.downloadUrls
+            ).distinct()
         return Pair(urls, fallbackName)
     }
 
