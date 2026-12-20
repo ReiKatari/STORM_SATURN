@@ -440,14 +440,16 @@ class DefaultLayoutProvider(
         val landscapeHotkeyReservePx = dp(102f)
         val utilPrefSize = dp(if (compactHeight) 40f else LANDSCAPE_HOTKEY_MIN_DP)
 
-        val pillarPad = dp(4f)
+        val edgeAnchorMargin = dp(4f)
+        val pillarPad = edgeAnchorMargin
         val leftPillarW = if (screenBounds != null) (screenBounds.x - safeLeft - pillarPad).coerceAtLeast(0) else 0
         val rightPillarX = if (screenBounds != null) screenBounds.x + screenBounds.width + pillarPad else width
         val rightPillarW = if (screenBounds != null) (width - safeRight - rightPillarX).coerceAtLeast(0) else 0
         val useSidePillars = screenBounds != null && leftPillarW >= dp(84f) && rightPillarW >= dp(84f)
 
         val baseDpadSize = dp(if (compactHeight) 118f else 132f)
-        val dpadSize = if (useSidePillars) min(baseDpadSize, leftPillarW) else baseDpadSize
+        val bezelInvariantRail = baseDpadSize
+        val dpadSize = if (useSidePillars) min(bezelInvariantRail, leftPillarW) else bezelInvariantRail
         val baseFaceW = dp(if (compactHeight) 156f else 172f)
         val faceButtonsWidth = if (useSidePillars) min(baseFaceW, rightPillarW) else baseFaceW
         val faceButtonsHeight = ((faceButtonsWidth * 0.72f).toInt()).coerceAtMost(dp(if (compactHeight) 112f else 124f))
@@ -483,8 +485,8 @@ class DefaultLayoutProvider(
 
         if (useSidePillars) {
             val lrH = dp(32f).coerceAtMost((landscapeHotkeyReservePx / 3).coerceAtLeast(dp(28f)))
-            val lrW = min(dp(64f), ((leftPillarW - dp(4f)) / 2).coerceAtLeast(dp(36f)))
-            val rW = min(dp(64f), ((rightPillarW - dp(4f)) / 2).coerceAtLeast(dp(36f)))
+            val lrW = dp(64f)
+            val rW = dp(64f)
             controls += PositionedLayoutComponent(Rect(safeLeft, safeTop, lrW, lrH), LayoutComponent.BUTTON_L)
             controls += PositionedLayoutComponent(Rect(width - safeRight - rW, safeTop, rW, lrH), LayoutComponent.BUTTON_R)
 
@@ -653,14 +655,14 @@ class DefaultLayoutProvider(
         controls += PositionedLayoutComponent(Rect(faceButtonsX, faceButtonsY, faceButtonsWidth, faceButtonsHeight), LayoutComponent.BUTTONS)
 
         if (useSidePillars) {
-            val coinW = min(dp(64f), ((leftPillarW - dp(4f)) / 2).coerceAtLeast(dp(36f)))
+            val coinW = dp(64f)
             controls += PositionedLayoutComponent(Rect(safeLeft, safeTop, coinW, coinHeight), LayoutComponent.BUTTON_L)
             val startW = min(dp(60f), (leftPillarW - coinW - dp(4f)).coerceAtLeast(dp(34f)))
             controls += PositionedLayoutComponent(
                 Rect(safeLeft + leftPillarW - startW, safeTop, startW, dp(28f)),
                 LayoutComponent.BUTTON_START,
             )
-            val svcW = min(dp(60f), ((rightPillarW - dp(4f)) / 2).coerceAtLeast(dp(34f)))
+            val svcW = dp(60f)
             val testW = min(dp(60f), (rightPillarW - svcW - dp(4f)).coerceAtLeast(dp(34f)))
             controls += PositionedLayoutComponent(
                 Rect(rightPillarX, safeTop, svcW, dp(28f)),

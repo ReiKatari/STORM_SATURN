@@ -542,6 +542,11 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeAudioCheckHealth(JNIEn
     storm::android_audio_check_health();
 }
 
+JNIEXPORT void JNICALL
+Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeSetAudioStereoPanorama(JNIEnv*, jobject, jlong handle, jint level) {
+    storm_saturn_set_audio_stereo_panorama(reinterpret_cast<StormSaturnContext*>(handle), static_cast<int>(level));
+}
+
 JNIEXPORT jint JNICALL
 Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeSaveStateFile(JNIEnv* env, jobject, jlong handle, jstring path) {
     std::string p = jstr_to_std(env, path);

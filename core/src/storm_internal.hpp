@@ -2,6 +2,7 @@
 #define STORM_SATURN_INTERNAL_HPP
 
 #include "storm_saturn_core.h"
+#include "StormAudioStereoPanorama.hpp"
 #include "storm_netplay_transport.hpp"
 #include "libretro.h"
 
@@ -40,6 +41,7 @@ std::vector<std::string> parse_m3u_playlist(const char* m3u_path);
 struct AudioDsp {
     static constexpr size_t kRingCapFrames = 16384;
     static constexpr size_t kRingMask = kRingCapFrames - 1;
+    static constexpr size_t kMaxBufferedFrames = 4608;
     static constexpr size_t kWsolaWindow = 1024;
     static constexpr size_t kWsolaHopSyn = kWsolaWindow / 2;
     static constexpr size_t kWsolaSearch = 192;
@@ -68,6 +70,8 @@ struct AudioDsp {
     std::atomic<uint32_t> clear_seq{0};
     std::atomic<bool> rewind_active{false};
     std::atomic<int> output_sample_rate{48000};
+    std::atomic<int> stereo_panorama_level{0};
+    storm::audio::StormStereoPanoramaState stereo_panorama_state{};
     uint32_t consumer_flush_seq = 0;
     uint32_t consumer_clear_seq = 0;
 
@@ -75,6 +79,9 @@ struct AudioDsp {
         if (rate > 8000 && rate < 192000) {
             output_sample_rate.store(rate, std::memory_order_relaxed);
         }
+    }
+    void set_stereo_panorama(int level) {
+        stereo_panorama_level.store(std::clamp(level, 0, 12), std::memory_order_relaxed);
     }
     void set_rewind_active(bool active) {
         rewind_active.store(active, std::memory_order_release);
@@ -84,6 +91,7 @@ struct AudioDsp {
     }
     void reset();
     void flush_ring();
+    void flush_on_ff_exit();
     void clear_ring();
     void ensure_capacity(size_t max_frames);
     void wsola(const float* src_stereo, int frames, float speed, uint32_t& w, uint32_t r, float target_gain);

@@ -42,6 +42,24 @@ class AudioPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
                 true
             }
         }
+
+        findPreference<ListPreference>("audio_stereo_panorama")?.let { panoPref ->
+            updateStereoPanoramaSummary(panoPref, panoPref.value)
+            panoPref.setOnPreferenceChangeListener { _, newValue ->
+                updateStereoPanoramaSummary(panoPref, newValue as? String)
+                true
+            }
+        }
+    }
+
+    private fun updateStereoPanoramaSummary(pref: ListPreference, value: String?) {
+        val level = value?.toIntOrNull()?.coerceIn(0, 12) ?: 0
+        val text = if (level <= 0) {
+            getString(R.string.audio_stereo_panorama_off)
+        } else {
+            getString(R.string.audio_stereo_panorama_level, level)
+        }
+        pref.summaryProvider = Preference.SummaryProvider<ListPreference> { text }
     }
 
     private fun updateListSummary(pref: ListPreference, value: String?) {

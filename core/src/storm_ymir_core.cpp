@@ -1465,8 +1465,17 @@ STORM_SATURN_API int storm_saturn_run_frame(StormSaturnContext* ctx) {
 
 STORM_SATURN_API void storm_saturn_set_fast_forward(StormSaturnContext* ctx, float mult) {
     if (!ctx) return;
+    const bool was_ff = (ctx->fast_forward_mult > 1.03f);
     ctx->fast_forward_mult = std::clamp(mult, 1.0f, 16.0f);
     ctx->audio_ff_mult_atomic.store(ctx->fast_forward_mult, std::memory_order_relaxed);
+    if (was_ff && ctx->fast_forward_mult <= 1.03f) {
+        ctx->audio.flush_on_ff_exit();
+    }
+}
+
+STORM_SATURN_API void storm_saturn_set_audio_stereo_panorama(StormSaturnContext* ctx, int level) {
+    if (!ctx) return;
+    ctx->audio.set_stereo_panorama(level);
 }
 
 STORM_SATURN_API int storm_saturn_get_video_info(const StormSaturnContext* ctx, int* out_w, int* out_h, float* out_fps, float* out_aspect) {

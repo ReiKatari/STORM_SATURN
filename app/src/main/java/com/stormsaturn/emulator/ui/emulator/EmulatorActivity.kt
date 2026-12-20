@@ -1483,6 +1483,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
 
                 val audioLatencyMode = toNativeAudioLatency(settingsRepository.getAudioLatency())
                 lastAudioLatencyMode = audioLatencyMode
+                NativeSaturnCore.nativeSetAudioStereoPanorama(handle, effectiveConfig.audioStereoPanorama)
                 audioStarted = if (effectiveConfig.soundEnabled) {
                     NativeSaturnCore.nativeAudioStartWithLatency(handle, audioLatencyMode)
                 } else {
@@ -1948,6 +1949,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             systemDir = biosDir.absolutePath,
             saveDir = saveDir.absolutePath,
         )
+        NativeSaturnCore.nativeSetAudioStereoPanorama(handle, config.audioStereoPanorama)
     }
 
     private fun presentActiveFrame(handle: Long, cfg: EmulatorConfiguration?) {
@@ -2430,6 +2432,8 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     }
 
     private fun toNativeAudioLatency(latency: AudioLatency?): Int = when (latency) {
+        AudioLatency.ULTRA_LOW_6MS -> 3
+        AudioLatency.SUPER_LOW_12MS -> 4
         AudioLatency.LOW -> 0
         AudioLatency.HIGH -> 2
         AudioLatency.MEDIUM, null -> 1
@@ -2900,6 +2904,9 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     }
 
     override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
+        if (com.stormsaturn.emulator.ui.common.StormBlockFocusCycle.isSoftwareKeyboardVisible(window?.decorView)) {
+            return super.dispatchGenericMotionEvent(ev)
+        }
         val isControllerSource = (ev.source and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK ||
             (ev.source and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
         if (isControllerSource && ev.action == MotionEvent.ACTION_MOVE) {

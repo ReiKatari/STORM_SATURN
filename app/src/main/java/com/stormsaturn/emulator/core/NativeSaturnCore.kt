@@ -161,6 +161,7 @@ object NativeSaturnCore {
     external fun nativeAudioStop()
     external fun nativeAudioPause(paused: Boolean)
     external fun nativeAudioCheckHealth()
+    external fun nativeSetAudioStereoPanorama(handle: Long, level: Int)
 
     // Save States & Backup RAM
     external fun nativeSaveStateFile(handle: Long, path: String): Int

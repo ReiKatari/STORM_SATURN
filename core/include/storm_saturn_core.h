@@ -20,7 +20,7 @@ extern "C" {
   #define STORM_SATURN_API __attribute__((visibility("default")))
 #endif
 
-#define STORM_SATURN_VERSION_STRING "2.4.8"
+#define STORM_SATURN_VERSION_STRING "2.4.9"
 #define STORM_SATURN_CORE_VERSION STORM_SATURN_VERSION_STRING
 
 /* Sega Saturn Controller Buttons Bitmask */
@@ -335,6 +335,7 @@ STORM_SATURN_API void storm_saturn_release_front_frame(StormSaturnContext* ctx);
 /* Audio */
 STORM_SATURN_API int  storm_saturn_read_audio(StormSaturnContext* ctx, int16_t* dst_interleaved, int max_frames);
 STORM_SATURN_API int  storm_saturn_get_audio_sample_rate(const StormSaturnContext* ctx);
+STORM_SATURN_API void storm_saturn_set_audio_stereo_panorama(StormSaturnContext* ctx, int level);
 
 /* Save States & Backup RAM */
 STORM_SATURN_API int  storm_saturn_save_state_file(StormSaturnContext* ctx, const char* path);

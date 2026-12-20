@@ -68,7 +68,7 @@ import kotlin.math.roundToInt
 private val STORM_HOTKEY_DOCK_BG = Color(0xEB0B0F1A)
 private val STORM_HOTKEY_IDLE_BG = Color(0xCC111827)
 private val STORM_HOTKEY_CRIMSON = Color(0xFFEF4444)
-private val STORM_HOTKEY_REWIND_RING = Color(0xFF00E5FF)
+private val STORM_HOTKEY_REWIND_ACTIVE = Color(0xFF00E5FF)
 
 @Composable
 internal fun StormHotkeyButton(
@@ -76,6 +76,7 @@ internal fun StormHotkeyButton(
     accent: Color,
     active: Boolean,
     borderGlow: Color = STORM_HOTKEY_CRIMSON,
+    activeBorderGlow: Color = borderGlow,
     pulseWhenActive: Boolean = false,
     sizeDp: Dp = 34.dp,
     iconSizeDp: Dp = (sizeDp * 0.53f).coerceIn(13.dp, 26.dp),
@@ -86,7 +87,7 @@ internal fun StormHotkeyButton(
     val haptic = LocalHapticFeedback.current
     val latestOnClick by rememberUpdatedState(onClick)
     val latestOnLongClick by rememberUpdatedState(onLongClick)
-    val activeAccent = lerp(borderGlow, accent, 0.35f)
+    val activeAccent = lerp(activeBorderGlow, accent, 0.35f)
 
     val glowAlpha by animateFloatAsState(
         targetValue = if (active) 1f else 0f,
@@ -346,7 +347,8 @@ internal fun SaturnHotkeyDockOverlay(
                     StormHotkeyButton(
                         icon = Icons.Filled.History,
                         accent = Color(0xFFA855F7),
-                        borderGlow = STORM_HOTKEY_REWIND_RING,
+                        borderGlow = STORM_HOTKEY_CRIMSON,
+                        activeBorderGlow = STORM_HOTKEY_REWIND_ACTIVE,
                         active = rewindActive,
                         pulseWhenActive = true,
                         sizeDp = portraitBtnDp,
@@ -464,7 +466,8 @@ internal fun SaturnHotkeyDockOverlay(
                         StormHotkeyButton(
                             icon = Icons.Filled.History,
                             accent = Color(0xFFA855F7),
-                            borderGlow = STORM_HOTKEY_REWIND_RING,
+                            borderGlow = STORM_HOTKEY_CRIMSON,
+                            activeBorderGlow = STORM_HOTKEY_REWIND_ACTIVE,
                             active = rewindActive,
                             pulseWhenActive = true,
                             sizeDp = wingBtnDp,

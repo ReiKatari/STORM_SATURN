@@ -27,6 +27,7 @@ import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.Composable
@@ -323,12 +324,20 @@ fun StormSettingsIconBadge(
     iconSize: Dp = 20.dp,
     modifier: Modifier = Modifier,
 ) {
+    val badgeShape = RoundedCornerShape(11.dp)
     Box(
         modifier = modifier
             .size(size)
-            .clip(RoundedCornerShape(11.dp))
-            .background(accent.copy(alpha = 0.14f))
-            .border(1.dp, accent.copy(alpha = 0.42f), RoundedCornerShape(11.dp)),
+            .clip(badgeShape)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        accent.copy(alpha = 0.28f),
+                        accent.copy(alpha = 0.14f),
+                    )
+                )
+            )
+            .border(1.dp, accent.copy(alpha = 0.45f), badgeShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

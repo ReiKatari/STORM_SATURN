@@ -16,7 +16,7 @@ public sealed record SaturnLanguageInfo(string Code, string NativeName, string E
 /// </summary>
 public static class LocalizationService
 {
-    public const string AppVersion = "2.4.8";
+    public const string AppVersion = "2.4.9";
 
     private static readonly Regex s_sizeSuffixRegex = new(@"^\s*([\d.,]+)\s*(KB|MB|GB|TB)\s*$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 

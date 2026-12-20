@@ -5,6 +5,7 @@
 #include <sys/system_properties.h>
 #include "storm_saturn_core.h"
 #include "storm_internal.hpp"
+#include "StormAudioStereoPanorama.hpp"
 #include <algorithm>
 #include <atomic>
 #include <cctype>
@@ -60,6 +61,28 @@ bool is_mediatek_device() {
     return mtk;
 }
 
+bool is_mali_or_low_end_device() {
+    static const bool mali_or_low = []() {
+        const std::string egl = read_sys_prop("ro.hardware.egl");
+        const std::string gpu = read_sys_prop("ro.board.platform");
+        return contains_ci_audio(egl, "mali") ||
+               contains_ci_audio(gpu, "mali") ||
+               is_mediatek_device();
+    }();
+    return mali_or_low;
+}
+
+int latency_mode_to_ms(int latency_mode) {
+    switch (latency_mode) {
+        case 3: return 6;   // ULTRA_LOW_6MS
+        case 4: return 12;  // SUPER_LOW_12MS
+        case 0: return 12;  // LOW
+        case 2: return 48;  // HIGH
+        case 1:
+        default: return 24; // MEDIUM
+    }
+}
+
 int64_t steady_now_ms() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -74,7 +97,8 @@ public:
         stop_locked();
         ctx_.store(ctx, std::memory_order_release);
         sample_rate_ = (sample_rate > 8000 && sample_rate < 192000) ? sample_rate : 48000;
-        latency_mode_ = std::clamp(latency_mode, 0, 2);
+        latency_mode_ = std::clamp(latency_mode, 0, 4);
+        underrun_guard_ = storm::audio::StormOboeUnderrunGuard{};
         callback_count_.store(0, std::memory_order_relaxed);
         return open_and_start_locked();
     }
@@ -200,6 +224,25 @@ public:
             if (is_paused) output_gain_ = 0.0f;
             std::fill(dst + got * 2, dst + numFrames * 2, int16_t(0));
         }
+        if (stream && (callback_count_.load(std::memory_order_relaxed) & 63ULL) == 0ULL && stream->isXRunCountSupported()) {
+            const auto xruns = stream->getXRunCount();
+            if (xruns) {
+                const int32_t prev_bump = underrun_guard_.active_bump_bursts;
+                const int32_t safe_frames = underrun_guard_.update_and_compute_frames(
+                    latency_mode_to_ms(latency_mode_),
+                    stream->getSampleRate(),
+                    stream->getFramesPerBurst(),
+                    is_mali_or_low_end_device(),
+                    xruns.value()
+                );
+                if (underrun_guard_.active_bump_bursts > prev_bump) {
+                    const int32_t cap = stream->getBufferCapacityInFrames();
+                    if (cap > 0) {
+                        stream->setBufferSizeInFrames(std::min(cap, safe_frames));
+                    }
+                }
+            }
+        }
         return oboe::DataCallbackResult::Continue;
     }
 
@@ -236,7 +279,8 @@ private:
         }
 
         oboe::PerformanceMode preferred_perf = oboe::PerformanceMode::None;
-        if (latency_mode_ == 0 && !mtk) {
+        const bool want_low_latency = (latency_mode_ == 0 || latency_mode_ == 3 || latency_mode_ == 4);
+        if (want_low_latency && !mtk) {
             preferred_perf = oboe::PerformanceMode::LowLatency;
         } else if (latency_mode_ == 2) {
             preferred_perf = oboe::PerformanceMode::PowerSaving;
@@ -254,7 +298,7 @@ private:
 
         for (const auto& att : attempts) {
             const oboe::SharingMode sharing_modes[2] = {
-                (latency_mode_ == 0 && att.perf == oboe::PerformanceMode::LowLatency)
+                (want_low_latency && att.perf == oboe::PerformanceMode::LowLatency)
                     ? oboe::SharingMode::Exclusive
                     : oboe::SharingMode::Shared,
                 oboe::SharingMode::Shared
@@ -285,17 +329,22 @@ private:
             }
             if (!stream_) continue;
 
-            const int32_t req_buf = (latency_mode_ == 0) ? 512 : ((latency_mode_ == 2) ? 2048 : 1024);
+            const int32_t actual_sr = stream_->getSampleRate();
+            const int32_t sr_safe = (actual_sr > 0) ? actual_sr : 48000;
             const int32_t burst = std::max<int32_t>(1, stream_->getFramesPerBurst());
-            const int32_t target_buf = (burst > req_buf) ? (2 * burst) : req_buf;
+            const int32_t target_buf = storm::audio::storm_compute_safe_oboe_buffer_frames(
+                latency_mode_to_ms(latency_mode_),
+                sr_safe,
+                burst,
+                mtk || is_mali_or_low_end_device(),
+                0
+            );
             const int32_t cap = stream_->getBufferCapacityInFrames();
             if (cap > 0) {
                 stream_->setBufferSizeInFrames(std::min(cap, target_buf));
             }
-
-            const int32_t actual_sr = stream_->getSampleRate();
             if (StormSaturnContext* ctx = ctx_.load(std::memory_order_acquire)) {
-                ctx->audio.set_output_sample_rate(actual_sr > 0 ? actual_sr : 48000);
+                ctx->audio.set_output_sample_rate(sr_safe);
             }
             if (float_scratch_.size() < 4096u * 2u) {
                 float_scratch_.resize(4096u * 2u, 0);
@@ -362,6 +411,7 @@ private:
     std::atomic<uint64_t> callback_count_{0};
     std::atomic<int64_t> started_at_ms_{0};
     float output_gain_ = 1.0f;
+    storm::audio::StormOboeUnderrunGuard underrun_guard_{};
     std::vector<int16_t> float_scratch_;
 };
 

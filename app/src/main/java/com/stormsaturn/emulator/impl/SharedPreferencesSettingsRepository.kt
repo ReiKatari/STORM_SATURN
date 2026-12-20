@@ -352,6 +352,7 @@ class SharedPreferencesSettingsRepository(
             soundEnabled = isSoundEnabled(),
             audioInterpolation = getAudioInterpolation(),
             volume = getAudioVolume(),
+            audioStereoPanorama = getAudioStereoPanorama(),
             deinterlace = romConfig.deinterlace ?: isDeinterlaceEnabled(),
             transparentMesh = romConfig.transparentMesh ?: isTransparentMeshEnabled(),
             widescreen169 = romConfig.widescreen169 ?: isWidescreen169Enabled(),
@@ -807,11 +808,24 @@ class SharedPreferencesSettingsRepository(
         preferences.getBoolean("auto_skin_bezel_orientation", false)
 
     override fun setAutoSkinBezelOrientationEnabled(enabled: Boolean) {
+        setAutoSkinBezelOrientation(enabled)
+    }
+
+    fun setAutoSkinBezelOrientation(enabled: Boolean) {
         preferences.edit {
             putBoolean("auto_skin_bezel_orientation", enabled)
-            if (enabled) {
+            if (!enabled) {
+                val skinEnabledOff = false
+                val bezelEnabledOff = false
+                putBoolean("console_skin_enabled", skinEnabledOff)
+                putBoolean("video_console_skin_enabled", skinEnabledOff)
+                putBoolean(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ENABLED, bezelEnabledOff)
+                putBoolean("video_bezel_enabled", bezelEnabledOff)
+            } else {
                 putBoolean("console_skin_enabled", true)
+                putBoolean("video_console_skin_enabled", true)
                 putBoolean(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ENABLED, true)
+                putBoolean("video_bezel_enabled", true)
                 val curBezel = preferences.getString(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ID, null)
                     ?.trim()
                     .orEmpty()
@@ -821,12 +835,6 @@ class SharedPreferencesSettingsRepository(
                 val curSkin = preferences.getString("console_skin_theme", null)?.trim().orEmpty()
                 if (curSkin.isEmpty() || curSkin.equals("none", ignoreCase = true)) {
                     putString("console_skin_theme", "aurora_auto_theme")
-                }
-            } else {
-                val skinOn = preferences.getBoolean("console_skin_enabled", false)
-                val bezelOn = preferences.getBoolean(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ENABLED, false)
-                if (skinOn && bezelOn) {
-                    putBoolean(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ENABLED, false)
                 }
             }
         }
@@ -1018,6 +1026,8 @@ class SharedPreferencesSettingsRepository(
     override fun getAudioInterpolation(): AudioInterpolation = getEnumPreference("audio_interpolation", AudioInterpolation.LINEAR)
     override fun getAudioVolume(): Int = preferences.getInt("audio_volume", 100).coerceIn(0, 100)
     override fun getAudioLatency(): AudioLatency = getEnumPreference("audio_latency", AudioLatency.MEDIUM)
+    override fun getAudioStereoPanorama(): Int =
+        preferences.getString("audio_stereo_panorama", "0")?.toIntOrNull()?.coerceIn(0, 12) ?: 0
 
     override fun saveNextToRomFile(): Boolean =
         readBooleanWithFallback("save_next_to_rom_file", "use_rom_dir", false)

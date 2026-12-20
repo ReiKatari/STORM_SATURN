@@ -1,4 +1,5 @@
 #include "storm_internal.hpp"
+#include "StormAudioStereoPanorama.hpp"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -114,6 +115,29 @@ void AudioDsp::flush_ring() {
     const uint32_t w = ring_write.load(std::memory_order_acquire);
     record_flush_target(this, w);
     ring_flush_seq.fetch_add(1u, std::memory_order_release);
+}
+
+void AudioDsp::flush_on_ff_exit() {
+    wsola_in.clear();
+    wsola_primed = false;
+    wsola_active = false;
+    wsola_ana_pos = 0.0;
+    exit_fade_pos = 0;
+    exit_fade_len = 0;
+    const uint32_t w = ring_write.load(std::memory_order_acquire);
+    const uint32_t r = ring_read.load(std::memory_order_acquire);
+    const uint32_t avail = w - r;
+    const int sr = output_sample_rate.load(std::memory_order_relaxed);
+    if (avail <= kRingCapFrames) {
+        const size_t drop = storm::audio::storm_compute_ring_overrun_drop_frames(avail, sr, 60, 24);
+        if (drop > 0 && drop <= avail) {
+            const uint32_t keep_target = r + static_cast<uint32_t>(drop);
+            record_flush_target(this, keep_target);
+            ring_flush_seq.fetch_add(1u, std::memory_order_release);
+        }
+    } else {
+        flush_ring();
+    }
 }
 
 void AudioDsp::clear_ring() {
@@ -444,13 +468,22 @@ void AudioDsp::push_source_frames(const int16_t* src_interleaved, int src_frames
             wsola_ana_pos = 0.0;
         }
 
-        // Smoothly drop stale excess > 6144 frames while keeping ~2048 frames (~42ms) queued
-        if (avail > 6144u && avail <= kRingCapFrames) {
-            const uint32_t keep_target = w - 2048u;
-            if (load_flush_target(this, w + 1u) != keep_target) {
-                record_flush_target(this, keep_target);
-                ring_flush_seq.fetch_add(1u, std::memory_order_release);
-            }
+        // Smoothly drop stale excess > kMaxBufferedFrames while keeping ~48ms queued
+        if (avail > static_cast<uint32_t>(kMaxBufferedFrames) && avail <= kRingCapFrames) {
+            const size_t drop = storm::audio::storm_trim_ring_overrun(
+                static_cast<size_t>(avail),
+                static_cast<int>(dst_rate),
+                96,
+                48,
+                [&](size_t dropped) {
+                    const uint32_t keep_target = r + static_cast<uint32_t>(dropped);
+                    if (load_flush_target(this, w + 1u) != keep_target) {
+                        record_flush_target(this, keep_target);
+                        ring_flush_seq.fetch_add(1u, std::memory_order_release);
+                    }
+                }
+            );
+            (void)drop;
         }
 
         const float fade_step = std::max(std::max(target_gain, current_gain), 1.0f) / static_cast<float>(kFadeFrames);
@@ -531,6 +564,19 @@ int AudioDsp::read_frames(int16_t* dst_interleaved, int max_frames) {
             dst_interleaved[i * 2u + 0] = clamp_s16(static_cast<float>(dst_interleaved[i * 2u + 0]) * read_gain);
             dst_interleaved[i * 2u + 1] = clamp_s16(static_cast<float>(dst_interleaved[i * 2u + 1]) * read_gain);
         }
+    }
+
+    const int pano_level = stereo_panorama_level.load(std::memory_order_relaxed);
+    if (pano_level > 0 && to_read > 0) {
+        const float sr_hz = static_cast<float>(output_sample_rate.load(std::memory_order_relaxed));
+        storm::audio::storm_apply_stereo_panorama_s16(
+            dst_interleaved,
+            to_read,
+            pano_level,
+            stereo_panorama_state,
+            sr_hz,
+            true
+        );
     }
 
     return static_cast<int>(to_read);

@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -32,12 +34,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Icon
 import androidx.compose.material.Text
 import com.stormsaturn.emulator.ui.common.WatermelonSwitch
+import com.stormsaturn.emulator.ui.common.rememberStormBlockFocusCycle
+import com.stormsaturn.emulator.ui.common.stormBlockFocusCycle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.BatteryStd
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.DashboardCustomize
@@ -61,6 +66,7 @@ import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material.icons.filled.VideogameAsset
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -217,6 +223,23 @@ fun SaturnPauseMenuOverlay(
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
+    val isLandscapePauseSplit = isLandscape
+    val excludeSpeedTiles = isLandscapePauseSplit
+    val leftPaneWeight = 0.42f
+    val pauseFocusCycle = rememberStormBlockFocusCycle(if (isLandscapePauseSplit) 2 else 1)
+    val defaultPrefs = remember(context) { PreferenceManager.getDefaultSharedPreferences(context) }
+    var ffSpeedPref by remember(context, fastForwardMultiplier) {
+        mutableStateOf(defaultPrefs.getString("fast_forward_speed_multiplier", if (fastForwardMultiplier <= 0f) "-1" else fastForwardMultiplier.toString()) ?: "-1")
+    }
+    var rwSpeedPref by remember(context) {
+        mutableStateOf(
+            runCatching { defaultPrefs.getString("rewind_speed_multiplier", null) }.getOrNull()
+                ?: runCatching { defaultPrefs.getFloat("rewind_speed_multiplier", 1.0f).toString() }.getOrDefault("1.0")
+        )
+    }
+    var perfModePref by remember(context) {
+        mutableStateOf(defaultPrefs.getString("performance_mode", "balanced") ?: "balanced")
+    }
 
     val store = remember(context) { PauseMenuCustomizationStore(context) }
     var confirmingOption by remember { mutableStateOf<SaturnPauseOption?>(null) }
@@ -331,8 +354,13 @@ fun SaturnPauseMenuOverlay(
             opt != SaturnPauseOption.DISC_SWAP || discCount > 1
         }
     }
-    val displayedOptions = remember(allAvailableOptions, isExtendedPauseMenuEnabled, customizationVersion) {
-        store.getVisibleOrderedOptions(allAvailableOptions, isExtendedPauseMenuEnabled)
+    val displayedOptions = remember(allAvailableOptions, isExtendedPauseMenuEnabled, customizationVersion, excludeSpeedTiles) {
+        val visible = store.getVisibleOrderedOptions(allAvailableOptions, isExtendedPauseMenuEnabled)
+        if (excludeSpeedTiles) {
+            visible.filterNot { it == SaturnPauseOption.FAST_FORWARD || it == SaturnPauseOption.REWIND }
+        } else {
+            visible
+        }
     }
 
     val gridColumns = if (isLandscape) {
@@ -393,6 +421,7 @@ fun SaturnPauseMenuOverlay(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = if (colors.isDark) 0.82f else 0.65f))
+            .stormBlockFocusCycle(pauseFocusCycle)
             .focusProperties { canFocus = false }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -421,6 +450,362 @@ fun SaturnPauseMenuOverlay(
         contentAlignment = if (isLandscape) Alignment.Center else Alignment.BottomCenter,
     ) {
         if (!showCustomizer && confirmingOption == null) {
+        if (isLandscapePauseSplit) {
+            PauseLandscapeTwoColumn(
+                leftPaneWeight = leftPaneWeight,
+                leftBlockFocusRequester = pauseFocusCycle.blocks[0],
+                rightBlockFocusRequester = pauseFocusCycle.blocks[1],
+                headerContent = {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(colors.surface)
+                            .border(1.dp, colors.line, RoundedCornerShape(14.dp))
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(colors.surface2)
+                                    .border(1.dp, colors.line, RoundedCornerShape(8.dp)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (rom != null) {
+                                    WatermelonRomArt(
+                                        rom = rom,
+                                        boxArtUrl = pauseBoxArtUrl,
+                                        raCoverUrl = pauseRaCoverUrl,
+                                        initialsFontSize = 12.sp,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Filled.VideogameAsset,
+                                        contentDescription = null,
+                                        tint = colors.green,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = rom?.let { it.config.customName ?: romDisplayName(it) } ?: gameTitle.ifBlank { stringResource(R.string.pause) },
+                                    color = colors.text,
+                                    fontFamily = Manrope,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = buildString {
+                                        append(currentTimeStr)
+                                        if (batteryLevel != null) {
+                                            append(" - ")
+                                            append(stringResource(R.string.battery_format, batteryLevel))
+                                        }
+                                        append(" - ")
+                                        append(formattedSession)
+                                    },
+                                    color = colors.text2,
+                                    fontFamily = Manrope,
+                                    fontSize = 9.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Spacer(Modifier.width(6.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(colors.surface2)
+                                    .border(1.5.dp, colors.green.copy(alpha = 0.75f), RoundedCornerShape(10.dp))
+                                    .bouncingClickable(onClick = onResume)
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Filled.PlayArrow,
+                                        contentDescription = stringResource(R.string.pause_resume),
+                                        tint = colors.green,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = stringResource(R.string.pause_resume_button),
+                                        color = colors.green,
+                                        fontFamily = Manrope,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+                perfLockBanner = {
+                    val perfLabel = when (perfModePref.lowercase()) {
+                        "performance" -> "PerfLock: Turbo"
+                        "battery" -> "PerfLock: Eco"
+                        "auto" -> "PerfLock: Auto"
+                        else -> "PerfLock: Balanced"
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(colors.surface2)
+                            .border(1.dp, colors.green.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                            .clickable {
+                                val next = when (perfModePref.lowercase()) {
+                                    "balanced" -> "performance"
+                                    "performance" -> "auto"
+                                    "auto" -> "battery"
+                                    else -> "balanced"
+                                }
+                                perfModePref = next
+                                defaultPrefs.edit().putString("performance_mode", next).apply()
+                            }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Bolt,
+                            contentDescription = null,
+                            tint = colors.green,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Text(
+                            text = perfLabel,
+                            color = colors.text,
+                            fontFamily = Manrope,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                },
+                multiplayerCard = {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(colors.surface2)
+                            .border(1.dp, colors.line, RoundedCornerShape(10.dp))
+                            .clickable { onOpenSettings() }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Wifi,
+                            contentDescription = null,
+                            tint = Color(0xFF6366F1),
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.multiplayer),
+                            color = colors.text,
+                            fontFamily = Manrope,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = stringResource(R.string.settings),
+                            color = colors.text2,
+                            fontFamily = Manrope,
+                            fontSize = 10.sp,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(colors.surface2)
+                            .border(1.dp, colors.line, RoundedCornerShape(10.dp))
+                            .clickable {
+                                com.stormsaturn.emulator.ui.settings.dialogs.showUnifiedSkinBezelDialog(context)
+                            }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Palette,
+                            contentDescription = null,
+                            tint = Color(0xFF14B8A6),
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.skin_bezel_unified_title),
+                            color = colors.text,
+                            fontFamily = Manrope,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                },
+                speedBarsContent = {
+                    SaturnPauseSpeedBarRow(
+                        title = stringResource(R.string.fast_forward_max_speed),
+                        icon = Icons.Filled.FastForward,
+                        accent = Color(0xFFEF4444),
+                        active = fastForwardActive,
+                        options = listOf("1.5" to "1.5x", "2.0" to "2x", "4.0" to "4x", "-1" to "MAX"),
+                        selectedValue = ffSpeedPref,
+                        onSelect = { valStr ->
+                            ffSpeedPref = valStr
+                            defaultPrefs.edit().putString("fast_forward_speed_multiplier", valStr).apply()
+                        },
+                        onToggleRun = onToggleFastForward,
+                    )
+                    SaturnPauseSpeedBarRow(
+                        title = stringResource(R.string.rewind_speed_title),
+                        icon = Icons.Filled.FastRewind,
+                        accent = Color(0xFFA855F7),
+                        active = false,
+                        options = listOf("0.5" to "0.5x", "1.0" to "1x", "2.0" to "2x", "4.0" to "4x"),
+                        selectedValue = rwSpeedPref,
+                        onSelect = { valStr ->
+                            rwSpeedPref = valStr
+                            defaultPrefs.edit().putString("rewind_speed_multiplier", valStr).apply()
+                        },
+                        onToggleRun = onRewindStep,
+                    )
+                },
+                bottomControls = {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        UnifiedBackButton(onClick = onResume, size = 36.dp, iconSize = 18.dp)
+                        if (rom != null) {
+                            Box(
+                                modifier = Modifier
+                                    .height(36.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(colors.surface2)
+                                    .border(1.dp, colors.line, RoundedCornerShape(10.dp))
+                                    .clickable { onOpenSaveSlots() }
+                                    .padding(horizontal = 8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "#${activeQuickSlot.coerceIn(1, 11)}",
+                                    color = colors.green,
+                                    fontFamily = Manrope,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(36.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colors.surface2)
+                                .border(1.dp, colors.line, RoundedCornerShape(10.dp))
+                                .clickable { onToggleExtendedPauseMenu(!isExtendedPauseMenuEnabled) }
+                                .padding(horizontal = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.extended_pause_menu_toggle),
+                                color = colors.text,
+                                fontFamily = Manrope,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            WatermelonSwitch(
+                                checked = isExtendedPauseMenuEnabled,
+                                onCheckedChange = { onToggleExtendedPauseMenu(it) },
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .height(36.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colors.surface2)
+                                .border(1.dp, colors.line, RoundedCornerShape(10.dp))
+                                .bouncingClickable { showCustomizer = true }
+                                .padding(horizontal = 9.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Tune,
+                                contentDescription = stringResource(R.string.v792_pause_customizer_btn),
+                                tint = colors.green,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                },
+                rightPaneContent = {
+                    val compactHeight = displayedOptions.size > 12
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 96.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        items(displayedOptions, key = { it.name }) { option ->
+                            val badge = when (option) {
+                                SaturnPauseOption.CONTROLLER_MODE -> if (isAnalog3dPad) "3D" else "6B"
+                                SaturnPauseOption.QUICK_SAVE,
+                                SaturnPauseOption.QUICK_LOAD -> "#${activeQuickSlot.coerceIn(1, 11)}"
+                                SaturnPauseOption.FAST_FORWARD -> if (fastForwardActive) {
+                                    if (fastForwardMultiplier <= 0f) "MAX" else "${fastForwardMultiplier.toInt()}x"
+                                } else null
+                                SaturnPauseOption.DEPTH_3D_MODE -> if (depth3dMode != SaturnDepth3dMode.OFF) stringResource(R.string.on).uppercase() else null
+                                SaturnPauseOption.DISC_SWAP -> if (discCount > 1) "${discCount}x" else null
+                                SaturnPauseOption.REWIND -> if (hardcoreActive) "HC" else null
+                                else -> null
+                            }
+                            val destructive = option == SaturnPauseOption.RESET || option == SaturnPauseOption.EXIT
+                            val locked = hardcoreActive && (option == SaturnPauseOption.QUICK_LOAD || option == SaturnPauseOption.REWIND || option == SaturnPauseOption.CHEATS_RAM)
+                            PauseOptionTile(
+                                tileKey = saturnPauseTileKey(option),
+                                label = stringResource(option.textResource),
+                                icon = saturnPauseOptionIcon(option, soundEnabled),
+                                badge = badge,
+                                isLandscape = true,
+                                compactHeight = compactHeight,
+                                destructive = destructive,
+                                locked = locked,
+                                focusRequester = if (option == displayedOptions.firstOrNull()) firstTileFocusRequester else null,
+                                onClick = {
+                                    if (destructive) confirmingOption = option else dispatchOption(option)
+                                },
+                            )
+                        }
+                    }
+                },
+            )
+        } else {
         Column(
             modifier = Modifier
                 .widthIn(max = panelMaxWidth)
@@ -868,6 +1253,7 @@ fun SaturnPauseMenuOverlay(
             }
         }
         }
+        }
 
         if (showCustomizer) {
             PauseMenuCustomizerDialog(
@@ -1120,5 +1506,163 @@ private fun PauseConfirmButton(
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
         )
+    }
+}
+
+@Composable
+private fun PauseLandscapeTwoColumn(
+    leftPaneWeight: Float,
+    leftBlockFocusRequester: FocusRequester,
+    rightBlockFocusRequester: FocusRequester,
+    headerContent: @Composable () -> Unit,
+    perfLockBanner: @Composable () -> Unit,
+    multiplayerCard: @Composable () -> Unit,
+    speedBarsContent: @Composable () -> Unit,
+    bottomControls: @Composable () -> Unit,
+    rightPaneContent: @Composable () -> Unit,
+) {
+    val colors = watermelon
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .displayCutoutPadding()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) { },
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(leftPaneWeight)
+                .fillMaxHeight()
+                .focusRequester(leftBlockFocusRequester)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.pause_landscape_panels_header),
+                color = colors.text2,
+                fontFamily = Manrope,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+            headerContent()
+            perfLockBanner()
+            multiplayerCard()
+            speedBarsContent()
+            Spacer(Modifier.weight(1f, fill = false))
+            bottomControls()
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f - leftPaneWeight)
+                .fillMaxHeight()
+                .focusRequester(rightBlockFocusRequester),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.pause_landscape_actions_header),
+                    color = colors.text2,
+                    fontFamily = Manrope,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = stringResource(R.string.gamepad_block_switch_hint),
+                    color = colors.text3,
+                    fontFamily = Manrope,
+                    fontSize = 9.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                rightPaneContent()
+            }
+        }
+    }
+}
+
+@Composable
+private fun SaturnPauseSpeedBarRow(
+    title: String,
+    icon: ImageVector,
+    accent: Color,
+    active: Boolean,
+    options: List<Pair<String, String>>,
+    selectedValue: String,
+    onSelect: (String) -> Unit,
+    onToggleRun: () -> Unit,
+) {
+    val colors = watermelon
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(colors.surface2)
+            .border(1.dp, if (active) accent.copy(alpha = 0.65f) else colors.line, RoundedCornerShape(10.dp))
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onToggleRun() },
+        ) {
+            Icon(imageVector = icon, contentDescription = null, tint = accent, modifier = Modifier.size(14.dp))
+            Text(
+                text = title,
+                color = colors.text,
+                fontFamily = Manrope,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            options.forEach { (valueKey, chipLabel) ->
+                val isSelected = selectedValue == valueKey || selectedValue.toFloatOrNull() == valueKey.toFloatOrNull()
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(24.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(if (isSelected) accent.copy(alpha = 0.24f) else colors.surface)
+                        .border(
+                            1.dp,
+                            if (isSelected) accent else colors.line,
+                            RoundedCornerShape(6.dp),
+                        )
+                        .clickable { onSelect(valueKey) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = chipLabel,
+                        color = if (isSelected) accent else colors.text2,
+                        fontFamily = WatermelonMono,
+                        fontSize = 9.5.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
     }
 }

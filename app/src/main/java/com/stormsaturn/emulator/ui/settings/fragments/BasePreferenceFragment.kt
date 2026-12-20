@@ -11,6 +11,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.Icons
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.material.icons.filled.*
@@ -108,8 +109,23 @@ abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
     }
 
     private var lastActivatedKey: String? = null
+    private var lastFocusedSettingKey: String? = null
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        (lastFocusedSettingKey ?: lastActivatedKey)?.let {
+            outState.putString("storm_last_focused_setting_key", it)
+        }
+    }
 
     override fun onCreateRecyclerView(inflater: LayoutInflater, parent: ViewGroup, savedInstanceState: Bundle?): RecyclerView {
+        if (savedInstanceState != null) {
+            val savedKey = savedInstanceState.getString("storm_last_focused_setting_key")
+            if (!savedKey.isNullOrBlank()) {
+                lastFocusedSettingKey = savedKey
+                lastActivatedKey = savedKey
+            }
+        }
         return super.onCreateRecyclerView(inflater, parent, savedInstanceState).apply {
             clipToPadding = false
 
@@ -143,6 +159,10 @@ abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
                             val adapter = recyclerView.adapter as? PreferenceGroupAdapter
                             if (pos != RecyclerView.NO_POSITION && adapter != null) {
                                 (adapter.getItem(pos) as? Preference)?.let { pref ->
+                                    if (!pref.key.isNullOrBlank()) {
+                                        lastFocusedSettingKey = pref.key
+                                        lastActivatedKey = pref.key
+                                    }
                                     (activity as? com.stormsaturn.emulator.ui.settings.SettingsActivity)?.onPreferenceFocused(pref)
                                 }
                             }
@@ -159,11 +179,32 @@ abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
 
     override fun onPreferenceTreeClick(preference: Preference): Boolean {
         lastActivatedKey = preference.key
+        lastFocusedSettingKey = preference.key
         if (preference is SeekBarPreference) {
             showStyledSeekBarPreferenceDialog(preference)
             return true
         }
         return super.onPreferenceTreeClick(preference)
+    }
+
+    private fun wrapPreferenceClickListeners(group: androidx.preference.PreferenceGroup?) {
+        if (group == null) return
+        for (i in 0 until group.preferenceCount) {
+            val child = group.getPreference(i)
+            if (child is androidx.preference.PreferenceGroup) {
+                wrapPreferenceClickListeners(child)
+            } else {
+                val existing = child.onPreferenceClickListener
+                if (existing != null && child.extras.getBoolean("storm_click_wrapped", false).not()) {
+                    child.extras.putBoolean("storm_click_wrapped", true)
+                    child.setOnPreferenceClickListener { pref ->
+                        lastActivatedKey = pref.key
+                        lastFocusedSettingKey = pref.key
+                        existing.onPreferenceClick(pref)
+                    }
+                }
+            }
+        }
     }
 
     private val accentListener: (String) -> Unit = {
@@ -178,10 +219,11 @@ abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
     override fun onResume() {
         super.onResume()
         com.stormsaturn.emulator.ui.theme.AppThemeManager.addAccentChangeListener(accentListener)
+        wrapPreferenceClickListeners(preferenceScreen)
         view?.post { applyAccentColorToViews() }
         // REQ-F4_INITIAL_FOCUS: always focus first preference on gamepad/TV when entering any settings page
         val recyclerView = listView ?: return
-        val key = lastActivatedKey
+        val key = lastFocusedSettingKey ?: lastActivatedKey
         if (key != null) {
             recyclerView.post { restoreFocusToPreference(recyclerView, key) }
         } else {
@@ -519,11 +561,14 @@ abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
 
     private fun restoreFocusToPreference(recyclerView: RecyclerView, key: String) {
         val adapter = recyclerView.adapter as? PreferenceGroupAdapter ?: return
-        for (i in 0 until adapter.itemCount) {
-            val item = adapter.getItem(i)
+        for (pos in 0 until adapter.itemCount) {
+            val item = adapter.getItem(pos)
             if (item?.key == key) {
-                val viewHolder = recyclerView.findViewHolderForAdapterPosition(i)
-                viewHolder?.itemView?.requestFocus()
+                recyclerView.scrollToPosition(pos)
+                recyclerView.post {
+                    val viewHolder = recyclerView.findViewHolderForAdapterPosition(pos)
+                    viewHolder?.itemView?.requestFocus()
+                }
                 break
             }
         }

@@ -22,6 +22,7 @@ data class EmulatorConfiguration(
     val soundEnabled: Boolean = true,
     val audioInterpolation: AudioInterpolation = AudioInterpolation.LINEAR,
     val volume: Int = 100,
+    val audioStereoPanorama: Int = 0,
     val deinterlace: Boolean = true,
     val transparentMesh: Boolean = true,
     val widescreen169: Boolean = false,

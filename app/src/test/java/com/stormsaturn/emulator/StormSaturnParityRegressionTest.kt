@@ -376,7 +376,7 @@ class StormSaturnParityRegressionTest {
         val prefVideo = resolveAppFile("src/main/res/xml/pref_video.xml").readText()
         assertTrue(prefVideo.contains("android:key=\"saturn_frame_skip\""))
         assertTrue(prefVideo.contains("android:key=\"saturn_widescreen_16_9\""))
-        assertTrue(prefVideo.contains("android:key=\"console_skin_enabled\""))
+        assertTrue(prefVideo.contains("android:key=\"skin_bezel_unified\""))
 
         val prefSystem = resolveAppFile("src/main/res/xml/pref_system.xml").readText()
         assertFalse(prefSystem.contains("saturn_frame_skip"))

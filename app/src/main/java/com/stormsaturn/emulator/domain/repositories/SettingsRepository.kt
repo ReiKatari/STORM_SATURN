@@ -191,6 +191,7 @@ interface SettingsRepository {
     fun getAudioInterpolation(): AudioInterpolation
     fun getAudioVolume(): Int
     fun getAudioLatency(): AudioLatency
+    fun getAudioStereoPanorama(): Int = 0
 
     // Saves
     fun saveNextToRomFile(): Boolean

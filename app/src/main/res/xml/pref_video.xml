@@ -317,42 +317,24 @@
         android:title="@string/saturn_hud_skin_cat"
         app:iconSpaceReserved="false">
 
-        <SwitchPreference
-            android:key="auto_skin_bezel_orientation"
-            android:defaultValue="false"
-            android:title="@string/auto_skin_bezel_title"
-            android:summary="@string/auto_skin_bezel_sub"
-            android:persistent="true"
-            app:iconSpaceReserved="false" />
-
-        <SwitchPreference
-            android:key="image_bezel_enabled"
-            android:defaultValue="false"
-            android:title="@string/saturn_image_bezel_enable"
-            android:summary="@string/saturn_image_bezel_enable_summary"
-            android:persistent="true"
+        <Preference
+            android:key="skin_bezel_unified"
+            android:title="@string/skin_bezel_unified_title"
+            android:summary="@string/skin_bezel_unified_desc"
             app:iconSpaceReserved="false" />
 
         <Preference
-            android:key="image_bezel_picker"
-            android:dependency="image_bezel_enabled"
-            android:title="@string/saturn_image_bezel_picker_title"
-            android:summary="@string/saturn_image_bezel_picker_summary"
+            android:key="tv_calibration_mode"
+            android:title="@string/tv_calibration_title"
+            android:summary="@string/tv_calibration_desc"
             app:iconSpaceReserved="false" />
 
         <SwitchPreference
-            android:key="console_skin_enabled"
+            android:key="tv_calibration_background"
             android:defaultValue="false"
-            android:title="@string/saturn_skin_enable_3d"
-            android:summary="@string/saturn_skin_enable_3d_summary"
+            android:title="@string/tv_calibration_bg_toggle"
+            android:summary="@string/tv_calibration_bg_desc"
             android:persistent="true"
-            app:iconSpaceReserved="false" />
-
-        <Preference
-            android:key="console_skin_picker"
-            android:dependency="console_skin_enabled"
-            android:title="@string/saturn_console_skin_title"
-            android:summary="@string/saturn_console_skin_summary"
             app:iconSpaceReserved="false" />
 
         <ListPreference

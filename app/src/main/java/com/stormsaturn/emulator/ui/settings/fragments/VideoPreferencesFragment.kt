@@ -43,6 +43,8 @@ import com.stormsaturn.emulator.ui.settings.PreferenceFragmentTitleProvider
 import com.stormsaturn.emulator.ui.settings.dialogs.SettingsChoiceDialogContent
 import com.stormsaturn.emulator.ui.settings.dialogs.SettingsConfirmDialogContent
 import com.stormsaturn.emulator.ui.settings.dialogs.showSettingsComposeDialog
+import com.stormsaturn.emulator.ui.settings.dialogs.showTvCalibrationDialog
+import com.stormsaturn.emulator.ui.settings.dialogs.showUnifiedSkinBezelDialog
 import com.stormsaturn.emulator.ui.settings.preferences.InGameLockedListPreference
 import com.stormsaturn.emulator.ui.settings.showRetroArchShaderPackDialog
 import com.stormsaturn.emulator.ui.settings.vulkandriver.VulkanDriverManagerActivity
@@ -119,7 +121,7 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
                     findPreference<SwitchPreference>("console_skin_enabled")?.isChecked = skinNow
                     updateImageBezelPickerState(true)
                     updateConsoleSkinPickerState(skinNow)
-                    syncSkinBezelInterlockSummaries(bezelEnabled = true, skinEnabled = skinNow, autoOrient = autoOrient)
+                    syncDisplayFrameInterlockState(bezelEnabled = true, skinEnabled = skinNow, autoOrient = autoOrient)
                     Toast.makeText(ctx, getString(R.string.saturn_image_bezel_imported_fmt, imported.title), Toast.LENGTH_SHORT).show()
                 } else {
                     Toast.makeText(ctx, R.string.saturn_image_bezel_import_failed, Toast.LENGTH_SHORT).show()
@@ -364,6 +366,26 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         // Vulkan Driver Center (exact 5-item STORM DS parity)
         setupVulkanDriverPreferences(rendererPref?.value)
 
+        findPreference<Preference>("skin_bezel_unified")?.setOnPreferenceClickListener {
+            showUnifiedSkinBezelDialog(requireContext())
+            true
+        }
+        findPreference<Preference>("tv_calibration_mode")?.setOnPreferenceClickListener {
+            showTvCalibrationDialog(requireContext())
+            true
+        }
+        findPreference<SwitchPreference>("tv_calibration_background")?.setOnPreferenceChangeListener { _, newValue ->
+            val enabled = newValue as? Boolean ?: false
+            if (enabled) {
+                val sp = preferenceManager.sharedPreferences
+                val curMode = sp?.getString("tv_calibration_mode", "off")
+                if (curMode.isNullOrBlank() || curMode == "off") {
+                    sp?.edit()?.putString("tv_calibration_mode", "white_snow")?.apply()
+                }
+            }
+            true
+        }
+
         // Auto Portrait 3D Skin <-> Landscape Bezel + Artistic Bezels + Console 3D Skin
         val autoSkinBezelPref = findPreference<SwitchPreference>("auto_skin_bezel_orientation")
         val bezelEnabledPref = findPreference<SwitchPreference>("image_bezel_enabled")
@@ -562,6 +584,14 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
                 ctx.getString(R.string.off)
             })
         }
+    }
+
+    private fun syncDisplayFrameInterlockState(
+        bezelEnabled: Boolean,
+        skinEnabled: Boolean,
+        autoOrient: Boolean = false,
+    ) {
+        syncSkinBezelInterlockSummaries(bezelEnabled = bezelEnabled, skinEnabled = skinEnabled, autoOrient = autoOrient)
     }
 
     private fun syncSkinBezelInterlockSummaries(

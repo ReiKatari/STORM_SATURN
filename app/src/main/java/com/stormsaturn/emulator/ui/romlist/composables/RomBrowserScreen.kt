@@ -80,7 +80,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
@@ -110,6 +110,10 @@ import com.stormsaturn.emulator.domain.model.SortingMode
 import com.stormsaturn.emulator.domain.model.rom.Rom
 import com.stormsaturn.emulator.ui.romlist.RomBrowserEntry
 import com.stormsaturn.emulator.ui.romlist.RomBrowserUiState
+import com.stormsaturn.emulator.ui.common.StormTvCalibrationBackgroundLayer
+import com.stormsaturn.emulator.ui.common.TvCalibrationMode
+import com.stormsaturn.emulator.ui.common.rememberStormBlockFocusCycle
+import com.stormsaturn.emulator.ui.common.stormBlockFocusCycle
 import com.stormsaturn.emulator.ui.theme.watermelon
 
 @OptIn(ExperimentalMaterialApi::class)
@@ -148,6 +152,7 @@ fun RomBrowserScreen(
     onRomVisible: (Rom) -> Unit = {},
     onFocusedRomChanged: (Rom?) -> Unit = {},
     onDpadDownGateChanged: ((() -> Boolean)?) -> Unit = {},
+    onBlockFocusCycleChanged: (((Boolean) -> Boolean)?) -> Unit = {},
 ) {
     val colors = watermelon
     val coroutineScope = rememberCoroutineScope()
@@ -336,17 +341,8 @@ fun RomBrowserScreen(
         }
     }
 
-    DisposableEffect(state.viewMode, focusedEntryIndex, firstRomEntryIndexInLastGridRow, state.entries.size, onDpadDownGateChanged) {
-        onDpadDownGateChanged {
-            if (state.entries.isEmpty() || focusedEntryIndex < 0) {
-                false
-            } else {
-                when (state.viewMode) {
-                    RomViewMode.GRID -> focusedEntryIndex >= firstRomEntryIndexInLastGridRow
-                    RomViewMode.LIST -> focusedEntryIndex == state.entries.lastIndex
-                }
-            }
-        }
+    DisposableEffect(state.entries.size, onDpadDownGateChanged) {
+        onDpadDownGateChanged { false }
         onDispose {
             onDpadDownGateChanged(null)
         }
@@ -431,9 +427,55 @@ fun RomBrowserScreen(
         }
     }
 
+    val tvPrefContext = androidx.compose.ui.platform.LocalContext.current
+    val tvCalibrationPrefs = remember(tvPrefContext) {
+        androidx.preference.PreferenceManager.getDefaultSharedPreferences(tvPrefContext)
+    }
+    var tvCalBgEnabled by remember {
+        mutableStateOf(tvCalibrationPrefs.getBoolean("tv_calibration_background", false))
+    }
+    var tvCalMode by remember {
+        mutableStateOf(TvCalibrationMode.fromId(tvCalibrationPrefs.getString("tv_calibration_mode", "off")))
+    }
+    DisposableEffect(tvCalibrationPrefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
+            when (key) {
+                "tv_calibration_background" -> tvCalBgEnabled = sp.getBoolean(key, false)
+                "tv_calibration_mode" -> tvCalMode = TvCalibrationMode.fromId(sp.getString(key, "off"))
+            }
+        }
+        tvCalibrationPrefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose {
+            tvCalibrationPrefs.unregisterOnSharedPreferenceChangeListener(listener)
+        }
+    }
+
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
+    val blockFocusCycle = rememberStormBlockFocusCycle(blockCount = if (isLandscape) 3 else 2)
+    DisposableEffect(blockFocusCycle, onBlockFocusCycleChanged) {
+        onBlockFocusCycleChanged { forward ->
+            if (forward) blockFocusCycle.moveNext() else blockFocusCycle.movePrev()
+        }
+        onDispose {
+            onBlockFocusCycleChanged(null)
+        }
+    }
+
     Surface(color = colors.bg, modifier = Modifier.fillMaxSize()) {
-        Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
-            Column(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .stormBlockFocusCycle(blockFocusCycle),
+        ) {
+            StormTvCalibrationBackgroundLayer(
+                mode = tvCalMode,
+                enabled = tvCalBgEnabled,
+                isDarkTheme = colors.isDark,
+            )
+            Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Column(modifier = Modifier.fillMaxWidth().focusRequester(blockFocusCycle.blocks[0]).focusGroup()) {
                 WatermelonLibraryHeader(
                     isSearchActive = state.isSearchActive,
                     searchQuery = searchQuery,
@@ -460,6 +502,7 @@ fun RomBrowserScreen(
 
 
 
+                    }
                 BreadcrumbBar(
                     breadcrumbs = state.breadcrumbs,
                     canNavigateUp = state.canNavigateUp,
@@ -468,8 +511,7 @@ fun RomBrowserScreen(
                     onNavigateUp = onNavigateUp,
                 )
 
-                val configuration = LocalConfiguration.current
-                val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
+
 
                 if (isLandscape) {
                     Row(
@@ -481,6 +523,8 @@ fun RomBrowserScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth(0.38f)
+                                .focusRequester(blockFocusCycle.blocks[1])
+                                .focusGroup()
                                 .fillMaxHeight()
                                 .padding(start = 16.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
                         ) {
@@ -560,6 +604,8 @@ fun RomBrowserScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .weight(1f)
+                                    .focusRequester(blockFocusCycle.blocks[2])
+                                    .focusGroup()
                                     .pullRefresh(refreshState),
                             ) {
                                 if (state.entries.isEmpty()) {
@@ -705,6 +751,8 @@ fun RomBrowserScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
+                            .focusRequester(blockFocusCycle.blocks[1])
+                            .focusGroup()
                             .pullRefresh(refreshState),
                     ) {
                         if (state.entries.isEmpty() && !showContinueShelf) {
@@ -822,6 +870,7 @@ fun RomBrowserScreen(
                     }
                 }
             }
+        }
         }
     }
 }
@@ -949,7 +998,7 @@ private fun GridContent(
                             itemFocusRequesters = itemFocusRequesters,
                             focusedEntryIndex = focusedEntryIndex,
                             onFocusedEntryIndexChanged = onFocusedEntryIndexChanged,
-                        ).cancelDpadDownIf(entryIndex >= firstRomEntryIndexInLastGridRow),
+                        ),
                     )
                 }
             }
@@ -1049,7 +1098,7 @@ private fun ListContent(
                             itemFocusRequesters = itemFocusRequesters,
                             focusedEntryIndex = focusedEntryIndex,
                             onFocusedEntryIndexChanged = onFocusedEntryIndexChanged,
-                        ).cancelDpadDownIf(index == state.entries.lastIndex),
+                        ),
                     )
                     is RomBrowserEntry.RomItem -> {
                         LaunchedEffect(entry.rom.uri, isLibretroEnabled, isRaCoversEnabled) {
@@ -1076,7 +1125,7 @@ private fun ListContent(
                                     itemFocusRequesters = itemFocusRequesters,
                                     focusedEntryIndex = focusedEntryIndex,
                                     onFocusedEntryIndexChanged = onFocusedEntryIndexChanged,
-                                ).cancelDpadDownIf(index == state.entries.lastIndex),
+                                ),
                             )
                         }
                     }
@@ -1112,18 +1161,6 @@ private fun rememberRomBrowserItemFocusModifier(
                 onFocusedEntryIndexChanged(-1)
             }
         }
-}
-
-private fun Modifier.cancelDpadDownIf(cancel: Boolean): Modifier {
-    if (!cancel) {
-        return this
-    }
-
-    return onPreviewKeyEvent { keyEvent ->
-        keyEvent.type == KeyEventType.KeyDown && keyEvent.key == Key.DirectionDown
-    }.focusProperties {
-        down = FocusRequester.Cancel
-    }
 }
 
 @Composable
