@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.MaterialTheme
@@ -18,6 +17,8 @@ import androidx.compose.ui.unit.dp
 import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.ui.romdetails.model.AchievementBucketUiModel
 import me.magnum.rcheevosapi.model.RAAchievement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 
 enum class AchievementTypeFilter(val displayOrder: Int) {
     All(0),
@@ -137,6 +138,7 @@ fun AchievementFiltersRow(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun <T> FilterGroup(
     title: String,
@@ -154,11 +156,11 @@ private fun <T> FilterGroup(
             text = title,
             style = MaterialTheme.typography.caption,
         )
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 0.dp),
+        FlowRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            items(options) { option ->
+            options.forEach { option ->
                 val selectedOption = option == selected
                 Text(
                     text = optionLabel(option),

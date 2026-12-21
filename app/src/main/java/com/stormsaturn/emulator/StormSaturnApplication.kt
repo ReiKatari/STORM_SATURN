@@ -145,6 +145,7 @@ class StormSaturnApplication : Application(), Configuration.Provider {
     override fun onCreate() {
         appContext = this
         super.onCreate()
+        runCatching { StormUserStorage.ensureAndMigrateAsync(this) }
         runCatching { com.stormsaturn.emulator.common.AppLocaleSync.syncFromPreferences(this) }
         runCatching { System.setProperty("http.agent", buildStormSaturnRaUserAgent(this)) }
         installCrashHandler()

@@ -7,7 +7,6 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -95,6 +94,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Locale
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 
 @Composable
 fun RomDetailsCompactTopBar(
@@ -888,6 +889,7 @@ fun RomTechPassportCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RomDetailsTabRow(
     currentTab: RomDetailsTab,
@@ -896,12 +898,11 @@ fun RomDetailsTabRow(
 ) {
     val colors = watermelon
     Column(modifier = modifier.fillMaxWidth().background(colors.bg)) {
-        Row(
+        FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 14.dp, vertical = 8.dp),
         ) {
             RomDetailsTab.entries.forEach { tab ->

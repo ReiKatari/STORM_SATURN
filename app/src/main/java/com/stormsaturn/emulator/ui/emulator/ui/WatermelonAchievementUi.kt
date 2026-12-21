@@ -127,7 +127,7 @@ fun WatermelonAchievementCard(
                         fontFamily = WatermelonMono,
                         fontSize = 8.sp,
                         fontWeight = FontWeight.Bold,
-                    )
+                     maxLines = 1, overflow = TextOverflow.Ellipsis,)
                 }
                 if (achievement.isWinCondition()) {
                     Spacer(Modifier.width(6.dp))
@@ -137,7 +137,7 @@ fun WatermelonAchievementCard(
                         fontFamily = WatermelonMono,
                         fontSize = 8.sp,
                         fontWeight = FontWeight.Bold,
-                    )
+                     maxLines = 1, overflow = TextOverflow.Ellipsis,)
                 }
                 if (achievement.isMissable()) {
                     Spacer(Modifier.width(6.dp))
@@ -332,7 +332,7 @@ fun AchievementDetailOverlay(
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.6.sp,
-                )
+                 maxLines = 1, overflow = TextOverflow.Ellipsis,)
                 Spacer(Modifier.width(10.dp))
                 Text(
                     text = stringResource(R.string.ra_points_dot_fmt, achievement.points),
@@ -340,14 +340,14 @@ fun AchievementDetailOverlay(
                     fontFamily = WatermelonMono,
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.SemiBold,
-                )
+                 maxLines = 1, overflow = TextOverflow.Ellipsis,)
                 Spacer(Modifier.width(3.dp))
                 Text(
                     text = stringResource(R.string.points).uppercase(),
                     color = WatermelonColors.gold,
                     fontFamily = WatermelonMono,
                     fontSize = 8.sp,
-                )
+                 maxLines = 1, overflow = TextOverflow.Ellipsis,)
             }
             Spacer(Modifier.height(14.dp))
             Text(

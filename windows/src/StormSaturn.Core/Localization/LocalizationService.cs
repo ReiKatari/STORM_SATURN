@@ -16,7 +16,7 @@ public sealed record SaturnLanguageInfo(string Code, string NativeName, string E
 /// </summary>
 public static class LocalizationService
 {
-    public const string AppVersion = "2.4.10";
+    public const string AppVersion = "2.4.11";
 
     private static readonly Regex s_sizeSuffixRegex = new(@"^\s*([\d.,]+)\s*(KB|MB|GB|TB)\s*$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
@@ -194,7 +194,7 @@ public static class LocalizationService
             ["AudioStereoPanoramaOff"] = "Выключено",
             ["AudioStereoPanoramaLevelFmt"] = "Уровень {0} / 12",
             ["TvCalibrationTitle"] = "Настройка телевизора",
-            ["TvCalibrationDesc"] = "Аналоговый белый снежок и коллекция классических ТВ-таблиц (ТИТ)",
+            ["TvCalibrationDesc"] = "Аналоговый белый снежок и коллекция классических ТВ-таблиц",
             ["TvCalibrationOpenViewer"] = "Открыть экран настройки",
             ["TvCalibrationBgToggle"] = "Включить фоном в эмуляторе",
             ["TvCalibrationBgDesc"] = "Мягкий аналоговый снежок или тест-таблица позади меню и настроек",
@@ -786,8 +786,8 @@ public static class LocalizationService
             ["SlotQuick"] = "Быстрый слот (0)",
             ["SlotSaved"] = "Сохранено",
             ["StateOff"] = "Выключено",
-            ["StateOn"] = "Вкл",
-            ["StateOnCasual"] = "Вкл (Softcore)",
+            ["StateOn"] = "Включено",
+            ["StateOnCasual"] = "Включено (Softcore)",
             ["StatsPlatformRowFmt"] = "{0} - {1} игр | {2} мин",
             ["StatsSummaryFmt"] = "Всего игр: {0} | Запускалось: {1} | Избранных: {2} | Время в игре: {3} ч {4} мин",
             ["StatsTabAnalytics"] = "Аналитика",

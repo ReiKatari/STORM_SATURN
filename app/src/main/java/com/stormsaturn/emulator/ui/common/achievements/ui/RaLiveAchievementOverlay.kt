@@ -119,7 +119,10 @@ fun RaLiveAchievementOverlay(
                                 fontFamily = WatermelonMono,
                                 fontSize = 8.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.6.sp
+                                letterSpacing = 0.6.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
                             )
                             Spacer(Modifier.weight(1f))
                             Text(
@@ -128,6 +131,7 @@ fun RaLiveAchievementOverlay(
                                 fontFamily = WatermelonMono,
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
+                                maxLines = 1,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(4.dp))
                                     .background(Color(0xFFEAB308).copy(alpha = 0.25f))

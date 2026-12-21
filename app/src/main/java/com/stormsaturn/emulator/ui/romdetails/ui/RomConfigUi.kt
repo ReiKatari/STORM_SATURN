@@ -11,7 +11,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.AlertDialog
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.Icon
 import androidx.compose.material.MaterialTheme
@@ -77,6 +75,9 @@ import com.stormsaturn.emulator.ui.romdetails.model.RomConfigUpdateEvent
 import com.stormsaturn.emulator.ui.theme.SpaceGrotesk
 import com.stormsaturn.emulator.ui.theme.watermelon
 import java.util.UUID
+import com.stormsaturn.emulator.ui.common.StormModalDialog
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 
 @Composable
 fun RomConfigUi(
@@ -115,6 +116,7 @@ enum class RomConfigCategory(@androidx.annotation.StringRes val titleRes: Int) {
     CONTROLS_LAYOUT(R.string.v870_rom_config_cat_aud),
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RomConfigContent(
     modifier: Modifier,
@@ -334,13 +336,12 @@ private fun RomConfigContent(
         }
 
         // Quick Category Filter Bar (exact STORM DS parity)
-        Row(
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 14.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             RomConfigCategory.entries.forEach { cat ->
                 val isSelected = selectedFilter == cat
@@ -863,7 +864,7 @@ private fun RomConfigContent(
     }
 
     if (showResetConfirmDialog) {
-        AlertDialog(
+        StormModalDialog(
             onDismissRequest = { showResetConfirmDialog = false },
             backgroundColor = colors.surface,
             title = {

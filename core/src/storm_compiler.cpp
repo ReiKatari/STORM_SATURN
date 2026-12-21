@@ -114,26 +114,9 @@ void* storm_jit_exec_mem_alloc(size_t size, unsigned* out_mode, void** out_rw) {
         mode = RETRO_EXEC_MEM_MODE_RWX;
     }
 #else
-    ptr = mmap(nullptr, aligned, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-    if (ptr != MAP_FAILED && ptr != nullptr) {
-        rw_ptr = ptr;
-        mode = RETRO_EXEC_MEM_MODE_RWX;
-    } else {
-        ptr = mmap(nullptr, aligned, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-        if (ptr != MAP_FAILED && ptr != nullptr &&
-            mprotect(ptr, aligned, PROT_READ | PROT_WRITE | PROT_EXEC) == 0) {
-            rw_ptr = ptr;
-            mode = RETRO_EXEC_MEM_MODE_RWX;
-        } else {
-            if (ptr != MAP_FAILED && ptr != nullptr) {
-                munmap(ptr, aligned);
-            }
-            ptr = nullptr;
-        }
-    }
-
+    // Strict W^X: prefer dual-mapped memfd_create (separate RW and RX views), never simultaneous RWX (E313).
 #if defined(__NR_memfd_create)
-    if (!ptr) {
+    {
         int mfd = static_cast<int>(syscall(__NR_memfd_create, "storm_jit", MFD_CLOEXEC));
         if (mfd >= 0) {
             if (ftruncate(mfd, static_cast<off_t>(aligned)) == 0) {
@@ -156,6 +139,8 @@ void* storm_jit_exec_mem_alloc(size_t size, unsigned* out_mode, void** out_rw) {
         }
     }
 #endif
+    // Strict W^X: do not return RW-only WX_TOGGLE memory without verified RX execution;
+    // callers fall back safely to the interpreter when dual-mapped memfd_create is unavailable.
 #endif
 
     if (!ptr) {
@@ -714,4 +699,63 @@ void storm_saturn_upscale_nearest(const uint32_t* src, int sw, int sh, int scale
     }
 }
 
+} // namespace storm
+
+
+namespace storm {
+namespace simd {
+
+// E313: Bit-exact SIMD primitives (ARM64 NEON / x86_64 SSE2 / scalar fallback)
+void xor_block_64(const uint8_t* a, const uint8_t* b, uint8_t* out, size_t bytes) {
+    size_t i = 0;
+#if defined(STORM_HAS_NEON)
+    for (; i + 16 <= bytes; i += 16) {
+        const uint8x16_t va = vld1q_u8(a + i);
+        const uint8x16_t vb = vld1q_u8(b + i);
+        vst1q_u8(out + i, veorq_u8(va, vb));
+    }
+#elif defined(STORM_HAS_SSE2)
+    for (; i + 16 <= bytes; i += 16) {
+        const __m128i va = _mm_loadu_si128(reinterpret_cast<const __m128i*>(a + i));
+        const __m128i vb = _mm_loadu_si128(reinterpret_cast<const __m128i*>(b + i));
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(out + i), _mm_xor_si128(va, vb));
+    }
+#endif
+    for (; i < bytes; ++i) {
+        out[i] = static_cast<uint8_t>(a[i] ^ b[i]);
+    }
+}
+
+void lut16_remap(const uint8_t lut[16], const uint8_t* idx, uint8_t* out, size_t count) {
+    size_t i = 0;
+#if defined(STORM_HAS_NEON)
+    const uint8x16_t vtbl = vld1q_u8(lut);
+    for (; i + 16 <= count; i += 16) {
+        const uint8x16_t vi = vld1q_u8(idx + i);
+        const uint8x16_t vm = vandq_u8(vi, vdupq_n_u8(0x0F));
+        vst1q_u8(out + i, vqtbl1q_u8(vtbl, vm));
+    }
+#endif
+    for (; i < count; ++i) {
+        out[i] = lut[idx[i] & 0x0F];
+    }
+}
+
+uint32_t max_u32(const uint32_t* vals, size_t count) {
+    uint32_t best = 0;
+    size_t i = 0;
+#if defined(STORM_HAS_NEON)
+    uint32x4_t vmax = vdupq_n_u32(0);
+    for (; i + 4 <= count; i += 4) {
+        vmax = vmaxq_u32(vmax, vld1q_u32(vals + i));
+    }
+    best = vmaxvq_u32(vmax);
+#endif
+    for (; i < count; ++i) {
+        if (vals[i] > best) best = vals[i];
+    }
+    return best;
+}
+
+} // namespace simd
 } // namespace storm

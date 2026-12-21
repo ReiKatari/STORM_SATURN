@@ -64,7 +64,7 @@ object ProblemReportGenerator {
     )
 
     fun showDialogAndShare(activity: AppCompatActivity, lastRom: Rom? = null) {
-        AlertDialog.Builder(activity)
+        AlertDialog.Builder(activity, com.stormsaturn.emulator.R.style.WatermelonAlertDialog)
             .setTitle(R.string.feature_problem_report_dialog_title)
             .setMessage(R.string.feature_problem_report_dialog_message)
             .setPositiveButton(R.string.feature_problem_report_create_action) { _, _ ->

@@ -709,7 +709,7 @@ fun ContinuePlayingShelf(
                     fontFamily = SpaceGrotesk,
                     fontSize = 15.5.sp,
                     fontWeight = FontWeight.SemiBold,
-                )
+                 maxLines = 1, overflow = TextOverflow.Ellipsis,)
                 Spacer(Modifier.width(6.dp))
                 Box(
                     modifier = Modifier
@@ -723,7 +723,7 @@ fun ContinuePlayingShelf(
                         fontSize = 11.sp,
                         fontFamily = WatermelonMono,
                         fontWeight = FontWeight.Bold,
-                    )
+                     maxLines = 1, overflow = TextOverflow.Ellipsis,)
                 }
             }
             Box(
@@ -767,6 +767,7 @@ fun ContinuePlayingShelf(
                         modifier = Modifier.padding(horizontal = horizontalPadding),
                     )
                 }
+                // storm:media-carousel (Continue Playing game-art covers)
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = horizontalPadding),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),

@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Button
@@ -1063,13 +1062,13 @@ private fun InstalledCustomDriverCard(
                         color = colors.text,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
-                    )
+                     maxLines = 1, overflow = TextOverflow.Ellipsis,)
                     if (!driver.description.isNullOrBlank()) {
                         Text(
                             text = driver.description,
                             color = colors.text2,
                             fontSize = 12.sp,
-                        )
+                         maxLines = 1, overflow = TextOverflow.Ellipsis,)
                     }
                 }
                 IconButton(onClick = onDelete) {
@@ -1201,11 +1200,12 @@ private fun RepositoriesHubTab(
         }
 
         if (state.repoGroups.isNotEmpty()) {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+            FlowRow(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                items(categories, key = { it.first.name }) { (cat, label) ->
+                categories.forEach { (cat, label) ->
                     val selected = state.selectedCategory == cat
                     Surface(
                         shape = RoundedCornerShape(20.dp),

@@ -464,6 +464,7 @@
             style="@style/Button.Editor" />
     </LinearLayout>
 
+    <!-- storm:media-carousel LayoutEditorToolbar -->
     <HorizontalScrollView
         android:id="@+id/layout_controls"
         android:layout_width="wrap_content"

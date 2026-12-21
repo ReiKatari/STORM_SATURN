@@ -186,6 +186,7 @@ fun SaturnQuickSlotsOverlay(
                     Spacer(modifier = Modifier.height(14.dp))
 
                     // Horizontal Carousel of Slots 1..11 (STORM DS QuickSlotCarouselOverlay style)
+                    // storm:media-carousel (save-state thumbnail timeline)
                     LazyRow(
                         modifier = Modifier.fillMaxWidth(),
                         contentPadding = PaddingValues(horizontal = 16.dp),

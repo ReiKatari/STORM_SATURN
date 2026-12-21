@@ -1,5 +1,6 @@
 package com.stormsaturn.emulator.ui.romlist
 
+import com.stormsaturn.emulator.StormUserStorage
 import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
 import com.stormsaturn.emulator.extensions.showImmersive
 
@@ -700,7 +701,7 @@ class RomListActivity : AppCompatActivity() {
     }
 
     private fun showInvalidDirectoryAccessDialog() {
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, com.stormsaturn.emulator.R.style.WatermelonAlertDialog)
             .setTitle(R.string.error_invalid_directory)
             .setMessage(R.string.error_invalid_directory_description)
             .setPositiveButton(R.string.ok, null)
@@ -753,6 +754,7 @@ class RomListActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        runCatching { StormUserStorage.ensureAndMigrateAsync(this, force = true) }
         applyImmersiveMode()
         enablePhoneGameBoosterIntegration()
         checkAndRequestStoragePermission()
@@ -806,7 +808,7 @@ class RomListActivity : AppCompatActivity() {
                     prefs.edit().putBoolean("storage_all_files_prompted", true).commit()
                     window.decorView.post {
                         if (isFinishing || isDestroyed) return@post
-                        AlertDialog.Builder(this)
+                        AlertDialog.Builder(this, com.stormsaturn.emulator.R.style.WatermelonAlertDialog)
                             .setTitle(R.string.storage_all_files_dialog_title)
                             .setMessage(R.string.storage_all_files_dialog_message)
                             .setCancelable(true)

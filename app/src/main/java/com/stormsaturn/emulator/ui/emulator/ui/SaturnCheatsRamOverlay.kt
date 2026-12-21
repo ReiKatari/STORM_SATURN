@@ -268,7 +268,7 @@ fun SaturnCheatsRamOverlay(
                                     fontFamily = SpaceGrotesk,
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                )
+                                 maxLines = 1, overflow = TextOverflow.Ellipsis,)
                                 if (enabledCheatsCount > 0) {
                                     Spacer(Modifier.width(8.dp))
                                     Box(
@@ -283,7 +283,7 @@ fun SaturnCheatsRamOverlay(
                                             fontFamily = WatermelonMono,
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
-                                        )
+                                         maxLines = 1, overflow = TextOverflow.Ellipsis,)
                                     }
                                 }
                             }

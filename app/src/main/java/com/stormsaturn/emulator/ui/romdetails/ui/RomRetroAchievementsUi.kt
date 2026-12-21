@@ -88,6 +88,7 @@ import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.launch
 import com.stormsaturn.emulator.domain.repositories.RetroAchievementsRepository
 import java.net.URL
+import androidx.compose.ui.text.style.TextOverflow
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
@@ -325,8 +326,10 @@ fun OfflineAchievementsStatusUi(
                         .background(if (isEnabled) androidx.compose.ui.graphics.Color(0xFF10B981) else androidx.compose.ui.graphics.Color(0xFFF59E0B))
                 )
                 Spacer(Modifier.width(10.dp))
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         text = when (state.availability) {
                             OfflineAchievementsUiState.Availability.ENABLED -> stringResource(R.string.ui_ra_offline_active)
                             OfflineAchievementsUiState.Availability.DISABLED_NOT_LOGGED_IN -> stringResource(R.string.ra_offline_status_not_logged_in)
@@ -335,9 +338,10 @@ fun OfflineAchievementsStatusUi(
                         fontFamily = com.stormsaturn.emulator.ui.theme.SpaceGrotesk,
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.5.sp,
-                        color = androidx.compose.ui.graphics.Color.White
-                    )
+                        color = androidx.compose.ui.graphics.Color.White,)
                     Text(
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         text = when (state.availability) {
                             OfflineAchievementsUiState.Availability.ENABLED -> stringResource(R.string.ui_ra_offline_enabled_desc)
                             OfflineAchievementsUiState.Availability.DISABLED_NOT_LOGGED_IN -> stringResource(R.string.ui_ra_offline_login_desc)
@@ -345,8 +349,7 @@ fun OfflineAchievementsStatusUi(
                         },
                         fontFamily = com.stormsaturn.emulator.ui.theme.WatermelonMono,
                         fontSize = 9.5.sp,
-                        color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.75f)
-                    )
+                        color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.75f),)
                 }
             }
         }
@@ -616,7 +619,7 @@ fun OfflineAchievementsStatusUi(
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp,
                         color = androidx.compose.ui.graphics.Color.White
-                    )
+                    , maxLines = 1, overflow = TextOverflow.Ellipsis)
                 } else {
                     Text(
                         text = stringResource(R.string.ui_ra_sync_now_caps),
@@ -624,7 +627,7 @@ fun OfflineAchievementsStatusUi(
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp,
                         color = androidx.compose.ui.graphics.Color.White
-                    )
+                    , maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -925,14 +928,14 @@ private fun Header(
                 style = MaterialTheme.typography.h3,
                 color = MaterialTheme.colors.secondary,
                 fontWeight = FontWeight.Bold,
-            )
+             maxLines = 1, overflow = TextOverflow.Ellipsis,)
             Text(
                 text = " / ${achievementsSummary.totalAchievements}",
                 style = MaterialTheme.typography.h5,
                 color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f),
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(bottom = 4.dp),
-            )
+             maxLines = 1, overflow = TextOverflow.Ellipsis,)
             androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
             Text(
                 text = if (achievementsSummary.forHardcoreMode) {
@@ -947,7 +950,7 @@ private fun Header(
                     .clip(RoundedCornerShape(50))
                     .background(MaterialTheme.colors.secondary.copy(alpha = 0.15f))
                     .padding(horizontal = 10.dp, vertical = 4.dp),
-            )
+             maxLines = 1, overflow = TextOverflow.Ellipsis,)
         }
 
         LinearProgressIndicator(

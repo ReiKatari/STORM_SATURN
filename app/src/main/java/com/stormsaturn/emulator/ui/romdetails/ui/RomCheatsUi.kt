@@ -74,6 +74,7 @@ import com.stormsaturn.emulator.ui.theme.WatermelonMono
 import com.stormsaturn.emulator.ui.theme.watermelon
 import java.io.File
 import java.io.FileOutputStream
+import androidx.compose.ui.text.style.TextOverflow
 
 @Composable
 fun RomCheatsUi(
@@ -321,14 +322,14 @@ fun RomCheatsUi(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp,
                                         color = colors.text
-                                    )
+                                    , maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Spacer(Modifier.size(6.dp))
                                     Text(
                                         text = "(${folder.cheats.size})",
                                         fontFamily = WatermelonMono,
                                         fontSize = 11.sp,
                                         color = colors.text.copy(alpha = 0.5f)
-                                    )
+                                    , maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 Icon(
                                     if (isExpanded) Icons.Filled.ExpandMore else Icons.Filled.ChevronRight,

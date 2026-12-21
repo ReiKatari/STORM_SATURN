@@ -1,8 +1,53 @@
+#if defined(__ARM_NEON) || defined(__aarch64__)
+#include <arm_neon.h>
+#define STORM_REWIND_NEON 1
+#elif defined(_M_X64) || defined(__x86_64__) || defined(__SSE2__)
+#include <emmintrin.h>
+#define STORM_REWIND_SSE2 1
+#endif
 #include "storm_internal.hpp"
 #include "zstd.h"
 
 #include <algorithm>
 #include <cstring>
+
+
+namespace {
+// E314: SIMD-accelerated 64-byte rewind segment XOR/diff check
+bool diff_segment_64(const uint8_t* a, const uint8_t* b, size_t n, uint8_t* dst, bool use_simd) {
+    bool changed = false;
+    size_t i = 0;
+#if defined(STORM_REWIND_NEON)
+    if (use_simd) {
+        for (; i + 16 <= n; i += 16) {
+            const uint8x16_t d = veorq_u8(vld1q_u8(a + i), vld1q_u8(b + i));
+            if (dst) vst1q_u8(dst + i, d);
+            uint64x2_t d64 = vreinterpretq_u64_u8(d);
+            if ((vgetq_lane_u64(d64, 0) | vgetq_lane_u64(d64, 1)) != 0) changed = true;
+        }
+    }
+#elif defined(STORM_REWIND_SSE2)
+    if (use_simd) {
+        for (; i + 16 <= n; i += 16) {
+            const __m128i d = _mm_xor_si128(
+                _mm_loadu_si128(reinterpret_cast<const __m128i*>(a + i)),
+                _mm_loadu_si128(reinterpret_cast<const __m128i*>(b + i))
+            );
+            if (dst) _mm_storeu_si128(reinterpret_cast<__m128i*>(dst + i), d);
+            if (_mm_movemask_epi8(_mm_cmpeq_epi8(d, _mm_setzero_si128())) != 0xFFFF) changed = true;
+        }
+    }
+#else
+    (void)use_simd;
+#endif
+    for (; i < n; ++i) {
+        const uint8_t d = static_cast<uint8_t>(a[i] ^ b[i]);
+        if (dst) dst[i] = d;
+        if (d != 0) changed = true;
+    }
+    return changed;
+}
+} // namespace
 
 namespace storm {
 

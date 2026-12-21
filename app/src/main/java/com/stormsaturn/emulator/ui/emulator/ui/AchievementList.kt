@@ -105,6 +105,8 @@ import me.magnum.rcheevosapi.model.RALeaderboardRankingEntry
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 
 private val DISMISS_DISTANCE_THRESHOLD = 150.dp
 private val FLING_DISMISS_VELOCITY_THRESHOLD = 150.dp
@@ -631,7 +633,7 @@ private fun AchievementsHeader(
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = androidx.compose.ui.graphics.Color(0xFF38BDF8)
-                        )
+                        , maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Spacer(Modifier.weight(1f))
                         Text(
                             text = "${summary.completedAchievements}/${summary.totalAchievements}",
@@ -639,7 +641,7 @@ private fun AchievementsHeader(
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.text
-                        )
+                        , maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Spacer(Modifier.height(3.dp))
                     val softcorePointsStr = LocalContext.current.resources.getQuantityString(R.plurals.ui_points_count, summary.totalPoints, summary.totalPoints)
@@ -681,7 +683,7 @@ private fun AchievementsHeader(
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = androidx.compose.ui.graphics.Color(0xFFFBBF24)
-                        )
+                        , maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Spacer(Modifier.weight(1f))
                         Text(
                             text = if (summary.forHardcoreMode) "${summary.completedAchievements}/${summary.totalAchievements}" else "0/${summary.totalAchievements}",
@@ -689,7 +691,7 @@ private fun AchievementsHeader(
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.text
-                        )
+                        , maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Spacer(Modifier.height(3.dp))
                     val hardcorePoints = if (summary.forHardcoreMode) summary.totalPoints else summary.totalPoints * 2
@@ -721,6 +723,7 @@ private fun BucketLabel(text: String) {
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun <T> ConsoleChipRow(
     options: List<T>,
@@ -730,11 +733,12 @@ private fun <T> ConsoleChipRow(
     modifier: Modifier = Modifier,
 ) {
     val colors = watermelon
-    androidx.compose.foundation.lazy.LazyRow(
+    FlowRow(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        items(options) { option ->
+        options.forEach { option ->
             val isSelected = option == selected
             Text(
                 text = label(option),

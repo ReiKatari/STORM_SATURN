@@ -11,7 +11,7 @@
     "resolution": "1440x3120",
     "gpu": "Adreno (TM) 830 (Vulkan 1.3.284 / OpenGL ES 3.2)"
   },
-  "rules_version_audited": 308,
+  "rules_version_audited": 317,
   "screen_categories_verified": [
     "about_credits",
     "ingame_hud",
@@ -44,30 +44,35 @@
     "audio_clean_verified": true,
     "rewind_slowmo_verified": true,
     "hotkey_no_overlap_verified": true,
-    "windows_parity_verified": true
+    "windows_parity_verified": true,
+    "ui_canonical_12_locale_verified": true,
+    "zero_hscroll_and_overlap_verified": true,
+    "compiler_simd_wx_verified": true,
+    "hotpath_zero_alloc_verified": true,
+    "internal_storage_storm_root_verified": true
   },
-  "version": "2.4.10",
-  "version_code": 20410,
-  "artifact_path": "releases/STORM_SATURN_2.4.10.apk",
-  "artifact_sha256": "99d071338c89a7f0652e0f62afcd78c00d70d2c0d5616c04d82c0e5ea60cbcad",
+  "version": "2.4.11",
+  "version_code": 20411,
+  "artifact_path": "releases/STORM_SATURN_2.4.11.apk",
+  "artifact_sha256": "d37c71fe2a5e440544ef025dcc771004dcf95ad9f24fbf2248a07130ade8bad9",
   "release_artifacts": {
     "android_apk": {
-      "path": "releases/STORM_SATURN_2.4.10.apk",
-      "sha256": "99d071338c89a7f0652e0f62afcd78c00d70d2c0d5616c04d82c0e5ea60cbcad",
-      "size_bytes": 68333190
+      "path": "releases/STORM_SATURN_2.4.11.apk",
+      "sha256": "d37c71fe2a5e440544ef025dcc771004dcf95ad9f24fbf2248a07130ade8bad9",
+      "size_bytes": 68331739
     },
     "windows_setup": {
-      "path": "releases/STORM_SATURN_2.4.10_Setup.exe",
-      "sha256": "3defde2a85a1af32fec7564de60787f082d2b8bbb11793d695ecb5b972b99a1e",
-      "size_bytes": 147055528
+      "path": "releases/STORM_SATURN_2.4.11_Setup.exe",
+      "sha256": "bc737a0638b7a115cfd3d41875324aefc40d7e950cd090bcac8487d4fc605290",
+      "size_bytes": 147057576
     },
     "windows_zip": {
-      "path": "releases/STORM_SATURN_2.4.10_Windows_x64.zip",
-      "sha256": "da97e3e0703b0f5cfb1b4277871070fa372fdbb6a97115d9b049d747dd8dc806",
-      "size_bytes": 94092557
+      "path": "releases/STORM_SATURN_2.4.11_Windows_x64.zip",
+      "sha256": "2a1e00ce7363e82391b66a60001afd4bb22df3ed3dd243778896a35806357cd9",
+      "size_bytes": 94094285
     }
   },
-  "verified_at_utc": "2026-12-21T07:14:50Z",
+  "verified_at_utc": "2026-12-21T19:03:46Z",
   "measured_fps_win64": {
     "Sega Saturn": 54.9,
     "Hitachi Hi-Saturn": 55.4,
@@ -76,7 +81,7 @@
     "Sega ST-V (rsgun)": 45.1
   },
   "notes": "Block 23 Step 2 (2.4.10): E301 Android 13+ storage safety, E302 authentic TV cards + indian_head assets, E303 false credits removed, E304 scanning card & frosted onboarding buttons, E305 SGW overview merge + CHD v5 SHA-1 + /dl/<releaseId> + .part.meta + size check, E306 MOD dropdown audit, E307 live TV calibration background (Android + Windows), E308 Dual-Stage Stereo Panorama DSP (Android + Windows, RU Выключено)",
-  "previous_version": "2.4.9",
+  "previous_version": "2.4.10",
   "platforms_verified": [
     {
       "platform": "Sega Saturn",

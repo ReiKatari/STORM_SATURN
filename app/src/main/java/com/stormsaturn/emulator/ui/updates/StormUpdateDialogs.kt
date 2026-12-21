@@ -7,7 +7,6 @@ import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -81,6 +80,8 @@ import com.stormsaturn.emulator.ui.theme.WatermelonMono
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 
 internal sealed interface ReleaseNoteBlock {
     data class Heading(val text: String, val level: Int) : ReleaseNoteBlock
@@ -525,11 +526,10 @@ fun showStormUpdateAvailableDialog(
                 }
 
                 // Metadata Chips: Mirror Source, Size, Release Date
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     MetadataChip(Icons.Filled.Public, mirrorLabel, colors, highlighted = true)
                     if (sizeLabel.isNotBlank()) {
@@ -884,14 +884,14 @@ fun showStormUpdateProgressDialog(
                             fontFamily = SpaceGrotesk,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
-                        )
+                         maxLines = 1, overflow = TextOverflow.Ellipsis,)
                         if (cleanVer.isNotBlank()) {
                             Text(
                                 text = "STORM SATURN $cleanVer",
                                 color = colors.text2,
                                 fontFamily = WatermelonMono,
                                 fontSize = 11.5.sp,
-                            )
+                             maxLines = 1, overflow = TextOverflow.Ellipsis,)
                         }
                     }
                 }
@@ -1036,7 +1036,7 @@ fun showStormUpdateInfoDialog(
                             fontFamily = SpaceGrotesk,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
-                        )
+                         maxLines = 1, overflow = TextOverflow.Ellipsis,)
                         if (!versionBadge.isNullOrBlank()) {
                             Text(
                                 text = versionBadge.trim().removePrefix("v").removePrefix("V"),
@@ -1044,7 +1044,7 @@ fun showStormUpdateInfoDialog(
                                 fontFamily = WatermelonMono,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                            )
+                             maxLines = 1, overflow = TextOverflow.Ellipsis,)
                         }
                     }
                 }

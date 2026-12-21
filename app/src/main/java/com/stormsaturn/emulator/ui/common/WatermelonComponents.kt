@@ -58,6 +58,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.stormsaturn.emulator.ui.theme.WatermelonMono
 import com.stormsaturn.emulator.ui.theme.watermelon
+import androidx.compose.ui.text.style.TextOverflow
 
 @Composable
 fun RequestInitialFocus(focusRequester: FocusRequester) {
@@ -197,11 +198,14 @@ fun GamepadHintsFooter(
                                 lineHeight = 9.sp,
                                 fontWeight = FontWeight.Bold,
                                 textAlign = TextAlign.Center,
+                                maxLines = 1,
                             )
                         }
                     }
                     Text(
                         text = hint.label,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         color = colors.text3,
                         fontFamily = WatermelonMono,
                         fontSize = 10.sp,

@@ -47,7 +47,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.AlertDialog
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.Icon
 import androidx.compose.material.LinearProgressIndicator
@@ -112,6 +111,7 @@ import com.stormsaturn.emulator.ui.theme.WatermelonMono
 import com.stormsaturn.emulator.ui.theme.watermelon
 import kotlinx.coroutines.delay
 import java.util.Locale
+import com.stormsaturn.emulator.ui.common.StormModalDialog
 
 private enum class SgwEntryInstallStatus {
     NOT_INSTALLED,
@@ -929,7 +929,7 @@ fun SgwStoreScreen(
         }
 
         if (showSortDialog) {
-            AlertDialog(
+            StormModalDialog(
                 onDismissRequest = { showSortDialog = false },
                 backgroundColor = colors.surface,
                 contentColor = colors.text,
@@ -998,7 +998,7 @@ fun SgwStoreScreen(
         }
 
         pendingChoicesDialog?.let { (item, choices, replacingRom) ->
-            AlertDialog(
+            StormModalDialog(
                 onDismissRequest = { pendingChoicesDialog = null },
                 backgroundColor = colors.surface,
                 contentColor = colors.text,
@@ -2018,6 +2018,8 @@ private fun SgwGlobalDownloadBar(
                 }
                 Text(
                     text = "${downloadProgress.stageLabel}: $dlStr$totStr",
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     color = colors.text2,
                     fontSize = 11.sp,
                 )

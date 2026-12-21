@@ -181,11 +181,13 @@ class StormSaturnRegressionFixesTest {
     }
 
     @Test
-    fun `SgwStoreScreen uses STORM DS AlertDialog instead of SettingsDialogScaffold`() {
+    fun `SgwStoreScreen uses StormModalDialog AlertDialog wrapper instead of SettingsDialogScaffold`() {
         val screenFile = resolveAppFile("src/main/java/com/stormsaturn/emulator/sgw/SgwStoreScreen.kt")
         val content = screenFile.readText(Charsets.UTF_8)
         assertFalse("SgwStoreScreen must not use SettingsDialogScaffold", content.contains("SettingsDialogScaffold"))
-        assertTrue("SgwStoreScreen must use Material AlertDialog", content.contains("AlertDialog("))
+        assertTrue("SgwStoreScreen must use StormModalDialog (E310 AlertDialog wrapper)", content.contains("StormModalDialog("))
+        val modalFile = resolveAppFile("src/main/java/com/stormsaturn/emulator/ui/common/StormModalDialog.kt")
+        assertTrue("StormModalDialog must wrap Material AlertDialog", modalFile.readText(Charsets.UTF_8).contains("AlertDialog("))
     }
 
     @Test
@@ -416,12 +418,12 @@ class StormSaturnRegressionFixesTest {
     fun `STORM CORE 2_0_7 unifies into single libstormsaturn_so with HLE BIOS, A64 SH2 JIT, and HW VDP renderer`() {
         for (engine in com.stormsaturn.emulator.domain.model.SaturnCoreEngine.entries) {
             assertEquals("libstormsaturn.so", engine.soFileName)
-            assertEquals("2.4.10", engine.version)
+            assertEquals("2.4.11", engine.version)
             assertTrue(engine.displayName.contains("STORM CORE"))
         }
 
         val header = resolveCoreFile("core/include/storm_saturn_core.h").readText(Charsets.UTF_8)
-        assertTrue(header.contains("#define STORM_SATURN_VERSION_STRING \"2.4.10\""))
+        assertTrue(header.contains("#define STORM_SATURN_VERSION_STRING \"2.4.11\""))
         assertTrue(header.contains("storm_saturn_set_rewind_active"))
 
         val cmake = resolveCoreFile("core/CMakeLists.txt").readText(Charsets.UTF_8)

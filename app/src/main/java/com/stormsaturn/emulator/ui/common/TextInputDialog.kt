@@ -41,7 +41,7 @@ class TextInputDialog : DialogFragment() {
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         binding = DialogTextInputBinding.inflate(layoutInflater)
-        val dialog = AlertDialog.Builder(requireContext())
+        val dialog = AlertDialog.Builder(requireContext(), com.stormsaturn.emulator.R.style.WatermelonAlertDialog)
                 .setTitle(title)
                 .setView(binding.root)
                 .setPositiveButton(R.string.ok) { _, _ ->

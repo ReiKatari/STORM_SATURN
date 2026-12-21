@@ -10,7 +10,7 @@ if(MSVC)
     add_compile_options(/MP2 /O2 /wd4244 /wd4267 /wd4146 /wd4996 /EHsc)
     add_compile_definitions(_CRT_SECURE_NO_WARNINGS NOMINMAX WIN32_LEAN_AND_MEAN)
 else()
-    add_compile_options(-O3 -ftree-vectorize -fomit-frame-pointer -fno-math-errno -Wno-deprecated-declarations)
+    add_compile_options(-O3 -ftree-vectorize -fomit-frame-pointer -ffunction-sections -fdata-sections -fno-math-errno -Wno-deprecated-declarations)
 endif()
 
 # ------------------------------------------------------------------------------
@@ -106,9 +106,7 @@ if(ANDROID)
 endif()
 
 add_library(stormsaturn SHARED ${STORM_SATURN_SRC})
-if(NOT MSVC)
-    set_source_files_properties(src/storm_vdp_hw_renderer.cpp PROPERTIES COMPILE_OPTIONS "-ffast-math")
-endif()
+# Removed -ffast-math on 3D Saturn VDP renderer for strict IEEE-754 accuracy (E313).
 target_include_directories(stormsaturn
     PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include"
     PRIVATE
@@ -123,7 +121,7 @@ target_link_libraries(stormsaturn PRIVATE ymir-core chdr-static rcheevos zstd)
 
 if(ANDROID)
     target_link_libraries(stormsaturn PRIVATE oboe GLESv3 EGL android log z dl)
-    target_link_options(stormsaturn PRIVATE "-Wl,-z,max-page-size=16384")
+    target_link_options(stormsaturn PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,--gc-sections")
     if(CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
         target_compile_options(stormsaturn PRIVATE -march=armv8-a+simd+crc)
         target_compile_options(zstd PRIVATE -O3 -march=armv8-a+simd+crc)
@@ -136,8 +134,8 @@ elseif(WIN32)
     target_include_directories(stormsaturn PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party/libchdr/deps/miniz-3.1.2")
     target_compile_definitions(stormsaturn PRIVATE STORM_SATURN_EXPORTS)
     if(MSVC)
-        target_compile_options(stormsaturn PRIVATE $<$<CONFIG:Release>:/O2 /Oi /Ot /GL>)
-        target_link_options(stormsaturn PRIVATE $<$<CONFIG:Release>:/LTCG>)
+        target_compile_options(stormsaturn PRIVATE $<$<CONFIG:Release>:/O2 /Oi /Ot /Gy /GL>)
+        target_link_options(stormsaturn PRIVATE $<$<CONFIG:Release>:/OPT:REF /OPT:ICF /LTCG>)
     endif()
     target_link_libraries(stormsaturn PRIVATE miniz opengl32 gdi32 user32 ws2_32 shlwapi synchronization)
     set_target_properties(stormsaturn PROPERTIES PREFIX "" OUTPUT_NAME "storm_saturn_core")

@@ -95,7 +95,7 @@ class RomsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
                 val suffix = vol.path?.let { " ($it)" }.orEmpty()
                 "$kindTitle$suffix"
             }.toTypedArray()
-            androidx.appcompat.app.AlertDialog.Builder(ctx)
+            androidx.appcompat.app.AlertDialog.Builder(ctx, com.stormsaturn.emulator.R.style.WatermelonAlertDialog)
                 .setTitle(R.string.storage_volumes_quick_title)
                 .setItems(labels) { _, idx ->
                     volumeFolderLauncher.launch(
