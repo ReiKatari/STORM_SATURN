@@ -241,6 +241,9 @@ public sealed class SaturnSettings
     public float MasterVolume { get; set; } = 1.0f;
     public int AudioInterpMode { get; set; } = 2; // 0=Nearest, 1=Linear, 2=Hermite
     public bool AudioMuted { get; set; } = false;
+    public int AudioStereoPanorama { get; set; } = 0; // 0=Off, 1..12 Dual-Stage M/S + Decorrelator
+    public bool TvCalibrationBackgroundEnabled { get; set; } = false;
+    public string TvCalibrationMode { get; set; } = "off";
     public bool RewindEnabled { get; set; } = true;
     public int RewindBufferMb { get; set; } = 64;
     public int RewindInterval { get; set; } = 15;
@@ -800,6 +803,12 @@ public static class SaturnConfigService
         s.Depth3DStrength = Math.Clamp(s.Depth3DStrength, 0, 100);
         s.MasterVolume = Math.Clamp(s.MasterVolume, 0f, 2.0f);
         s.AudioInterpMode = Math.Clamp(s.AudioInterpMode, 0, 2);
+        s.AudioStereoPanorama = Math.Clamp(s.AudioStereoPanorama, 0, 12);
+        s.TvCalibrationMode = s.TvCalibrationMode?.Trim().ToLowerInvariant() switch
+        {
+            "white_snow" or "ueit" or "tit_0249" or "smpte" or "pm5544" or "ebu" or "fubk" or "indian_head" => s.TvCalibrationMode.Trim().ToLowerInvariant(),
+            _ => "off",
+        };
         s.RewindBufferMb = Math.Clamp(s.RewindBufferMb, 16, 256);
         s.RewindInterval = Math.Clamp(s.RewindInterval, 1, 30);
         s.FastForwardMultiplier = Math.Clamp(s.FastForwardMultiplier, 1f, 8f);

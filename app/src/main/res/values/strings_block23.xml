@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_all_files_dialog_title">All Files Access</string>
+    <string name="storage_all_files_dialog_message">Grant access to all files to load Sega Saturn disc images, BIOS files, saves, and settings backup directly from shared storage. You can also skip this and choose folders manually.</string>
+    <string name="storage_all_files_dialog_allow">Open Settings</string>
+    <string name="storage_all_files_dialog_later">Not Now</string>
+    <string name="library_scanning_title">Scanning library...</string>
+    <string name="library_scanning_subtitle">Searching configured folders for Sega Saturn and ST-V images</string>
+</resources>

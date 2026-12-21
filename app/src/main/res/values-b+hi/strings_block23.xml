@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_all_files_dialog_title">सभी फ़ाइलों तक पहुंच</string>
+    <string name="storage_all_files_dialog_message">साझा स्टोरेज से Sega Saturn डिस्क इमेज, BIOS, सेव डेटा और सेटिंग बैकअप लोड करने के लिए सभी फ़ाइलों तक पहुंच की अनुमति दें। आप इसे छोड़कर मैन्युअल रूप से फ़ोल्डर भी चुन सकते हैं।</string>
+    <string name="storage_all_files_dialog_allow">सेटिंग्स खोलें</string>
+    <string name="storage_all_files_dialog_later">अभी नहीं</string>
+    <string name="library_scanning_title">लाइब्रेरी स्कैन हो रही है...</string>
+    <string name="library_scanning_subtitle">चुने गए फ़ोल्डरों में Sega Saturn और ST-V इमेज खोजी जा रही हैं</string>
+</resources>

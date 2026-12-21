@@ -1468,16 +1468,25 @@ fun UnifiedSkinBezelDialog(onDismiss: () -> Unit) {
 fun showTvCalibrationDialog(context: Context, onDismiss: (() -> Unit)? = null): Dialog {
     return showSettingsComposeDialog(context = context, onDismiss = onDismiss, fullScreen = true) { dismiss ->
         val prefs = remember(context) { androidx.preference.PreferenceManager.getDefaultSharedPreferences(context) }
-        val initMode = remember { TvCalibrationMode.fromId(prefs.getString("tv_calibration_mode", TvCalibrationMode.WHITE_SNOW.id)) }
+        val initMode = remember {
+            val saved = TvCalibrationMode.fromId(prefs.getString("tv_calibration_mode", TvCalibrationMode.WHITE_SNOW.id))
+            if (saved == TvCalibrationMode.OFF) TvCalibrationMode.WHITE_SNOW else saved
+        }
         val initBg = remember { prefs.getBoolean("tv_calibration_background", false) }
+        var lastMode by remember { mutableStateOf(initMode) }
         StormTvCalibrationFullscreenDialog(
             initialMode = initMode,
             backgroundEnabled = initBg,
             onSelectMode = { mode ->
-                prefs.edit().putString("tv_calibration_mode", mode.id).apply()
+                lastMode = mode
+                prefs.edit().putString("tv_calibration_mode", mode.id).commit()
             },
             onToggleBackground = { bg ->
-                prefs.edit().putBoolean("tv_calibration_background", bg).apply()
+                val editor = prefs.edit().putBoolean("tv_calibration_background", bg)
+                if (bg) {
+                    editor.putString("tv_calibration_mode", lastMode.id)
+                }
+                editor.commit()
             },
             onDismiss = dismiss,
             titleText = stringResource(R.string.tv_calibration_title),

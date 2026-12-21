@@ -17,6 +17,7 @@ using StormSaturn.Core.Localization;
 using StormSaturn.Core.Native;
 using StormSaturn.Core.Subsystems;
 using StormSaturn.UI.Common;
+using StormSaturn.UI.Views.Common;
 using StormSaturn.UI.Views.Emulation;
 using StormSaturn.UI.Views.Library;
 using StormSaturn.UI.Views.Modals;
@@ -45,6 +46,8 @@ public sealed class StormSaturnMainView : Grid
     private readonly SettingsView _settingsView;
     private readonly SaturnSessionView _emulationView;
     private readonly StormStatusBar _statusBar;
+    private readonly StormTvCalibrationBackgroundControl _tvCalBg;
+    private StormTvCalibrationViewerOverlay? _tvCalViewer;
     private readonly DropImportOverlay _dropOverlay;
     private readonly AuroraModalHost _modalHost;
 
@@ -69,6 +72,10 @@ public sealed class StormSaturnMainView : Grid
         RowDefinitions = includeTitleBar
             ? new RowDefinitions("Auto,Auto,*,Auto")
             : new RowDefinitions("Auto,*,Auto");
+
+        _tvCalBg = new StormTvCalibrationBackgroundControl();
+        Children.Add(_tvCalBg);
+        Grid.SetRowSpan(_tvCalBg, totalRows);
 
         if (includeTitleBar)
         {
@@ -150,6 +157,7 @@ public sealed class StormSaturnMainView : Grid
         StormSaturnUiState.Instance.HardcoreConfirmationRequested += ShowHardcoreConfirmModal;
         StormSaturnUiState.Instance.DeleteGameRequested += ShowDeleteConfirmModal;
         StormSaturnUiState.Instance.CloudStreamLaunchRequested += ShowCloudStreamModal;
+        StormSaturnUiState.Instance.TvCalibrationViewerRequested += () => OpenTvCalibrationViewer(totalRows);
         LocalizationService.LanguageChanged += _ => ApplyHeaderTextsAndTheme();
         StormThemeBrushes.BindTheme(this, ApplyHeaderTextsAndTheme);
 
@@ -727,8 +735,33 @@ public sealed class StormSaturnMainView : Grid
         _centerGrid.Margin = _navDock.IsVisible ? new Thickness(0, 0, 0, 76) : new Thickness(0);
     }
 
+    private void OpenTvCalibrationViewer(int totalRows)
+    {
+        if (_tvCalViewer != null) return;
+        var viewer = new StormTvCalibrationViewerOverlay();
+        viewer.Closed += () =>
+        {
+            Children.Remove(viewer);
+            _tvCalViewer = null;
+            _tvCalBg.RefreshState();
+            Focus();
+        };
+        _tvCalViewer = viewer;
+        Children.Add(viewer);
+        Grid.SetRowSpan(viewer, totalRows);
+        viewer.Focus();
+    }
+
     public bool TryDismissOpenModal()
     {
+        if (_tvCalViewer != null)
+        {
+            Children.Remove(_tvCalViewer);
+            _tvCalViewer = null;
+            _tvCalBg.RefreshState();
+            Focus();
+            return true;
+        }
         if (!_modalHost.IsOpen) return false;
         if (_modalHost.Content is StormUpdateModal upd) upd.RequestSafeClose();
         else _modalHost.Dismiss();

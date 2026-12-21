@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_all_files_dialog_title">所有文件访问权限</string>
+    <string name="storage_all_files_dialog_message">请授予所有文件访问权限，以便从共享存储加载 Sega Saturn 光盘镜像、BIOS 文件、存档与设置备份。您也可以跳过此步骤并手动选择文件夹。</string>
+    <string name="storage_all_files_dialog_allow">打开设置</string>
+    <string name="storage_all_files_dialog_later">暂不</string>
+    <string name="library_scanning_title">正在扫描游戏库...</string>
+    <string name="library_scanning_subtitle">正在配置的文件夹中查找 Sega Saturn 和 ST-V 镜像</string>
+</resources>

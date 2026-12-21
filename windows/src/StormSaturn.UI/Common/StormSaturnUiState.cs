@@ -89,6 +89,7 @@ public sealed class StormSaturnUiState
     public event Action<Action, Action?>? HardcoreConfirmationRequested;
     public event Action<SaturnGameRecord>? DeleteGameRequested;
     public event Action<SaturnGameRecord>? CloudStreamLaunchRequested;
+    public event Action? TvCalibrationViewerRequested;
 
     private StormSaturnUiState()
     {
@@ -277,6 +278,8 @@ public sealed class StormSaturnUiState
     public void RequestSettingsTab(int tabIndex) => Dispatcher.UIThread.Post(() => SettingsTabRequested?.Invoke(tabIndex));
 
     public void RequestStoreUpdates() => Dispatcher.UIThread.Post(() => StoreUpdatesRequested?.Invoke());
+
+    public void RequestTvCalibrationViewer() => Dispatcher.UIThread.Post(() => TvCalibrationViewerRequested?.Invoke());
 
     public void RequestDeleteGame(SaturnGameRecord game)
     {

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_all_files_dialog_title">Доступ ко всем файлам</string>
+    <string name="storage_all_files_dialog_message">Предоставьте доступ ко всем файлам, чтобы загружать образы Sega Saturn, файлы BIOS, сохранения и резервные копии настроек из общей памяти. Этот шаг можно пропустить и выбрать папки вручную.</string>
+    <string name="storage_all_files_dialog_allow">Открыть настройки</string>
+    <string name="storage_all_files_dialog_later">Не сейчас</string>
+    <string name="library_scanning_title">Сканирование библиотеки...</string>
+    <string name="library_scanning_subtitle">Поиск образов Sega Saturn и ST-V в выбранных папках</string>
+</resources>

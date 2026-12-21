@@ -6,7 +6,7 @@
     <string name="audio_stereo_panorama_desc">Calibrated stereo width separation with low-frequency mono anchor</string>
     <string name="audio_stereo_panorama_off">Off</string>
     <string name="audio_stereo_panorama_level">Level %d / 12</string>
-    <string name="skin_bezel_unified_title">3D Skins &amp; Bezels</string>
+    <string name="skin_bezel_unified_title">3D Skins &amp;amp; Bezels</string>
     <string name="skin_bezel_unified_desc">Unified setup for 3D skins, bezels, and automatic orientation switching</string>
     <string name="skin_bezel_auto_cascade_hint">Disabling automatic switching turns off all 3D skins and bezels together</string>
     <string name="tv_calibration_title">TV Calibration</string>
@@ -25,6 +25,6 @@
     <string name="tv_mode_fubk">Telefunken FuBK</string>
     <string name="tv_mode_indian_head">RCA Indian Head</string>
     <string name="gamepad_block_switch_hint">L1 / R1 or Tab - switch between menu blocks</string>
-    <string name="pause_landscape_panels_header">Panels &amp; Calibration</string>
+    <string name="pause_landscape_panels_header">Panels &amp;amp; Calibration</string>
     <string name="pause_landscape_actions_header">Session Actions</string>
 </resources>

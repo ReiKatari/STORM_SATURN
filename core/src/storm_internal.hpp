@@ -78,6 +78,7 @@ struct AudioDsp {
     void set_output_sample_rate(int rate) {
         if (rate > 8000 && rate < 192000) {
             output_sample_rate.store(rate, std::memory_order_relaxed);
+            stereo_panorama_state.set_sample_rate(static_cast<float>(rate));
         }
     }
     void set_stereo_panorama(int level) {

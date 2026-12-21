@@ -27,6 +27,7 @@ internal data class LocalRomSnapshot(
     val retroAchievementsHash: String = "",
     val isTranslatedRus: Boolean = false,
     val fileSizeBytes: Long = 0L,
+    val chdSha1: String = "",
 )
 
 internal data class SgwSnapshotMatchResult(
@@ -59,9 +60,51 @@ object SgwGameUpdateChecker {
     )
 
     private val cachedUriFileSizes = ConcurrentHashMap<String, Long>()
+    private val cachedUriChdSha1 = ConcurrentHashMap<String, String>()
 
     fun invalidateCachedSize(romUri: String) {
         cachedUriFileSizes.remove(romUri)
+        cachedUriChdSha1.remove(romUri)
+    }
+
+    internal fun readChdV5Sha1(context: Context, rom: Rom): String {
+        if (!rom.fileName.endsWith(".chd", ignoreCase = true)) return ""
+        val key = rom.uri.toString()
+        cachedUriChdSha1[key]?.let { return it }
+        val sha1 = runCatching {
+            val stream = if (rom.uri.scheme == "file") {
+                rom.uri.path?.let(::File)?.takeIf { it.isFile }?.inputStream()
+            } else {
+                context.contentResolver.openInputStream(rom.uri)
+            } ?: return@runCatching ""
+            stream.use { inp ->
+                val header = ByteArray(124)
+                var read = 0
+                while (read < header.size) {
+                    val n = inp.read(header, read, header.size - read)
+                    if (n <= 0) break
+                    read += n
+                }
+                if (read < 104) return@use ""
+                val magic = String(header, 0, 8, Charsets.US_ASCII)
+                if (magic != "MComprHD") return@use ""
+                fun readBeInt(off: Int): Int =
+                    ((header[off].toInt() and 0xFF) shl 24) or
+                        ((header[off + 1].toInt() and 0xFF) shl 16) or
+                        ((header[off + 2].toInt() and 0xFF) shl 8) or
+                        (header[off + 3].toInt() and 0xFF)
+                val headerLen = readBeInt(8)
+                val version = readBeInt(12)
+                if (headerLen < 124 || version != 5) return@use ""
+                val sb = StringBuilder(40)
+                for (i in 84 until 104) {
+                    sb.append(String.format(Locale.ROOT, "%02x", header[i].toInt() and 0xFF))
+                }
+                sb.toString()
+            }
+        }.getOrDefault("")
+        cachedUriChdSha1[key] = sha1
+        return sha1
     }
 
     fun findUpdatesForRoms(
@@ -111,6 +154,7 @@ object SgwGameUpdateChecker {
                 retroAchievementsHash = rom.retroAchievementsHash,
                 isTranslatedRus = rom.isTranslatedRus,
                 fileSizeBytes = fileSize,
+                chdSha1 = readChdV5Sha1(context, rom),
             )
         }
 
@@ -253,10 +297,14 @@ object SgwGameUpdateChecker {
                 } else {
                     null
                 }
-                val sizeMatchesLatest = localFileSize > 0L && (
+                val sha1MatchesLatest = snap.chdSha1.isNotEmpty() && (
+                    (item.chdSha1.isNotEmpty() && item.chdSha1.equals(snap.chdSha1, ignoreCase = true)) ||
+                        (latestTr?.game?.chdSha1?.isNotEmpty() == true && latestTr.game.chdSha1.equals(snap.chdSha1, ignoreCase = true))
+                    )
+                val sizeMatchesLatest = sha1MatchesLatest || (localFileSize > 0L && (
                     (latestTr != null && latestTr.fileSizeBytes > 0L && latestTr.fileSizeBytes == localFileSize) ||
                         (item.fileSizeBytes > 0L && item.fileSizeBytes == localFileSize)
-                    )
+                    ))
 
                 val legacyTrackedStormTeam = idMatch &&
                     tracked != null &&
@@ -348,6 +396,7 @@ object SgwGameUpdateChecker {
                 ) {
                     iScore += 250
                 }
+                if (sha1MatchesLatest) iScore += 500
                 if (sizeMatchesLatest) iScore += 350
                 iScore += regionCompat * 120
                 if (item.isStormTeam && localIsStormTeam) iScore += 80
@@ -489,7 +538,7 @@ object SgwGameUpdateChecker {
 
             if (sizeMatchesLatest) return null
 
-            val remoteEffectiveTr = remoteTrVer.ifEmpty { catalogVer }
+            val remoteEffectiveTr = remoteTrVer
             val newerByMatchedOldRel = matchedOldRelease != null
             val newerByBuild = latestTr != null && latestTr.internalBuild > 0 && localBuild > 0 &&
                 latestTr.internalBuild > localBuild
@@ -540,7 +589,6 @@ object SgwGameUpdateChecker {
     private fun resolveComparableRemoteVersion(item: SgwStoreItem, localIsRus: Boolean): String {
         return if (localIsRus || item.hasRussian) {
             SgwVersionComparator.cleanVersionString(item.effectiveTranslationVersion)
-                .ifEmpty { SgwVersionComparator.cleanVersionString(item.version) }
         } else {
             SgwVersionComparator.cleanVersionString(item.version)
         }
@@ -681,7 +729,10 @@ object SgwGameUpdateChecker {
                     SgwVersionComparator.cleanVersionString(tr.gameVersion)
                 }
                 val authorKey = tr.author.trim().lowercase(Locale.ROOT)
-                "${authorKey}_${cleanVer}_${tr.fileSizeBytes}"
+                val hashKey = tr.game?.chdSha1?.takeIf { it.isNotBlank() }
+                    ?: tr.game?.md5?.takeIf { it.isNotBlank() }
+                    ?: if (tr.fileSizeBytes <= 0L) "id_${tr.id}" else ""
+                "${authorKey}_${cleanVer}_${tr.fileSizeBytes}_${hashKey}"
             }
         val tr = item.latestTranslation?.takeIf { it.fileUrl.isNotBlank() || it.id > 0 }
             ?: activeTranslations.firstOrNull()

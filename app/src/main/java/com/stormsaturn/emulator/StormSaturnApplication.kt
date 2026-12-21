@@ -153,8 +153,8 @@ class StormSaturnApplication : Application(), Configuration.Provider {
         registerOrientationLockCallbacks()
         runCatching { createNotificationChannels() }
         runCatching { applyTheme() }
-        runCatching { giveLibrashaderACacheDirectory() }
         ioScope.launch {
+            runCatching { giveLibrashaderACacheDirectory() }
             runCatching { RomDisplayNameManager.init(this@StormSaturnApplication) }
             runCatching { appLogFileRecorder.start() }
             runCatching { settingsBackupManager.initializeMirror() }

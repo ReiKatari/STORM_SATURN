@@ -63,17 +63,17 @@ class StormSaturnV241Rules25To27Test {
     @Test
     fun version241_remainsHarmonizedWithoutVPrefix() {
         val appCfg = resolveRepoFile("buildSrc/src/main/kotlin/AppConfig.kt").readText()
-        assertTrue(appCfg.contains("versionCode = 20409"))
-        assertTrue(appCfg.contains("""versionName = "2.4.9""""))
+        assertTrue(appCfg.contains("versionCode = 20410"))
+        assertTrue(appCfg.contains("""versionName = "2.4.10""""))
 
         for (engine in SaturnCoreEngine.entries) {
-            assertEquals("2.4.9", engine.version)
+            assertEquals("2.4.10", engine.version)
         }
 
         val winCsproj = resolveRepoFile("windows/src/StormSaturn.Desktop/StormSaturn.Desktop.csproj").readText()
-        assertTrue(winCsproj.contains("<Version>2.4.9</Version>"))
+        assertTrue(winCsproj.contains("<Version>2.4.10</Version>"))
         val winLoc = resolveRepoFile("windows/src/StormSaturn.Core/Localization/LocalizationService.cs").readText()
-        assertTrue(winLoc.contains("""AppVersion = "2.4.9""""))
+        assertTrue(winLoc.contains("""AppVersion = "2.4.10""""))
     }
 
     @Test

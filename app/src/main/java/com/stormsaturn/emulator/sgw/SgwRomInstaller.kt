@@ -54,12 +54,20 @@ object SgwRomInstaller {
     ): Result<SgwInstallSuccess> = withContext(Dispatchers.IO) {
         val workDir = File(context.cacheDir, "sgw_downloads").apply { mkdirs() }
         var tempPartFile: File? = null
+        var tempMetaFile: File? = null
         var extractDir: File? = null
 
         try {
-            val (candidateUrls, fallbackFileName) = resolveDownloadTarget(item, choice)
+            val (candidateUrls, fallbackFileName, expectedDownloadBytes) = resolveDownloadTarget(item, choice)
             val safeKeyName = item.key.replace(Regex("[^A-Za-z0-9_-]"), "_")
             val partFile = File(workDir, "${safeKeyName}.part").also { tempPartFile = it }
+            val metaFile = File(workDir, "${safeKeyName}.part.meta").also { tempMetaFile = it }
+            val expectedMeta = "${choice.translationRelease?.id ?: 0}|${choice.version}|${item.gameId}"
+            val currentMeta = if (metaFile.isFile) runCatching { metaFile.readText(Charsets.UTF_8) }.getOrNull() else null
+            if (partFile.exists() && currentMeta != expectedMeta) {
+                runCatching { partFile.delete() }
+            }
+            runCatching { metaFile.writeText(expectedMeta, Charsets.UTF_8) }
 
             onProgress(
                 SgwDownloadProgress(
@@ -91,6 +99,9 @@ object SgwRomInstaller {
             val rawFileName = sanitizeFileName(suggestedName ?: fallbackFileName)
             if (partFile.length() < MIN_VALID_IMAGE_BYTES || downloadedBytes < MIN_VALID_IMAGE_BYTES) {
                 throw IllegalStateException("Downloaded file is empty or incomplete")
+            }
+            if (expectedDownloadBytes > 0L && downloadedBytes != expectedDownloadBytes) {
+                throw IllegalStateException("Downloaded size mismatch ($downloadedBytes != $expectedDownloadBytes)")
             }
 
             val ext = rawFileName.substringAfterLast('.', "").lowercase(Locale.US)
@@ -290,6 +301,7 @@ object SgwRomInstaller {
             Result.failure(t)
         } finally {
             runCatching { tempPartFile?.delete() }
+            runCatching { tempMetaFile?.delete() }
             runCatching { extractDir?.deleteRecursively() }
         }
     }
@@ -444,7 +456,7 @@ object SgwRomInstaller {
     private suspend fun resolveDownloadTarget(
         item: SgwStoreItem,
         choice: SgwDownloadSourceChoice,
-    ): Pair<List<String>, String> {
+    ): Triple<List<String>, String, Long> {
         val tr = choice.translationRelease
         val variants = if (item.gameId > 0) SgwApiClient.fetchDownloadVariants(item.gameId) else emptyList()
         val preferred = SgwApiClient.selectPreferredVariant(variants)
@@ -467,7 +479,11 @@ object SgwRomInstaller {
                 variants = variants,
             ) + item.downloadUrls
             ).distinct()
-        return Pair(urls, fallbackName)
+        val expectedBytes = tr?.fileSizeBytes?.takeIf { it > 0L }
+            ?: preferred?.sizeBytes?.takeIf { it > 0L }
+            ?: item.fileSizeBytes.takeIf { it > 0L }
+            ?: 0L
+        return Triple(urls, fallbackName, expectedBytes)
     }
 
     private fun selectPrimaryPlayable(files: List<File>): File? {

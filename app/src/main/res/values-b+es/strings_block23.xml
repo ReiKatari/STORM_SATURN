@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_all_files_dialog_title">Acceso a todos los archivos</string>
+    <string name="storage_all_files_dialog_message">Concede acceso a todos los archivos para cargar imagenes de Sega Saturn, archivos BIOS, partidas guardadas y copias de seguridad desde el almacenamiento compartido. Tambien puedes omitirlo y elegir carpetas manualmente.</string>
+    <string name="storage_all_files_dialog_allow">Abrir ajustes</string>
+    <string name="storage_all_files_dialog_later">Ahora no</string>
+    <string name="library_scanning_title">Escaneando biblioteca...</string>
+    <string name="library_scanning_subtitle">Buscando imagenes de Sega Saturn y ST-V en las carpetas configuradas</string>
+</resources>

@@ -55,11 +55,10 @@ fun Window.applyImmersiveFullscreen() {
 }
 
 fun Window.installImmersiveGuard() {
-    applyImmersiveFullscreen()
-    decorView.post { applyImmersiveFullscreen() }
+    decorView.post { runCatching { applyImmersiveFullscreen() } }
     @Suppress("DEPRECATION")
     decorView.setOnSystemUiVisibilityChangeListener {
-        applyImmersiveFullscreen()
+        runCatching { applyImmersiveFullscreen() }
     }
 }
 

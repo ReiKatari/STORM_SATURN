@@ -183,7 +183,9 @@ class AppLogFileRecorder @Inject constructor(
                         runCatching { if (currentFileStream !== stream) currentFileStream.close() }
                         logcatProcess.destroy()
                         runCatching {
-                            logcatProcess.waitFor()
+                            if (!logcatProcess.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) {
+                                logcatProcess.destroyForcibly()
+                            }
                         }
                         cancellationHandle.dispose()
                     }

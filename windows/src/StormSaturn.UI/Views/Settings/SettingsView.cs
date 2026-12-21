@@ -24,6 +24,7 @@ using StormSaturn.Core.Native;
 using StormSaturn.Core.Paths;
 using StormSaturn.Core.Subsystems;
 using StormSaturn.UI.Common;
+using StormSaturn.UI.Views.Common;
 using StormSaturn.UI.Views.Emulation;
 
 namespace StormSaturn.UI.Views.Settings;
@@ -972,6 +973,45 @@ public sealed class SettingsView : Grid
         sp.Children.Add(MakeSliderRow(LocalizationService.T("LblFrameSkip"), s.FrameSkip, 0, 3, string.Empty, v => { s.FrameSkip = v; SaveNow(); }));
         sp.Children.Add(MakeCheck(LocalizationService.T("ChkScreenViewLock"), s.ScreenViewLocked, v => { s.ScreenViewLocked = v; SaveNow(); }));
 
+        // TV Calibration (analog CRT white snow + 7 classic broadcast test cards)
+        sp.Children.Add(SectionTitle(LocalizationService.T("TvCalibrationTitle")));
+        sp.Children.Add(new TextBlock
+        {
+            Text = LocalizationService.T("TvCalibrationDesc"),
+            FontSize = 11.5,
+            Foreground = StormThemeBrushes.SecondaryText,
+            TextWrapping = TextWrapping.Wrap,
+        });
+        sp.Children.Add(MakeCheck(LocalizationService.T("TvCalibrationBgToggle"), s.TvCalibrationBackgroundEnabled, v =>
+        {
+            s.TvCalibrationBackgroundEnabled = v;
+            if (v && (string.IsNullOrWhiteSpace(s.TvCalibrationMode) || string.Equals(s.TvCalibrationMode, "off", StringComparison.OrdinalIgnoreCase)))
+            {
+                s.TvCalibrationMode = "white_snow";
+            }
+            SaveNow();
+        }));
+        string[] tvModeIds = ["off", "white_snow", "ueit", "tit_0249", "smpte", "pm5544", "ebu", "fubk", "indian_head"];
+        string[] tvModeLabels = tvModeIds.Select(id => TvCalibrationModes.Label(TvCalibrationModes.FromId(id))).ToArray();
+        int curTvIdx = Math.Max(0, Array.IndexOf(tvModeIds, (s.TvCalibrationMode ?? "off").ToLowerInvariant()));
+        sp.Children.Add(LabelRow(LocalizationService.T("TvCalibrationBgDesc"), MakeEnumCombo(
+            tvModeLabels,
+            curTvIdx,
+            idx =>
+            {
+                s.TvCalibrationMode = tvModeIds[Math.Clamp(idx, 0, tvModeIds.Length - 1)];
+                SaveNow();
+            })));
+        var openTvBtn = new AuroraVolumetricButton
+        {
+            Height = 34,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Padding = new Thickness(14, 0),
+            Content = new TextBlock { Text = LocalizationService.T("TvCalibrationOpenViewer"), FontSize = 12, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center },
+        };
+        openTvBtn.Click += (_, _) => StormSaturnUiState.Instance.RequestTvCalibrationViewer();
+        sp.Children.Add(openTvBtn);
+
         return sp;
     }
 
@@ -985,6 +1025,57 @@ public sealed class SettingsView : Grid
             [LocalizationService.T("InterpNearest"), LocalizationService.T("InterpLinear"), LocalizationService.T("InterpHermite")],
             s.AudioInterpMode, v => { s.AudioInterpMode = v; SaveNow(); })));
         sp.Children.Add(MakeCheck(LocalizationService.T("ChkMuteAudio"), s.AudioMuted, v => { s.AudioMuted = v; SaveNow(); }));
+
+        // Dual-Stage Stereo Panorama DSP (0 = Off / Выключено, 1..12)
+        int curPano = Math.Clamp(s.AudioStereoPanorama, 0, 12);
+        var panoValText = new TextBlock
+        {
+            Text = curPano <= 0
+                ? LocalizationService.T("AudioStereoPanoramaOff")
+                : LocalizationService.F("AudioStereoPanoramaLevelFmt", curPano),
+            FontSize = 12,
+            FontWeight = FontWeight.SemiBold,
+            Foreground = StormThemeBrushes.Accent,
+            MinWidth = 104,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            TextAlignment = TextAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var panoSlider = new Slider
+        {
+            Minimum = 0,
+            Maximum = 12,
+            Value = curPano,
+            TickFrequency = 1,
+            IsSnapToTickEnabled = true,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        panoSlider.ValueChanged += (_, e) =>
+        {
+            int lvl = Math.Clamp((int)Math.Round(e.NewValue), 0, 12);
+            panoValText.Text = lvl <= 0
+                ? LocalizationService.T("AudioStereoPanoramaOff")
+                : LocalizationService.F("AudioStereoPanoramaLevelFmt", lvl);
+            s.AudioStereoPanorama = lvl;
+            SaveNow();
+        };
+        var panoRow = new Grid { ColumnDefinitions = new ColumnDefinitions("220,*,110"), ColumnSpacing = 12 };
+        panoRow.Children.Add(new StackPanel
+        {
+            Spacing = 2,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children =
+            {
+                new TextBlock { Text = LocalizationService.T("LblAudioStereoPanorama"), FontSize = 12.5, Foreground = StormThemeBrushes.BodyText },
+                new TextBlock { Text = LocalizationService.T("AudioStereoPanoramaDesc"), FontSize = 10.5, Foreground = StormThemeBrushes.SecondaryText, TextWrapping = TextWrapping.Wrap },
+            },
+        });
+        panoRow.Children.Add(panoSlider);
+        Grid.SetColumn(panoSlider, 1);
+        panoRow.Children.Add(panoValText);
+        Grid.SetColumn(panoValText, 2);
+        sp.Children.Add(panoRow);
+
         return sp;
     }
 

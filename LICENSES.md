@@ -36,7 +36,6 @@ Full source code is published at:
 |---|---|---|
 | Avalonia UI (Windows x64 Desktop UI) | MIT | https://github.com/AvaloniaUI/Avalonia |
 | SkiaSharp (2D Graphics & Rendering) | MIT | https://github.com/mono/SkiaSharp |
-| WatermelonDS / melonDS Android UI Architecture | GPL-3.0 | https://github.com/SapphireRhodonite/WatermelonDS |
 | AndroidX / Jetpack Compose / Room / Dagger Hilt | Apache-2.0 | https://developer.android.com/jetpack |
 | Coil / OkHttp / Retrofit | Apache-2.0 | Open-source Android ecosystem libraries |
 | Google ML Kit (On-Device OCR) | Google APIs Terms | https://developers.google.com/ml-kit |
@@ -49,5 +48,5 @@ Full source code is published at:
 
 In accordance with RetroAchievements Hardcore Compliance Requirements:
 - STORM SATURN integrates native `rcheevos 12.5.0` (`RC_CONSOLE_SATURN`) with `.chd`, `.cue`, and `.m3u` verification via `libchdr`.
-- Every HTTP request to RetroAchievements identifies strictly with the unique client header `STORM_SATURN/2.4.0 (<OS>) <Core>/<Ver>`.
+- Every HTTP request to RetroAchievements identifies strictly with the unique client header `STORM_SATURN/2.4.10 (<OS>) <Core>/<Ver>`.
 - Hardcore Mode restrictions (blocking save states, cheats, rewind, and frame-altering speedhacks) are enforced symmetrically in both the native C++ core wrapper (`Hardcore Gatekeeper`) and the Android/Windows user interface.

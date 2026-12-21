@@ -6,7 +6,7 @@
     <string name="audio_stereo_panorama_desc">Kalibrierte Stereobreite mit stabiler Mono-Bass-Verankerung</string>
     <string name="audio_stereo_panorama_off">Aus</string>
     <string name="audio_stereo_panorama_level">Stufe %d / 12</string>
-    <string name="skin_bezel_unified_title">3D-Skins &amp; Rahmen</string>
+    <string name="skin_bezel_unified_title">3D-Skins &amp;amp; Rahmen</string>
     <string name="skin_bezel_unified_desc">Einheitliche Steuerung fuer 3D-Skins, Rahmen und automatische Ausrichtung</string>
     <string name="skin_bezel_auto_cascade_hint">Das Deaktivieren der Automatik schaltet alle 3D-Skins und Rahmen gleichzeitig aus</string>
     <string name="tv_calibration_title">TV-Kalibrierung</string>
@@ -25,6 +25,6 @@
     <string name="tv_mode_fubk">Telefunken FuBK</string>
     <string name="tv_mode_indian_head">RCA Indian Head</string>
     <string name="gamepad_block_switch_hint">L1 / R1 oder Tab - zwischen Menuebloecken wechseln</string>
-    <string name="pause_landscape_panels_header">Bereiche &amp; Kalibrierung</string>
+    <string name="pause_landscape_panels_header">Bereiche &amp;amp; Kalibrierung</string>
     <string name="pause_landscape_actions_header">Sitzungsaktionen</string>
 </resources>

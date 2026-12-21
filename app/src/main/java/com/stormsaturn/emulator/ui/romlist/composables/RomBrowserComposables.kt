@@ -128,6 +128,7 @@ fun WatermelonLibraryHeader(
     onOpenSettings: () -> Unit,
     onOpenPlayerStats: () -> Unit = {},
     onReportProblem: () -> Unit = {},
+    transparentBackground: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val colors = watermelon
@@ -144,7 +145,7 @@ fun WatermelonLibraryHeader(
     val hostActivity = LocalContext.current as? Activity
     val searchFocusRequester = remember { FocusRequester() }
 
-    Column(modifier = modifier.fillMaxWidth().background(colors.bg)) {
+    Column(modifier = modifier.fillMaxWidth().background(if (transparentBackground) Color.Transparent else colors.bg)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

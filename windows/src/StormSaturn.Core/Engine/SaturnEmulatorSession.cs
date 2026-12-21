@@ -205,6 +205,7 @@ public sealed class SaturnEmulatorSession : IDisposable
         _gamepadDeadzonePct = Math.Clamp(settings.GamepadDeadzonePct, 5, 40);
         _audioOut.IsMuted = settings.AudioMuted;
         _audioOut.Volume = Math.Clamp(settings.MasterVolume, 0f, 2f);
+        _audioOut.StereoPanoramaLevel = Math.Clamp(settings.AudioStereoPanorama, 0, 12);
         _fastForwardMult = Math.Clamp(settings.FastForwardMultiplier, 1f, 8f);
         _rewindSpeedMultiplier = Math.Clamp(settings.RewindSpeedMultiplier, 0.5f, 4.0f);
         _swapPlayerPorts = settings.SwapPlayerPorts;

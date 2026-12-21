@@ -139,7 +139,6 @@ powershell -ExecutionPolicy Bypass -File .\windows\Build_Installer.ps1
 - **[YabaSanshiro](https://github.com/devmiyax/yabause)** (**devmiyax**) - быстрое аппаратно-ускоренное ядро Sega Saturn (`3.4.2`) для мобильных и настольных систем.
 - **[Yabause](https://github.com/libretro/yabause)** - классическое открытое ядро эмуляции Sega Saturn (`0.9.15`).
 - **[Libretro & RetroArch](https://github.com/libretro)** - коллекция шейдеров Slang, база метаданных `core-info` и архив обложек `Sega - Saturn`.
-- **[WatermelonDS](https://github.com/SapphireRhodonite/WatermelonDS)** и **[melonDS Android](https://github.com/rafaelvcaetano/melonDS-android)** (**SapphireRhodonite**, **RafaelVCA**) - архитектурная основа визуального интерфейса, системы скинов и редактора оверлеев.
 - **[RetroAchievements & rcheevos 12.5.0](https://github.com/RetroAchievements/rcheevos)** - официальная библиотека достижений, таблиц рекордов и Rich Presence (`RC_CONSOLE_SATURN`).
 - **[librashader](https://github.com/SnowflakePowered/librashader)** (**SnowflakePowered**) - кроссплатформенный движок постобработки RetroArch `.slangp` шейдеров для Vulkan и OpenGL ES.
 - **[libchdr](https://github.com/rtissera/libchdr)** (**rtissera**) - декодирование сжатых дисковых образов `.chd` и точный подсчет контрольных сумм для RetroAchievements.
@@ -152,7 +151,7 @@ powershell -ExecutionPolicy Bypass -File .\windows\Build_Installer.ps1
 
 - **Политика конфиденциальности:** [PRIVACY_POLICY.md](PRIVACY_POLICY.md) (строго локальное хранение данных, шифрование токенов через Android Keystore `AES/GCM` и Windows DPAPI, ноль рекламы и телеметрии, полный перечень сетевых узлов).
 - **Лицензии компонентов открытого ПО:** [LICENSES.md](LICENSES.md) (точные версии и лицензии всех 6 ядер Sega Saturn и сторонних библиотек).
-- **Идентификация и соответствие правилам RetroAchievements:** STORM SATURN использует нативную библиотеку `rcheevos 12.5.0` (`RC_CONSOLE_SATURN`), передает собственный уникальный `User-Agent` формата `STORM_SATURN/2.4.0 (<OS>) <Core>/<Ver>` и обеспечивает строгий **Hardcore Gatekeeper** как в нативном C++ коде, так и на уровне пользовательского интерфейса.
+- **Идентификация и соответствие правилам RetroAchievements:** STORM SATURN использует нативную библиотеку `rcheevos 12.5.0` (`RC_CONSOLE_SATURN`), передает собственный уникальный `User-Agent` формата `STORM_SATURN/2.4.10 (<OS>) <Core>/<Ver>` и обеспечивает строгий **Hardcore Gatekeeper** как в нативном C++ коде, так и на уровне пользовательского интерфейса.
 
 ---
 

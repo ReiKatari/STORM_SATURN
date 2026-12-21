@@ -49,6 +49,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import io.noties.markwon.Markwon
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import com.stormsaturn.emulator.BuildConfig
@@ -212,12 +213,20 @@ class RomListActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.hasSearchDirectories.collectLatest { hasDirectories ->
-                    if (hasDirectories) {
+                combine(
+                    viewModel.hasSearchDirectories,
+                    viewModel.romScanningStatus,
+                ) { hasDirectories, scanningStatus ->
+                    hasDirectories to scanningStatus
+                }.collectLatest { (hasDirectories, scanningStatus) ->
+                    val isScanning = scanningStatus == com.stormsaturn.emulator.domain.model.RomScanningStatus.SCANNING
+                    val showRomList = hasDirectories || isScanning
+                    if (showRomList) {
                         addRomListFragment()
                     } else {
                         addNoSearchDirectoriesFragment()
                     }
+                    refreshTvCalibrationBackground(romListShowing = showRomList)
                 }
             }
         }
@@ -369,19 +378,22 @@ class RomListActivity : AppCompatActivity() {
         refreshTvCalibrationBackground()
     }
 
-    private fun refreshTvCalibrationBackground() {
+    private fun refreshTvCalibrationBackground(romListShowing: Boolean? = null) {
         val prefs = tvCalibrationPrefs ?: PreferenceManager.getDefaultSharedPreferences(this)
         val bgEnabled = prefs.getBoolean("tv_calibration_background", false)
         val mode = TvCalibrationMode.fromId(prefs.getString("tv_calibration_mode", "off"))
-        val active = bgEnabled && mode != TvCalibrationMode.OFF
+        val romListVisible = romListShowing
+            ?: (supportFragmentManager.findFragmentById(R.id.layout_main) is RomListFragment)
+        val active = bgEnabled && mode != TvCalibrationMode.OFF && !romListVisible
         tvCalibrationOverlayView?.let { overlay ->
             overlay.mode = mode
             overlay.overlayEnabled = active
             overlay.isDarkTheme = com.stormsaturn.emulator.ui.theme.AppThemeManager.isDarkTheme(this)
             overlay.visibility = if (active) View.VISIBLE else View.GONE
         }
+        val anyBgActive = bgEnabled && mode != TvCalibrationMode.OFF
         binding.root.setBackgroundColor(
-            if (active) android.graphics.Color.TRANSPARENT else ContextCompat.getColor(this, R.color.colorBackground)
+            if (anyBgActive) android.graphics.Color.TRANSPARENT else ContextCompat.getColor(this, R.color.colorBackground)
         )
     }
 
@@ -717,20 +729,25 @@ class RomListActivity : AppCompatActivity() {
                 }
             }
         }
-        val windowInsetsController = WindowCompat.getInsetsController(window, window.decorView)
-        windowInsetsController.systemBarsBehavior =
-            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        windowInsetsController.hide(WindowInsetsCompat.Type.systemBars())
+        window.decorView.post {
+            if (isFinishing || isDestroyed) return@post
+            runCatching {
+                val windowInsetsController = WindowCompat.getInsetsController(window, window.decorView)
+                windowInsetsController.systemBarsBehavior =
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                windowInsetsController.hide(WindowInsetsCompat.Type.systemBars())
 
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility = (
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                    or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                    or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                    or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                    or View.SYSTEM_UI_FLAG_FULLSCREEN
-            )
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                    @Suppress("DEPRECATION")
+                    window.decorView.systemUiVisibility = (
+                        View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                            or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                            or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                            or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                            or View.SYSTEM_UI_FLAG_FULLSCREEN
+                    )
+                }
+            }
         }
     }
 
@@ -786,19 +803,40 @@ class RomListActivity : AppCompatActivity() {
             if (!android.os.Environment.isExternalStorageManager()) {
                 val alreadyPromptedAllFiles = prefs.getBoolean("storage_all_files_prompted", false)
                 if (!alreadyPromptedAllFiles) {
-                    prefs.edit().putBoolean("storage_all_files_prompted", true).apply()
-                    val intent = Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
-                        data = android.net.Uri.parse("package:$packageName")
-                    }
-                    if (runCatching { startActivity(intent) }.isFailure) {
-                        runCatching {
-                            startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
-                        }
+                    prefs.edit().putBoolean("storage_all_files_prompted", true).commit()
+                    window.decorView.post {
+                        if (isFinishing || isDestroyed) return@post
+                        AlertDialog.Builder(this)
+                            .setTitle(R.string.storage_all_files_dialog_title)
+                            .setMessage(R.string.storage_all_files_dialog_message)
+                            .setCancelable(true)
+                            .setPositiveButton(R.string.storage_all_files_dialog_allow) { _, _ ->
+                                val intent = Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+                                    data = android.net.Uri.parse("package:$packageName")
+                                    addFlags(Intent.FLAG_ACTIVITY_NO_HISTORY)
+                                }
+                                try {
+                                    startActivity(intent)
+                                } catch (_: android.content.ActivityNotFoundException) {
+                                    try {
+                                        startActivity(
+                                            Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION).apply {
+                                                addFlags(Intent.FLAG_ACTIVITY_NO_HISTORY)
+                                            }
+                                        )
+                                    } catch (_: android.content.ActivityNotFoundException) {
+                                        Toast.makeText(this, R.string.rom_search_dir_saf_fallback_hint, Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            }
+                            .setNegativeButton(R.string.storage_all_files_dialog_later, null)
+                            .create()
+                            .showImmersive()
                     }
                     return
                 }
             }
-        } else {
+        } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             val writeGranted = androidx.core.content.ContextCompat.checkSelfPermission(
                 this,
                 android.Manifest.permission.WRITE_EXTERNAL_STORAGE
@@ -806,7 +844,7 @@ class RomListActivity : AppCompatActivity() {
             if (!writeGranted) {
                 val alreadyPromptedLegacy = prefs.getBoolean("storage_legacy_prompted", false)
                 if (!alreadyPromptedLegacy) {
-                    prefs.edit().putBoolean("storage_legacy_prompted", true).apply()
+                    prefs.edit().putBoolean("storage_legacy_prompted", true).commit()
                     androidx.core.app.ActivityCompat.requestPermissions(
                         this,
                         arrayOf(
@@ -827,7 +865,7 @@ class RomListActivity : AppCompatActivity() {
             if (!notifGranted) {
                 val alreadyPromptedNotif = prefs.getBoolean("notifications_permission_prompted", false)
                 if (!alreadyPromptedNotif) {
-                    prefs.edit().putBoolean("notifications_permission_prompted", true).apply()
+                    prefs.edit().putBoolean("notifications_permission_prompted", true).commit()
                     androidx.core.app.ActivityCompat.requestPermissions(
                         this,
                         arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),

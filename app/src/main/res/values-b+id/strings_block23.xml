@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_all_files_dialog_title">Akses semua file</string>
+    <string name="storage_all_files_dialog_message">Berikan akses ke semua file untuk memuat image Sega Saturn, file BIOS, data simpanan, dan cadangan pengaturan dari penyimpanan bersama. Anda dapat melewati langkah ini dan memilih folder secara manual.</string>
+    <string name="storage_all_files_dialog_allow">Buka pengaturan</string>
+    <string name="storage_all_files_dialog_later">Nanti saja</string>
+    <string name="library_scanning_title">Memindai pustaka...</string>
+    <string name="library_scanning_subtitle">Mencari image Sega Saturn dan ST-V di folder yang dipilih</string>
+</resources>

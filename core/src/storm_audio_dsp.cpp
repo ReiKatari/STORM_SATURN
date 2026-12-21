@@ -101,6 +101,7 @@ void AudioDsp::reset() {
     exit_fade_pos = 0;
     exit_fade_len = 0;
     current_gain = 1.0f;
+    stereo_panorama_state.reset();
     rewind_active.store(false, std::memory_order_release);
     if (out_ring.size() != kRingCapFrames * 2) {
         out_ring.assign(kRingCapFrames * 2, 0);

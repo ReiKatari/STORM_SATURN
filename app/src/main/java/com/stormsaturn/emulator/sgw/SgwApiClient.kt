@@ -28,7 +28,7 @@ object SgwApiClient {
         "https://storm-games.world",
     )
 
-    private const val USER_AGENT = "STORM-SATURN/2.4.7 (Android)"
+    private const val USER_AGENT = "STORM-SATURN/2.4.10 (Android)"
     private const val CACHE_TTL_MS = 10 * 60_000L
 
     private val REGION_TOKEN_REGEX = Regex("""[\[\(]([A-Za-z\s]{2,24}(?:[,/+][A-Za-z\s]{2,24})*)[\]\)]""")
@@ -95,23 +95,20 @@ object SgwApiClient {
                 parseTranslations(trJson, platform)
             }.getOrElse { emptyList() }
 
-            if (parsedForPlatform.isNotEmpty()) {
-                translations.addAll(parsedForPlatform)
+            val overviewBody = overviewJsonCache ?: runCatching {
+                fetchWithCache(
+                    cacheFile = File(context.cacheDir, "sgw_saturn_tr_overview.json"),
+                    path = "/api/translations?mode=overview",
+                    forceRefresh = forceRefresh,
+                )
+            }.getOrNull()?.also { overviewJsonCache = it }
+            val parsedOverview = if (!overviewBody.isNullOrBlank()) {
+                parseTranslations(overviewBody, platform, extraArrayKeys = arrayOf("translatedGames"))
+                    .filter { it.platformId == platform.platformId }
             } else {
-                val overviewBody = overviewJsonCache ?: runCatching {
-                    fetchWithCache(
-                        cacheFile = File(context.cacheDir, "sgw_saturn_tr_overview.json"),
-                        path = "/api/translations?mode=overview",
-                        forceRefresh = forceRefresh,
-                    )
-                }.getOrNull()?.also { overviewJsonCache = it }
-                if (!overviewBody.isNullOrBlank()) {
-                    translations.addAll(
-                        parseTranslations(overviewBody, platform, extraArrayKeys = arrayOf("translatedGames"))
-                            .filter { it.platformId == platform.platformId },
-                    )
-                }
+                emptyList()
             }
+            translations.addAll(mergeTranslationLists(parsedForPlatform, parsedOverview))
         }
 
         if (!anyPlatformSuccess && catalogGames.isEmpty() && translations.isEmpty()) {
@@ -452,6 +449,46 @@ object SgwApiClient {
         return null
     }
 
+    private fun mergeTranslationLists(
+        primary: List<SgwTranslationRelease>,
+        overview: List<SgwTranslationRelease>,
+    ): List<SgwTranslationRelease> {
+        if (primary.isEmpty()) return overview
+        if (overview.isEmpty()) return primary
+        val byKey = LinkedHashMap<String, SgwTranslationRelease>()
+        fun keyOf(r: SgwTranslationRelease): String =
+            if (r.id > 0) "rel_${r.id}" else "g_${r.gameId}_${r.version}_${r.author.lowercase(Locale.ROOT)}_${r.fileSizeBytes}"
+        for (r in primary) {
+            byKey[keyOf(r)] = r
+        }
+        for (o in overview) {
+            val k = keyOf(o)
+            val cur = byKey[k]
+            if (cur == null) {
+                byKey[k] = o
+            } else {
+                val mergedGame = when {
+                    cur.game == null -> o.game
+                    o.game == null -> cur.game
+                    else -> cur.game.copy(
+                        crc = cur.game.crc?.takeIf { it.isNotBlank() } ?: o.game.crc,
+                        md5 = cur.game.md5?.takeIf { it.isNotBlank() } ?: o.game.md5,
+                        chdSha1 = cur.game.chdSha1?.takeIf { it.isNotBlank() } ?: o.game.chdSha1,
+                        serialId = cur.game.serialId?.takeIf { it.isNotBlank() } ?: o.game.serialId,
+                        codeName = cur.game.codeName?.takeIf { it.isNotBlank() } ?: o.game.codeName,
+                    )
+                }
+                byKey[k] = cur.copy(
+                    version = cur.version.ifBlank { o.version },
+                    fileSizeBytes = if (cur.fileSizeBytes > 0L) cur.fileSizeBytes else o.fileSizeBytes,
+                    fileUrl = cur.fileUrl.ifBlank { o.fileUrl },
+                    game = mergedGame,
+                )
+            }
+        }
+        return byKey.values.toList()
+    }
+
     private fun parseCatalogGames(jsonText: String, requestedPlatform: SgwPlatform): List<SgwCatalogGame> {
         val arr = extractArray(jsonText, "games", "items", "data")
         return buildList(arr.length()) {
@@ -482,6 +519,9 @@ object SgwApiClient {
                     .ifBlank { SgwVersionComparator.extractEightHexSerial(finalTitle) }
                 val crc = obj.optNullableString("crc")
                 val md5 = obj.optNullableString("md5")
+                val chdSha1 = obj.optNullableString("chdSha1")
+                    ?: obj.optNullableString("chd_sha1")
+                    ?: obj.optNullableString("sha1")
                 val modsInfo = parseModsTranslationInfo(obj.optJSONArray("mods"))
                 val fileSizeBytes = obj.optLong("fileSizeBytes", 0L).takeIf { it > 0L }
                     ?: obj.optLong("fileSize", 0L).takeIf { it > 0L }
@@ -529,6 +569,7 @@ object SgwApiClient {
                         serialId = serialId.takeIf { it.isNotBlank() },
                         crc = crc,
                         md5 = md5,
+                        chdSha1 = chdSha1,
                         fileExists = obj.optBoolean("fileExists", false),
                         hasFile = obj.optBoolean("hasFile", false),
                         modNames = modsInfo.modNames,
@@ -578,6 +619,9 @@ object SgwApiClient {
                 codeName = extractCodeName(g, gameFinalTitle).takeIf { it.isNotBlank() },
                 crc = g.optNullableString("crc"),
                 md5 = g.optNullableString("md5"),
+                chdSha1 = g.optNullableString("chdSha1")
+                    ?: g.optNullableString("chd_sha1")
+                    ?: g.optNullableString("sha1"),
                 cover = g.optNullableString("cover"),
                 platformId = platform.platformId,
                 platformName = platform.label,
@@ -697,6 +741,7 @@ object SgwApiClient {
                 ?: SgwVersionComparator.extractSaturnCodeName(game.finalTitle)
             val resolvedCrc = bestTr?.game?.crc?.takeIf { it.isNotBlank() } ?: game.crc.orEmpty()
             val resolvedMd5 = bestTr?.game?.md5?.takeIf { it.isNotBlank() } ?: game.md5.orEmpty()
+            val resolvedChdSha1 = bestTr?.game?.chdSha1?.takeIf { it.isNotBlank() } ?: game.chdSha1.orEmpty()
 
             val prefCatalogVariant = selectPreferredVariant(game.variants)
             val dlUrls = buildDownloadUrlList(
@@ -730,6 +775,7 @@ object SgwApiClient {
                     serialId = resolvedSerial,
                     crc = resolvedCrc,
                     md5 = resolvedMd5,
+                    chdSha1 = resolvedChdSha1,
                     downloads = game.downloads + matchedTranslations.sumOf { it.downloads },
                     isRecommended = game.isRecommended,
                     catalogGame = game,
@@ -788,6 +834,9 @@ object SgwApiClient {
                     textLangs = listOf("RUS"),
                     hasRetroAchievements = false,
                     serialId = gameRef?.serialId.orEmpty(),
+                    crc = gameRef?.crc.orEmpty(),
+                    md5 = gameRef?.md5.orEmpty(),
+                    chdSha1 = gameRef?.chdSha1.orEmpty(),
                     downloads = relList.sumOf { it.downloads },
                     isRecommended = false,
                     catalogGame = null,
@@ -823,8 +872,8 @@ object SgwApiClient {
     ): List<String> {
         val urls = LinkedHashSet<String>()
         if (translationRelease != null) {
-            if (translationRelease.fileUrl.isNotBlank()) urls.add(translationRelease.fileUrl)
             if (translationRelease.id > 0) urls.add("/dl/${translationRelease.id}")
+            if (translationRelease.fileUrl.isNotBlank()) urls.add(translationRelease.fileUrl)
         }
         if (gameId > 0) {
             urls.add("/dl/game/$gameId")

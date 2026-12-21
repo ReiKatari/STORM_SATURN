@@ -11,7 +11,7 @@
     "resolution": "1440x3120",
     "gpu": "Adreno (TM) 830 (Vulkan 1.3.284 / OpenGL ES 3.2)"
   },
-  "rules_version_audited": 300,
+  "rules_version_audited": 308,
   "screen_categories_verified": [
     "about_credits",
     "ingame_hud",
@@ -46,28 +46,28 @@
     "hotkey_no_overlap_verified": true,
     "windows_parity_verified": true
   },
-  "version": "2.4.9",
-  "version_code": 20409,
-  "artifact_path": "releases/STORM_SATURN_2.4.9.apk",
-  "artifact_sha256": "a3ab65ed322e60b255688d65181858e1ef6964c39bbfd763884d2662dc263d3e",
+  "version": "2.4.10",
+  "version_code": 20410,
+  "artifact_path": "releases/STORM_SATURN_2.4.10.apk",
+  "artifact_sha256": "99d071338c89a7f0652e0f62afcd78c00d70d2c0d5616c04d82c0e5ea60cbcad",
   "release_artifacts": {
     "android_apk": {
-      "path": "releases/STORM_SATURN_2.4.9.apk",
-      "sha256": "a3ab65ed322e60b255688d65181858e1ef6964c39bbfd763884d2662dc263d3e",
-      "size_bytes": 68306791
+      "path": "releases/STORM_SATURN_2.4.10.apk",
+      "sha256": "99d071338c89a7f0652e0f62afcd78c00d70d2c0d5616c04d82c0e5ea60cbcad",
+      "size_bytes": 68333190
     },
     "windows_setup": {
-      "path": "releases/STORM_SATURN_2.4.9_Setup.exe",
-      "sha256": "f5cce35416cea16adca312859efc1a600b87d14a32892c91c8b85ca6b758173c",
-      "size_bytes": 145225128
+      "path": "releases/STORM_SATURN_2.4.10_Setup.exe",
+      "sha256": "3defde2a85a1af32fec7564de60787f082d2b8bbb11793d695ecb5b972b99a1e",
+      "size_bytes": 147055528
     },
     "windows_zip": {
-      "path": "releases/STORM_SATURN_2.4.9_Windows_x64.zip",
-      "sha256": "4ed4c9a1f48c363b9470d54fb95053be3bd83320b67cd966d236ed58aff712f5",
-      "size_bytes": 92261860
+      "path": "releases/STORM_SATURN_2.4.10_Windows_x64.zip",
+      "sha256": "da97e3e0703b0f5cfb1b4277871070fa372fdbb6a97115d9b049d747dd8dc806",
+      "size_bytes": 94092557
     }
   },
-  "verified_at_utc": "2026-12-20T18:08:42Z",
+  "verified_at_utc": "2026-12-21T07:14:50Z",
   "measured_fps_win64": {
     "Sega Saturn": 54.9,
     "Hitachi Hi-Saturn": 55.4,
@@ -75,8 +75,8 @@
     "Sega ST-V (cotton2)": 55.4,
     "Sega ST-V (rsgun)": 45.1
   },
-  "notes": "EQ8 Ultra 300-rule release (Block 22: GBCA audio sync & menu hotkey fix, Mali optimization, 6/12ms audio latency & Stereo Panorama 1-12, uniform red hotkey border, 2-block landscape Pause Menu + WINDOS full UI parity, unified Skin+Bezel dialog with cascade-off, bezel-invariant outer landscape controls, gamepad D-Pad Down + L1/R1/Tab block switching + IME safety + Settings cursor restore, TV Calibration Snow & 7 Test Cards)",
-  "previous_version": "2.4.8",
+  "notes": "Block 23 Step 2 (2.4.10): E301 Android 13+ storage safety, E302 authentic TV cards + indian_head assets, E303 false credits removed, E304 scanning card & frosted onboarding buttons, E305 SGW overview merge + CHD v5 SHA-1 + /dl/<releaseId> + .part.meta + size check, E306 MOD dropdown audit, E307 live TV calibration background (Android + Windows), E308 Dual-Stage Stereo Panorama DSP (Android + Windows, RU Выключено)",
+  "previous_version": "2.4.9",
   "platforms_verified": [
     {
       "platform": "Sega Saturn",

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_all_files_dialog_title">すべてのファイルへのアクセス</string>
+    <string name="storage_all_files_dialog_message">共有ストレージからSega Saturnディスクイメージ、BIOS、セーブデータ、設定バックアップを読み込むために、すべてのファイルへのアクセスを許可してください。スキップして手動でフォルダを選択することもできます。</string>
+    <string name="storage_all_files_dialog_allow">設定を開く</string>
+    <string name="storage_all_files_dialog_later">後で</string>
+    <string name="library_scanning_title">ライブラリをスキャン中...</string>
+    <string name="library_scanning_subtitle">指定フォルダ内のSega SaturnおよびST-Vイメージを検索しています</string>
+</resources>

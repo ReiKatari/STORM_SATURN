@@ -54,6 +54,7 @@ public sealed class SgwSaturnItem
     public string SerialId { get; set; } = string.Empty;
     public string Crc { get; set; } = string.Empty;
     public string Md5 { get; set; } = string.Empty;
+    public string ChdSha1 { get; set; } = string.Empty;
     public string InternalBuild { get; set; } = string.Empty;
     public List<SgwTranslationReleaseInfo> Releases { get; set; } = [];
     public long FileSizeBytes { get; set; }
@@ -235,7 +236,7 @@ public sealed class SgwStoreService
             ConnectCallback = ConnectWithSgwSmartDnsAsync,
         };
         _http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(90) };
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("STORM_SATURN/2.3.0 (Windows; Desktop)");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("STORM_SATURN/2.4.10 (Windows; Desktop)");
     }
 
     private static readonly object s_coverFallbackLock = new();
@@ -493,6 +494,7 @@ public sealed class SgwStoreService
                 if (string.IsNullOrWhiteSpace(tr.SerialId)) tr.SerialId = existing.SerialId;
                 if (string.IsNullOrWhiteSpace(tr.Crc)) tr.Crc = existing.Crc;
                 if (string.IsNullOrWhiteSpace(tr.Md5)) tr.Md5 = existing.Md5;
+                if (string.IsNullOrWhiteSpace(tr.ChdSha1)) tr.ChdSha1 = existing.ChdSha1;
                 if (string.IsNullOrWhiteSpace(tr.Description)) tr.Description = existing.Description;
                 if (string.IsNullOrWhiteSpace(tr.CoverUrl)) tr.CoverUrl = existing.CoverUrl;
                 if (string.IsNullOrWhiteSpace(tr.SizeText)) tr.SizeText = existing.SizeText;
@@ -602,6 +604,7 @@ public sealed class SgwStoreService
                             SerialId = serialId,
                             Crc = GetString(item, "crc"),
                             Md5 = GetString(item, "md5"),
+                            ChdSha1 = FirstNonEmpty(GetString(item, "chdSha1"), GetString(item, "chd_sha1"), GetString(item, "sha1")),
                             FileSizeBytes = sizeBytes,
                             SizeText = GetString(item, "size"),
                             FileExists = fileExists,
@@ -653,16 +656,13 @@ public sealed class SgwStoreService
                 ct).ConfigureAwait(false);
         }
 
-        // Fallback to /api/translations?mode=overview when per-platform endpoints return empty
-        if (byGameId.Count == 0)
-        {
-            await FetchTranslationEndpointIntoAsync(
-                host,
-                $"{host}/api/translations?mode=overview",
-                SaturnPlatformId,
-                byGameId,
-                ct).ConfigureAwait(false);
-        }
+        // Always merge /api/translations?mode=overview so hashes, sizes, and versions stay complete
+        await FetchTranslationEndpointIntoAsync(
+            host,
+            $"{host}/api/translations?mode=overview",
+            SaturnPlatformId,
+            byGameId,
+            ct).ConfigureAwait(false);
 
         return byGameId.Values.ToList();
     }
@@ -785,6 +785,7 @@ public sealed class SgwStoreService
                     SerialId = !string.IsNullOrWhiteSpace(ExtractSerialId(item, finalTitle)) ? ExtractSerialId(item, finalTitle) : ExtractEightHexSerial(finalTitle),
                     Crc = GetString(item, "crc"),
                     Md5 = GetString(item, "md5"),
+                    ChdSha1 = FirstNonEmpty(GetString(item, "chdSha1"), GetString(item, "chd_sha1"), GetString(item, "sha1")),
                     InternalBuild = GetRawScalarString(chosenRel, "internalBuild"),
                     Releases = releaseInfos,
                     FileSizeBytes = fileSize,
@@ -817,7 +818,21 @@ public sealed class SgwStoreService
                 {
                     sgw.TextLangs.Add("RUS");
                 }
-                byGameId[gameId] = sgw;
+                if (byGameId.TryGetValue(gameId, out var prevTr))
+                {
+                    if (string.IsNullOrWhiteSpace(prevTr.Crc)) prevTr.Crc = sgw.Crc;
+                    if (string.IsNullOrWhiteSpace(prevTr.Md5)) prevTr.Md5 = sgw.Md5;
+                    if (string.IsNullOrWhiteSpace(prevTr.ChdSha1)) prevTr.ChdSha1 = sgw.ChdSha1;
+                    if (prevTr.FileSizeBytes <= 0) prevTr.FileSizeBytes = sgw.FileSizeBytes;
+                    if (string.IsNullOrWhiteSpace(prevTr.TranslationVersion)) prevTr.TranslationVersion = sgw.TranslationVersion;
+                    if (prevTr.TranslationReleaseId <= 0) prevTr.TranslationReleaseId = sgw.TranslationReleaseId;
+                    if (prevTr.Releases.Count == 0 && sgw.Releases.Count > 0) prevTr.Releases = sgw.Releases;
+                    if (prevTr.CandidateDownloadUrls.Count == 0 && sgw.CandidateDownloadUrls.Count > 0) prevTr.CandidateDownloadUrls = sgw.CandidateDownloadUrls;
+                }
+                else
+                {
+                    byGameId[gameId] = sgw;
+                }
             }
         }
         catch (OperationCanceledException)
@@ -953,9 +968,13 @@ public sealed class SgwStoreService
                     .ThenByDescending(r => r.InternalBuild)
                     .ThenByDescending(r => r.Id)
                     .FirstOrDefault();
-                bool sizeMatchesLatest = localSizeBytes > 0 && (
+                string localChdSha1 = ReadChdV5Sha1(game.FilePath);
+                bool sha1MatchesLatest = !string.IsNullOrEmpty(localChdSha1) &&
+                    !string.IsNullOrEmpty(item.ChdSha1) &&
+                    string.Equals(localChdSha1, item.ChdSha1, StringComparison.OrdinalIgnoreCase);
+                bool sizeMatchesLatest = sha1MatchesLatest || (localSizeBytes > 0 && (
                     (latestRel != null && latestRel.FileSizeBytes > 0 && latestRel.FileSizeBytes == localSizeBytes) ||
-                    (item.FileSizeBytes > 0 && item.FileSizeBytes == localSizeBytes));
+                    (item.FileSizeBytes > 0 && item.FileSizeBytes == localSizeBytes)));
 
                 bool itemIsStorm = item.IsStormTeam || HasStormTeamMarker(item.TranslationAuthor);
                 bool legacyTrackedStorm = idMatch &&
@@ -990,7 +1009,7 @@ public sealed class SgwStoreService
                 bool matchedOlderRelease = matchedRel != null && latestRel != null && IsOlderRelease(matchedRel, latestRel);
 
                 string remoteVer = localIsRus || item.IsRussianTranslation
-                    ? (!string.IsNullOrWhiteSpace(item.CleanTranslationVersion) ? item.CleanTranslationVersion : item.CleanGameVersion)
+                    ? item.CleanTranslationVersion
                     : item.CleanGameVersion;
 
                 // Evaluate if this exact edition is an update
@@ -1433,6 +1452,18 @@ public sealed class SgwStoreService
         string downloadsDir = Path.Combine(SaturnPaths.CacheDirectory, "downloads");
         Directory.CreateDirectory(downloadsDir);
         string partialPath = Path.Combine(downloadsDir, $"sgw_saturn_{item.GameId}_{Math.Max(0, item.TranslationReleaseId)}.part");
+        string partialMetaPath = partialPath + ".meta";
+        string expectedMeta = $"{item.GameId}|{item.TranslationReleaseId}|{item.CleanVersion}";
+        try
+        {
+            string? existingMeta = File.Exists(partialMetaPath) ? File.ReadAllText(partialMetaPath, Encoding.UTF8) : null;
+            if (File.Exists(partialPath) && !string.Equals(existingMeta, expectedMeta, StringComparison.Ordinal))
+            {
+                File.Delete(partialPath);
+            }
+            File.WriteAllText(partialMetaPath, expectedMeta, Encoding.UTF8);
+        }
+        catch { }
 
         try
         {
@@ -1460,7 +1491,17 @@ public sealed class SgwStoreService
                 urlIdx++;
                 try
                 {
-                    headerFileName = await StreamDownloadWithResumeAsync(url, partialPath, item.FileSizeBytes, progress, ct).ConfigureAwait(false);
+                    long expectedBytes = chosenVariant?.SizeBytes > 0 ? chosenVariant.SizeBytes : item.FileSizeBytes;
+                    headerFileName = await StreamDownloadWithResumeAsync(url, partialPath, expectedBytes, progress, ct).ConfigureAwait(false);
+                    if (expectedBytes > 0 && File.Exists(partialPath))
+                    {
+                        long actualBytes = new FileInfo(partialPath).Length;
+                        if (actualBytes != expectedBytes)
+                        {
+                            try { File.Delete(partialPath); } catch { }
+                            throw new InvalidOperationException($"Downloaded size mismatch ({actualBytes} != {expectedBytes})");
+                        }
+                    }
                     downloaded = true;
                     break;
                 }
@@ -1568,6 +1609,46 @@ public sealed class SgwStoreService
         catch (Exception ex)
         {
             return new SgwDownloadResult(false, null, string.Empty, ex.Message);
+        }
+        finally
+        {
+            try { if (File.Exists(partialMetaPath)) File.Delete(partialMetaPath); } catch { }
+        }
+    }
+
+    internal static string ReadChdV5Sha1(string filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath) ||
+            !filePath.EndsWith(".chd", StringComparison.OrdinalIgnoreCase) ||
+            !File.Exists(filePath))
+        {
+            return string.Empty;
+        }
+        try
+        {
+            using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            Span<byte> header = stackalloc byte[124];
+            int total = 0;
+            while (total < header.Length)
+            {
+                int n = fs.Read(header[total..]);
+                if (n <= 0) break;
+                total += n;
+            }
+            if (total < 104) return string.Empty;
+            if (header[0] != 'M' || header[1] != 'C' || header[2] != 'o' || header[3] != 'm' ||
+                header[4] != 'p' || header[5] != 'r' || header[6] != 'H' || header[7] != 'D')
+            {
+                return string.Empty;
+            }
+            uint headerLen = (uint)((header[8] << 24) | (header[9] << 16) | (header[10] << 8) | header[11]);
+            uint version = (uint)((header[12] << 24) | (header[13] << 16) | (header[14] << 8) | header[15]);
+            if (headerLen < 124 || version != 5) return string.Empty;
+            return Convert.ToHexString(header.Slice(84, 20)).ToLowerInvariant();
+        }
+        catch
+        {
+            return string.Empty;
         }
     }
 
@@ -1858,8 +1939,8 @@ public sealed class SgwStoreService
             if (seen.Add(abs)) list.Add(abs);
         }
 
-        if (!string.IsNullOrWhiteSpace(directFileUrl)) Add(directFileUrl);
         if (releaseId > 0) Add($"/dl/{releaseId}");
+        if (!string.IsNullOrWhiteSpace(directFileUrl)) Add(directFileUrl);
         if (gameId > 0)
         {
             if (releaseId > 0) Add($"/dl/game/{gameId}");

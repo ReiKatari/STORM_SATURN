@@ -371,7 +371,11 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
             true
         }
         findPreference<Preference>("tv_calibration_mode")?.setOnPreferenceClickListener {
-            showTvCalibrationDialog(requireContext())
+            showTvCalibrationDialog(requireContext()) {
+                val sp = preferenceManager.sharedPreferences
+                findPreference<SwitchPreference>("tv_calibration_background")?.isChecked =
+                    sp?.getBoolean("tv_calibration_background", false) ?: false
+            }
             true
         }
         findPreference<SwitchPreference>("tv_calibration_background")?.setOnPreferenceChangeListener { _, newValue ->
@@ -532,6 +536,7 @@ class VideoPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         PreferenceManager.getDefaultSharedPreferences(ctx).registerOnSharedPreferenceChangeListener(prefChangeListener)
         updateRetroArchShaderSummary()
         val sp = PreferenceManager.getDefaultSharedPreferences(ctx)
+        findPreference<SwitchPreference>("tv_calibration_background")?.isChecked = sp.getBoolean("tv_calibration_background", false)
         val autoOrient = sp.getBoolean("auto_skin_bezel_orientation", false)
         val skinEnabled = sp.getBoolean("console_skin_enabled", false)
         var bezelEnabled = sp.getBoolean("image_bezel_enabled", false)

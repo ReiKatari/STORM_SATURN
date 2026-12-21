@@ -10,8 +10,11 @@ import android.view.MotionEvent
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import com.stormsaturn.emulator.ui.common.StormBlockFocusCycle
-import com.stormsaturn.emulator.ui.common.StormTvCalibrationOverlayView
+import com.stormsaturn.emulator.ui.common.StormTvCalibrationBackgroundLayer
 import com.stormsaturn.emulator.ui.common.TvCalibrationMode
 import android.view.View
 import android.view.ViewGroup
@@ -110,7 +113,10 @@ class SettingsActivity :
 
     private lateinit var binding: ActivitySettingsBinding
     private var accentChangeListener: ((String) -> Unit)? = null
-    private var tvCalibrationOverlayView: StormTvCalibrationOverlayView? = null
+    private var tvCalibrationComposeView: ComposeView? = null
+    private val tvCalBgEnabledState = mutableStateOf(false)
+    private val tvCalModeState = mutableStateOf(TvCalibrationMode.OFF)
+    private val tvCalIsDarkState = mutableStateOf(true)
     private var tvCalibrationPrefs: SharedPreferences? = null
     private var currentThemeBgInt: Int = android.graphics.Color.BLACK
     private val tvCalibrationPrefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -251,7 +257,11 @@ class SettingsActivity :
     }
 
     private fun applyImmersiveMode() {
-        window.applyImmersiveFullscreen()
+        window.decorView.post {
+            if (!isFinishing && !isDestroyed) {
+                runCatching { window.applyImmersiveFullscreen() }
+            }
+        }
     }
 
     override fun onResume() {
@@ -337,7 +347,8 @@ class SettingsActivity :
 
     private fun setupTvCalibrationOverlay() {
         val root = binding.root as? ViewGroup ?: return
-        val overlay = StormTvCalibrationOverlayView(this).apply {
+        val overlay = ComposeView(this).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             layoutParams = ConstraintLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -345,9 +356,16 @@ class SettingsActivity :
             isFocusable = false
             isClickable = false
             visibility = View.GONE
+            setContent {
+                StormTvCalibrationBackgroundLayer(
+                    mode = tvCalModeState.value,
+                    enabled = tvCalBgEnabledState.value,
+                    isDarkTheme = tvCalIsDarkState.value,
+                )
+            }
         }
         root.addView(overlay, 0)
-        tvCalibrationOverlayView = overlay
+        tvCalibrationComposeView = overlay
         tvCalibrationPrefs = PreferenceManager.getDefaultSharedPreferences(this).also {
             it.registerOnSharedPreferenceChangeListener(tvCalibrationPrefListener)
         }
@@ -359,15 +377,16 @@ class SettingsActivity :
         val bgEnabled = prefs.getBoolean("tv_calibration_background", false)
         val mode = TvCalibrationMode.fromId(prefs.getString("tv_calibration_mode", "off"))
         val active = bgEnabled && mode != TvCalibrationMode.OFF
-        tvCalibrationOverlayView?.let { overlay ->
-            overlay.mode = mode
-            overlay.overlayEnabled = active
-            overlay.isDarkTheme = com.stormsaturn.emulator.ui.theme.AppThemeManager.isDarkTheme(this)
-            overlay.visibility = if (active) View.VISIBLE else View.GONE
-        }
-        val barBg = if (active) android.graphics.Color.TRANSPARENT else currentThemeBgInt
-        binding.viewStatusBarBackground.setBackgroundColor(barBg)
-        binding.toolbar.setBackgroundColor(barBg)
+        tvCalBgEnabledState.value = active
+        tvCalModeState.value = mode
+        tvCalIsDarkState.value = com.stormsaturn.emulator.ui.theme.AppThemeManager.isDarkTheme(this)
+        tvCalibrationComposeView?.visibility = if (active) View.VISIBLE else View.GONE
+        val bg = if (active) android.graphics.Color.TRANSPARENT else currentThemeBgInt
+        binding.root.setBackgroundColor(currentThemeBgInt)
+        binding.viewStatusBarBackground.setBackgroundColor(bg)
+        binding.toolbar.setBackgroundColor(bg)
+        binding.settingsContainer.setBackgroundColor(bg)
+        binding.settingsFooter.root.setBackgroundColor(bg)
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {

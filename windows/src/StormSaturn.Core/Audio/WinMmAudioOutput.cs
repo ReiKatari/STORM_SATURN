@@ -85,9 +85,11 @@ public sealed unsafe partial class WinMmAudioOutput : IDisposable
     private bool _disposed;
     private long _backpressureWaits;
     private long _droppedBuffers;
+    private readonly StormStereoPanoramaDsp _stereoPanorama = new();
 
     public bool IsMuted { get; set; }
     public float Volume { get; set; } = 1.0f;
+    public int StereoPanoramaLevel { get; set; }
     public int SampleRate => _sampleRate;
     public bool IsOpened => _hWaveOut != nint.Zero;
     public long BackpressureWaits => Interlocked.Read(ref _backpressureWaits);
@@ -109,6 +111,7 @@ public sealed unsafe partial class WinMmAudioOutput : IDisposable
             if (_hWaveOut != nint.Zero && _sampleRate == clamped) return;
             CloseDeviceLocked();
             _sampleRate = clamped;
+            _stereoPanorama.SetSampleRate(_sampleRate);
             OpenDeviceLocked(_sampleRate);
         }
     }
@@ -149,6 +152,7 @@ public sealed unsafe partial class WinMmAudioOutput : IDisposable
                 hdr->dwFlags = 0;
                 _inFlight[i] = false;
             }
+            _stereoPanorama.SetSampleRate(sampleRate);
             BeginHighResTimer();
         }
         catch
@@ -314,6 +318,12 @@ public sealed unsafe partial class WinMmAudioOutput : IDisposable
             }
         }
 
+        int panoLevel = Math.Clamp(StereoPanoramaLevel, 0, 12);
+        if (!IsMuted && Volume > 0.001f && panoLevel > 0)
+        {
+            _stereoPanorama.ApplyInterleavedS16(dst, sampleCount / Channels, panoLevel, _sampleRate, true);
+        }
+
         hdr->lpData = _pcmBuffers[chosen];
         hdr->dwBufferLength = (uint)(sampleCount * sizeof(short));
         hdr->dwFlags = 0;
@@ -336,6 +346,7 @@ public sealed unsafe partial class WinMmAudioOutput : IDisposable
         if (!OperatingSystem.IsWindows() || _hWaveOut == nint.Zero) return;
         lock (_lock)
         {
+            _stereoPanorama.Reset();
             if (_hWaveOut == nint.Zero) return;
             waveOutReset(_hWaveOut);
             for (int i = 0; i < PoolCount; i++)

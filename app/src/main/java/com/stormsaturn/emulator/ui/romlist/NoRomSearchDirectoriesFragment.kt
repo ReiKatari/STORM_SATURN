@@ -33,7 +33,18 @@ import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.preference.PreferenceManager
+import com.stormsaturn.emulator.ui.common.TvCalibrationMode
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -161,8 +172,23 @@ private fun NoDirectoriesScreen(
     onActionClick: () -> Unit,
 ) {
     val colors = watermelon
+    val ctx = LocalContext.current
+    val prefs = remember(ctx) { PreferenceManager.getDefaultSharedPreferences(ctx) }
+    var tvCalBgEnabled by remember { mutableStateOf(prefs.getBoolean("tv_calibration_background", false)) }
+    var tvCalMode by remember { mutableStateOf(TvCalibrationMode.fromId(prefs.getString("tv_calibration_mode", "off"))) }
+    DisposableEffect(prefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
+            when (key) {
+                "tv_calibration_background" -> tvCalBgEnabled = sp.getBoolean(key, false)
+                "tv_calibration_mode" -> tvCalMode = TvCalibrationMode.fromId(sp.getString(key, "off"))
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    val tvCalActive = tvCalBgEnabled && tvCalMode != TvCalibrationMode.OFF
 
-    Surface(color = colors.bg, modifier = Modifier.fillMaxSize()) {
+    Surface(color = if (tvCalActive) Color.Transparent else colors.bg, modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
             // Unified Top Header identical to RomBrowserScreen
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -236,53 +262,66 @@ private fun NoDirectoriesScreen(
                 if (!pickerNotFound) {
                     Spacer(Modifier.height(28.dp))
 
-                    Button(
-                        onClick = onActionClick,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            backgroundColor = Color(0xFF00E5FF),
-                            contentColor = Color.Black,
-                        ),
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Icon(
-                            Icons.Filled.FolderOpen,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                            tint = Color.Black,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = if (isPickerDisabled) {
-                                stringResource(R.string.file_picker_settings)
-                            } else {
-                                stringResource(R.string.set_rom_directory)
-                            },
-                            fontFamily = SpaceGrotesk,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.5.sp,
-                        )
-                    }
+                        Button(
+                            onClick = onActionClick,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                backgroundColor = colors.surface2.copy(alpha = if (colors.isDark) 0.80f else 0.92f),
+                                contentColor = Color(0xFF00E5FF),
+                            ),
+                            border = BorderStroke(1.dp, Color(0xFF00E5FF).copy(alpha = 0.65f)),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier.weight(1f).height(48.dp),
+                        ) {
+                            Icon(
+                                Icons.Filled.FolderOpen,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = Color(0xFF00E5FF),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = if (isPickerDisabled) {
+                                    stringResource(R.string.file_picker_settings)
+                                } else {
+                                    stringResource(R.string.set_rom_directory)
+                                },
+                                fontFamily = SpaceGrotesk,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.5.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                                color = colors.text,
+                            )
+                        }
 
-                    Spacer(Modifier.height(12.dp))
-
-                    androidx.compose.material.OutlinedButton(
-                        onClick = onOpenSingleRom,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            backgroundColor = Color.Transparent,
-                            contentColor = colors.text,
-                        ),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, colors.line),
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.action_open_single_rom),
-                            fontFamily = SpaceGrotesk,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.sp,
-                            color = colors.text,
-                        )
+                        androidx.compose.material.OutlinedButton(
+                            onClick = onOpenSingleRom,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                backgroundColor = colors.surface2.copy(alpha = if (colors.isDark) 0.72f else 0.88f),
+                                contentColor = colors.text,
+                            ),
+                            border = BorderStroke(1.dp, colors.line),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier.weight(1f).height(48.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.action_open_single_rom),
+                                fontFamily = SpaceGrotesk,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.5.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                                color = colors.text,
+                            )
+                        }
                     }
                     if (storageVolumes.isNotEmpty()) {
                         Spacer(Modifier.height(14.dp))

@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -462,10 +463,12 @@ fun RomBrowserScreen(
         }
     }
 
-    Surface(color = colors.bg, modifier = Modifier.fillMaxSize()) {
+    val tvCalActive = tvCalBgEnabled && tvCalMode != TvCalibrationMode.OFF
+    Surface(color = if (tvCalActive) Color.Transparent else colors.bg, modifier = Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .then(if (tvCalActive) Modifier.background(colors.bg) else Modifier)
                 .stormBlockFocusCycle(blockFocusCycle),
         ) {
             StormTvCalibrationBackgroundLayer(
@@ -490,6 +493,7 @@ fun RomBrowserScreen(
                     onOpenSettings = onOpenSettings,
                     onOpenPlayerStats = onOpenPlayerStats,
                     onReportProblem = onReportProblem,
+                    transparentBackground = tvCalActive,
                 )
 
                 if (scanningStatus == RomScanningStatus.SCANNING) {
@@ -854,7 +858,7 @@ fun RomBrowserScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(colors.bg)
+                            .background(if (tvCalActive) Color.Transparent else colors.bg)
                             .padding(vertical = if (androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }) 4.dp else 6.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -1272,6 +1276,40 @@ private fun letterForIndex(alphabetIndex: Map<Char, Int>, currentIndex: Int): Ch
 }
 
 @Composable
+private fun ScanningLibraryCard() {
+    val colors = watermelon
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.surface2.copy(alpha = if (colors.isDark) 0.82f else 0.92f))
+            .border(1.dp, colors.line, RoundedCornerShape(18.dp))
+            .padding(horizontal = 28.dp, vertical = 22.dp),
+    ) {
+        CircularProgressIndicator(
+            color = colors.green,
+            strokeWidth = 3.dp,
+            modifier = Modifier.size(34.dp),
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = stringResource(R.string.library_scanning_title),
+            color = colors.text,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            text = stringResource(R.string.library_scanning_subtitle),
+            color = colors.text2,
+            fontSize = 12.sp,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
 private fun EmptyState(
     filter: RomFilter,
     modFilter: com.stormsaturn.emulator.domain.model.RomModFilter = com.stormsaturn.emulator.domain.model.RomModFilter.NONE,
@@ -1280,9 +1318,7 @@ private fun EmptyState(
     val colors = watermelon
     Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
         if (isScanning) {
-            CircularProgressIndicator(
-                color = colors.red,
-            )
+            ScanningLibraryCard()
         } else {
             val msg = if (modFilter != com.stormsaturn.emulator.domain.model.RomModFilter.NONE) {
                 stringResource(R.string.rom_filter_mod_empty)
@@ -1302,11 +1338,21 @@ private fun EmptyState(
                     RomFilter.HAS_SAVES -> stringResource(R.string.no_roms_found)
                 }
             }
-            Text(
-                text = msg,
-                color = colors.text2,
-                textAlign = TextAlign.Center,
-            )
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(colors.surface2.copy(alpha = if (colors.isDark) 0.78f else 0.88f))
+                    .border(1.dp, colors.line, RoundedCornerShape(16.dp))
+                    .padding(horizontal = 24.dp, vertical = 18.dp),
+            ) {
+                Text(
+                    text = msg,
+                    color = colors.text,
+                    fontSize = 14.sp,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }

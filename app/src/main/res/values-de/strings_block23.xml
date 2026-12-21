@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_all_files_dialog_title">Zugriff auf alle Dateien</string>
+    <string name="storage_all_files_dialog_message">Gewahren Sie Zugriff auf alle Dateien, um Sega-Saturn-Images, BIOS-Dateien, Spielstande und Sicherungen direkt aus dem gemeinsamen Speicher zu laden. Sie konnen dies uberspringen und Ordner manuell wahlen.</string>
+    <string name="storage_all_files_dialog_allow">Einstellungen offnen</string>
+    <string name="storage_all_files_dialog_later">Spater</string>
+    <string name="library_scanning_title">Bibliothek wird gescannt...</string>
+    <string name="library_scanning_subtitle">Konfigurierte Ordner werden nach Sega-Saturn- und ST-V-Images durchsucht</string>
+</resources>
