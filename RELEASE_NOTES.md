@@ -1,55 +1,37 @@
-# STORM SATURN 2.4.11
+# STORM SATURN 2.4.12
 
-## Русский (RU)
-- Унифицированы русские подписи настроек и меню (убраны сокращения и лишние скобки).
-- Переведены всплывающие окна на единый стиль `StormModalDialog` и темные темы `WatermelonAlertDialog`.
-- Устранены горизонтальные скролл-ленты и переполненные строки в фильтрах достижений, настройках ROM, обновлениях и диалогах.
-- Переведен JIT-аллокатор `STORM COMPILER` на строгий W^X (`memfd_create` / `mprotect`), удален `-ffast-math` с 3D-рендерера VDP, добавлены NEON-хелперы, SIMD `diff_segment_64` для rewind и кэш `std::exp` в `StormAudioStereoPanorama`.
-- Добавлены стабильные `key =` для `LazyColumn`, тесты геометрии оверлея и скалярного паритета SIMD, включены флаги сборки Release (`/Gy /OPT:REF /OPT:ICF`, `--gc-sections`).
+## Русский
+- **STORM SATURN 2.4.12 (блок 26-27, E323-E332, 332 правила):** Обновлен экран SGW («Все платформы»), диалог доступа к хранилищу StormModalDialog, окно обновлений и многострочные читы. Единый экран STORM GAMES WORLD (верхний список «Все платформы» со счетчиком справа, 3 выпадающих списка), единое меню паузы без лишнего баннера фильтра, многострочный ввод чит-кодов с кнопкой «Добавить к коду».
 
-## English (EN)
-- Unified Russian settings nomenclature (removed abbreviations and extraneous parentheticals).
-- Wrapped Compose dialogs in `StormModalDialog` and styled XML `AlertDialog.Builder` calls with `WatermelonAlertDialog`.
-- Replaced non-exempt horizontal scroll strips and fixed cramped rows across filters, ROM settings, updates, and overlays.
-- Upgraded `STORM COMPILER` JIT allocation to strict W^X (`memfd_create` / toggle), removed `-ffast-math` from 3D VDP renderer, added NEON helpers, SIMD rewind `diff_segment_64`, and cached `std::exp` in `StormAudioStereoPanorama`.
-- Added stable `LazyColumn` keys, overlay-geometry and SIMD parity unit tests, and Release GC linker flags (`/Gy /OPT:REF /OPT:ICF`, `--gc-sections`).
+## English
+- **STORM SATURN 2.4.12 (Block 26-27, E323-E332, 332 rules):** Updated SGW screen ("All platforms"), StormModalDialog storage prompt, update dialog, and multi-line cheats. Unified STORM GAMES WORLD screen (top "All platforms" dropdown with count badge on the right, 3 dropdowns total), unified Pause Menu without the filter banner, and multi-line cheat code input with "Add to code".
 
-## Espanol (ES)
-- Unificada la nomenclatura en 12 idiomas, dialogos `StormModalDialog` / `WatermelonAlertDialog` y filtros sin desplazamiento horizontal.
-- JIT W^X estricto, sin `-ffast-math` en VDP 3D, `std::exp` en cache en `StormAudioStereoPanorama`, rewind SIMD y banderas Release GC.
+## Español
+- **STORM SATURN 2.4.12 (bloques 26-27, E323-E332, 332 reglas):** Pantalla STORM GAMES WORLD unificada ("Todas las plataformas", 3 listas), menu de pausa unificado sin banner de filtro y editor de trucos multilinea con "Añadir al código".
 
-## Francais (FR)
-- Nomenclature unifiee sur 12 langues, boites de dialogue `StormModalDialog` / `WatermelonAlertDialog` et filtres sans defilement horizontal.
-- JIT W^X strict, `-ffast-math` retire du rendu VDP 3D, `std::exp` mis en cache dans `StormAudioStereoPanorama`, rewind SIMD et options Release GC.
+## Français
+- **STORM SATURN 2.4.12 (blocs 26-27, E323-E332, 332 règles) :** Écran STORM GAMES WORLD unifié ("Toutes les plateformes", 3 listes), menu pause unifié sans bannière de filtre et saisie de codes de triche multiligne avec "Ajouter au code".
 
-## Deutsch (DE)
-- Vereinheitlichte 12-Sprachen-Nomenklatur, `StormModalDialog` / `WatermelonAlertDialog` und Filter ohne horizontales Scrollen.
-- Striktes W^X-JIT, `-ffast-math` vom 3D-VDP-Renderer entfernt, `std::exp` in `StormAudioStereoPanorama` zwischengespeichert, SIMD-Rewind und Release-GC-Flags.
+## Deutsch
+- **STORM SATURN 2.4.12 (Block 26-27, E323-E332, 332 Regeln):** Vereinheitlichter STORM GAMES WORLD-Bildschirm ("Alle Plattformen", 3 Listen), einheitliches Pausenmenü ohne Filterbanner und mehrzeilige Cheat-Eingabe mit "Zum Code hinzufügen".
 
-## Italiano (IT)
-- Nomenclatura unificata in 12 lingue, finestre `StormModalDialog` / `WatermelonAlertDialog` e filtri senza scorrimento orizzontale.
-- JIT W^X rigoroso, `-ffast-math` rimosso dal renderer VDP 3D, `std::exp` in cache in `StormAudioStereoPanorama`, rewind SIMD e flag Release GC.
+## Italiano
+- **STORM SATURN 2.4.12 (blocchi 26-27, E323-E332, 332 regole):** Schermata STORM GAMES WORLD unificata ("Tutte le piattaforme", 3 menu), menu pausa unificato senza banner filtro e codici trucco multilinea con "Aggiungi al codice".
 
-## Portugues do Brasil (pt-BR)
-- Nomenclatura unificada em 12 idiomas, dialogos `StormModalDialog` / `WatermelonAlertDialog` e filtros sem rolagem horizontal.
-- JIT W^X estrito, `-ffast-math` removido do renderizador VDP 3D, `std::exp` em cache em `StormAudioStereoPanorama`, rewind SIMD e flags Release GC.
+## Português (Brasil)
+- **STORM SATURN 2.4.12 (blocos 26-27, E323-E332, 332 regras):** Tela STORM GAMES WORLD unificada ("Todas as plataformas", 3 listas), menu de pausa unificado sem banner de filtro e entrada multilinha de cheats com "Adicionar ao código".
 
-## Bahasa Indonesia (ID)
-- Penyeragaman istilah 12 bahasa, dialog `StormModalDialog` / `WatermelonAlertDialog`, dan filter tanpa gulir horizontal.
-- JIT W^X ketat, `-ffast-math` dihapus dari renderer VDP 3D, cache `std::exp` di `StormAudioStereoPanorama`, rewind SIMD, dan flag Release GC.
+## Bahasa Indonesia
+- **STORM SATURN 2.4.12 (blok 26-27, E323-E332, 332 aturan):** Layar STORM GAMES WORLD terpadu ("Semua platform", 3 dropdown), menu jeda terpadu tanpa banner filter, dan input cheat multibaris dengan "Tambah ke kode".
 
-## 日本語 (JA)
-- 12言語の設定表記を統一し、`StormModalDialog` / `WatermelonAlertDialog` および横スクロールのないフィルタレイアウトへ改善しました。
-- 厳格なW^X JIT、3D VDPからの`-ffast-math`削除、`StormAudioStereoPanorama`の`std::exp`キャッシュ、SIMDリワインド、Release GCフラグを適用しました。
+## 日本語
+- **STORM SATURN 2.4.12 (ブロック26-27、E323-E332、332ルール):** STORM GAMES WORLD画面（「すべてのプラットフォーム」、3つのドロップダウン）、フィルターバナーなしの統一ポーズメニュー、「コードに追加」付き複数行チート入力に対応しました。
 
-## 한국어 (KO)
-- 12개 언어 설정 명칭을 통일하고 `StormModalDialog` / `WatermelonAlertDialog` 및 가로 스크롤 없는 필터 레이아웃으로 개선했습니다.
-- 엄격한 W^X JIT, 3D VDP `-ffast-math` 제거, `StormAudioStereoPanorama` `std::exp` 캐시, SIMD 되감기, Release GC 플래그를 적용했습니다.
+## 한국어
+- **STORM SATURN 2.4.12 (블록 26-27, E323-E332, 332규칙):** STORM GAMES WORLD 통합 화면("모든 플랫폼", 3개 드롭다운), 필터 배너 없는 통합 일시정지 메뉴 및 "코드에 추가" 다중 행 치트 입력을 지원합니다.
 
-## 简体中文 (zh-Hans)
-- 统一12种语言设置术语，接入`StormModalDialog` / `WatermelonAlertDialog`并移除筛选条横向滚动。
-- 启用严格W^X JIT，移除3D VDP渲染器`-ffast-math`，缓存`StormAudioStereoPanorama`中的`std::exp`，添加SIMD回溯与Release GC链接参数。
+## 简体中文
+- **STORM SATURN 2.4.12 (第26-27批，E323-E332，332条规则)：** 统一 STORM GAMES WORLD 界面（顶部“所有平台”下拉框与右侧计数、共3个下拉框）、移除暂停菜单中的滤镜横幅，并支持带“添加到代码”按钮的多行金手指输入。
 
-## हिन्दी (HI)
-- 12 भाषाओं में सेटिंग्स नामकरण एकरूप किया गया, `StormModalDialog` / `WatermelonAlertDialog` और बिना क्षैतिज स्क्रॉल वाले फ़िल्टर जोड़े गए।
-- सख्त W^X JIT, 3D VDP से `-ffast-math` हटाना, `StormAudioStereoPanorama` में `std::exp` कैश, SIMD रिवाइंड और Release GC फ़्लैग लागू किए गए।
+## हिन्दी
+- **STORM SATURN 2.4.12 (ब्लॉक 26-27, E323-E332, 332 नियम):** एकीकृत STORM GAMES WORLD स्क्रीन ("सभी प्लेटफ़ॉर्म", 3 ड्रॉपडाउन), फ़िल्टर बैनर रहित एकीकृत पॉज़ मेनू और "कोड में जोड़ें" के साथ मल्टी-लाइन चीट इनपुट।

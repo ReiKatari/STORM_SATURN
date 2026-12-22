@@ -405,7 +405,7 @@
     <string name="update_download_source_github">GitHub</string>
     <string name="update_download_source_sgw">STORM GAMES WORLD</string>
     <string name="storm_unified_core_title">STORM CORE</string>
-    <string name="sgw_tab_all_platforms">Todos</string>
+    <string name="sgw_tab_all_platforms">Todas as plataformas</string>
     <string name="saturn_pause_controller_mode">Controle 6B / 3D</string>
     <string name="saturn_image_bezel_enable">Molduras (Bezels) artisticas</string>
     <string name="saturn_image_bezel_enable_summary">Artes para Saturn e ST-V com ajuste automatico em paisagem e retrato</string>

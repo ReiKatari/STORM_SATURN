@@ -323,6 +323,27 @@ private fun NoDirectoriesScreen(
                             )
                         }
                     }
+                    Spacer(Modifier.height(10.dp))
+                    androidx.compose.material.OutlinedButton(
+                        onClick = {
+                            ctx.startActivity(Intent(ctx, com.stormsaturn.emulator.sgw.SgwStoreActivity::class.java))
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            backgroundColor = Color(0xFF00E5FF).copy(alpha = 0.14f),
+                            contentColor = Color(0xFF00E5FF),
+                        ),
+                        border = BorderStroke(1.dp, Color(0xFF00E5FF).copy(alpha = 0.55f)),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.sgw_store_title),
+                            fontFamily = SpaceGrotesk,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                        )
+                    }
                     if (storageVolumes.isNotEmpty()) {
                         Spacer(Modifier.height(14.dp))
                         Row(

@@ -474,7 +474,7 @@
     <string name="update_download_source_ask">Ask each time</string>
     <string name="update_download_source_github">GitHub</string>
     <string name="update_download_source_sgw">STORM GAMES WORLD</string>
-    <string name="sgw_tab_all_platforms">All</string>
+    <string name="sgw_tab_all_platforms">All platforms</string>
     <string name="saturn_pause_controller_mode">Controller 6B / 3D</string>
     <string name="saturn_image_bezel_enable">Artistic Hardware Bezels</string>
     <string name="saturn_image_bezel_enable_summary">Frame viewport with themed artwork for Saturn and ST-V (auto-adapts to landscape and portrait)</string>

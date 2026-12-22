@@ -405,7 +405,7 @@
     <string name="update_download_source_github">GitHub</string>
     <string name="update_download_source_sgw">STORM GAMES WORLD</string>
     <string name="storm_unified_core_title">STORM CORE</string>
-    <string name="sgw_tab_all_platforms">全部</string>
+    <string name="sgw_tab_all_platforms">所有平台</string>
     <string name="saturn_pause_controller_mode">手柄 6B / 3D</string>
     <string name="saturn_image_bezel_enable">主机艺术边框 (Bezel)</string>
     <string name="saturn_image_bezel_enable_summary">为 Saturn 和 ST-V 自动适配横屏与竖屏边框画面</string>

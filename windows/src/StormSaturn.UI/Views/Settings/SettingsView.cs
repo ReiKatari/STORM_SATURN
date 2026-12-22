@@ -391,33 +391,6 @@ public sealed class SettingsView : Grid
         sp.Children.Add(MakeCheck(LocalizationService.T("ChkTransMesh"), s.TransparentMesh, v => { s.TransparentMesh = v; SaveNow(); }));
         sp.Children.Add(MakeCheck(LocalizationService.T("ChkRewind"), s.RewindEnabled, v => { s.RewindEnabled = v; SaveNow(); }));
 
-        float[] rwSpeeds = [0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f];
-        string[] rwLabels = ["0.5x", "1x", "1.5x", "2x", "3x", "4x"];
-        int rwSelIdx = Array.FindIndex(rwSpeeds, x => Math.Abs(x - s.RewindSpeedMultiplier) < 0.08f);
-        if (rwSelIdx < 0) rwSelIdx = 1;
-        sp.Children.Add(LabelRow(LocalizationService.T("LblRewindSpeed"), MakeEnumCombo(
-            rwLabels,
-            rwSelIdx,
-            v =>
-            {
-                s.RewindSpeedMultiplier = rwSpeeds[Math.Clamp(v, 0, rwSpeeds.Length - 1)];
-                StormSaturnUiState.Instance.Emulator.SetRewindSpeedMultiplier(s.RewindSpeedMultiplier);
-                SaveNow();
-            })));
-
-        float[] ffSpeeds = [1.5f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f];
-        string[] ffLabels = ["1.5x", "2x", "3x", "4x", "6x", "8x"];
-        int ffSelIdx = Array.FindIndex(ffSpeeds, x => Math.Abs(x - s.FastForwardMultiplier) < 0.2f);
-        if (ffSelIdx < 0) ffSelIdx = 2;
-        sp.Children.Add(LabelRow(LocalizationService.T("LblFastForwardSpeed"), MakeEnumCombo(
-            ffLabels,
-            ffSelIdx,
-            v =>
-            {
-                s.FastForwardMultiplier = ffSpeeds[Math.Clamp(v, 0, ffSpeeds.Length - 1)];
-                SaveNow();
-            })));
-
         // BIOS Status Summary Card
         sp.Children.Add(SectionTitle(LocalizationService.T("SecBiosTitle")));
         string biosDir = !string.IsNullOrWhiteSpace(s.CustomBiosDirectory) ? s.CustomBiosDirectory : SaturnPaths.BiosDirectory;
@@ -1320,6 +1293,34 @@ public sealed class SettingsView : Grid
             [LocalizationService.T("FfModeToggle"), LocalizationService.T("FfModeHold")],
             string.Equals(s.FastForwardMode, "hold", StringComparison.OrdinalIgnoreCase) ? 1 : 0,
             v => { s.FastForwardMode = v == 1 ? "hold" : "toggle"; SaveNow(); })));
+
+        // E322: Keep FF/Rewind speeds solely inside Controls & Gamepads tab
+        float[] rwSpeeds = [0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f];
+        string[] rwLabels = ["0.5x", "1x", "1.5x", "2x", "3x", "4x"];
+        int rwSelIdx = Array.FindIndex(rwSpeeds, x => Math.Abs(x - s.RewindSpeedMultiplier) < 0.08f);
+        if (rwSelIdx < 0) rwSelIdx = 1;
+        sp.Children.Add(LabelRow(LocalizationService.T("LblRewindSpeed"), MakeEnumCombo(
+            rwLabels,
+            rwSelIdx,
+            v =>
+            {
+                s.RewindSpeedMultiplier = rwSpeeds[Math.Clamp(v, 0, rwSpeeds.Length - 1)];
+                StormSaturnUiState.Instance.Emulator.SetRewindSpeedMultiplier(s.RewindSpeedMultiplier);
+                SaveNow();
+            })));
+
+        float[] ffSpeeds = [1.5f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f];
+        string[] ffLabels = ["1.5x", "2x", "3x", "4x", "6x", "8x"];
+        int ffSelIdx = Array.FindIndex(ffSpeeds, x => Math.Abs(x - s.FastForwardMultiplier) < 0.2f);
+        if (ffSelIdx < 0) ffSelIdx = 2;
+        sp.Children.Add(LabelRow(LocalizationService.T("LblFastForwardSpeed"), MakeEnumCombo(
+            ffLabels,
+            ffSelIdx,
+            v =>
+            {
+                s.FastForwardMultiplier = ffSpeeds[Math.Clamp(v, 0, ffSpeeds.Length - 1)];
+                SaveNow();
+            })));
 
         sp.Children.Add(MakeCheck(LocalizationService.T("ChkEnableTouchControls"), s.ShowTouchControls, v =>
         {

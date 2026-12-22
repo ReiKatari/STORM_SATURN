@@ -100,7 +100,8 @@ import com.stormsaturn.emulator.ui.common.StormColorPill
 import com.stormsaturn.emulator.ui.common.StormCoverPlatformPill
 import com.stormsaturn.emulator.ui.common.StormDropdownOption
 import com.stormsaturn.emulator.ui.common.StormPillPalette
-import com.stormsaturn.emulator.ui.common.StormPlatformDropdown
+import com.stormsaturn.emulator.ui.common.StormIconDropdown
+import com.stormsaturn.emulator.ui.common.StormBottomBackBar
 import com.stormsaturn.emulator.ui.common.UnifiedBackButton
 import com.stormsaturn.emulator.ui.common.WatermelonRowSeparator
 import com.stormsaturn.emulator.ui.common.bouncingClickable
@@ -586,20 +587,9 @@ fun SgwStoreScreen(
                     iconRes = R.drawable.ic_plat_stv,
                     count = state.stvCount,
                 ),
-                StormDropdownOption(
-                    value = SgwStoreTab.TRANSLATIONS,
-                    label = stringResource(R.string.sgw_tab_translations),
-                    iconRes = R.drawable.ic_cat_translations,
-                    count = state.translationsCount,
-                ),
-                StormDropdownOption(
-                    value = SgwStoreTab.UPDATES,
-                    label = stringResource(R.string.sgw_tab_updates, state.updatesCount),
-                    vectorIcon = Icons.Filled.SystemUpdateAlt,
-                    count = state.updatesCount,
-                ),
+
             )
-            StormPlatformDropdown(
+            StormIconDropdown(
                 selectedValue = state.filter,
                 options = platformDropdownOptions,
                 onSelected = { tab ->
@@ -678,14 +668,14 @@ fun SgwStoreScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                StormPlatformDropdown(
+                StormIconDropdown(
                     selectedValue = statusFilter,
                     options = statusDropdownOptions,
                     onSelected = { statusFilter = it },
                     isActive = statusFilter != SgwSourceFilter.All,
                     modifier = Modifier.weight(1f),
                 )
-                StormPlatformDropdown(
+                StormIconDropdown(
                     selectedValue = regionFilter,
                     options = regionDropdownOptions,
                     onSelected = { regionFilter = it },
@@ -916,15 +906,7 @@ fun SgwStoreScreen(
                 )
             }
             WatermelonRowSeparator()
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(colors.bg)
-                    .padding(vertical = if (androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }) 4.dp else 6.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                UnifiedBackButton(onClick = onBack)
-            }
+            StormBottomBackBar(onBack = onBack)
         }
         }
 

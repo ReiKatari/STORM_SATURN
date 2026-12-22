@@ -402,7 +402,7 @@
     <string name="update_download_source_github">GitHub</string>
     <string name="update_download_source_sgw">STORM GAMES WORLD</string>
     <string name="storm_unified_core_title">STORM CORE</string>
-    <string name="sgw_tab_all_platforms">Tout</string>
+    <string name="sgw_tab_all_platforms">Toutes les plateformes</string>
     <string name="saturn_pause_controller_mode">Manette 6B / 3D</string>
     <string name="saturn_image_bezel_enable">Bordures (Bezels) console</string>
     <string name="saturn_image_bezel_enable_summary">Habillage Saturn et ST-V adapte automatiquement en paysage et portrait</string>

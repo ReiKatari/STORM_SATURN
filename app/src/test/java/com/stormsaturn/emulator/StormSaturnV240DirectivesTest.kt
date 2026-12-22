@@ -120,7 +120,7 @@ class StormSaturnV240DirectivesTest {
         assertFalse(skinPicker.contains("horizontalScroll"))
         assertTrue(skinPicker.contains("StormPlatformDropdown"))
         assertFalse(sgwStore.contains("LazyRow("))
-        assertTrue(sgwStore.contains("StormPlatformDropdown"))
+        assertTrue(sgwStore.contains("StormIconDropdown"))
         assertFalse(shaderDialogs.contains("LazyRow("))
         assertFalse(shaderDialogs.contains("horizontalScroll"))
         assertTrue(shaderDialogs.contains("StormPlatformDropdown"))

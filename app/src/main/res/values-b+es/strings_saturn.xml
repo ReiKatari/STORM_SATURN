@@ -404,7 +404,7 @@
     <string name="update_download_source_github">GitHub</string>
     <string name="update_download_source_sgw">STORM GAMES WORLD</string>
     <string name="storm_unified_core_title">STORM CORE</string>
-    <string name="sgw_tab_all_platforms">Todos</string>
+    <string name="sgw_tab_all_platforms">Todas las plataformas</string>
     <string name="saturn_pause_controller_mode">Mando 6B / 3D</string>
     <string name="saturn_image_bezel_enable">Marcos (Bezels) artisticos</string>
     <string name="saturn_image_bezel_enable_summary">Arte de sistema para Saturn y ST-V con ajuste automatico horizontal y vertical</string>

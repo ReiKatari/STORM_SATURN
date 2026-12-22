@@ -805,14 +805,17 @@ class RomListActivity : AppCompatActivity() {
             if (!android.os.Environment.isExternalStorageManager()) {
                 val alreadyPromptedAllFiles = prefs.getBoolean("storage_all_files_prompted", false)
                 if (!alreadyPromptedAllFiles) {
-                    prefs.edit().putBoolean("storage_all_files_prompted", true).commit()
                     window.decorView.post {
                         if (isFinishing || isDestroyed) return@post
-                        AlertDialog.Builder(this, com.stormsaturn.emulator.R.style.WatermelonAlertDialog)
-                            .setTitle(R.string.storage_all_files_dialog_title)
-                            .setMessage(R.string.storage_all_files_dialog_message)
-                            .setCancelable(true)
-                            .setPositiveButton(R.string.storage_all_files_dialog_allow) { _, _ ->
+                        if (prefs.getBoolean("storage_all_files_prompted", false)) return@post
+                        val markPrompted = {
+                            prefs.edit().putBoolean("storage_all_files_prompted", true).commit()
+                        }
+                        showStoragePermissionPromptDialog(
+                            activity = this,
+                            onLater = { markPrompted() },
+                            onGrant = {
+                                markPrompted()
                                 val intent = Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
                                     data = android.net.Uri.parse("package:$packageName")
                                     addFlags(Intent.FLAG_ACTIVITY_NO_HISTORY)
@@ -830,10 +833,8 @@ class RomListActivity : AppCompatActivity() {
                                         Toast.makeText(this, R.string.rom_search_dir_saf_fallback_hint, Toast.LENGTH_LONG).show()
                                     }
                                 }
-                            }
-                            .setNegativeButton(R.string.storage_all_files_dialog_later, null)
-                            .create()
-                            .showImmersive()
+                            },
+                        )
                     }
                     return
                 }

@@ -470,7 +470,7 @@
     <string name="update_download_source_ask">Спрашивать каждый раз</string>
     <string name="update_download_source_github">GitHub</string>
     <string name="update_download_source_sgw">STORM GAMES WORLD</string>
-    <string name="sgw_tab_all_platforms">Все</string>
+    <string name="sgw_tab_all_platforms">Все платформы</string>
     <string name="saturn_pause_controller_mode">Контроллер 6B / 3D</string>
     <string name="saturn_image_bezel_enable">Художественные рамки-безелы</string>
     <string name="saturn_image_bezel_enable_summary">Оформление вокруг экрана для Saturn и ST-V (автоподстройка под горизонталь и вертикаль)</string>

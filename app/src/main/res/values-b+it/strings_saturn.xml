@@ -403,7 +403,7 @@
     <string name="update_download_source_github">GitHub</string>
     <string name="update_download_source_sgw">STORM GAMES WORLD</string>
     <string name="storm_unified_core_title">STORM CORE</string>
-    <string name="sgw_tab_all_platforms">Tutti</string>
+    <string name="sgw_tab_all_platforms">Tutte le piattaforme</string>
     <string name="saturn_pause_controller_mode">Controller 6B / 3D</string>
     <string name="saturn_image_bezel_enable">Cornici (Bezel) artistiche</string>
     <string name="saturn_image_bezel_enable_summary">Cornici per Saturn e ST-V con adattamento automatico orizzontale e verticale</string>
