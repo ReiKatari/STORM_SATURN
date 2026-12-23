@@ -154,7 +154,7 @@
     <string name="ra_notification_style_compact">간략</string>
     <string name="ra_notification_style_detailed">상세</string>
     <string name="ra_notification_style_title">알림 스타일</string>
-    <string name="ra_offline_backend_proxy">RAOfflineProxy</string>
+    <string name="ra_offline_backend_proxy">RA오프라인프록시</string>
     <string name="ra_offline_status_no_cache">오프라인 모드용 캐시된 도전 과제 데이터가 없습니다</string>
     <string name="ra_offline_status_not_logged_in">RetroAchievements에 로그인되어 있지 않습니다</string>
     <string name="ra_profile_casual_points">%1$s 캐주얼</string>
@@ -310,7 +310,7 @@
     <string name="saturn_combo_2_summary">다중 버튼 매크로 설정 (기본값 X+Y+Z)</string>
     <string name="saturn_console_auto">자동 (디스크에서 감지)</string>
     <string name="saturn_console_model_title">콘솔 하드웨어 모델</string>
-    <string name="saturn_console_sega_saturn">Sega Saturn</string>
+    <string name="saturn_console_sega_saturn">Nintendo DS</string>
     <string name="saturn_console_sega_stv">Sega ST-V 아케이드</string>
     <string name="saturn_console_skin_summary">30가지 Sega Saturn 및 STORM PRO 절차적 프레임 스킨 중 선택</string>
     <string name="saturn_console_skin_title">3D Sega Saturn 콘솔 스킨</string>
@@ -351,7 +351,7 @@
     <string name="saturn_filter_multi_disc">멀티 디스크</string>
     <string name="saturn_filter_multi_disc_empty">멀티 디스크 게임을 찾을 수 없습니다</string>
     <string name="saturn_filter_nearest">최근접 (선명한 픽셀)</string>
-    <string name="saturn_filter_saturn">Sega Saturn</string>
+    <string name="saturn_filter_saturn">Nintendo DS</string>
     <string name="saturn_filter_saturn_empty">Sega Saturn 게임을 찾을 수 없습니다</string>
     <string name="saturn_filter_stv">Sega ST-V</string>
     <string name="saturn_filter_stv_empty">Sega ST-V 아케이드 게임을 찾을 수 없습니다</string>
@@ -538,7 +538,7 @@
     <string name="sgw_filter_ra">RetroAchievements</string>
     <string name="sgw_filter_reset">재설정</string>
     <string name="sgw_filter_rus">러시아어 번역</string>
-    <string name="sgw_filter_saturn">Sega Saturn</string>
+    <string name="sgw_filter_saturn">Nintendo DS</string>
     <string name="sgw_installed_badge">라이브러리에 있음</string>
     <string name="sgw_loading_catalog">STORM GAMES WORLD에서 카탈로그를 불러오는 중...</string>
     <string name="sgw_meta_title_id">타이틀 ID</string>
@@ -898,7 +898,7 @@ Gateway (.txt) 파일을 가져오거나 내장 Saturn 치트 데이터베이스
     <string name="v792_stats_no_games_match">일치하는 게임이 없습니다</string>
     <string name="v792_stats_platform_dsi_label">Saturn 홈브류</string>
     <string name="v792_stats_platform_games_count">%1$d개 게임</string>
-    <string name="v792_stats_platform_nds_label">Sega Saturn</string>
+    <string name="v792_stats_platform_nds_label">Nintendo DS</string>
     <string name="v792_stats_platform_title">플랫폼 분포</string>
     <string name="v792_stats_rank_0">Saturn 입문자</string>
     <string name="v792_stats_rank_1">카트리지 탐색가</string>
@@ -978,7 +978,7 @@ Gateway (.txt) 파일을 가져오거나 내장 Saturn 치트 데이터베이스
     <string name="v870_rom_header_size">ROM 크기</string>
     <string name="v870_rom_info_clipboard_header">STORM SATURN - ROM 기술 사양</string>
     <string name="version">버전</string>
-    <string name="video_ai_scale_8x">8x (2048x1536 - Ultra HD)</string>
+    <string name="video_ai_scale_8x">8배(2048x1536 - 울트라 HD)</string>
     <string name="video_ds_color_profile_ds_lite">Nintendo DS Lite (USG-001)</string>
     <string name="video_fsr_mode_fsr1">AMD FSR 1 (EASU + RCAS)</string>
     <string name="video_fsr_mode_fsr3">AMD FSR 3 (템포럴 + RCAS)</string>
@@ -992,7 +992,7 @@ Gateway (.txt) 파일을 가져오거나 내장 Saturn 치트 데이터베이스
     <string name="video_skin_type_hyrule_gold">Sega Saturn (골드 에디션)</string>
     <string name="video_skin_type_obsidian_pro">STORM SATURN 옵시디언 프로</string>
     <string name="video_skin_type_snes">Sega Saturn (클래식 레트로 에디션)</string>
-    <string name="video_vulkan_3d_depth_mode_cardboard_vr">Cardboard VR</string>
+    <string name="video_vulkan_3d_depth_mode_cardboard_vr">카드보드VR</string>
     <string name="video_vulkan_3d_depth_mode_interlaced">인터레이스</string>
     <string name="video_vulkan_3d_depth_mode_reverse_interlaced">역 인터레이스</string>
     <string name="video_vulkan_3d_depth_mode_sbs_full">사이드 바이 사이드 (전체)</string>

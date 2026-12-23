@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string-array name="button_color_theme_options">
-        <item>STORM CYBER NEON (CYAN AND DARK)</item>
+        <item>STORM CYBER NEON (CIANO E SCURO)</item>
         <item>Sega Saturn Model 2 JP (White and Multicolor)</item>
         <item>Sega Saturn Model 1 Gray (Metallic Grey and Blue)</item>
         <item>Sega Saturn US/EU (Obsidian Black)</item>
@@ -16,16 +16,16 @@
         <item>Astro City Arcade (Candy Lime)</item>
         <item>Classic White (Pure White)</item>
         <item>Classic Grey (Slate Grey)</item>
-        <item>STORM GOTHIC CRIMSON (RUBY RED AND CARBON)</item>
-        <item>STORM MIDNIGHT AMETHYST (DEEP PURPLE)</item>
-        <item>STORM ROYAL GOLD (GOLD AND OBSIDIAN)</item>
-        <item>STORM MATRIX EMERALD (NEON GREEN)</item>
-        <item>STORM ARCADE RETRO (4-COLOR ARCADE)</item>
-        <item>STORM AURORA SPECTRUM (PASTEL SPECTRUM)</item>
-        <item>STORM CYBERPUNK 2077 (NEON MULTI-COLOR)</item>
-        <item>STORM FROST GLACIER (ICE GRADIENT)</item>
-        <item>STORM SAKURA BLOSSOM (CHERRY BLOSSOM)</item>
-        <item>STORM SOLAR FUSION (SOLAR SPECTRUM)</item>
+        <item>STORM GOTHIC CRIMSON (ROSSO RUBINO E CARBONIO)</item>
+        <item>STORM MIDNIGHT AMETHYST (PORPORA PROFONDO)</item>
+        <item>STORM ROYAL GOLD (ORO E OSSIDIANA)</item>
+        <item>STORM MATRIX EMERALD (VERDE NEON)</item>
+        <item>STORM ARCADE RETRO (ARCADE 4 COLORI)</item>
+        <item>STORM AURORA SPECTRUM (SPETTRO PASTELLO)</item>
+        <item>STORM CYBERPUNK 2077 (NEON MULTICOLORE)</item>
+        <item>STORM FROST GLACIER (GRADIENTE GHIACCIO)</item>
+        <item>STORM SAKURA BLOSSOM (FIORI DI CILIEGIO)</item>
+        <item>STORM SOLAR FUSION (SPETTRO SOLARE)</item>
         <item>Galaxy Nebula (Deep Violet and Magenta)</item>
         <item>Virtua Fighter Carbon (Carbon and Red)</item>
         <item>Daytona USA Racing (Cobalt and Red)</item>

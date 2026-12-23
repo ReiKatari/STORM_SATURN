@@ -27,8 +27,8 @@
     <string name="cheats_disable_all_confirm_title">सभी चीट अक्षम करें</string>
     <string name="cheats_mirror_auto">स्वतः (सभी मिरर क्रम से)</string>
     <string name="cheats_mirror_ghproxy">GitHub मिरर (ghfast/gh-proxy)</string>
-    <string name="cheats_mirror_github_raw">GitHub (DeadSkullzJr)</string>
-    <string name="cheats_mirror_jsdelivr">jsDelivr CDN</string>
+    <string name="cheats_mirror_github_raw">GitHub (डेडस्कल्ज़ जूनियर)</string>
+    <string name="cheats_mirror_jsdelivr">जेएसडेलिवर सीडीएन</string>
     <string name="cheats_search_cheats_count">चीट: %1$d</string>
     <string name="cheats_search_database_summary">नाम या गेम ID के अनुसार आयातित गेम ब्राउज़ करें</string>
     <string name="cheats_search_database_title">चीट डेटाबेस खोजें</string>
@@ -155,7 +155,7 @@
     <string name="ra_notification_style_compact">संक्षिप्त</string>
     <string name="ra_notification_style_detailed">विस्तृत</string>
     <string name="ra_notification_style_title">सूचना शैली</string>
-    <string name="ra_offline_backend_proxy">RAOfflineProxy</string>
+    <string name="ra_offline_backend_proxy">RAOऑफ़लाइनप्रॉक्सी</string>
     <string name="ra_offline_status_no_cache">ऑफ़लाइन मोड के लिए कोई कैश्ड उपलब्धि डेटा नहीं है</string>
     <string name="ra_offline_status_not_logged_in">RetroAchievements में साइन इन नहीं है</string>
     <string name="ra_profile_casual_points">%1$s कैजुअल</string>
@@ -311,7 +311,7 @@
     <string name="saturn_combo_2_summary">मल्टी-बटन मैक्रो कॉन्फ़िगर करें (डिफ़ॉल्ट X+Y+Z)</string>
     <string name="saturn_console_auto">स्वतः (डिस्क से पहचानें)</string>
     <string name="saturn_console_model_title">कंसोल हार्डवेयर मॉडल</string>
-    <string name="saturn_console_sega_saturn">Sega Saturn</string>
+    <string name="saturn_console_sega_saturn">Nintendo DS</string>
     <string name="saturn_console_sega_stv">Sega ST-V आर्केड</string>
     <string name="saturn_console_skin_summary">30 Sega Saturn और STORM PRO प्रोसीजरल फ़्रेम स्किन में से चुनें</string>
     <string name="saturn_console_skin_title">3D Sega Saturn कंसोल स्किन</string>
@@ -352,7 +352,7 @@
     <string name="saturn_filter_multi_disc">मल्टी-डिस्क</string>
     <string name="saturn_filter_multi_disc_empty">कोई मल्टी-डिस्क गेम नहीं मिला</string>
     <string name="saturn_filter_nearest">निकटतम (तीक्ष्ण पिक्सेल)</string>
-    <string name="saturn_filter_saturn">Sega Saturn</string>
+    <string name="saturn_filter_saturn">Nintendo DS</string>
     <string name="saturn_filter_saturn_empty">कोई Sega Saturn गेम नहीं मिला</string>
     <string name="saturn_filter_stv">Sega ST-V</string>
     <string name="saturn_filter_stv_empty">कोई Sega ST-V आर्केड गेम नहीं मिला</string>
@@ -539,7 +539,7 @@
     <string name="sgw_filter_ra">RetroAchievements</string>
     <string name="sgw_filter_reset">रीसेट करें</string>
     <string name="sgw_filter_rus">रूसी अनुवाद</string>
-    <string name="sgw_filter_saturn">Sega Saturn</string>
+    <string name="sgw_filter_saturn">Nintendo DS</string>
     <string name="sgw_installed_badge">लाइब्रेरी में</string>
     <string name="sgw_loading_catalog">STORM GAMES WORLD से कैटलॉग लोड हो रहा है...</string>
     <string name="sgw_meta_title_id">शीर्षक ID</string>
@@ -899,7 +899,7 @@ Gateway (.txt) फ़ाइल आयात करें या अंतर्�
     <string name="v792_stats_no_games_match">कोई गेम नहीं मिला</string>
     <string name="v792_stats_platform_dsi_label">Saturn होमब्रू</string>
     <string name="v792_stats_platform_games_count">%1$d गेम</string>
-    <string name="v792_stats_platform_nds_label">Sega Saturn</string>
+    <string name="v792_stats_platform_nds_label">Nintendo DS</string>
     <string name="v792_stats_platform_title">प्लेटफ़ॉर्म वितरण</string>
     <string name="v792_stats_rank_0">Saturn नौसिखिया</string>
     <string name="v792_stats_rank_1">कार्ट्रिज खोजी</string>
@@ -979,7 +979,7 @@ Gateway (.txt) फ़ाइल आयात करें या अंतर्�
     <string name="v870_rom_header_size">ROM आकार</string>
     <string name="v870_rom_info_clipboard_header">STORM SATURN - ROM तकनीकी विवरण</string>
     <string name="version">संस्करण</string>
-    <string name="video_ai_scale_8x">8x (2048x1536 - Ultra HD)</string>
+    <string name="video_ai_scale_8x">8x (2048x1536 - अल्ट्रा एचडी)</string>
     <string name="video_ds_color_profile_ds_lite">Nintendo DS Lite (USG-001)</string>
     <string name="video_fsr_mode_fsr1">AMD FSR 1 (EASU + RCAS)</string>
     <string name="video_fsr_mode_fsr3">AMD FSR 3 (टेम्पोरल + RCAS)</string>
@@ -993,14 +993,14 @@ Gateway (.txt) फ़ाइल आयात करें या अंतर्�
     <string name="video_skin_type_hyrule_gold">Sega Saturn (गोल्ड संस्करण)</string>
     <string name="video_skin_type_obsidian_pro">STORM SATURN ऑब्सीडियन प्रो</string>
     <string name="video_skin_type_snes">Sega Saturn (क्लासिक रेट्रो संस्करण)</string>
-    <string name="video_vulkan_3d_depth_mode_cardboard_vr">Cardboard VR</string>
+    <string name="video_vulkan_3d_depth_mode_cardboard_vr">कार्डबोर्ड वी.आर</string>
     <string name="video_vulkan_3d_depth_mode_interlaced">इंटरलेस्ड</string>
     <string name="video_vulkan_3d_depth_mode_reverse_interlaced">रिवर्स इंटरलेस्ड</string>
     <string name="video_vulkan_3d_depth_mode_sbs_full">साइड-बाय-साइड (पूर्ण)</string>
     <string name="vulkan_driver_activate">सक्रिय करें</string>
     <string name="vulkan_driver_adreno8xx_warn_message">लगता है %1$s Adreno 830/840 (Gen8) के लिए नहीं बना है। इस GPU पर मानक Turnip बिल्ड क्रैश हो सकते हैं या काली स्क्रीन दिखा सकते हैं। फिर भी इंस्टॉल करें?</string>
     <string name="vulkan_driver_adreno8xx_warn_title">Adreno 8xx संगतता चेतावनी</string>
-    <string name="vulkan_driver_api_label">Vulkan API</string>
+    <string name="vulkan_driver_api_label">Vulkan एपीआई</string>
     <string name="vulkan_driver_blocked_abi_reason">कस्टम Vulkan ड्राइवरों के लिए 64-बिट arm64-v8a आर्किटेक्चर और Android 9 या नया संस्करण आवश्यक है।</string>
     <string name="vulkan_driver_blocked_gpu_reason">पाया गया GPU: %1$s। कस्टम Turnip और Adrenotools Vulkan ड्राइवर केवल Qualcomm Adreno 6xx, 7xx और 8xx ग्राफ़िक्स एडॉप्टर का समर्थन करते हैं। आपका डिवाइस सुरक्षित Android सिस्टम ड्राइवर पर लॉक है।</string>
     <string name="vulkan_driver_blocked_legacy_reason">Adrenotools समर्थन के बिना LEGACY बिल्ड में कस्टम Vulkan ड्राइवर अक्षम हैं। मानक GitHub arm64 बिल्ड इंस्टॉल करें।</string>

@@ -644,8 +644,9 @@ public sealed class SaturnSessionView : Grid
         var activePlat = s.GetActiveConsolePlatform(st.SelectedGame?.PlatformKind);
         var prof = s.GetOverlayProfileForPlatform(activePlat);
         string activeShader = !string.IsNullOrWhiteSpace(s.SlangpShaderPath) ? s.SlangpShaderPath : prof.RetroArchShaderPath;
+        var effFilter = st.SelectedGame?.OverrideVideoFilter ?? s.VideoFilter;
         _viewport.UpdateFromSession(
-            emu, s.VideoFilter, s.FsrSharpness, (int)s.FsrQualityMode, s.FrameGeneration,
+            emu, effFilter, s.FsrSharpness, (int)s.FsrQualityMode, s.FrameGeneration,
             s.Depth3DMode, s.Depth3DStrength, s.Depth3DConvergence, s.Depth3DMouseSensitivity,
             s.EnableLibrashader, activeShader, s.ShaderPassFilter, s.ShaderPassScale);
 
@@ -676,7 +677,7 @@ public sealed class SaturnSessionView : Grid
         string activeBezel = SaturnSkinCanvasControl.GetEffectiveImageBezel(s, activePlat, isFs);
         string activeShader = !string.IsNullOrWhiteSpace(s.SlangpShaderPath) ? s.SlangpShaderPath : prof.RetroArchShaderPath;
 
-        var vp = SaturnSkinCanvasControl.ComputeViewportRect(w, h, _srcW, _srcH, _aspect, s, prof, isFs, activePlat);
+        var vp = SaturnSkinCanvasControl.ComputeViewportRect(w, h, _srcW, _srcH, _aspect, s, prof, isFs, activePlat, st.SelectedGame?.OverrideScaleMode);
         _viewport.Width = vp.Width;
         _viewport.Height = vp.Height;
         _viewport.Margin = new Thickness(vp.X, vp.Y, 0, 0);
@@ -978,8 +979,9 @@ public sealed class SaturnSessionView : Grid
     {
         var emu = StormSaturnUiState.Instance.Emulator;
         var s = StormSaturnUiState.Instance.Settings;
+        float effFf = Math.Clamp(StormSaturnUiState.Instance.SelectedGame?.OverrideFastForwardMultiplier ?? s.FastForwardMultiplier, 1f, 8f);
         bool next = !emu.IsFastForward;
-        emu.SetFastForward(next, s.FastForwardMultiplier);
+        emu.SetFastForward(next, effFf);
         _ffText.Text = next ? $"{LocalizationService.T("HudFfPrefix")} ({emu.SpeedMultiplier:0.#}x)" : $"{LocalizationService.T("HudFfPrefix")} (1x)";
         UpdateSpeedControlVisuals();
     }
@@ -1710,8 +1712,9 @@ public sealed class SaturnSessionView : Grid
         {
             if (!StormSaturnUiState.Instance.Emulator.IsFastForward)
             {
-                StormSaturnUiState.Instance.Emulator.SetFastForward(true, s.FastForwardMultiplier);
-                _ffText.Text = $"{LocalizationService.T("HudFfPrefix")} ({s.FastForwardMultiplier:0.#}x)";
+                float effFf = Math.Clamp(StormSaturnUiState.Instance.SelectedGame?.OverrideFastForwardMultiplier ?? s.FastForwardMultiplier, 1f, 8f);
+                StormSaturnUiState.Instance.Emulator.SetFastForward(true, effFf);
+                _ffText.Text = $"{LocalizationService.T("HudFfPrefix")} ({effFf:0.#}x)";
                 UpdateSpeedControlVisuals();
             }
             e.Handled = true;
@@ -1724,8 +1727,9 @@ public sealed class SaturnSessionView : Grid
             {
                 if (!StormSaturnUiState.Instance.Emulator.IsFastForward)
                 {
-                    StormSaturnUiState.Instance.Emulator.SetFastForward(true, s.FastForwardMultiplier);
-                    _ffText.Text = $"{LocalizationService.T("HudFfPrefix")} ({s.FastForwardMultiplier:0.#}x)";
+                    float effFf = Math.Clamp(StormSaturnUiState.Instance.SelectedGame?.OverrideFastForwardMultiplier ?? s.FastForwardMultiplier, 1f, 8f);
+                    StormSaturnUiState.Instance.Emulator.SetFastForward(true, effFf);
+                    _ffText.Text = $"{LocalizationService.T("HudFfPrefix")} ({effFf:0.#}x)";
                     UpdateSpeedControlVisuals();
                 }
             }

@@ -19,9 +19,11 @@ class AudioPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         setPreferencesFromResource(R.xml.pref_audio, rootKey)
 
         findPreference<SeekBarPreference>("audio_volume")?.let { volumePref ->
-            volumePref.setSummarySafe("${volumePref.value.coerceIn(0, 100)}%")
+            volumePref.min = 0
+            volumePref.max = 200
+            volumePref.setSummarySafe("${volumePref.value.coerceIn(0, 200)}%")
             volumePref.setOnPreferenceChangeListener { _, newValue ->
-                val pct = (newValue as? Int)?.coerceIn(0, 100) ?: 100
+                val pct = (newValue as? Int)?.coerceIn(0, 200) ?: 100
                 volumePref.setSummarySafe("$pct%")
                 true
             }

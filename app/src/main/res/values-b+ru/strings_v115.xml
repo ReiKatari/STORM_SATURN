@@ -2,7 +2,7 @@
 <resources>
     <string name="input_disable_touch_controls_summary">Полностью скрыть все экранные кнопки, крестовину и стик</string>
     <string name="input_disable_touch_controls_title">Отключить сенсорное управление</string>
-    <string name="input_fast_forward_mode_hold">Удержание (ускорение пока нажата кнопка)</string>
+    <string name="input_fast_forward_mode_hold">Удержание</string>
     <string name="input_fast_forward_mode_title">Режим ускорения</string>
     <string name="input_fast_forward_mode_toggle">Переключение (вкл/выкл одной кнопкой)</string>
     <string name="input_hide_touch_on_gamepad_summary">Автоматически скрывать все экранные кнопки при подключении физического геймпада</string>

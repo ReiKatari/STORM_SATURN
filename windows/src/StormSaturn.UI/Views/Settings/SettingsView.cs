@@ -41,6 +41,7 @@ public sealed class SettingsView : Grid
     private readonly ContentControl _contentPresenter;
     private readonly TextBlock _savedFeedback;
     private readonly TextBlock _saveBtnLabel;
+    private readonly AuroraVolumetricButton _saveBtn;
     private readonly List<(int Index, AuroraIconKind Icon, string Key, Border Btn, TextBlock Lbl)> _tabButtons = [];
     private int _activeTab;
     private string? _listeningKeyAction;
@@ -64,9 +65,10 @@ public sealed class SettingsView : Grid
         rightBar.Children.Add(_savedFeedback);
 
         _saveBtnLabel = new TextBlock { Text = LocalizationService.T("SaveSettingsBtn"), FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
-        var saveBtn = new AuroraVolumetricButton { Height = 34, Padding = new Thickness(14, 0), Content = _saveBtnLabel };
-        saveBtn.Click += (_, _) => SaveNow();
-        rightBar.Children.Add(saveBtn);
+        _saveBtn = new AuroraVolumetricButton { Height = 34, Padding = new Thickness(14, 0), Content = _saveBtnLabel };
+        _saveBtn.Click += (_, _) => SaveNow();
+        StormTooltipHelper.SetTip(_saveBtn, LocalizationService.T("SaveSettingsBtn"));
+        rightBar.Children.Add(_saveBtn);
         topHeader.Children.Add(rightBar);
         Grid.SetColumn(rightBar, 1);
 
@@ -130,6 +132,7 @@ public sealed class SettingsView : Grid
             Child = row
         };
         btn.PointerPressed += (_, _) => { AuroraTactileFeedbackService.Instance.PlayClick(); OpenTab(index); };
+        StormTooltipHelper.SetTip(btn, LocalizationService.T(locKey));
         _tabsRail.Children.Add(btn);
         _tabButtons.Add((index, icon, locKey, btn, lbl));
     }
@@ -138,7 +141,13 @@ public sealed class SettingsView : Grid
     {
         _searchBox.PlaceholderText = LocalizationService.T("SearchSettingsPlaceholder");
         _saveBtnLabel.Text = LocalizationService.T("SaveSettingsBtn");
-        foreach (var (_, _, key, _, lbl) in _tabButtons) lbl.Text = LocalizationService.T(key);
+        StormTooltipHelper.SetTip(_saveBtn, LocalizationService.T("SaveSettingsBtn"));
+        foreach (var (_, _, key, btn, lbl) in _tabButtons)
+        {
+            string title = LocalizationService.T(key);
+            lbl.Text = title;
+            StormTooltipHelper.SetTip(btn, title);
+        }
         LoadTab(_activeTab);
     }
 
@@ -227,7 +236,8 @@ public sealed class SettingsView : Grid
                     execProfDescText.Text = GetExecProfileDesc(s.ExecutionProfile);
                     SyncDerivedEngineSettings(s);
                     SaveNow();
-                })));
+                }),
+            LocalizationService.T("ExecProfDescAuto")));
         engineStack.Children.Add(new Border
         {
             Padding = new Thickness(10, 5),
@@ -281,7 +291,8 @@ public sealed class SettingsView : Grid
                     compModeDescText.Text = GetCompilerModeDesc(s.CompilerMode);
                     SyncDerivedEngineSettings(s);
                     SaveNow();
-                })));
+                }),
+            LocalizationService.T("CompModeDescAuto")));
         engineStack.Children.Add(new Border
         {
             Padding = new Thickness(10, 5),
@@ -389,7 +400,7 @@ public sealed class SettingsView : Grid
         sp.Children.Add(MakeCheck(LocalizationService.T("ChkHleBios"), s.HleBiosFallback, v => { s.HleBiosFallback = v; SaveNow(); }));
         sp.Children.Add(MakeCheck(LocalizationService.T("ChkDeinterlace"), s.Deinterlace, v => { s.Deinterlace = v; SaveNow(); }));
         sp.Children.Add(MakeCheck(LocalizationService.T("ChkTransMesh"), s.TransparentMesh, v => { s.TransparentMesh = v; SaveNow(); }));
-        sp.Children.Add(MakeCheck(LocalizationService.T("ChkRewind"), s.RewindEnabled, v => { s.RewindEnabled = v; SaveNow(); }));
+        sp.Children.Add(MakeCheck(LocalizationService.T("ChkRewind"), s.RewindEnabled, v => { s.RewindEnabled = v; SaveNow(); }, LocalizationService.T("HudHcSlowdownDesc")));
 
         // BIOS Status Summary Card
         sp.Children.Add(SectionTitle(LocalizationService.T("SecBiosTitle")));
@@ -1048,6 +1059,8 @@ public sealed class SettingsView : Grid
         panoRow.Children.Add(panoValText);
         Grid.SetColumn(panoValText, 2);
         sp.Children.Add(panoRow);
+        StormTooltipHelper.SetTip(panoRow, LocalizationService.T("AudioStereoPanoramaDesc"));
+        StormTooltipHelper.SetTip(panoSlider, LocalizationService.T("AudioStereoPanoramaDesc"));
 
         return sp;
     }
@@ -1775,12 +1788,15 @@ public sealed class SettingsView : Grid
         TextWrapping = TextWrapping.Wrap
     };
 
-    private static Control LabelRow(string label, Control control)
+    private static Control LabelRow(string label, Control control, string? tooltip = null)
     {
         var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 12 };
         g.Children.Add(new TextBlock { Text = label, FontSize = 12, Foreground = StormThemeBrushes.PrimaryText, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
         g.Children.Add(control);
         Grid.SetColumn(control, 1);
+        string tip = string.IsNullOrWhiteSpace(tooltip) ? label : tooltip;
+        StormTooltipHelper.SetTip(g, tip);
+        StormTooltipHelper.SetTip(control, tip);
         return g;
     }
 
@@ -1793,7 +1809,7 @@ public sealed class SettingsView : Grid
         return cb;
     }
 
-    private static AuroraNeonCheckBox MakeCheck(string label, bool value, Action<bool> onChanged)
+    private static AuroraNeonCheckBox MakeCheck(string label, bool value, Action<bool> onChanged, string? tooltip = null)
     {
         var chk = new AuroraNeonCheckBox
         {
@@ -1801,10 +1817,11 @@ public sealed class SettingsView : Grid
             IsChecked = value,
         };
         chk.IsCheckedChanged += (_, v) => onChanged(v);
+        StormTooltipHelper.SetTip(chk, string.IsNullOrWhiteSpace(tooltip) ? label : tooltip);
         return chk;
     }
 
-    private static Control MakeSliderRow(string label, int current, int min, int max, string unit, Action<int> onChanged)
+    private static Control MakeSliderRow(string label, int current, int min, int max, string unit, Action<int> onChanged, string? tooltip = null)
     {
         var lbl = new TextBlock { Text = $"{label}: {current}{unit}", FontSize = 12, Foreground = StormThemeBrushes.PrimaryText, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
         var sl = new Slider { Minimum = min, Maximum = max, Value = Math.Clamp(current, min, max), VerticalAlignment = VerticalAlignment.Center };
@@ -1821,6 +1838,9 @@ public sealed class SettingsView : Grid
         g.Children.Add(lbl);
         g.Children.Add(sl);
         Grid.SetColumn(sl, 1);
+        string tip = string.IsNullOrWhiteSpace(tooltip) ? label : tooltip;
+        StormTooltipHelper.SetTip(g, tip);
+        StormTooltipHelper.SetTip(sl, tip);
         return g;
     }
 

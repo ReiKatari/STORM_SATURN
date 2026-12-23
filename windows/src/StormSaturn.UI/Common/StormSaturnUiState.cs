@@ -203,7 +203,7 @@ public sealed class StormSaturnUiState
         SyncServicesFromSettings();
         if (IsEmulationActive && SelectedGame != null)
         {
-            Emulator.ApplySettings(Settings, SaturnEmulatorSession.ResolveCoreForGame(SelectedGame, Settings), RetroAchievements.IsHardcoreMode);
+            Emulator.ApplySettings(Settings, SaturnEmulatorSession.ResolveCoreForGame(SelectedGame, Settings), RetroAchievements.IsHardcoreMode, SaturnEmulatorSession.ResolveConsoleModelForGame(SelectedGame, Settings), SelectedGame);
         }
         SettingsSaved?.Invoke();
         SkinOrOverlayChanged?.Invoke();
@@ -495,7 +495,7 @@ public sealed class StormSaturnUiState
         SaturnConfigService.Save(Settings);
         if (IsEmulationActive && SelectedGame != null)
         {
-            Emulator.ApplySettings(Settings, SaturnEmulatorSession.ResolveCoreForGame(SelectedGame, Settings), RetroAchievements.IsHardcoreMode);
+            Emulator.ApplySettings(Settings, SaturnEmulatorSession.ResolveCoreForGame(SelectedGame, Settings), RetroAchievements.IsHardcoreMode, SaturnEmulatorSession.ResolveConsoleModelForGame(SelectedGame, Settings), SelectedGame);
         }
         SkinOrOverlayChanged?.Invoke();
         StateChanged?.Invoke();

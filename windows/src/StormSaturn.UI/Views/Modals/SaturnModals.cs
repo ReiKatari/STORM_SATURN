@@ -106,6 +106,7 @@ public sealed class GameDetailsModal : AuroraGlassCard
             Content = new AuroraVectorIcon { Kind = AuroraIconKind.WindowClose, Size = 13 }
         };
         closeIconBtn.Click += (_, _) => CloseRequested?.Invoke();
+        StormTooltipHelper.SetTip(closeIconBtn, LocalizationService.T("ActionClose"));
         header.Children.Add(closeIconBtn);
         Grid.SetColumn(closeIconBtn, 2);
         mainGrid.Children.Add(header);
@@ -139,11 +140,13 @@ public sealed class GameDetailsModal : AuroraGlassCard
         _playBtnLabel = new TextBlock { Text = LocalizationService.T("LaunchGame"), FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
         var playBtn = new AuroraVolumetricButton { Height = 34, Padding = new Thickness(16, 0), Content = _playBtnLabel };
         playBtn.Click += (_, _) => { CloseRequested?.Invoke(); StormSaturnUiState.Instance.StartEmulation(_game); };
+        StormTooltipHelper.SetTip(playBtn, LocalizationService.T("LaunchGame"));
         footer.Children.Add(playBtn);
 
         _closeBtnLabel = new TextBlock { Text = LocalizationService.T("ActionClose"), VerticalAlignment = VerticalAlignment.Center };
         var closeBtn = new AuroraVolumetricButton { Height = 34, Padding = new Thickness(14, 0), Content = _closeBtnLabel };
         closeBtn.Click += (_, _) => CloseRequested?.Invoke();
+        StormTooltipHelper.SetTip(closeBtn, LocalizationService.T("ActionClose"));
         footer.Children.Add(closeBtn);
         mainGrid.Children.Add(footer);
         Grid.SetRow(footer, 3);
@@ -194,6 +197,7 @@ public sealed class GameDetailsModal : AuroraGlassCard
             Cursor = new Cursor(StandardCursorType.Hand),
             Child = st
         };
+        StormTooltipHelper.SetTip(border, title);
         border.PointerPressed += (_, _) =>
         {
             _selectedTab = index;
@@ -281,7 +285,9 @@ public sealed class GameDetailsModal : AuroraGlassCard
         {
             StormSaturnUiState.Instance.ToggleFavorite(_game);
             favLabel.Text = LocalizationService.T(_game.IsFavorite ? "CtxRemoveFavorite" : "CtxAddFavorite");
+            StormTooltipHelper.SetTip(favBtn, favLabel.Text);
         };
+        StormTooltipHelper.SetTip(favBtn, favLabel.Text);
         actionsRow.Children.Add(favBtn);
 
         if (!_game.IsCloudSgw && !string.IsNullOrWhiteSpace(_game.FilePath) && File.Exists(_game.FilePath))
@@ -289,6 +295,7 @@ public sealed class GameDetailsModal : AuroraGlassCard
             var folderBtn = new AuroraVolumetricButton { Height = 30, Padding = new Thickness(12, 0) };
             folderBtn.Content = new TextBlock { Text = LocalizationService.T("DetailsOpenFolder"), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center };
             folderBtn.Click += (_, _) => OpenFolderSelectFile(_game.FilePath);
+            StormTooltipHelper.SetTip(folderBtn, LocalizationService.T("DetailsOpenFolder"));
             actionsRow.Children.Add(folderBtn);
         }
         stack.Children.Add(actionsRow);
@@ -296,7 +303,36 @@ public sealed class GameDetailsModal : AuroraGlassCard
 
     private void BuildConfigTab(StackPanel stack)
     {
-        var s = StormSaturnUiState.Instance.Settings;
+        var st = StormSaturnUiState.Instance;
+        var s = st.Settings;
+        bool isRu = string.Equals(LocalizationService.CurrentLanguage, "ru", StringComparison.OrdinalIgnoreCase);
+
+        static string FormatGlobal(string val) =>
+            string.Equals(LocalizationService.CurrentLanguage, "ru", StringComparison.OrdinalIgnoreCase)
+                ? $"Глобально ({val})"
+                : $"Global ({val})";
+
+        static Control CreateOverrideRow(string label, ComboBox combo, string? tip = null)
+        {
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("210,*"), ColumnSpacing = 12, Margin = new Thickness(0, 2) };
+            var lbl = new TextBlock
+            {
+                Text = label,
+                FontSize = 11.5,
+                FontWeight = FontWeight.SemiBold,
+                Foreground = StormThemeBrushes.SecondaryText,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextWrapping = TextWrapping.Wrap
+            };
+            row.Children.Add(lbl);
+            row.Children.Add(combo);
+            Grid.SetColumn(combo, 1);
+            string effTip = string.IsNullOrWhiteSpace(tip) ? label : tip;
+            StormTooltipHelper.SetTip(row, effTip);
+            StormTooltipHelper.SetTip(combo, effTip);
+            return row;
+        }
+
         stack.Children.Add(new TextBlock
         {
             Text = LocalizationService.T("DetailsOverrideTitle"),
@@ -305,16 +341,15 @@ public sealed class GameDetailsModal : AuroraGlassCard
             Foreground = StormThemeBrushes.Accent
         });
 
-        stack.Children.Add(new TextBlock
-        {
-            Text = "STORM CORE",
-            FontSize = 11.5,
-            FontWeight = FontWeight.SemiBold,
-            Foreground = StormThemeBrushes.SecondaryText
-        });
-
-        var modelBox = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 4, 0, 0) };
-        string[] modelLabels = ["Global Default", "Auto (By Disc)", "Sega Saturn", "Sega ST-V"];
+        // 1. Console Hardware Model Override
+        var modelBox = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+        string[] modelLabels =
+        [
+            FormatGlobal(s.ConsoleModel.ToString()),
+            "Auto (By Disc)",
+            "Sega Saturn",
+            "Sega ST-V"
+        ];
         SaturnConsoleModel[] modelVals = [SaturnConsoleModel.Auto, SaturnConsoleModel.SegaSaturn, SaturnConsoleModel.SegaStv];
         foreach (string ml in modelLabels) modelBox.Items.Add(ml);
         int mIdx = 0;
@@ -328,9 +363,110 @@ public sealed class GameDetailsModal : AuroraGlassCard
         {
             if (modelBox.SelectedIndex <= 0) s.PerGameConsoleModels.Remove(_game.FilePath);
             else s.PerGameConsoleModels[_game.FilePath] = (int)modelVals[Math.Clamp(modelBox.SelectedIndex - 1, 0, modelVals.Length - 1)];
-            StormSaturnUiState.Instance.SaveSettings(notify: true);
+            st.SaveSettings(notify: true);
         };
-        stack.Children.Add(modelBox);
+        stack.Children.Add(CreateOverrideRow("STORM CORE", modelBox, LocalizationService.T("DetailsOverrideTitle")));
+
+        // 2. Video Filter Override
+        (SaturnVideoFilter Val, string Key)[] vfDefs =
+        [
+            (SaturnVideoFilter.Nearest, "VfNearest"),
+            (SaturnVideoFilter.Bilinear, "VfBilinear"),
+            (SaturnVideoFilter.CrtScanlines, "VfCrt"),
+            (SaturnVideoFilter.DitherBlend, "VfDither"),
+            (SaturnVideoFilter.SharpBilinear, "VfSharpBilinear"),
+            (SaturnVideoFilter.VibrantHd, "VfVibrant"),
+            (SaturnVideoFilter.NtscComposite, "VfNtsc"),
+            (SaturnVideoFilter.Fsr1, "VfFsr1"),
+            (SaturnVideoFilter.Fsr3, "VfFsr3"),
+        ];
+        string globalVfLabel = LocalizationService.T(vfDefs.FirstOrDefault(x => x.Val == s.VideoFilter).Key ?? "VfDither");
+        var vfBox = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+        vfBox.Items.Add(FormatGlobal(globalVfLabel));
+        foreach (var d in vfDefs) vfBox.Items.Add(LocalizationService.T(d.Key));
+        int vfIdx = _game.OverrideVideoFilter is { } ovVf
+            ? Math.Max(0, Array.FindIndex(vfDefs, x => x.Val == ovVf) + 1)
+            : 0;
+        vfBox.SelectedIndex = vfIdx;
+        vfBox.SelectionChanged += (_, _) =>
+        {
+            _game.OverrideVideoFilter = vfBox.SelectedIndex <= 0
+                ? null
+                : vfDefs[Math.Clamp(vfBox.SelectedIndex - 1, 0, vfDefs.Length - 1)].Val;
+            st.Library.SaveCache();
+            st.SaveSettings(notify: true);
+        };
+        stack.Children.Add(CreateOverrideRow(LocalizationService.T("LblVideoFilter"), vfBox));
+
+        // 3. Aspect Ratio / Scale Mode Override
+        (SaturnScaleMode Val, string Key)[] scaleDefs =
+        [
+            (SaturnScaleMode.AspectFit, "ScaleFit"),
+            (SaturnScaleMode.IntegerPixelPerfect, "ScaleInteger"),
+            (SaturnScaleMode.StretchFill, "ScaleStretch"),
+            (SaturnScaleMode.Widescreen169, "ScaleWide"),
+        ];
+        string globalScaleLabel = LocalizationService.T(scaleDefs.FirstOrDefault(x => x.Val == s.ScaleMode).Key ?? "ScaleFit");
+        var scaleBox = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+        scaleBox.Items.Add(FormatGlobal(globalScaleLabel));
+        foreach (var d in scaleDefs) scaleBox.Items.Add(LocalizationService.T(d.Key));
+        int scIdx = _game.OverrideScaleMode is { } ovSc
+            ? Math.Max(0, Array.FindIndex(scaleDefs, x => x.Val == ovSc) + 1)
+            : 0;
+        scaleBox.SelectedIndex = scIdx;
+        scaleBox.SelectionChanged += (_, _) =>
+        {
+            _game.OverrideScaleMode = scaleBox.SelectedIndex <= 0
+                ? null
+                : scaleDefs[Math.Clamp(scaleBox.SelectedIndex - 1, 0, scaleDefs.Length - 1)].Val;
+            st.Library.SaveCache();
+            st.SaveSettings(notify: true);
+        };
+        stack.Children.Add(CreateOverrideRow(LocalizationService.T("LblScaleMode"), scaleBox));
+
+        // 4. Fast-Forward Speed Override
+        float[] ffVals = [1.5f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f];
+        string[] ffLabels = ["1.5x", "2x", "3x", "4x", "6x", "8x"];
+        var ffBox = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+        ffBox.Items.Add(FormatGlobal($"{s.FastForwardMultiplier:0.#}x"));
+        foreach (string fl in ffLabels) ffBox.Items.Add(fl);
+        int ffIdx = _game.OverrideFastForwardMultiplier is { } ovFf
+            ? Math.Max(0, Array.FindIndex(ffVals, x => Math.Abs(x - ovFf) < 0.2f) + 1)
+            : 0;
+        ffBox.SelectedIndex = ffIdx;
+        ffBox.SelectionChanged += (_, _) =>
+        {
+            _game.OverrideFastForwardMultiplier = ffBox.SelectedIndex <= 0
+                ? null
+                : ffVals[Math.Clamp(ffBox.SelectedIndex - 1, 0, ffVals.Length - 1)];
+            st.Library.SaveCache();
+            st.SaveSettings(notify: true);
+        };
+        stack.Children.Add(CreateOverrideRow(LocalizationService.T("LblFastForwardSpeed"), ffBox));
+
+        // 5. Rewind Override
+        var rwBox = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+        rwBox.Items.Add(FormatGlobal(LocalizationService.T(s.RewindEnabled ? "SwitchOn" : "SwitchOff")));
+        rwBox.Items.Add(LocalizationService.T("SwitchOn"));
+        rwBox.Items.Add(LocalizationService.T("SwitchOff"));
+        rwBox.SelectedIndex = _game.OverrideRewindEnabled switch
+        {
+            true => 1,
+            false => 2,
+            null => 0
+        };
+        rwBox.SelectionChanged += (_, _) =>
+        {
+            _game.OverrideRewindEnabled = rwBox.SelectedIndex switch
+            {
+                1 => true,
+                2 => false,
+                _ => null
+            };
+            st.Library.SaveCache();
+            st.SaveSettings(notify: true);
+        };
+        stack.Children.Add(CreateOverrideRow(LocalizationService.T("ChkRewind"), rwBox, LocalizationService.T("HudHcSlowdownDesc")));
 
         var cartHint = string.IsNullOrWhiteSpace(_game.CartBadgeText) ? s.Cartridge.ToString() : _game.CartBadgeText;
         stack.Children.Add(CreateMetaRow($"{LocalizationService.T("DetailsRecommendedCart")}:", cartHint));
@@ -339,14 +475,36 @@ public sealed class GameDetailsModal : AuroraGlassCard
         string d3dName = LocalizationService.T(s.Depth3DMode switch { Saturn3DMode.GyroParallax => "D3dParallax", Saturn3DMode.Anaglyph => "D3dAnaglyph", Saturn3DMode.SbsXr => "D3dSbsXr", Saturn3DMode.SbsFull => "D3dSbsFull", Saturn3DMode.Interlaced => "D3dInterlaced", Saturn3DMode.CardboardVr => "D3dCardboard", Saturn3DMode.ReverseInterlaced => "D3dReverseInterlaced", _ => "D3dOff" });
         stack.Children.Add(CreateMetaRow($"{LocalizationService.T("Depth3DTitle")}:", d3dName));
 
-        var openSettingsBtn = new AuroraVolumetricButton { Height = 32, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(14, 0), Margin = new Thickness(0, 6, 0, 0) };
+        var cfgActionsRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 6, 0, 0) };
+
+        var resetOverridesBtn = new AuroraVolumetricButton { Height = 32, Padding = new Thickness(14, 0) };
+        string resetLbl = LocalizationService.T("ConfirmResetBtn");
+        resetOverridesBtn.Content = new TextBlock { Text = resetLbl, FontSize = 11.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        resetOverridesBtn.Click += (_, _) =>
+        {
+            s.PerGameConsoleModels.Remove(_game.FilePath);
+            s.PerGameCores.Remove(_game.FilePath);
+            _game.OverrideVideoFilter = null;
+            _game.OverrideScaleMode = null;
+            _game.OverrideFastForwardMultiplier = null;
+            _game.OverrideRewindEnabled = null;
+            st.Library.SaveCache();
+            st.SaveSettings(notify: true);
+            LoadTab(1);
+        };
+        StormTooltipHelper.SetTip(resetOverridesBtn, isRu ? "Сбросить персональные настройки игры" : "Reset Per-Game Overrides");
+        cfgActionsRow.Children.Add(resetOverridesBtn);
+
+        var openSettingsBtn = new AuroraVolumetricButton { Height = 32, Padding = new Thickness(14, 0) };
         openSettingsBtn.Content = new TextBlock { Text = LocalizationService.T("DetailsOpenSettings"), FontSize = 11.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         openSettingsBtn.Click += (_, _) =>
         {
             CloseRequested?.Invoke();
-            StormSaturnUiState.Instance.RequestSettingsTab(0);
+            st.RequestSettingsTab(0);
         };
-        stack.Children.Add(openSettingsBtn);
+        StormTooltipHelper.SetTip(openSettingsBtn, LocalizationService.T("DetailsOpenSettings"));
+        cfgActionsRow.Children.Add(openSettingsBtn);
+        stack.Children.Add(cfgActionsRow);
     }
 
     private void BuildCheatsTab(StackPanel stack)
@@ -414,6 +572,7 @@ public sealed class GameDetailsModal : AuroraGlassCard
 
                 var del = new Button { Width = 28, Height = 28, Background = Brushes.Transparent, BorderThickness = new Thickness(0), Cursor = new Cursor(StandardCursorType.Hand) };
                 del.Content = new AuroraVectorIcon { Kind = AuroraIconKind.TrashClean, Size = 13 };
+                StormTooltipHelper.SetTip(del, c.Name);
                 del.Click += (_, _) =>
                 {
                     cheats.RemoveCheat(idx);
@@ -436,6 +595,7 @@ public sealed class GameDetailsModal : AuroraGlassCard
 
         var addBtn = new AuroraVolumetricButton { Height = 30, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(14, 0) };
         addBtn.Content = new TextBlock { Text = LocalizationService.T("DetailsCheatAddBtn"), FontSize = 11.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        StormTooltipHelper.SetTip(addBtn, LocalizationService.T("DetailsCheatAddBtn"));
         addBtn.Click += (_, _) =>
         {
             string title = (nameBox.Text ?? string.Empty).Trim();
@@ -471,6 +631,7 @@ public sealed class GameDetailsModal : AuroraGlassCard
 
         var openAchBtn = new AuroraVolumetricButton { Height = 32, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(14, 0), Margin = new Thickness(0, 6, 0, 0) };
         openAchBtn.Content = new TextBlock { Text = LocalizationService.T("DetailsOpenAchievements"), FontSize = 11.5, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        StormTooltipHelper.SetTip(openAchBtn, LocalizationService.T("DetailsOpenAchievements"));
         openAchBtn.Click += (_, _) =>
         {
             CloseRequested?.Invoke();
@@ -526,6 +687,7 @@ public sealed class GameDetailsModal : AuroraGlassCard
                 int slotIdx = slot.SlotIndex;
                 var delBtn = new Button { Width = 28, Height = 28, Background = Brushes.Transparent, BorderThickness = new Thickness(0), Cursor = new Cursor(StandardCursorType.Hand) };
                 delBtn.Content = new AuroraVectorIcon { Kind = AuroraIconKind.TrashClean, Size = 13 };
+                StormTooltipHelper.SetTip(delBtn, slotLabel);
                 delBtn.Click += (_, _) =>
                 {
                     saveService.DeleteSlot(_gameKey, slotIdx);
@@ -540,6 +702,7 @@ public sealed class GameDetailsModal : AuroraGlassCard
 
         var openFolderBtn = new AuroraVolumetricButton { Height = 30, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(12, 0), Margin = new Thickness(0, 6, 0, 0) };
         openFolderBtn.Content = new TextBlock { Text = LocalizationService.T("DetailsOpenSavesFolder"), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center };
+        StormTooltipHelper.SetTip(openFolderBtn, LocalizationService.T("DetailsOpenSavesFolder"));
         openFolderBtn.Click += (_, _) =>
         {
             try
@@ -559,6 +722,7 @@ public sealed class GameDetailsModal : AuroraGlassCard
         var vt = new TextBlock { Text = val, FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = StormThemeBrushes.PrimaryText, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         g.Children.Add(vt);
         Grid.SetColumn(vt, 1);
+        StormTooltipHelper.SetTip(g, $"{label} {val}".Trim());
         return g;
     }
 

@@ -1024,7 +1024,7 @@ class SharedPreferencesSettingsRepository(
 
     override fun isSoundEnabled(): Boolean = preferences.getBoolean("sound_enabled", true)
     override fun getAudioInterpolation(): AudioInterpolation = getEnumPreference("audio_interpolation", AudioInterpolation.LINEAR)
-    override fun getAudioVolume(): Int = preferences.getInt("audio_volume", 100).coerceIn(0, 100)
+    override fun getAudioVolume(): Int = preferences.getInt("audio_volume", 100).coerceIn(0, 200)
     override fun getAudioLatency(): AudioLatency = getEnumPreference("audio_latency", AudioLatency.MEDIUM)
     override fun getAudioStereoPanorama(): Int =
         preferences.getString("audio_stereo_panorama", "0")?.toIntOrNull()?.coerceIn(0, 12) ?: 0

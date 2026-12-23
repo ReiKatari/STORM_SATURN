@@ -161,7 +161,7 @@ class MainPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
             if (!enabled) {
                 pref.setSummarySafe(getString(R.string.off))
             } else {
-                val vol = prefs.getInt("audio_volume", 100).coerceIn(0, 100)
+                val vol = prefs.getInt("audio_volume", 100).coerceIn(0, 200)
                 val interp = prefs.getString("audio_interpolation", "linear") ?: "linear"
                 val interpName = getLocalizedEntry(interp, R.array.audio_interpolation_values, R.array.audio_interpolation_options)
                 pref.setSummarySafe("${getString(R.string.volume)}: $vol% • $interpName")

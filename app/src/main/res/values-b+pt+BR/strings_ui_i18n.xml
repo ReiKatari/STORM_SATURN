@@ -112,8 +112,8 @@
         <item quantity="other">%1$d registros</item>
     </plurals>
     <plurals name="ui_points_count">
-        <item quantity="one">%1$d pt</item>
-        <item quantity="other">%1$d pts</item>
+        <item quantity="one">%1$d ponto</item>
+        <item quantity="other">%1$d pontos</item>
     </plurals>
     <plurals name="ui_undo_steps_count">
         <item quantity="one">%1$d passo</item>

@@ -1,39 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string-array name="button_color_theme_options">
-        <item>STORM CYBER NEON (CYAN AND DARK)</item>
-        <item>Sega Saturn Model 2 JP (White and Multicolor)</item>
-        <item>Sega Saturn Model 1 Gray (Metallic Grey and Blue)</item>
-        <item>Sega Saturn US/EU (Obsidian Black)</item>
-        <item>Sega Saturn Skeleton (Smoked Translucent)</item>
-        <item>Hi-Saturn Hitachi (Gold and Charcoal)</item>
-        <item>Sakura Taisen Edition (Cherry Rose)</item>
-        <item>NiGHTS into dreams (Violet Dream)</item>
-        <item>Panzer Dragoon (Azure Sky)</item>
-        <item>Radiant Silvergun (Titanium Silver)</item>
-        <item>Castlevania Nocturne (Crimson Blood)</item>
-        <item>Sega Rally Championship (Rally Gold)</item>
-        <item>Astro City Arcade (Candy Lime)</item>
-        <item>Classic White (Pure White)</item>
-        <item>Classic Grey (Slate Grey)</item>
-        <item>STORM GOTHIC CRIMSON (RUBY RED AND CARBON)</item>
-        <item>STORM MIDNIGHT AMETHYST (DEEP PURPLE)</item>
-        <item>STORM ROYAL GOLD (GOLD AND OBSIDIAN)</item>
-        <item>STORM MATRIX EMERALD (NEON GREEN)</item>
-        <item>STORM ARCADE RETRO (4-COLOR ARCADE)</item>
-        <item>STORM AURORA SPECTRUM (PASTEL SPECTRUM)</item>
-        <item>STORM CYBERPUNK 2077 (NEON MULTI-COLOR)</item>
-        <item>STORM FROST GLACIER (ICE GRADIENT)</item>
-        <item>STORM SAKURA BLOSSOM (CHERRY BLOSSOM)</item>
-        <item>STORM SOLAR FUSION (SOLAR SPECTRUM)</item>
-        <item>Galaxy Nebula (Deep Violet and Magenta)</item>
-        <item>Virtua Fighter Carbon (Carbon and Red)</item>
-        <item>Daytona USA Racing (Cobalt and Red)</item>
-        <item>Shining Force III (Amber and Indigo)</item>
-        <item>Guardian Heroes (Blaze Orange and Navy)</item>
-        <item>Dragon Force (Royal Amethyst)</item>
-        <item>Burning Rangers (Inferno Orange)</item>
-        <item>Crystal Prism 3D (Smoked Shell and Ice Glow)</item>
+        <item>STORM 赛博霓虹 (青色与暗色)</item>
+        <item>Sega Saturn Model 2 日版 (白与多彩)</item>
+        <item>Sega Saturn Model 1 灰 (金属灰与蓝)</item>
+        <item>Sega Saturn 美/欧版 (黑曜石黑)</item>
+        <item>Sega Saturn 透明骨骼 (烟熏半透明)</item>
+        <item>Hi-Saturn Hitachi (金与炭黑)</item>
+        <item>樱花大战版 (樱桃玫瑰)</item>
+        <item>NiGHTS into dreams (紫罗兰之梦)</item>
+        <item>Panzer Dragoon (蔚蓝天空)</item>
+        <item>Radiant Silvergun (钛银)</item>
+        <item>Castlevania Nocturne (绯红之血)</item>
+        <item>Sega Rally Championship (拉力金)</item>
+        <item>Astro City 街机 (糖果青柠)</item>
+        <item>经典白 (纯白)</item>
+        <item>经典灰 (板岩灰)</item>
+        <item>STORM 哥特绯红 (红宝石红与碳黑)</item>
+        <item>STORM 午夜紫晶 (深紫)</item>
+        <item>STORM 皇家金 (金与黑曜石)</item>
+        <item>STORM 矩阵翡翠 (霓虹绿)</item>
+        <item>STORM 复古街机 (4 色街机)</item>
+        <item>STORM 极光光谱 (粉彩光谱)</item>
+        <item>STORM 赛博朋克 2077 (霓虹多彩)</item>
+        <item>STORM 冰霜冰川 (冰蓝渐变)</item>
+        <item>STORM 樱花盛开 (樱花)</item>
+        <item>STORM 耀阳聚变 (太阳光谱)</item>
+        <item>银河星云 (深紫与品红)</item>
+        <item>Virtua Fighter 碳黑 (碳黑与红)</item>
+        <item>Daytona USA Racing (钴蓝与红)</item>
+        <item>Shining Force III (琥珀与靛蓝)</item>
+        <item>Guardian Heroes (烈焰橙与深蓝)</item>
+        <item>Dragon Force (皇家紫晶)</item>
+        <item>Burning Rangers (烈焰橙)</item>
+        <item>水晶棱镜 3D (烟熏外壳与冰蓝光效)</item>
     </string-array>
     <string-array name="external_display_mode_options">
         <item>镜像显示</item>

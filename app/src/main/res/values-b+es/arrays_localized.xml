@@ -1,39 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string-array name="button_color_theme_options">
-        <item>STORM CYBER NEON (CYAN AND DARK)</item>
-        <item>Sega Saturn Model 2 JP (White and Multicolor)</item>
-        <item>Sega Saturn Model 1 Gray (Metallic Grey and Blue)</item>
-        <item>Sega Saturn US/EU (Obsidian Black)</item>
-        <item>Sega Saturn Skeleton (Smoked Translucent)</item>
-        <item>Hi-Saturn Hitachi (Gold and Charcoal)</item>
-        <item>Sakura Taisen Edition (Cherry Rose)</item>
-        <item>NiGHTS into dreams (Violet Dream)</item>
-        <item>Panzer Dragoon (Azure Sky)</item>
-        <item>Radiant Silvergun (Titanium Silver)</item>
-        <item>Castlevania Nocturne (Crimson Blood)</item>
-        <item>Sega Rally Championship (Rally Gold)</item>
-        <item>Astro City Arcade (Candy Lime)</item>
-        <item>Classic White (Pure White)</item>
-        <item>Classic Grey (Slate Grey)</item>
-        <item>STORM GOTHIC CRIMSON (RUBY RED AND CARBON)</item>
-        <item>STORM MIDNIGHT AMETHYST (DEEP PURPLE)</item>
-        <item>STORM ROYAL GOLD (GOLD AND OBSIDIAN)</item>
-        <item>STORM MATRIX EMERALD (NEON GREEN)</item>
-        <item>STORM ARCADE RETRO (4-COLOR ARCADE)</item>
-        <item>STORM AURORA SPECTRUM (PASTEL SPECTRUM)</item>
-        <item>STORM CYBERPUNK 2077 (NEON MULTI-COLOR)</item>
-        <item>STORM FROST GLACIER (ICE GRADIENT)</item>
-        <item>STORM SAKURA BLOSSOM (CHERRY BLOSSOM)</item>
-        <item>STORM SOLAR FUSION (SOLAR SPECTRUM)</item>
-        <item>Galaxy Nebula (Deep Violet and Magenta)</item>
-        <item>Virtua Fighter Carbon (Carbon and Red)</item>
-        <item>Daytona USA Racing (Cobalt and Red)</item>
-        <item>Shining Force III (Amber and Indigo)</item>
-        <item>Guardian Heroes (Blaze Orange and Navy)</item>
-        <item>Dragon Force (Royal Amethyst)</item>
-        <item>Burning Rangers (Inferno Orange)</item>
-        <item>Crystal Prism 3D (Smoked Shell and Ice Glow)</item>
+        <item>STORM CYBER NEON (CIAN Y OSCURO)</item>
+        <item>Sega Saturn Modelo 2 JP (Blanca y Multicolor)</item>
+        <item>Sega Saturn Modelo 1 Gris (Gris Metálico y Azul)</item>
+        <item>Sega Saturn US/EU (Negro Obsidiana)</item>
+        <item>Sega Saturn Skeleton (Ahumada Translúcida)</item>
+        <item>Hi-Saturn Hitachi (Oro y Carbón)</item>
+        <item>Edición Sakura Taisen (Rosa Cerezo)</item>
+        <item>NiGHTS into dreams (Sueño Violeta)</item>
+        <item>Panzer Dragoon (Cielo Azul)</item>
+        <item>Radiant Silvergun (Plata Titanio)</item>
+        <item>Castlevania Nocturne (Sangre Carmesí)</item>
+        <item>Sega Rally Championship (Oro Rally)</item>
+        <item>Astro City Arcade (Lima Caramelo)</item>
+        <item>Blanco Clásico (Blanco Puro)</item>
+        <item>Gris Clásico (Gris Pizarra)</item>
+        <item>STORM GOTHIC CRIMSON (ROJO RUBÍ Y CARBONO)</item>
+        <item>STORM MIDNIGHT AMETHYST (PÚRPURA PROFUNDO)</item>
+        <item>STORM ROYAL GOLD (ORO Y OBSIDIANA)</item>
+        <item>STORM MATRIX EMERALD (VERDE NEÓN)</item>
+        <item>STORM ARCADE RETRO (ARCADE 4 COLORES)</item>
+        <item>STORM AURORA SPECTRUM (ESPECTRO PASTEL)</item>
+        <item>STORM CYBERPUNK 2077 (NEÓN MULTICOLOR)</item>
+        <item>STORM FROST GLACIER (DEGRADADO HIELO)</item>
+        <item>STORM SAKURA BLOSSOM (FLOR DE CEREZO)</item>
+        <item>STORM SOLAR FUSION (ESPECTRO SOLAR)</item>
+        <item>Nebulosa Galáctica (Violeta Profundo y Magenta)</item>
+        <item>Virtua Fighter Carbono (Carbono y Rojo)</item>
+        <item>Daytona USA Racing (Cobalto y Rojo)</item>
+        <item>Shining Force III (Ámbar e Índigo)</item>
+        <item>Guardian Heroes (Naranja Vivo y Azul Marino)</item>
+        <item>Dragon Force (Amatista Real)</item>
+        <item>Burning Rangers (Naranja Infierno)</item>
+        <item>Prisma Cristal 3D (Carcasa ahumada y brillo glaciar)</item>
     </string-array>
     <string-array name="external_display_mode_options">
         <item>Duplicar pantalla</item>
@@ -42,7 +42,7 @@
     <string-array name="gba_slot_options">
         <item>Ninguno</item>
         <item>ROM de Cartridge Slot</item>
-        <item>Rumble Pak</item>
+        <item>Rumble Pak (Vibración)</item>
         <item>Expansión de memoria</item>
         <item>Entrada analógica</item>
     </string-array>
@@ -104,8 +104,6 @@
     <string-array name="video_renderer_options">
         <item>Por software</item>
         <item>OpenGL</item>
-        <item>Vulkan</item>
-        <item>Cómputo</item>
     </string-array>
     <string-array name="jit_perf_mode_options">
         <item>Preciso (seguro)</item>

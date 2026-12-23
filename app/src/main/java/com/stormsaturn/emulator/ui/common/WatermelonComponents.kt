@@ -3,6 +3,7 @@ package com.stormsaturn.emulator.ui.common
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,22 +14,35 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.AlertDialog
 import androidx.compose.material.Icon
 import androidx.compose.material.Text
+import androidx.compose.material.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,6 +70,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import com.stormsaturn.emulator.R
+import com.stormsaturn.emulator.ui.theme.SpaceGrotesk
 import com.stormsaturn.emulator.ui.theme.WatermelonMono
 import com.stormsaturn.emulator.ui.theme.watermelon
 import androidx.compose.ui.text.style.TextOverflow
@@ -369,5 +385,104 @@ fun StormBottomBackBar(
         contentAlignment = Alignment.Center,
     ) {
         UnifiedBackButton(onClick = onBack)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun stormTopSystemBarInsets(): WindowInsets =
+    WindowInsets.statusBarsIgnoringVisibility
+        .union(WindowInsets.statusBars)
+        .union(WindowInsets.displayCutout.only(WindowInsetsSides.Top))
+
+@Composable
+fun stormBottomSystemBarInsets(): WindowInsets =
+    WindowInsets.navigationBars.union(WindowInsets.displayCutout.only(WindowInsetsSides.Bottom))
+
+@Composable
+fun stormHorizontalSafeInsets(): WindowInsets =
+    WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
+
+@Composable
+fun stormAllSystemBarsInsets(): WindowInsets =
+    stormTopSystemBarInsets()
+        .union(stormBottomSystemBarInsets())
+        .union(stormHorizontalSafeInsets())
+
+fun Modifier.stormTopSystemBarPadding(): Modifier = composed {
+    this.windowInsetsPadding(stormTopSystemBarInsets())
+}
+
+fun Modifier.stormBottomSystemBarPadding(): Modifier = composed {
+    this.windowInsetsPadding(stormBottomSystemBarInsets())
+}
+
+fun Modifier.stormHorizontalSafePadding(): Modifier = composed {
+    this.windowInsetsPadding(stormHorizontalSafeInsets())
+}
+
+fun Modifier.stormAllSystemBarsPadding(): Modifier = composed {
+    this.windowInsetsPadding(stormAllSystemBarsInsets())
+}
+
+@Composable
+fun StormHintTrigger(
+    title: String,
+    message: String,
+    modifier: Modifier = Modifier,
+    tint: Color = watermelon.text3,
+    iconSize: Dp = 17.dp,
+) {
+    val colors = watermelon
+    var showDialog by remember { mutableStateOf(false) }
+    val interactionSource = remember(title) { MutableInteractionSource() }
+    Box(
+        modifier = modifier
+            .size(28.dp)
+            .clip(CircleShape)
+            .clickable(interactionSource = interactionSource, indication = LocalIndication.current) {
+                showDialog = true
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Info,
+            contentDescription = title,
+            tint = tint,
+            modifier = Modifier.size(iconSize),
+        )
+    }
+    if (showDialog) {
+        StormModalDialog(
+            onDismissRequest = { showDialog = false },
+            backgroundColor = colors.surface2,
+            contentColor = colors.text,
+            title = {
+                Text(
+                    text = title,
+                    color = colors.text,
+                    fontFamily = SpaceGrotesk,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                )
+            },
+            text = {
+                Text(
+                    text = message,
+                    color = colors.text2,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showDialog = false }) {
+                    Text(
+                        text = stringResource(R.string.ok),
+                        color = colors.green,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            },
+        )
     }
 }

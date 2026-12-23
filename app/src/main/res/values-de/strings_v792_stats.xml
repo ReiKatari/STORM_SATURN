@@ -63,6 +63,6 @@
     <string name="v792_stats_ms_session_2h_desc">Einzelne Sitzung von über 2 Stunden</string>
     <string name="v792_stats_ms_sessions_50_title">Erfahrener Spieler</string>
     <string name="v792_stats_ms_sessions_50_desc">Schließe 50 Spielsitzungen ab</string>
-    <string name="v792_stats_filter_platform_multi_disc">Multi-Disc</string>
+    <string name="v792_stats_filter_platform_multi_disc">Mehrere CDs</string>
     <string name="v792_stats_filter_platform_translated_rus">RUS</string>
 </resources>

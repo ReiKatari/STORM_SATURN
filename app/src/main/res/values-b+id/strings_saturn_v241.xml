@@ -14,5 +14,5 @@
     <string name="saturn_left_mode_floating_arcade">Stik Arkade Mengambang Tak Terlihat</string>
     <string name="saturn_left_mode_floating_arcade_desc">Kendalikan dari mana saja di sisi kiri layar</string>
     <string name="saturn_pad_type_p2_title">Tipe Kontroler Pemain 2</string>
-    <string name="saturn_pause_netplay_tile">Netplay</string>
+    <string name="saturn_pause_netplay_tile">Jaringan</string>
 </resources>

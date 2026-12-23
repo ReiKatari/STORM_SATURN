@@ -1,10 +1,10 @@
 # STORM SATURN 1.14.0
 
 ## Русский
-- **Коллекция художественных безелов для каждой системы (автоподстройка под горизонталь и вертикаль)**:
-  - добавлены 13 тематических безелов для всех поддерживаемых систем: `Sega Saturn` (Model 1 Gray, Bezel Project Classic, Skeleton This Is Cool, Duimon Gray/White/Gold), `JVC Victor V-Saturn` (RG-JX1, RG-JX2, JVC TM-20 CRT), `Sega ST-V` (Astro City Titan, Arcade Mesh) и универсальные (`Sony PVM-20M4E`, `STORM Carbon Neon`);
+- **Коллекция художественных безелей для каждой системы (автоподстройка под горизонталь и вертикаль)**:
+  - добавлены 13 тематических безелей для всех поддерживаемых систем: `Sega Saturn` (Model 1 Gray, Bezel Project Classic, Skeleton This Is Cool, Duimon Gray/White/Gold), `JVC Victor V-Saturn` (RG-JX1, RG-JX2, JVC TM-20 CRT), `Sega ST-V` (Astro City Titan, Arcade Mesh) и универсальные (`Sony PVM-20M4E`, `STORM Carbon Neon`);
   - реализована автоматическая адаптация под ориентацию экрана на Android и Windows: в горизонтальном виде отображаются боковые аппаратные колонны вокруг экрана 4:3 (с зеркальным продолжением на 20:9/21:9), а в вертикальном - верхний шатер (marquee), боковые рамки и компактная нижняя панель без перекрытия сенсорных кнопок;
-  - безелы и 3D-корпус по умолчанию выключены (`Откл.`), добавлен импорт пользовательских рамок `.png` / `.webp` / `.cfg` (RetroArch) и ползунок непрозрачности.
+  - безели и 3D-корпус по умолчанию выключены (`Откл.`), добавлен импорт пользовательских рамок `.png` / `.webp` / `.cfg` (RetroArch) и ползунок непрозрачности.
 - **Полная поддержка шейдеров RetroArch (включая `dot.glsl`, `.glsl`/`.glslp`/`.slang`/`.slangp`)**:
   - внедрен встроенный транспайлер GLSL -> Slang (`#version 450`) для `librashader` (Vulkan и OpenGL ES 3.2) на Android и движок SkSL-шейдеров на Windows с мгновенным переключением без перезапуска;
   - в комплект включены 44 шейдера (включая `dot.glsl`, `dot.slang`, `dot.slangp`, `crt-geom`, `crt-lottes`, `lcd-grid-v2`, `lcd3x-sharp`, `pixellate`, `sabr-v3`, `xbrz-smooth`, `zfast-lcd`), выбор фильтра прохода `#0` (`По умолчанию` / `Ближайший` / `Линейный`), масштаба `#0` (`По умолчанию` / `1x`..`5x`), живая настройка `#pragma parameter`, загрузка обоих официальных наборов (`Slang` и `GLSL`) и импорт `.glsl`/`.glslp`/`.slang`/`.slangp`/`.zip`.

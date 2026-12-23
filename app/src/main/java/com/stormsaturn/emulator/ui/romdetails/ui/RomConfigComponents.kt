@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.stormsaturn.emulator.ui.common.StormHintTrigger
 import com.stormsaturn.emulator.ui.common.WatermelonCard
 import com.stormsaturn.emulator.ui.common.WatermelonRowSeparator
 import com.stormsaturn.emulator.ui.common.WatermelonSectionLabel
@@ -69,6 +70,7 @@ fun ConfigRow(
     value: String,
     enabled: Boolean = true,
     showDivider: Boolean = false,
+    hintMessage: String? = null,
     onClick: () -> Unit,
 ) {
     val colors = watermelon
@@ -111,6 +113,10 @@ fun ConfigRow(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
+        if (!hintMessage.isNullOrBlank()) {
+            Spacer(Modifier.width(6.dp))
+            StormHintTrigger(title = title, message = hintMessage)
+        }
         Spacer(Modifier.width(12.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -142,6 +148,7 @@ fun ConfigToggleRow(
     isOn: Boolean,
     enabled: Boolean = true,
     showDivider: Boolean = false,
+    hintMessage: String? = null,
     onToggle: (Boolean) -> Unit,
 ) {
     val colors = watermelon
@@ -178,6 +185,10 @@ fun ConfigToggleRow(
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
+        }
+        if (!hintMessage.isNullOrBlank()) {
+            Spacer(Modifier.width(6.dp))
+            StormHintTrigger(title = title, message = hintMessage)
         }
         Spacer(Modifier.width(16.dp))
         WatermelonSwitch(

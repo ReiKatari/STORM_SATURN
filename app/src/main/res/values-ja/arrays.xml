@@ -126,10 +126,8 @@
         <item>bottom_right</item>
     </string-array>
     <string-array name="video_renderer_values">
-        <item>software</item>
-        <item>opengl</item>
         <item>vulkan</item>
-        <item>compute</item>
+        <item>opengl</item>
     </string-array>
     <string-array name="video_internal_resolution_values" translatable="false">
         <item>1</item>
@@ -187,6 +185,8 @@
         <item>bit16</item>
     </string-array>
     <string-array name="audio_latency_values">
+        <item>ultra_low_6ms</item>
+        <item>super_low_12ms</item>
         <item>low</item>
         <item>medium</item>
         <item>high</item>
@@ -693,10 +693,10 @@
         <item>LCD</item>
         <item>スキャンライン</item>
         <item>Scale2x</item>
-        <item>AI-Upscale (Anime4K)</item>
+        <item>AIアップスケール (Anime4K)</item>
         <item>RetroArch (.slangp)</item>
         <item>AMD FSR 1 (EASU + RCAS)</item>
-        <item>AMD FSR 3 (Temporal + RCAS)</item>
+        <item>AMD FSR 3 (テンポラル + RCAS)</item>
     </string-array>
     <string-array name="saturn_core_engine_options">
         <item>@string/storm_unified_core_title</item>
@@ -723,5 +723,227 @@
         <item>@string/vid_fsr_q_balanced</item>
         <item>@string/vid_fsr_q_performance</item>
         <item>@string/vid_fsr_q_ultra_perf</item>
+    </string-array>
+    <string-array name="input_fast_forward_mode_options">
+        <item>@string/input_fast_forward_mode_toggle</item>
+        <item>@string/input_fast_forward_mode_hold</item>
+    </string-array>
+    <string-array name="saturn_console_model_options">
+        <item>@string/saturn_console_auto</item>
+        <item>@string/saturn_console_sega_saturn</item>
+        <item>@string/saturn_console_sega_stv</item>
+    </string-array>
+    <string-array name="saturn_console_model_values">
+        <item>auto</item>
+        <item>saturn</item>
+        <item>stv</item>
+    </string-array>
+    <string-array name="storm_execution_profile_options">
+        <item>@string/storm_exec_profile_auto_hybrid</item>
+        <item>@string/storm_exec_profile_hw_upscale</item>
+        <item>@string/storm_exec_profile_max_accuracy</item>
+        <item>@string/storm_exec_profile_ymir_threaded</item>
+    </string-array>
+    <string-array name="storm_execution_profile_values">
+        <item>auto</item>
+        <item>hw_upscale</item>
+        <item>max_accuracy</item>
+        <item>storm_threaded</item>
+    </string-array>
+    <string-array name="storm_compiler_mode_options">
+        <item>@string/storm_compiler_mode_auto</item>
+        <item>@string/storm_compiler_mode_compatibility</item>
+        <item>@string/storm_compiler_mode_balanced</item>
+        <item>@string/storm_compiler_mode_performance</item>
+        <item>@string/storm_compiler_mode_ultra</item>
+    </string-array>
+    <string-array name="saturn_region_options">
+        <item>@string/saturn_region_auto</item>
+        <item>@string/saturn_region_jp</item>
+        <item>@string/saturn_region_us</item>
+        <item>@string/saturn_region_eu</item>
+        <item>@string/saturn_region_kr</item>
+    </string-array>
+    <string-array name="saturn_region_values">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+    </string-array>
+    <string-array name="saturn_cartridge_options">
+        <item>@string/saturn_cart_auto</item>
+        <item>@string/saturn_cart_none</item>
+        <item>@string/saturn_cart_backup_ram</item>
+        <item>@string/saturn_cart_ram_1mb</item>
+        <item>@string/saturn_cart_ram_4mb</item>
+        <item>@string/saturn_cart_kof95</item>
+        <item>@string/saturn_cart_ultraman</item>
+    </string-array>
+    <string-array name="saturn_cartridge_values">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+    </string-array>
+    <string-array name="saturn_pad_type_options">
+        <item>@string/saturn_pad_standard</item>
+        <item>@string/saturn_pad_3d</item>
+        <item>@string/saturn_pad_mouse</item>
+    </string-array>
+    <string-array name="saturn_pad_type_values">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+    <string-array name="saturn_aspect_ratio_options">
+        <item>4:3 (オリジナルサターン)</item>
+        <item>16:9 (ワイドスクリーン)</item>
+        <item>16:10</item>
+        <item>@string/saturn_aspect_integer</item>
+        <item>@string/saturn_aspect_stretch</item>
+        <item>@string/saturn_aspect_custom</item>
+    </string-array>
+    <string-array name="saturn_aspect_ratio_values">
+        <item>4_3</item>
+        <item>16_9</item>
+        <item>16_10</item>
+        <item>integer</item>
+        <item>stretch</item>
+        <item>custom</item>
+    </string-array>
+    <string-array name="saturn_shader_preset_options">
+        <item>@string/saturn_shader_none</item>
+        <item>CRT スキャンライン</item>
+        <item>サターン ディザーブレンド</item>
+        <item>サターン NTSC コンポジット</item>
+        <item>シャープバイリニア</item>
+        <item>ビビッド HD</item>
+        <item>グレースケールポケット</item>
+    </string-array>
+    <string-array name="saturn_shader_preset_values">
+        <item></item>
+        <item>crt-scanlines.slangp</item>
+        <item>saturn-dither-blend.slangp</item>
+        <item>saturn-ntsc-composite.slangp</item>
+        <item>sharp-bilinear.slangp</item>
+        <item>vibrant-hd.slangp</item>
+        <item>grayscale-pocket.slangp</item>
+    </string-array>
+    <string-array name="saturn_fsr_mode_values">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+    <string-array name="saturn_depth_3d_options">
+        <item>@string/saturn_depth_3d_mode_off</item>
+        <item>@string/saturn_depth_3d_mode_gyro_parallax</item>
+        <item>@string/saturn_depth_3d_mode_anaglyph</item>
+        <item>@string/saturn_depth_3d_mode_sbs_xr</item>
+        <item>@string/saturn_depth_3d_mode_sbs_full</item>
+        <item>@string/saturn_depth_3d_mode_interlaced</item>
+        <item>@string/saturn_depth_3d_mode_cardboard_vr</item>
+        <item>@string/saturn_depth_3d_mode_reverse_interlaced</item>
+    </string-array>
+    <string-array name="saturn_depth_3d_values">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+    </string-array>
+    <string-array name="saturn_perf_mode_options">
+        <item>@string/storm_perf_auto</item>
+        <item>@string/storm_perf_battery</item>
+        <item>@string/storm_perf_balanced</item>
+        <item>@string/storm_perf_performance</item>
+    </string-array>
+    <string-array name="saturn_perf_mode_values">
+        <item>auto</item>
+        <item>battery</item>
+        <item>balanced</item>
+        <item>performance</item>
+    </string-array>
+    <string-array name="saturn_sh2_overclock_options">
+        <item>50% (アンダークロック)</item>
+        <item>75% (バッテリー節約)</item>
+        <item>100% (ネイティブ 28.6 MHz)</item>
+        <item>125% (スムーズブースト)</item>
+        <item>150% (ターボ)</item>
+        <item>175% (ハイターボ)</item>
+        <item>200% (最大オーバークロック)</item>
+    </string-array>
+    <string-array name="saturn_sh2_overclock_values">
+        <item>50</item>
+        <item>75</item>
+        <item>100</item>
+        <item>125</item>
+        <item>150</item>
+        <item>175</item>
+        <item>200</item>
+    </string-array>
+    <string-array name="saturn_frame_skip_options">
+        <item>@string/saturn_off</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+    </string-array>
+    <string-array name="saturn_frame_skip_values">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+    </string-array>
+    <string-array name="screen_orientation_lock_values">
+        <item>auto</item>
+        <item>portrait</item>
+        <item>landscape</item>
+    </string-array>
+    <string-array name="fast_forward_mode_entries">
+        <item>@string/input_fast_forward_mode_toggle</item>
+        <item>@string/input_fast_forward_mode_hold</item>
+    </string-array>
+    <string-array name="input_right_stick_mapping_options">
+        <item>@string/right_stick_map_analog</item>
+        <item>@string/right_stick_map_camera</item>
+        <item>@string/right_stick_map_lr</item>
+        <item>@string/right_stick_map_dpad</item>
+    </string-array>
+    <string-array name="rewind_speed_multiplier_options">
+        <item>0.5x</item>
+        <item>1x</item>
+        <item>1.5x</item>
+        <item>2x</item>
+        <item>3x</item>
+        <item>4x</item>
+    </string-array>
+    <string-array name="rewind_speed_multiplier_values">
+        <item>0.5</item>
+        <item>1.0</item>
+        <item>1.5</item>
+        <item>2.0</item>
+        <item>3.0</item>
+        <item>4.0</item>
+    </string-array>
+    <string-array name="audio_stereo_panorama_options">
+        <item>@string/audio_stereo_panorama_off</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+        <item>9</item>
+        <item>10</item>
+        <item>11</item>
+        <item>12</item>
     </string-array>
 </resources>

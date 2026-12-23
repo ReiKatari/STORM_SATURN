@@ -111,8 +111,8 @@
         <item quantity="other">%1$d entrées</item>
     </plurals>
     <plurals name="ui_points_count">
-        <item quantity="one">%1$d pt</item>
-        <item quantity="other">%1$d pts</item>
+        <item quantity="one">%1$d point</item>
+        <item quantity="other">%1$d points</item>
     </plurals>
     <plurals name="ui_undo_steps_count">
         <item quantity="one">%1$d étape</item>

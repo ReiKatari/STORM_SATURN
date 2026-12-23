@@ -14,8 +14,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import com.stormsaturn.emulator.ui.common.StormBlockFocusCycle
+import com.stormsaturn.emulator.ui.common.StormHintTrigger
 import com.stormsaturn.emulator.ui.common.StormTvCalibrationBackgroundLayer
 import com.stormsaturn.emulator.ui.common.TvCalibrationMode
+import com.stormsaturn.emulator.ui.theme.StormTheme
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -118,6 +120,8 @@ class SettingsActivity :
     private val tvCalModeState = mutableStateOf(TvCalibrationMode.OFF)
     private val tvCalIsDarkState = mutableStateOf(true)
     private var tvCalibrationPrefs: SharedPreferences? = null
+    private val headerHintTitleState = mutableStateOf("")
+    private val headerHintMessageState = mutableStateOf("")
     private var currentThemeBgInt: Int = android.graphics.Color.BLACK
     private val tvCalibrationPrefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "tv_calibration_background" || key == "tv_calibration_mode") {
@@ -131,6 +135,7 @@ class SettingsActivity :
         binding = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
         setupTvCalibrationOverlay()
+        setupSettingsHeaderHintTrigger()
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(false)
 
@@ -345,6 +350,31 @@ class SettingsActivity :
         return false
     }
 
+    private fun setupSettingsHeaderHintTrigger() {
+        val header = binding.headerLayout as? ViewGroup ?: return
+        val hintComposeView = ComposeView(this).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            layoutParams = android.widget.LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+            setContent {
+                StormTheme {
+                    val hintTitle = headerHintTitleState.value
+                    val hintMessage = headerHintMessageState.value
+                    if (hintTitle.isNotBlank() && hintMessage.isNotBlank()) {
+                        StormHintTrigger(
+                            title = hintTitle,
+                            message = hintMessage,
+                        )
+                    }
+                }
+            }
+        }
+        val insertIndex = header.indexOfChild(binding.btnReturnToGame).let { if (it >= 0) it else header.childCount }
+        header.addView(hintComposeView, insertIndex)
+    }
+
     private fun setupTvCalibrationOverlay() {
         val root = binding.root as? ViewGroup ?: return
         val overlay = ComposeView(this).apply {
@@ -471,6 +501,8 @@ class SettingsActivity :
         binding.textSettingsTitle.text = title
         binding.textSettingsSubtitle.text = subtitle
         binding.imgSettingsIcon.setImageResource(iconRes)
+        headerHintTitleState.value = title
+        headerHintMessageState.value = subtitle
         externalSettingsTitle.value = title
 
         val isInGame = intent.getBooleanExtra(KEY_IN_GAME, false)

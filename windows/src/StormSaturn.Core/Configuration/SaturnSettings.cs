@@ -558,6 +558,10 @@ public sealed class SaturnGameRecord
     public int PlayCount { get; set; }
     public long PlayTimeSeconds { get; set; }
     public DateTime? LastPlayedUtc { get; set; }
+    public SaturnVideoFilter? OverrideVideoFilter { get; set; }
+    public SaturnScaleMode? OverrideScaleMode { get; set; }
+    public float? OverrideFastForwardMultiplier { get; set; }
+    public bool? OverrideRewindEnabled { get; set; }
 
     [JsonIgnore]
     public bool IsCloudSgw { get; set; }

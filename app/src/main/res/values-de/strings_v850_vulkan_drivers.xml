@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string-array name="video_vulkan_driver_mode_options">
-        <item>System</item>
+        <item>System &amp; Kern</item>
         <item>Benutzerdefiniert</item>
     </string-array>
     <string name="vulkan_driver_hub_title">Vulkan-Treiber-Hub</string>
     <string name="vulkan_driver_tab_installed">Installiert (%1$d)</string>
     <string name="vulkan_driver_tab_repositories">Repositories (%1$d)</string>
     <string name="vulkan_driver_tab_recommended">Für Ihre GPU</string>
-    <string name="vulkan_driver_api_label">Vulkan API</string>
+    <string name="vulkan_driver_api_label">Vulkan-API</string>
     <string name="vulkan_driver_custom_tag">Benutzerdefiniert</string>
     <string name="vulkan_driver_blocked_title">Benutzerdefinierte Vulkan-Treiber blockiert</string>
     <string name="vulkan_driver_blocked_gpu_reason">Erkannte GPU: %1$s. Benutzerdefinierte Turnip- und Adrenotools-Treiber unterstützen nur Qualcomm Adreno 6xx, 7xx und 8xx. Ihr Gerät ist auf den sicheren Android-Systemtreiber beschränkt.</string>

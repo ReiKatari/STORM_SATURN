@@ -16,7 +16,7 @@
     <string name="v792_general_pause_menu_reset_done">Pengaturan submenu jeda dikembalikan ke bawaan</string>
 
     <string name="v793_summary_submenu_custom">Submenu: kustom</string>
-    <string name="v793_summary_submenu_default">Submenu: default</string>
+    <string name="v793_summary_submenu_default">Submenu: bawaan</string>
     <string name="v793_view_mode_grid">Kisi</string>
     <string name="v793_view_mode_list">Daftar</string>
     <string name="v793_summary_autosave">Penyimpanan otomatis</string>

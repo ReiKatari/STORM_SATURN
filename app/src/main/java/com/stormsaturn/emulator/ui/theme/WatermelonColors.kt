@@ -27,7 +27,6 @@ data class WatermelonColors(
         val gold = Color(0xFFD4A017)
         val favoriteStar = Color(0xFFFFD23F)
         val emulationBg = Color(0xFF000000)
-        val tvBg = Color(0xFF000000)
     }
 }
 

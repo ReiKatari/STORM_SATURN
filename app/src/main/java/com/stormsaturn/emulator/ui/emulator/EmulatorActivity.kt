@@ -746,6 +746,9 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 } else {
                     computeViewportRect(settingsRepository.getEmulatorConfiguration())
                 }
+                binding.root.post {
+                    applySkin3DTouchAlignmentIfActive(variant.orientation == Orientation.LANDSCAPE)
+                }
             }
         }
 
@@ -1670,6 +1673,46 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         }
     }
 
+    private fun applySkin3DTouchAlignmentIfActive(isLandscape: Boolean) {
+        val sp = PreferenceManager.getDefaultSharedPreferences(this)
+        val autoOrient = sp.getBoolean("auto_skin_bezel_orientation", false)
+        val skinEnabledPref = sp.getBoolean("console_skin_enabled", false)
+        val bezelEnabledPref = sp.getBoolean(com.stormsaturn.emulator.data.BezelRepository.PREF_IMAGE_BEZEL_ENABLED, false)
+        val use3dSkin = if (autoOrient) !isLandscape else (!bezelEnabledPref && skinEnabledPref)
+
+        val isCustomLayout = activeLayoutIdState != com.stormsaturn.emulator.domain.model.layout.LayoutConfiguration.DEFAULT_ID &&
+            activeLayoutIdState != com.stormsaturn.emulator.domain.model.layout.LayoutConfiguration.EVEN_LANDSCAPE_ID &&
+            activeLayoutIdState != com.stormsaturn.emulator.domain.model.layout.LayoutConfiguration.UNEVEN_LANDSCAPE_ID &&
+            activeLayoutIdState != com.stormsaturn.emulator.domain.model.layout.LayoutConfiguration.EVEN_PORTRAIT_ID &&
+            activeLayoutIdState != com.stormsaturn.emulator.domain.model.layout.LayoutConfiguration.PROPORTIONAL_LANDSCAPE_ID &&
+            activeLayoutIdState != com.stormsaturn.emulator.domain.model.layout.LayoutConfiguration.FULLSCREEN_LANDSCAPE_ID
+
+        if (!use3dSkin || isCustomLayout) {
+            binding.viewLayoutControls.applySkin3DTouchAlignment(null, isLandscape, enabled = false)
+            return
+        }
+
+        val skinThemeKey = sp.getString("console_skin_theme", "aurora_auto_theme") ?: "aurora_auto_theme"
+        val rawTheme = com.stormsaturn.emulator.ui.emulator.skin.SaturnSkinTheme.fromKey(skinThemeKey)
+        val theme = if (autoOrient && rawTheme == com.stormsaturn.emulator.ui.emulator.skin.SaturnSkinTheme.NONE) {
+            com.stormsaturn.emulator.ui.emulator.skin.SaturnSkinTheme.AURORA_AUTO_THEME
+        } else {
+            rawTheme
+        }
+        val styleKey = com.stormsaturn.emulator.ui.emulator.skin.Skin3DRepository.resolveStyleForTheme(theme)
+        if (styleKey == null) {
+            binding.viewLayoutControls.applySkin3DTouchAlignment(null, isLandscape, enabled = false)
+            return
+        }
+        val sys = activeRom?.let { resolveActiveSystem(it) } ?: SaturnConsoleSystem.SEGA_SATURN
+        val platKey = com.stormsaturn.emulator.ui.emulator.skin.Skin3DRepository.platformKey(sys)
+        binding.viewLayoutControls.applySkin3DTouchAlignment(
+            skinAssetPathOrId = "${platKey}__${styleKey}",
+            isLandscape = isLandscape,
+            enabled = true,
+        )
+    }
+
     private fun fitAspectInside(bw: Int, bh: Int, targetAspect: Float): Pair<Int, Int> {
         val boxAspect = bw.toFloat() / bh.toFloat()
         return if (boxAspect > targetAspect) {
@@ -1941,7 +1984,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             videoFilter = config.rendererConfiguration.videoFiltering.ordinal,
             depth3dMode = config.depth3dMode.nativeId,
             depth3dStrength = config.depth3dStrength,
-            masterVolume = if (config.soundEnabled) config.volume / 100f else 0f,
+            masterVolume = if (config.soundEnabled) (config.volume.coerceIn(0, 200) / 100f).coerceIn(0f, 2.0f) else 0f,
             audioInterpMode = config.audioInterpolation.ordinal,
             rewindEnabled = config.rewindEnabled,
             rewindBufferMb = 64,

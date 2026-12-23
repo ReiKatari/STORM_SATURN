@@ -260,7 +260,7 @@ fun SgwStoreScreen(
                     SgwSourceFilter.Installed ->
                         status == SgwEntryInstallStatus.INSTALLED ||
                             status == SgwEntryInstallStatus.UPDATE_AVAILABLE
-                    is SgwSourceFilter.Team -> SgwFilterIcons.itemMatchesTeam(entry, sf.teamName)
+                    is SgwSourceFilter.Team -> !entry.isStormTeam && SgwFilterIcons.itemMatchesTeam(entry, sf.teamName)
                 }
                 if (!statusOk) return@mapNotNull null
                 SgwSelectedItem.Catalog(
@@ -311,7 +311,7 @@ fun SgwStoreScreen(
                 SgwSourceFilter.All, SgwSourceFilter.Installed -> true
                 SgwSourceFilter.StormTeam -> upd.storeItem.isStormTeam
                 SgwSourceFilter.Translations -> upd.storeItem.hasRussian
-                is SgwSourceFilter.Team -> SgwFilterIcons.itemMatchesTeam(upd.storeItem, sf.teamName)
+                is SgwSourceFilter.Team -> !upd.storeItem.isStormTeam && SgwFilterIcons.itemMatchesTeam(upd.storeItem, sf.teamName)
             }
         }.map { upd ->
             SgwSelectedItem.Update(

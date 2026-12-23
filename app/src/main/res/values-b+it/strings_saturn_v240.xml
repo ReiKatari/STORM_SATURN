@@ -52,7 +52,7 @@
     <string name="saturn_filter_hisaturn">Hitachi Hi-Saturn</string>
     <string name="saturn_filter_vsaturn">JVC V-Saturn</string>
     <string name="saturn_orientation_auto">Automatico</string>
-    <string name="saturn_pad_mode_3d_banner">Controller: 3D Pad (only for games with 3D Pad support; switch back to 6B if unresponsive)</string>
+    <string name="saturn_pad_mode_3d_banner">Controller: 3D Pad (solo per giochi con supporto 3D Pad; torna a 6B se non risponde)</string>
     <string name="saturn_pad_mode_6b_banner">Controller: Standard 6B</string>
     <string name="saturn_pause_sec_system">SISTEMA</string>
     <string name="saturn_platform_filter_all">Piattaforma: Tutte</string>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pause_session_duration_format">Sesi: %s</string>
+    <string name="pause_session_duration_format">Sesi: %1$s</string>
     <string name="pause_session_less_than_minute">&lt; 1 mnt</string>
     <string name="pause_session_minutes">%d mnt</string>
     <string name="pause_session_hours_minutes">%1$d jam %2$d mnt</string>

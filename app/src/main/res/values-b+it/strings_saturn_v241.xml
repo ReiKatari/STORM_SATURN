@@ -14,5 +14,5 @@
     <string name="saturn_left_mode_floating_arcade">Stick arcade flottante invisibile</string>
     <string name="saturn_left_mode_floating_arcade_desc">Controlla da tutta la meta sinistra dello schermo</string>
     <string name="saturn_pad_type_p2_title">Tipo controller Giocatore 2</string>
-    <string name="saturn_pause_netplay_tile">Netplay</string>
+    <string name="saturn_pause_netplay_tile">Rete</string>
 </resources>

@@ -95,6 +95,8 @@ public sealed class SaturnEmulatorSession : IDisposable
     private int _gamepadDeadzonePct = 15;
     private string _activeGameKey = string.Empty;
     private string _activeBackupRamPath = string.Empty;
+    private SaturnGameRecord? _activeGame;
+    private volatile bool _rewindEnabled = true;
     private int _discCount = 1;
     private int _discIndex = 0;
 
@@ -198,16 +200,20 @@ public sealed class SaturnEmulatorSession : IDisposable
         SaturnSettings settings,
         SaturnCoreId? coreOverride = null,
         bool hardcoreActive = false,
-        SaturnConsoleModel? consoleModelOverride = null)
+        SaturnConsoleModel? consoleModelOverride = null,
+        SaturnGameRecord? gameOverride = null)
     {
+        var effGame = gameOverride ?? _activeGame;
+        bool effHardcore = hardcoreActive || _hardcoreMode;
         _activePadP1 = settings.PadTypeP1;
         _activePadP2 = settings.PadTypeP2;
         _gamepadDeadzonePct = Math.Clamp(settings.GamepadDeadzonePct, 5, 40);
         _audioOut.IsMuted = settings.AudioMuted;
         _audioOut.Volume = Math.Clamp(settings.MasterVolume, 0f, 2f);
         _audioOut.StereoPanoramaLevel = Math.Clamp(settings.AudioStereoPanorama, 0, 12);
-        _fastForwardMult = Math.Clamp(settings.FastForwardMultiplier, 1f, 8f);
+        _fastForwardMult = Math.Clamp(effGame?.OverrideFastForwardMultiplier ?? settings.FastForwardMultiplier, 1f, 8f);
         _rewindSpeedMultiplier = Math.Clamp(settings.RewindSpeedMultiplier, 0.5f, 4.0f);
+        _rewindEnabled = (effGame?.OverrideRewindEnabled ?? settings.RewindEnabled) && !effHardcore;
         _swapPlayerPorts = settings.SwapPlayerPorts;
         UpdateXInputHotkeys(settings);
 
@@ -216,7 +222,6 @@ public sealed class SaturnEmulatorSession : IDisposable
         StormSaturnConfig cfg = default;
         NativeSaturnInterop.storm_saturn_get_default_config(&cfg);
 
-        bool effHardcore = hardcoreActive || _hardcoreMode;
         SaturnConsoleModel consoleModel = consoleModelOverride ?? settings.ConsoleModel;
         if (consoleModel == SaturnConsoleModel.Auto)
         {
@@ -247,12 +252,12 @@ public sealed class SaturnEmulatorSession : IDisposable
         cfg.last_scanline = Math.Clamp(settings.LastScanline, 200, 239);
         cfg.widescreen_16_9 = settings.Widescreen169 ? 1 : 0;
         cfg.frame_skip = Math.Clamp(settings.FrameSkip, 0, 3);
-        cfg.video_filter = (int)settings.VideoFilter;
+        cfg.video_filter = (int)(effGame?.OverrideVideoFilter ?? settings.VideoFilter);
         cfg.depth_3d_mode = (int)settings.Depth3DMode;
         cfg.depth_3d_strength = Math.Clamp(settings.Depth3DStrength, 0, 100);
         cfg.master_volume = Math.Clamp(settings.MasterVolume, 0f, 2.0f);
         cfg.audio_interp_mode = Math.Clamp(settings.AudioInterpMode, 0, 2);
-        cfg.rewind_enabled = (settings.RewindEnabled && !effHardcore) ? 1 : 0;
+        cfg.rewind_enabled = _rewindEnabled ? 1 : 0;
         cfg.rewind_buffer_mb = Math.Clamp(settings.RewindBufferMb, 16, 256);
         cfg.rewind_interval = Math.Clamp(settings.RewindInterval, 1, 16);
         _rewindInterval = Math.Clamp(settings.RewindInterval <= 0 ? 1 : settings.RewindInterval, 1, 16);
@@ -330,8 +335,9 @@ public sealed class SaturnEmulatorSession : IDisposable
         _hardcoreMode = raService.IsEnabled && raService.IsHardcoreMode;
         _raService.SetActiveCore(core);
         LoadedRaHash = string.Empty;
+        _activeGame = game;
         SaturnConsoleModel consoleModel = ResolveConsoleModelForGame(game, settings);
-        ApplySettings(settings, core, _hardcoreMode, consoleModel);
+        ApplySettings(settings, core, _hardcoreMode, consoleModel, game);
 
         lock (_coreLock)
         {
@@ -511,6 +517,7 @@ public sealed class SaturnEmulatorSession : IDisposable
             _primedAchievements.Clear();
         }
         LoadedRaHash = string.Empty;
+        _activeGame = null;
 
         lock (_coreLock)
         {
@@ -827,6 +834,7 @@ public sealed class SaturnEmulatorSession : IDisposable
         lock (_coreLock)
         {
             if (_ctx == nint.Zero || !_isRunning || !NativeSaturnInterop.IsAvailable) return false;
+            if (!_rewindEnabled) return false;
             if (NativeSaturnInterop.storm_saturn_rewind_step(_ctx) == 0)
             {
                 CopyFrameLocked();
@@ -1093,7 +1101,7 @@ public sealed class SaturnEmulatorSession : IDisposable
                 continue;
             }
 
-            bool rewindHeld = (_keyboardRewindHeld || _gamepadRewindHeld || _pointerRewindHeld || _rewindToggleActive) && !_hardcoreMode;
+            bool rewindHeld = (_keyboardRewindHeld || _gamepadRewindHeld || _pointerRewindHeld || _rewindToggleActive) && _rewindEnabled && !_hardcoreMode;
             if (rewindHeld)
             {
                 if (!_wasRewinding)

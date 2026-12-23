@@ -297,6 +297,10 @@ public sealed class SaturnLibraryService
                         rec.PlayTimeSeconds = prev.PlayTimeSeconds;
                         rec.LastPlayedUtc = prev.LastPlayedUtc;
                         rec.CoverLocalPath = prev.CoverLocalPath;
+                        rec.OverrideVideoFilter = prev.OverrideVideoFilter;
+                        rec.OverrideScaleMode = prev.OverrideScaleMode;
+                        rec.OverrideFastForwardMultiplier = prev.OverrideFastForwardMultiplier;
+                        rec.OverrideRewindEnabled = prev.OverrideRewindEnabled;
                     }
                     inspected.Add(rec);
                 }
@@ -362,6 +366,10 @@ public sealed class SaturnLibraryService
                 rec.PlayTimeSeconds = _games[idx].PlayTimeSeconds;
                 rec.LastPlayedUtc = _games[idx].LastPlayedUtc;
                 rec.CoverLocalPath = _games[idx].CoverLocalPath;
+                rec.OverrideVideoFilter = _games[idx].OverrideVideoFilter;
+                rec.OverrideScaleMode = _games[idx].OverrideScaleMode;
+                rec.OverrideFastForwardMultiplier = _games[idx].OverrideFastForwardMultiplier;
+                rec.OverrideRewindEnabled = _games[idx].OverrideRewindEnabled;
                 _games[idx] = rec;
             }
             else

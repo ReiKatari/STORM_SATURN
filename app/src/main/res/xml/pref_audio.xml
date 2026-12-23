@@ -30,7 +30,7 @@
                 app:updatesContinuously="true"
                 android:defaultValue="100"
                 app:min="0"
-                android:max="100" />
+                android:max="200" />
 
         <ListPreference
                 android:key="audio_interpolation"

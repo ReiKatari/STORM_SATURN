@@ -22,7 +22,7 @@
     <string name="v793_summary_autoload">Chargement automatique</string>
     <string name="v793_summary_interval_save">Sauvegarde par intervalle</string>
     <string name="v793_summary_standard_mode">Mode standard</string>
-    <string name="v793_summary_skin">Skin</string>
+    <string name="v793_summary_skin">Habillage</string>
     <string name="v793_summary_touch">Tactile</string>
     <string name="v793_summary_vibration">Vibration</string>
     <string name="v793_summary_gyro">Gyroscope</string>

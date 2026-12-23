@@ -75,6 +75,7 @@ import com.stormsaturn.emulator.ui.romdetails.model.RomConfigUpdateEvent
 import com.stormsaturn.emulator.ui.theme.SpaceGrotesk
 import com.stormsaturn.emulator.ui.theme.watermelon
 import java.util.UUID
+import com.stormsaturn.emulator.ui.common.StormHintTrigger
 import com.stormsaturn.emulator.ui.common.StormModalDialog
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -309,7 +310,7 @@ private fun RomConfigContent(
                         modifier = Modifier.size(18.dp),
                     )
                 }
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (activeOverridesCount > 0) {
                             stringResource(R.string.v870_rom_config_overrides_count, activeOverridesCount)
@@ -332,6 +333,16 @@ private fun RomConfigContent(
                         lineHeight = 13.sp,
                     )
                 }
+                StormHintTrigger(
+                    title = stringResource(R.string.rom_config),
+                    message = stringResource(
+                        if (activeOverridesCount > 0) {
+                            R.string.v870_rom_config_overrides_desc
+                        } else {
+                            R.string.v870_rom_config_global_desc
+                        },
+                    ),
+                )
             }
         }
 
@@ -491,6 +502,7 @@ private fun RomConfigContent(
                     title = stringResource(R.string.saturn_sh2_cache_title),
                     value = boolLabel(romConfig.sh2Cache, romConfig.globalSh2Cache),
                     showDivider = false,
+                    hintMessage = stringResource(R.string.saturn_sh2_cache_summary),
                     onClick = {
                         sh2CacheDialogState.show(
                             title = context.getString(R.string.saturn_sh2_cache_title),
@@ -505,6 +517,7 @@ private fun RomConfigContent(
                     title = stringResource(R.string.saturn_threaded_vdp_title),
                     value = boolLabel(romConfig.threadedVdp, romConfig.globalThreadedVdp),
                     showDivider = true,
+                    hintMessage = stringResource(R.string.saturn_threaded_vdp_summary),
                     onClick = {
                         threadedVdpDialogState.show(
                             title = context.getString(R.string.saturn_threaded_vdp_title),
@@ -519,6 +532,7 @@ private fun RomConfigContent(
                     title = stringResource(R.string.saturn_hle_bios_title),
                     value = boolLabel(romConfig.hleBiosFallback, romConfig.globalHleBiosFallback),
                     showDivider = true,
+                    hintMessage = stringResource(R.string.saturn_hle_bios_summary),
                     onClick = {
                         hleBiosDialogState.show(
                             title = context.getString(R.string.saturn_hle_bios_title),
@@ -686,6 +700,7 @@ private fun RomConfigContent(
                     value = romConfig.overscanCrop?.let { "$it px" }
                         ?: useGlobalWithValue("${romConfig.globalOverscanCrop} px"),
                     showDivider = true,
+                    hintMessage = stringResource(R.string.saturn_overscan_crop_summary),
                     onClick = {
                         overscanCropDialogState.show(
                             title = context.getString(R.string.saturn_overscan_crop_title),
@@ -702,6 +717,7 @@ private fun RomConfigContent(
                     title = stringResource(R.string.saturn_deinterlace_title),
                     value = boolLabel(romConfig.deinterlace, romConfig.globalDeinterlace),
                     showDivider = true,
+                    hintMessage = stringResource(R.string.saturn_deinterlace_summary),
                     onClick = {
                         deinterlaceDialogState.show(
                             title = context.getString(R.string.saturn_deinterlace_title),
@@ -716,6 +732,7 @@ private fun RomConfigContent(
                     title = stringResource(R.string.saturn_mesh_smoothing_title),
                     value = boolLabel(romConfig.transparentMesh, romConfig.globalTransparentMesh),
                     showDivider = true,
+                    hintMessage = stringResource(R.string.saturn_mesh_smoothing_summary),
                     onClick = {
                         transparentMeshDialogState.show(
                             title = context.getString(R.string.saturn_mesh_smoothing_title),
@@ -730,6 +747,7 @@ private fun RomConfigContent(
                     title = stringResource(R.string.saturn_widescreen_title),
                     value = boolLabel(romConfig.widescreen169, romConfig.globalWidescreen169),
                     showDivider = true,
+                    hintMessage = stringResource(R.string.saturn_widescreen_summary),
                     onClick = {
                         widescreenDialogState.show(
                             title = context.getString(R.string.saturn_widescreen_title),

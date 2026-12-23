@@ -79,13 +79,13 @@ public sealed class SgwStoreView : Grid
     private readonly TextBlock _headerTitle = new() { FontSize = 18, FontWeight = FontWeight.Black, Foreground = StormThemeBrushes.PrimaryText };
     private readonly TextBlock _headerSubtitle = new() { FontSize = 11.5, Foreground = StormThemeBrushes.SecondaryText };
     private readonly TextBox _searchBox = new() { MinWidth = 240 };
-    private readonly ComboBox _sortCombo = new() { Width = 175, Height = 34 };
+    private readonly ComboBox _sortCombo = StormPlatformDropdownHelper.CreateIconDropdown(minWidth: 185, maxWidth: 260);
     private readonly TextBlock _refreshBtnLabel = new() { FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _statusText = new() { FontSize = 11.5, Foreground = StormThemeBrushes.SecondaryText };
 
-    private readonly ComboBox _tabCombo = new() { MinWidth = 220, Height = 34, CornerRadius = new CornerRadius(10) };
-    private readonly ComboBox _statusCombo = new() { MinWidth = 170, Height = 34, CornerRadius = new CornerRadius(10) };
-    private readonly ComboBox _regionCombo = new() { MinWidth = 150, Height = 34, CornerRadius = new CornerRadius(10) };
+    private readonly ComboBox _tabCombo = StormPlatformDropdownHelper.CreateIconDropdown(minWidth: 220, maxWidth: 340);
+    private readonly ComboBox _statusCombo = StormPlatformDropdownHelper.CreateIconDropdown(minWidth: 170, maxWidth: 280);
+    private readonly ComboBox _regionCombo = StormPlatformDropdownHelper.CreateIconDropdown(minWidth: 150, maxWidth: 240);
     private bool _updatingFilterCombos;
 
     private readonly Border _activeDownloadBanner;
@@ -120,11 +120,13 @@ public sealed class SgwStoreView : Grid
 
         _searchBox.TextChanged += (_, _) => RenderList();
 
+        _sortCombo.HorizontalAlignment = HorizontalAlignment.Right;
         _sortCombo.SelectionChanged += (_, _) =>
         {
-            if (_sortCombo.SelectedIndex >= 0)
+            if (_updatingFilterCombos) return;
+            if (_sortCombo.SelectedItem is StormDropdownOptionItem { Tag: SortOption sortOpt })
             {
-                _sortOption = (SortOption)_sortCombo.SelectedIndex;
+                _sortOption = sortOpt;
                 RenderList();
             }
         };
@@ -132,29 +134,32 @@ public sealed class SgwStoreView : Grid
         var refreshBtn = new AuroraVolumetricButton { Height = 34, Padding = new Thickness(14, 0), Content = _refreshBtnLabel };
         refreshBtn.Click += async (_, _) => await LoadAsync(force: true);
 
+        _tabCombo.HorizontalAlignment = HorizontalAlignment.Stretch;
         _tabCombo.SelectionChanged += (_, _) =>
         {
             if (_updatingFilterCombos) return;
-            if (_tabCombo.SelectedItem is ComboBoxItem { Tag: StoreTab tab })
+            if (_tabCombo.SelectedItem is StormDropdownOptionItem { Tag: StoreTab tab })
             {
                 AuroraTactileFeedbackService.Instance.PlayClick();
                 SelectTab(tab);
             }
         };
+        _statusCombo.HorizontalAlignment = HorizontalAlignment.Stretch;
         _statusCombo.SelectionChanged += (_, _) =>
         {
             if (_updatingFilterCombos) return;
-            if (_statusCombo.SelectedItem is ComboBoxItem { Tag: SourceFilterChoice f })
+            if (_statusCombo.SelectedItem is StormDropdownOptionItem { Tag: SourceFilterChoice f })
             {
                 AuroraTactileFeedbackService.Instance.PlayClick();
                 _statusFilter = f;
                 RenderList();
             }
         };
+        _regionCombo.HorizontalAlignment = HorizontalAlignment.Stretch;
         _regionCombo.SelectionChanged += (_, _) =>
         {
             if (_updatingFilterCombos) return;
-            if (_regionCombo.SelectedItem is ComboBoxItem { Tag: RegionFilter reg })
+            if (_regionCombo.SelectedItem is StormDropdownOptionItem { Tag: RegionFilter reg })
             {
                 AuroraTactileFeedbackService.Instance.PlayClick();
                 _regionFilter = reg;
@@ -293,7 +298,6 @@ public sealed class SgwStoreView : Grid
             _headerSubtitle.Foreground = StormThemeBrushes.SecondaryText;
             _statusText.Foreground = StormThemeBrushes.SecondaryText;
             UpdateTabLabelsAndStyles();
-            UpdateFilterChipStyles();
             RenderList();
         });
 
@@ -347,19 +351,40 @@ public sealed class SgwStoreView : Grid
         _refreshBtnLabel.Text = LocalizationService.T("SgwRefreshBtn");
         _dlCancelLabel.Text = LocalizationService.T("SgwCancelBtn");
 
-        int prevSort = (int)_sortOption;
-        _sortCombo.Items.Clear();
-        _sortCombo.Items.Add(LocalizationService.T("SgwSortTitleAsc"));
-        _sortCombo.Items.Add(LocalizationService.T("SgwSortTitleDesc"));
-        _sortCombo.Items.Add(LocalizationService.T("SgwSortTranslationsFirst"));
-        _sortCombo.Items.Add(LocalizationService.T("SgwSortInstalledFirst"));
-        _sortCombo.Items.Add(LocalizationService.T("SgwSortSizeDesc"));
-        _sortCombo.Items.Add(LocalizationService.T("SgwSortSizeAsc"));
-        _sortCombo.SelectedIndex = Math.Clamp(prevSort, 0, _sortCombo.Items.Count - 1);
+        _updatingFilterCombos = true;
+        try
+        {
+            _sortCombo.Items.Clear();
+            (SortOption Opt, string IconFile, string Label)[] sortDefs =
+            [
+                (SortOption.TitleAsc, "ic_sort_az.png", LocalizationService.T("SgwSortTitleAsc")),
+                (SortOption.TitleDesc, "ic_sort_az.png", LocalizationService.T("SgwSortTitleDesc")),
+                (SortOption.TranslationsFirst, "ic_cat_translations.png", LocalizationService.T("SgwSortTranslationsFirst")),
+                (SortOption.InstalledFirst, "ic_src_installed.png", LocalizationService.T("SgwSortInstalledFirst")),
+                (SortOption.SizeDesc, "ic_sort_platform.png", LocalizationService.T("SgwSortSizeDesc")),
+                (SortOption.SizeAsc, "ic_sort_platform.png", LocalizationService.T("SgwSortSizeAsc")),
+            ];
+            int selSort = 0;
+            for (int i = 0; i < sortDefs.Length; i++)
+            {
+                _sortCombo.Items.Add(new StormDropdownOptionItem
+                {
+                    Key = sortDefs[i].Opt.ToString(),
+                    Label = sortDefs[i].Label,
+                    IconFile = sortDefs[i].IconFile,
+                    Tag = sortDefs[i].Opt
+                });
+                if (sortDefs[i].Opt == _sortOption) selSort = i;
+            }
+            _sortCombo.SelectedIndex = selSort;
+        }
+        finally
+        {
+            _updatingFilterCombos = false;
+        }
 
         RebuildFilterDropdowns();
         UpdateTabLabelsAndStyles();
-        UpdateFilterChipStyles();
         RenderList();
     }
 
@@ -393,22 +418,24 @@ public sealed class SgwStoreView : Grid
             _statusCombo.Items.Clear();
             var stDefs = new List<(SourceFilterChoice Choice, string IconFile, string Label)>
             {
-                (new SourceFilterChoice(StatusFilter.All), StormDropdownIcons.GetSourceIconFile("ALL"), LocalizationService.T("FilterAll")),
-                (new SourceFilterChoice(StatusFilter.StormTeam), StormDropdownIcons.GetSourceIconFile("STORM TEAM"), "STORM TEAM"),
-                (new SourceFilterChoice(StatusFilter.Translations), StormDropdownIcons.GetSourceIconFile("TRANSLATIONS"), LocalizationService.T("SgwTabTranslations")),
-                (new SourceFilterChoice(StatusFilter.Installed), StormDropdownIcons.GetSourceIconFile("INSTALLED"), LocalizationService.T("SgwBadgeInstalled")),
+                (new SourceFilterChoice(StatusFilter.All), StormPlatformDropdownHelper.GetSourceTeamIconFile("ALL"), LocalizationService.T("FilterAll")),
+                (new SourceFilterChoice(StatusFilter.StormTeam), StormPlatformDropdownHelper.GetSourceTeamIconFile("STORM TEAM"), "STORM TEAM"),
+                (new SourceFilterChoice(StatusFilter.Translations), StormPlatformDropdownHelper.GetSourceTeamIconFile("TRANSLATIONS"), LocalizationService.T("SgwTabTranslations")),
+                (new SourceFilterChoice(StatusFilter.Installed), StormPlatformDropdownHelper.GetSourceTeamIconFile("INSTALLED"), LocalizationService.T("SgwBadgeInstalled")),
             };
             foreach (string team in ExtractOtherTranslationTeams(StormSaturnUiState.Instance.StoreGames))
             {
-                stDefs.Add((new SourceFilterChoice(StatusFilter.OtherTeam, team), StormDropdownIcons.GetSourceIconFile(team), team));
+                stDefs.Add((new SourceFilterChoice(StatusFilter.OtherTeam, team), StormPlatformDropdownHelper.GetSourceTeamIconFile(team), team));
             }
             int selStatus = 0;
             for (int i = 0; i < stDefs.Count; i++)
             {
-                _statusCombo.Items.Add(new ComboBoxItem
+                _statusCombo.Items.Add(new StormDropdownOptionItem
                 {
-                    Tag = stDefs[i].Choice,
-                    Content = StormDropdownIcons.BuildRow(stDefs[i].IconFile, stDefs[i].Label)
+                    Key = stDefs[i].Choice.TeamName ?? stDefs[i].Choice.Kind.ToString(),
+                    Label = stDefs[i].Label,
+                    IconFile = stDefs[i].IconFile,
+                    Tag = stDefs[i].Choice
                 });
                 if (stDefs[i].Choice.EqualsChoice(_statusFilter)) selStatus = i;
             }
@@ -417,21 +444,23 @@ public sealed class SgwStoreView : Grid
             _regionCombo.Items.Clear();
             (RegionFilter F, string IconFile, string Label)[] regDefs =
             [
-                (RegionFilter.All, StormDropdownIcons.GetRegionIconFile("ALL"), LocalizationService.T("SgwRegionAll")),
-                (RegionFilter.Usa, StormDropdownIcons.GetRegionIconFile("USA"), "USA"),
-                (RegionFilter.Eur, StormDropdownIcons.GetRegionIconFile("EUR"), "EUR"),
-                (RegionFilter.Jpn, StormDropdownIcons.GetRegionIconFile("JPN"), "JPN"),
-                (RegionFilter.Ww, StormDropdownIcons.GetRegionIconFile("WW"), LocalizationService.T("SgwRegionWw")),
-                (RegionFilter.Bra, StormDropdownIcons.GetRegionIconFile("BRA"), "BRA"),
-                (RegionFilter.Kor, StormDropdownIcons.GetRegionIconFile("KOR"), "KOR"),
+                (RegionFilter.All, StormPlatformDropdownHelper.GetRegionIconFile("ALL"), LocalizationService.T("SgwRegionAll")),
+                (RegionFilter.Usa, StormPlatformDropdownHelper.GetRegionIconFile("USA"), "USA"),
+                (RegionFilter.Eur, StormPlatformDropdownHelper.GetRegionIconFile("EUR"), "EUR"),
+                (RegionFilter.Jpn, StormPlatformDropdownHelper.GetRegionIconFile("JPN"), "JPN"),
+                (RegionFilter.Ww, StormPlatformDropdownHelper.GetRegionIconFile("WW"), LocalizationService.T("SgwRegionWw")),
+                (RegionFilter.Bra, StormPlatformDropdownHelper.GetRegionIconFile("BRA"), "BRA"),
+                (RegionFilter.Kor, StormPlatformDropdownHelper.GetRegionIconFile("KOR"), "KOR"),
             ];
             int selReg = 0;
             for (int i = 0; i < regDefs.Length; i++)
             {
-                _regionCombo.Items.Add(new ComboBoxItem
+                _regionCombo.Items.Add(new StormDropdownOptionItem
                 {
-                    Tag = regDefs[i].F,
-                    Content = StormDropdownIcons.BuildRow(regDefs[i].IconFile, regDefs[i].Label)
+                    Key = regDefs[i].F.ToString(),
+                    Label = regDefs[i].Label,
+                    IconFile = regDefs[i].IconFile,
+                    Tag = regDefs[i].F
                 });
                 if (regDefs[i].F == _regionFilter) selReg = i;
             }
@@ -441,11 +470,6 @@ public sealed class SgwStoreView : Grid
         {
             _updatingFilterCombos = false;
         }
-    }
-
-    private void UpdateFilterChipStyles()
-    {
-        // Dropdown state synced in RebuildFilterDropdowns / UpdateTabLabelsAndStyles
     }
 
     private void UpdateTabLabelsAndStyles()
@@ -464,20 +488,22 @@ public sealed class SgwStoreView : Grid
             (StoreTab Tab, string Icon, string Label)[] tabDefs =
             [
                 (StoreTab.All, "ic_plat_all.png", $"{LocalizationService.T("SgwTabAllPlatforms")} ({allCount})"),
-                (StoreTab.Saturn, "ic_plat_saturn.png", $"Sega Saturn ({saturnCount})"),
-                (StoreTab.VSaturn, "ic_plat_vsaturn.png", $"JVC Victor V-Saturn ({saturnCount})"),
-                (StoreTab.HiSaturn, "ic_plat_hisaturn.png", $"Hitachi Hi-Saturn ({saturnCount})"),
-                (StoreTab.Stv, "ic_plat_stv.png", $"Sega ST-V ({stvCount})"),
+                (StoreTab.Saturn, StormPlatformDropdownHelper.GetPlatformIconFile(Core.Native.SaturnPlatformKind.SegaSaturn), $"Sega Saturn ({saturnCount})"),
+                (StoreTab.VSaturn, StormPlatformDropdownHelper.GetPlatformIconFile(Core.Native.SaturnPlatformKind.VSaturn), $"JVC Victor V-Saturn ({saturnCount})"),
+                (StoreTab.HiSaturn, StormPlatformDropdownHelper.GetPlatformIconFile(Core.Native.SaturnPlatformKind.HiSaturn), $"Hitachi Hi-Saturn ({saturnCount})"),
+                (StoreTab.Stv, StormPlatformDropdownHelper.GetPlatformIconFile(Core.Native.SaturnPlatformKind.SegaStv), $"Sega ST-V ({stvCount})"),
                 (StoreTab.Translations, "ic_cat_translations.png", $"{LocalizationService.T("SgwTabTranslations")} ({transCount})"),
                 (StoreTab.Updates, "ic_plat_all.png", LocalizationService.F("SgwTabUpdatesFmt", updatesCount)),
             ];
             int selIdx = 0;
             for (int i = 0; i < tabDefs.Length; i++)
             {
-                _tabCombo.Items.Add(new ComboBoxItem
+                _tabCombo.Items.Add(new StormDropdownOptionItem
                 {
-                    Tag = tabDefs[i].Tab,
-                    Content = StormDropdownIcons.BuildRow(tabDefs[i].Icon, tabDefs[i].Label)
+                    Key = tabDefs[i].Tab.ToString(),
+                    Label = tabDefs[i].Label,
+                    IconFile = tabDefs[i].Icon,
+                    Tag = tabDefs[i].Tab
                 });
                 if (tabDefs[i].Tab == _activeTab) selIdx = i;
             }
@@ -635,9 +661,11 @@ public sealed class SgwStoreView : Grid
         StatusFilter.StormTeam => item.IsStormTeam,
         StatusFilter.Translations => item.IsRussianTranslation || item.IsTranslationRelease,
         StatusFilter.Installed => installedByGameId.ContainsKey(item.GameId) || updatesByGameId.ContainsKey(item.GameId),
-        StatusFilter.OtherTeam => !string.IsNullOrWhiteSpace(_statusFilter.TeamName) &&
+        StatusFilter.OtherTeam => !item.IsStormTeam &&
+            !string.IsNullOrWhiteSpace(_statusFilter.TeamName) &&
             (string.Equals(item.TranslationAuthor.Trim(), _statusFilter.TeamName, StringComparison.OrdinalIgnoreCase) ||
-             item.Releases.Any(r => string.Equals(r.Author.Trim(), _statusFilter.TeamName, StringComparison.OrdinalIgnoreCase))),
+             item.Releases.Any(r => !string.Equals(r.Author.Trim(), "STORM TEAM", StringComparison.OrdinalIgnoreCase) &&
+                                    string.Equals(r.Author.Trim(), _statusFilter.TeamName, StringComparison.OrdinalIgnoreCase))),
         _ => true,
     };
 

@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string-array name="button_color_theme_options">
-        <item>STORM CYBER NEON (CYAN AND DARK)</item>
-        <item>Sega Saturn Model 2 JP (White and Multicolor)</item>
-        <item>Sega Saturn Model 1 Gray (Metallic Grey and Blue)</item>
-        <item>Sega Saturn US/EU (Obsidian Black)</item>
-        <item>Sega Saturn Skeleton (Smoked Translucent)</item>
-        <item>Hi-Saturn Hitachi (Gold and Charcoal)</item>
-        <item>Sakura Taisen Edition (Cherry Rose)</item>
+        <item>STORM CYBER NEON (CYAN DAN GELAP)</item>
+        <item>Sega Saturn Model 2 JP (Putih dan Aneka Warna)</item>
+        <item>Sega Saturn Model 1 Abu-abu (Abu-abu Metalik dan Biru)</item>
+        <item>Sega Saturn US/EU (Hitam Obsidian)</item>
+        <item>Sega Saturn Skeleton (Transparan Gelap)</item>
+        <item>Hi-Saturn Hitachi (Gold dan Charcoal)</item>
+        <item>Edisi Sakura Taisen (Cherry Rose)</item>
         <item>NiGHTS into dreams (Violet Dream)</item>
         <item>Panzer Dragoon (Azure Sky)</item>
         <item>Radiant Silvergun (Titanium Silver)</item>
@@ -16,24 +16,24 @@
         <item>Astro City Arcade (Candy Lime)</item>
         <item>Classic White (Pure White)</item>
         <item>Classic Grey (Slate Grey)</item>
-        <item>STORM GOTHIC CRIMSON (RUBY RED AND CARBON)</item>
-        <item>STORM MIDNIGHT AMETHYST (DEEP PURPLE)</item>
-        <item>STORM ROYAL GOLD (GOLD AND OBSIDIAN)</item>
-        <item>STORM MATRIX EMERALD (NEON GREEN)</item>
-        <item>STORM ARCADE RETRO (4-COLOR ARCADE)</item>
+        <item>STORM GOTHIC CRIMSON (MERAH RUBI DAN KARBON)</item>
+        <item>STORM MIDNIGHT AMETHYST (UNGU TUA)</item>
+        <item>STORM ROYAL GOLD (EMAS DAN OBSIDIAN)</item>
+        <item>STORM MATRIX EMERALD (HIJAU NEON)</item>
+        <item>STORM ARCADE RETRO (ARKADE 4-WARNA)</item>
         <item>STORM AURORA SPECTRUM (PASTEL SPECTRUM)</item>
-        <item>STORM CYBERPUNK 2077 (NEON MULTI-COLOR)</item>
-        <item>STORM FROST GLACIER (ICE GRADIENT)</item>
-        <item>STORM SAKURA BLOSSOM (CHERRY BLOSSOM)</item>
-        <item>STORM SOLAR FUSION (SOLAR SPECTRUM)</item>
-        <item>Galaxy Nebula (Deep Violet and Magenta)</item>
-        <item>Virtua Fighter Carbon (Carbon and Red)</item>
-        <item>Daytona USA Racing (Cobalt and Red)</item>
-        <item>Shining Force III (Amber and Indigo)</item>
-        <item>Guardian Heroes (Blaze Orange and Navy)</item>
+        <item>STORM CYBERPUNK 2077 (NEON MULTI-WARNA)</item>
+        <item>STORM FROST GLACIER (GRADIEN ES)</item>
+        <item>STORM SAKURA BLOSSOM (BUNGA SAKURA)</item>
+        <item>STORM SOLAR FUSION (SPEKTRUM SURYA)</item>
+        <item>Galaxy Nebula (Violet Gelap dan Magenta)</item>
+        <item>Virtua Fighter Carbon (Karbon dan Merah)</item>
+        <item>Daytona USA Racing (Cobalt dan Red)</item>
+        <item>Shining Force III (Amber dan Indigo)</item>
+        <item>Guardian Heroes (Blaze Orange dan Navy)</item>
         <item>Dragon Force (Royal Amethyst)</item>
         <item>Burning Rangers (Inferno Orange)</item>
-        <item>Crystal Prism 3D (Smoked Shell and Ice Glow)</item>
+        <item>Crystal Prism 3D (Cangkang Asap dan Cahaya Es)</item>
     </string-array>
     <string-array name="external_display_mode_options">
         <item>Cerminkan</item>
