@@ -9,7 +9,7 @@
 
 > Мультиядерный кроссплатформенный эмулятор Sega Saturn и аркадной платы ST-V (Sega Titan Video) для Android 10+ и Windows x64 с Vulkan, OpenGL ES 3.2, Direct3D 12, шейдерами librashader, 30 3D-скинами, RetroAchievements и экранным AI-переводчиком.
 
-**Версия:** `2.4.12` | **GitHub:** [ReiKatari/STORM_SATURN](https://github.com/ReiKatari/STORM_SATURN) | **Релизы:** [2.4.12](https://github.com/ReiKatari/STORM_SATURN/releases/tag/2.4.12) | **STORM GAMES WORLD:** [STORM_SATURN](https://stormgamesworld.ru/programs?repo=STORM_SATURN) | **Конфиденциальность:** [PRIVACY_POLICY.md](PRIVACY_POLICY.md) | **Лицензии:** [LICENSES.md](LICENSES.md)
+**Версия:** `2.4.13` | **GitHub:** [ReiKatari/STORM_SATURN](https://github.com/ReiKatari/STORM_SATURN) | **Релизы:** [2.4.13](https://github.com/ReiKatari/STORM_SATURN/releases/tag/2.4.13) | **STORM GAMES WORLD:** [STORM_SATURN](https://stormgamesworld.ru/programs?repo=STORM_SATURN) | **Конфиденциальность:** [PRIVACY_POLICY.md](PRIVACY_POLICY.md) | **Лицензии:** [LICENSES.md](LICENSES.md)
 
 ## О проекте
 
@@ -42,7 +42,7 @@
 
 - **STORM COMPILER и точность 3D-графики**: строгий W^X JIT-аллокатор (`memfd_create` dual-map / RW->RX toggle), SIMD-ускорение (`AVX2`/`SSE2`/`ARM64 NEON`), убран `-ffast-math` с 3D VDP-рендерера для точной геометрии и прозрачности Saturn.
 - **Vulkan / OpenGL ES 3.2 / D3D12 и драйверы**: внутреннее разрешение `1x-8x`, встроенные шейдеры `saturn-dither-blend`, `saturn-ntsc-composite`, `crt-scanlines`, `sharp-bilinear`, `vibrant-hd`, менеджер пользовательских драйверов Turnip / PanVK (`malisx2`) через `libadrenotools` и 7 режимов стереоскопического 3D-параллакса.
-- **30 3D-скинов, безелы и 6-кнопочный оверлей**: от Model 1 Gray и Model 2 White до Skeleton Smoke, Hi-Saturn, V-Saturn и Astro City; 34 стиля кнопок, **3D Control Pad**, макросы `Combo 1`/`Combo 2`, автопереключение портретных 3D-скинов и альбомных безелов, защита `bezelInvariantRail`.
+- **30 3D-скинов, безели и 6-кнопочный оверлей**: от Model 1 Gray и Model 2 White до Skeleton Smoke, Hi-Saturn, V-Saturn и Astro City; 34 стиля кнопок, **3D Control Pad**, макросы `Combo 1`/`Combo 2`, автопереключение портретных 3D-скинов и альбомных безелей, защита `bezelInvariantRail`.
 - **Быстрые сохранения, Rewind и читы**: 11 слотов `Quick Save`/`Quick Load`, стек отмены `Undo`, `Timeline`, `QuickResume`, SIMD `diff_segment_64` + Zstd `Rewind`, **SH-2 RAM Cheat Finder** и поддержка Action Replay.
 - **RetroAchievements, мультиплеер и AI-перевод**: `rcheevos 12.5.0` (`RC_CONSOLE_SATURN`, строгий Hardcore Gatekeeper, токены в Android Keystore `AES/GCM` / Windows DPAPI, Offline Ledger), экранный AI-переводчик OCR + TTS с журналом реплик и словарем терминов.
 - **Единое хранилище и 12 языков**: асинхронный корень `/storage/emulated/0/STORM SATURN/` со всеми 13 стандартными подпапками (`bios`, `saves`, `states`, `cheats`, `covers`, `screenshots`, `shaders`, `bezels`, `roms`, `logs`, `settings`, `drivers`, `cache`) и безопасным откатом Scoped Storage; единые диалоги `StormModalDialog`/`WatermelonAlertDialog`, каталог **STORM GAMES WORLD** и 12 языков интерфейса.
