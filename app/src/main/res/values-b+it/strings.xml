@@ -224,7 +224,7 @@
     <string-array name="gba_slot_options">
         <item>Nessuno</item>
         <item>ROM Cartridge Slot</item>
-        <item>Rumble Pak</item>
+        <item>Rumble Pak (Vibrazione)</item>
         <item>Espansione di memoria</item>
         <item>Input analogico</item>
     </string-array>
@@ -244,8 +244,6 @@
     <string-array name="video_renderer_options">
         <item>Software</item>
         <item>OpenGL</item>
-        <item>Vulkan</item>
-        <item>Compute</item>
     </string-array>
     <string-array name="video_internal_resolution_options">
         <item>1x Nativo (320x240)</item>
@@ -269,10 +267,10 @@
         <item>LCD</item>
         <item>Linee di scansione</item>
         <item>Scale2x</item>
-        <item>AI-Upscale (Anime4K)</item>
+        <item>Upscaling IA (Anime4K)</item>
         <item>RetroArch (.slangp)</item>
         <item>AMD FSR 1 (EASU + RCAS)</item>
-        <item>AMD FSR 3 (Temporal + RCAS)</item>
+        <item>AMD FSR 3 (Temporale + RCAS)</item>
     </string-array>
     <string-array name="dsi_camera_source_options">
         <item>Schermo nero</item>
@@ -287,8 +285,8 @@
     </string-array>
     <string-array name="audio_bitrate_options">
         <item>Automatico</item>
-        <item>10-bit</item>
-        <item>16-bit</item>
+        <item>10 bit</item>
+        <item>16 bit</item>
     </string-array>
     <string-array name="audio_latency_options">
         <item>@string/audio_latency_6ms</item>
@@ -370,7 +368,7 @@
     <string name="rom_ra_cover_enabled_summary">Mostra il badge ufficiale del gioco su RetroAchievements come copertina della ROM dopo averla avviata almeno una volta con una sessione attiva.</string>
     <string name="rom_view_mode_grid">Griglia</string>
     <string name="rom_view_mode_list">Elenco</string>
-    <string name="rom_filter_all">All</string>
+    <string name="rom_filter_all">Tutti</string>
     <string name="rom_filter_favorites">Preferiti</string>
     <string name="rom_filter_retro_achievements_empty">Nessun gioco con RetroAchievements trovato</string>
     <string name="rom_continue_playing">Continua a giocare</string>
@@ -527,7 +525,7 @@
     <string name="retro_achievements_unlocked">Sbloccati</string>
     <string name="retro_achievements_filter_type">Tipo</string>
     <string name="retro_achievements_filter_state">Stato</string>
-    <string name="retro_achievements_filter_all">All</string>
+    <string name="retro_achievements_filter_all">Tutti</string>
     <string name="retro_achievements_filter_missable">Mancabili</string>
     <string name="retro_achievements_filter_core">Principali</string>
     <string name="retro_achievements_filter_unofficial">Non ufficiali</string>

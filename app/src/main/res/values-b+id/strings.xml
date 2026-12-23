@@ -301,8 +301,6 @@
     <string-array name="video_renderer_options">
         <item>Perangkat lunak</item>
         <item>OpenGL</item>
-        <item>Vulkan</item>
-        <item>Compute</item>
     </string-array>
     <string-array name="video_internal_resolution_options">
         <item>1x Asli (320x240)</item>
@@ -324,9 +322,9 @@
         <item>HQ4X</item>
         <item>Quilez</item>
         <item>LCD</item>
-        <item>Scanlines</item>
+        <item>Garis Pindai CRT</item>
         <item>Scale2x</item>
-        <item>AI-Upscale (Anime4K)</item>
+        <item>Peningkatan Skala AI (Anime4K)</item>
         <item>RetroArch (.slangp)</item>
         <item>AMD FSR 1 (EASU + RCAS)</item>
         <item>AMD FSR 3 (Temporal + RCAS)</item>
@@ -349,7 +347,7 @@
     <string-array name="audio_bitrate_options">
         <item>Otomatis</item>
         <item>10-bit</item>
-        <item>16-bit</item>
+        <item>16-bit (2 byte)</item>
     </string-array>
     <string-array name="audio_latency_options">
         <item>@string/audio_latency_6ms</item>
@@ -432,7 +430,7 @@
     <string name="rom_ra_cover_enabled">Gunakan lencana RetroAchievements sebagai sampul</string>
     <string name="rom_ra_cover_enabled_summary">Tampilkan lencana resmi game RetroAchievements sebagai sampul ROM setelah Anda membuka ROM minimal sekali dengan sesi RetroAchievements aktif.</string>
     <string name="rom_view_mode_list">Daftar</string>
-    <string name="rom_filter_all">All</string>
+    <string name="rom_filter_all">Semua</string>
     <string name="rom_filter_favorites">Favorit</string>
     <string name="rom_filter_retro_achievements_empty">Tidak ada game dengan RetroAchievements yang ditemukan</string>
     <string name="rom_continue_playing">Lanjutkan bermain</string>
@@ -556,7 +554,7 @@
     <string name="retro_achievements_unofficial">Tidak resmi</string>
     <string name="retro_achievements_filter_type">Jenis</string>
     <string name="retro_achievements_filter_state">Status</string>
-    <string name="retro_achievements_filter_all">All</string>
+    <string name="retro_achievements_filter_all">Semua</string>
     <string name="retro_achievements_filter_missable">Dapat terlewat</string>
     <string name="retro_achievements_filter_core">Inti</string>
     <string name="retro_achievements_filter_unofficial">Tidak resmi</string>
@@ -587,11 +585,11 @@
     <string name="ra_welcome_title">Selamat datang, %1$s!</string>
     <string name="ra_welcome_hardcore">Mode Hardcore</string>
     <string name="ra_welcome_softcore">Mode Softcore</string>
-    <string name="ra_now_playing">NOW PLAYING</string>
+    <string name="ra_now_playing">SEDANG DIMAINKAN</string>
     <string name="ra_achievements_progress">%1$d / %2$d pencapaian</string>
     <string name="ra_no_achievements">Tidak ada pencapaian untuk game ini</string>
     <string name="ra_profile_hardcore_points">%1$s HARDCORE</string>
-    <string name="ra_profile_casual_points">%1$s CASUAL</string>
+    <string name="ra_profile_casual_points">%1$s KASUAL</string>
     <string name="achievements_login_expired">Sesi login RetroAchievements berakhir!</string>
     <string name="achievements_login_expired_tip">Masuk lagi untuk mengaktifkan RetroAchievements</string>
     <string name="challenge_completed">Tantangan selesai</string>

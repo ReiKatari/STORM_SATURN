@@ -90,7 +90,7 @@
     <string name="rom_launch_failed">Starten des ROMs fehlgeschlagen</string>
     <string name="press_any_button">Beliebige Taste drücken…</string>
     <string name="waiting_for_input">Warten auf Eingabe…</string>
-    <string name="pause">Pause</string>
+    <string name="pause">Menü öffnen</string>
     <string name="reset">Zurücksetzen</string>
     <string name="exit">Beenden</string>
     <string name="settings">Einstellungen</string>

@@ -182,29 +182,29 @@
     </string-array>
     <string-array name="video_filtering_options">
         <item>Nenhum</item>
-        <item>Linear</item>
+        <item>Filtro Linear</item>
         <item>2xBR</item>
         <item>HQ2X</item>
         <item>HQ4X</item>
         <item>Quilez</item>
         <item>LCD</item>
-        <item>Scanlines</item>
+        <item>Linhas CRT</item>
         <item>Scale2x</item>
-        <item>AI-Upscale (Anime4K)</item>
+        <item>Upscale por IA (Anime4K)</item>
         <item>RetroArch (.slangp)</item>
         <item>AMD FSR 1 (EASU + RCAS)</item>
         <item>AMD FSR 3 (Temporal + RCAS)</item>
     </string-array>
     <string-array name="audio_interpolation_options">
         <item>Nenhuma</item>
-        <item>Linear</item>
+        <item>Filtro Linear</item>
         <item>Cosseno</item>
         <item>Cúbica</item>
     </string-array>
     <string-array name="audio_bitrate_options">
         <item>Automático</item>
-        <item>10-bit</item>
-        <item>16-bit</item>
+        <item>10 bits</item>
+        <item>16 bits</item>
     </string-array>
     <string-array name="audio_latency_options">
         <item>@string/audio_latency_6ms</item>
@@ -294,7 +294,7 @@
     <string name="rom_ra_cover_enabled_summary">Exibe o emblema oficial do jogo no RetroAchievements como capa da ROM após abrir o jogo pelo menos uma vez com uma sessão ativa.</string>
     <string name="rom_view_mode_grid">Grade</string>
     <string name="rom_view_mode_list">Lista</string>
-    <string name="rom_filter_all">All</string>
+    <string name="rom_filter_all">Todos</string>
     <string name="rom_filter_favorites">Favoritos</string>
     <string name="rom_filter_retro_achievements_empty">Nenhum jogo com RetroAchievements encontrado</string>
     <string name="rom_continue_playing">Continuar jogando</string>
@@ -487,7 +487,7 @@
     <string name="retro_achievements_unlocked">Desbloqueados</string>
     <string name="retro_achievements_filter_type">Tipo</string>
     <string name="retro_achievements_filter_state">Estado</string>
-    <string name="retro_achievements_filter_all">All</string>
+    <string name="retro_achievements_filter_all">Todos</string>
     <string name="retro_achievements_filter_missable">Perdíveis</string>
     <string name="retro_achievements_filter_core">Principal</string>
     <string name="retro_achievements_filter_unofficial">Não oficiais</string>

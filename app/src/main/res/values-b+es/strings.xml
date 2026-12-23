@@ -297,7 +297,7 @@
         <item>LCD</item>
         <item>Líneas de escaneo</item>
         <item>Scale2x</item>
-        <item>AI-Upscale (Anime4K)</item>
+        <item>Reescalado IA (Anime4K)</item>
         <item>RetroArch (.slangp)</item>
         <item>AMD FSR 1 (EASU + RCAS)</item>
         <item>AMD FSR 3 (Temporal + RCAS)</item>
@@ -560,7 +560,7 @@
     <string name="retro_achievements_unlocked">Desbloqueados</string>
     <string name="retro_achievements_filter_type">Tipo</string>
     <string name="retro_achievements_filter_state">Estado</string>
-    <string name="retro_achievements_filter_all">All</string>
+    <string name="retro_achievements_filter_all">Todos</string>
     <string name="retro_achievements_filter_missable">Perdibles</string>
     <string name="retro_achievements_filter_core">Principal</string>
     <string name="retro_achievements_filter_unofficial">No oficiales</string>
@@ -581,7 +581,7 @@
     <string name="ra_welcome_title">¡Bienvenido, %1$s!</string>
     <string name="ra_welcome_hardcore">Modo Hardcore</string>
     <string name="ra_welcome_softcore">Modo Softcore</string>
-    <string name="ra_now_playing">NOW PLAYING</string>
+    <string name="ra_now_playing">REPRODUCIENDO AHORA</string>
     <string name="ra_achievements_progress">%1$d / %2$d logros</string>
     <string name="ra_no_achievements">No hay logros para este juego</string>
     <string name="ra_profile_hardcore_points">%1$s HARDCORE</string>

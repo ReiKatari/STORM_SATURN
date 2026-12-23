@@ -341,7 +341,7 @@
     </string-array>
     <string-array name="gba_slot_options">
         <item>Нет</item>
-        <item>Cartridge Slot ROM</item>
+        <item>ROM слота картриджа</item>
         <item>Вибромодуль (Rumble Pak)</item>
         <item>Расширение памяти</item>
         <item>Аналоговый ввод</item>
@@ -362,8 +362,6 @@
     <string-array name="video_renderer_options">
         <item>Программный (Software)</item>
         <item>OpenGL</item>
-        <item>Vulkan</item>
-        <item>Compute</item>
     </string-array>
     <string-array name="video_internal_resolution_options">
         <item>1x Нативное (320x240)</item>
@@ -385,12 +383,12 @@
         <item>HQ4X</item>
         <item>Quilez</item>
         <item>LCD</item>
-        <item>Scanlines</item>
+        <item>ЭЛТ-строки развертки</item>
         <item>Scale2x</item>
         <item>AI-Upscale (Anime4K)</item>
         <item>RetroArch (.slangp)</item>
         <item>AMD FSR 1 (EASU + RCAS)</item>
-        <item>AMD FSR 3 (Temporal + RCAS)</item>
+        <item>AMD FSR 3 (Временное масштабирование + RCAS)</item>
     </string-array>
     <string-array name="video_vulkan_driver_mode_options">
         <item>Системный</item>

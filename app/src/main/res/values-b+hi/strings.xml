@@ -365,9 +365,9 @@
     <string name="pause_hint_navigate">नेविगेट करें</string>
     <string name="pause_paused_label">रोका गया</string>
     <string name="pause_resume">जारी रखें</string>
-    <string name="pause_session_hours_minutes">%1$d h %2$d min</string>
-    <string name="pause_session_less_than_minute">&lt; 1 min</string>
-    <string name="pause_session_minutes">%d min</string>
+    <string name="pause_session_hours_minutes">%1$d h %2$d मिनट</string>
+    <string name="pause_session_less_than_minute">&lt; 1 मि</string>
+    <string name="pause_session_minutes">%d मि</string>
     <string name="play">खेलें</string>
     <string name="play_time_hours_minutes_short">%1$dh %2$dm</string>
     <string name="play_time_less_than_minute">&lt;1m</string>
@@ -400,7 +400,7 @@
     <string name="ra_mode_hardcore">हार्डकोर</string>
     <string name="ra_mode_softcore">सॉफ्टकोर</string>
     <string name="ra_no_achievements">इस गेम के लिए कोई उपलब्धि नहीं</string>
-    <string name="ra_notification_position_top">Top</string>
+    <string name="ra_notification_position_top">ऊपर</string>
     <string name="ra_now_playing">अभी चल रहा है</string>
     <string name="ra_offline_backend_built_in">STORM SATURN में अंतर्निर्मित</string>
     <string name="ra_offline_backend_summary">अंतर्निर्मित STORM SATURN प्रदाता या RAOfflineProxy चुनें</string>
@@ -410,7 +410,7 @@
     <string name="ra_offline_proxy_not_active">RAOfflineProxy चुना गया है लेकिन सक्रिय नहीं है। गेम शुरू करने से पहले RAOfflineProxy प्रारंभ करें।</string>
     <string name="ra_pending_process_loss_notification_message">%4$s से %1$d Hardcore सबमिशन (%2$d उपलब्धियाँ, %3$d लीडरबोर्ड स्कोर) सिंक नहीं हुए हो सकते हैं।</string>
     <string name="ra_points_dot_fmt">- %1$d</string>
-    <string name="ra_points_gain_fmt">+%1$d PTS</string>
+    <string name="ra_points_gain_fmt">+%1$d पीटीएस</string>
     <string name="ra_submission_not_retrying">इस प्रयास के लिए आगे कोई पुनः प्रयास उपलब्ध नहीं है</string>
     <string name="ra_submission_retry_background">पृष्ठभूमि में पुनः प्रयास जारी है, खेलते रहें</string>
     <string name="ra_test_connection_close">बंद करें</string>
@@ -465,7 +465,7 @@
     <string name="retroachievements_logout_confirmation">क्या आप वाकई RetroAchievements से लॉग आउट करना चाहते हैं? आप खेलते समय उपलब्धियाँ अनलॉक नहीं कर पाएँगे।</string>
     <string name="retroachievements_logout_confirmation_in_game">गेम खुले रहने के दौरान लॉग आउट करने से इस सत्र की लंबित उपलब्धियाँ और लीडरबोर्ड प्रविष्टियाँ स्थायी रूप से हट जाएँगी और गेम बंद हो जाएगा। जारी रखें?</string>
     <string name="retroachievements_summary">लॉग इन करें और RetroAchievements एकीकरण प्रबंधित करें</string>
-    <string name="retroarch_shader_all_categories">All</string>
+    <string name="retroarch_shader_all_categories">सभी</string>
     <string name="retry">पुनः प्रयास</string>
     <string name="revert_changes">बदलाव वापस लें</string>
     <string name="rewind">रिवाइंड</string>
@@ -540,22 +540,22 @@
     <string name="rom_view_toggle">ग्रिड/सूची बदलें</string>
     <string name="saturn_aspect_16_10">16:10</string>
     <string name="saturn_bios_kof95">mpr-18811-mx.ic1 (KoF 95 ROM)</string>
-    <string name="saturn_bios_status_bad">BAD</string>
+    <string name="saturn_bios_status_bad">खराब</string>
     <string name="saturn_bios_status_ok">OK</string>
-    <string name="saturn_cfg_off">OFF</string>
+    <string name="saturn_cfg_off">बंद</string>
     <string name="saturn_cfg_on">ON</string>
-    <string name="saturn_depth_3d_mode_off">Off</string>
+    <string name="saturn_depth_3d_mode_off">बंद</string>
     <string name="saturn_hud_fps_fmt">FPS: %1$.1f</string>
-    <string name="saturn_image_bezel_tab_all">All</string>
-    <string name="saturn_off">Off</string>
+    <string name="saturn_image_bezel_tab_all">सभी</string>
+    <string name="saturn_off">बंद</string>
     <string name="saturn_overclock_desc_fmt">%1$s - मूल 28.6 MHz हार्डवेयर के मुकाबले डुअल SH-2 क्लॉक बजट को स्केल करता है।</string>
     <string name="saturn_region_eu">EUR (PAL)</string>
     <string name="saturn_region_europe">EUR (PAL)</string>
     <string name="saturn_region_kr">TWN / KOR</string>
     <string name="saturn_region_taiwan_korea">TWN / KOR</string>
     <string name="saturn_sh2_overclock_hardcore_locked">RetroAchievements हार्डकोर मोड सक्रिय होने पर 100% पर लॉक</string>
-    <string name="saturn_shader_preset_none">Off</string>
-    <string name="saturn_skin_tab_all">All</string>
+    <string name="saturn_shader_preset_none">बंद</string>
+    <string name="saturn_skin_tab_all">सभी</string>
     <string name="saturn_skin_tab_stv">ST-V</string>
     <string name="save">सेव</string>
     <string name="save_and_exit">सहेजें और बाहर निकलें</string>
@@ -596,7 +596,7 @@
     <string name="sgw_badge_update">अपडेट</string>
     <string name="sgw_banner_open_updates">समीक्षा करें</string>
     <string name="sgw_banner_updates_available">STORM GAMES WORLD पर %1$d गेम अपडेट उपलब्ध हैं</string>
-    <string name="sgw_catalog_count_summary">%1$d गेम (GB: %2$d, GBC: %3$d, GBA: %4$d)</string>
+    <string name="sgw_catalog_count_summary">कुल: %1$d (Sega Saturn: %2$d, अनुवाद: %3$d)</string>
     <string name="sgw_copied">कॉपी हो गया</string>
     <string name="sgw_copy_id">कॉपी करें</string>
     <string name="sgw_details_description_title">अनुवाद नोट्स और विवरण</string>
@@ -779,7 +779,7 @@
     <string name="update_dialog_preparing">डाउनलोड की तैयारी...</string>
     <string name="update_dialog_remind_later">बाद में याद दिलाएँ</string>
     <string name="update_dialog_retry">पुनः प्रयास</string>
-    <string name="update_dialog_size_mb_fmt">%.1f MB</string>
+    <string name="update_dialog_size_mb_fmt">%1$.1f MB</string>
     <string name="update_dialog_skip_version">संस्करण छोड़ें</string>
     <string name="update_dialog_speed_fmt">%1$.1f MB/s</string>
     <string name="update_dialog_title">अपडेट उपलब्ध है</string>
@@ -795,12 +795,12 @@
     <string name="use_global_preference">ग्लोबल सेटिंग उपयोग करें</string>
     <string name="use_global_preference_with_value">ग्लोबल सेटिंग उपयोग करें (%1$s)</string>
     <string name="username">उपयोगकर्ता नाम</string>
-    <string name="v790_ram_cheat_name">RAM 0x%1$08X</string>
-    <string name="v790_ram_current_val">Cur: %1$s</string>
-    <string name="v790_ram_dec_input">DEC</string>
+    <string name="v790_ram_cheat_name">रैम 0x%1$08X</string>
+    <string name="v790_ram_current_val">वक्र: %1$s</string>
+    <string name="v790_ram_dec_input">दिसंबर</string>
     <string name="v790_ram_hex_input">HEX</string>
-    <string name="v792_stats_avg_time_val">Avg: %1$s</string>
-    <string name="v792_stats_filter_platform_all">All</string>
+    <string name="v792_stats_avg_time_val">औसत: %1$s</string>
+    <string name="v792_stats_filter_platform_all">सभी</string>
     <string name="v792_stats_filter_platform_translated_rus">RUS</string>
     <string name="v792_stats_kpi_streak_days">%1$d d.</string>
     <string name="v792_stats_xp_progress">%1$d / %2$d XP</string>
@@ -839,7 +839,7 @@
     <string name="video_frame_gen_enable_confirm">सक्षम करें</string>
     <string name="video_frame_gen_warning_message">ऑप्टिकल फ्रेम इंटरपोलेशन 120 Hz डिस्प्ले पर स्मूदनेस दोगुनी करता है, लेकिन ~16.7 ms इनपुट विलंबता जोड़ता है। रिदम गेम के लिए अनुशंसित नहीं।</string>
     <string name="video_frame_gen_warning_title">फ्रेम जनरेशन (60 -&gt; 120 FPS) सक्षम करें?</string>
-    <string name="video_fsr_mode_off">Off</string>
+    <string name="video_fsr_mode_off">बंद</string>
     <string name="video_fsr_quality_mode_title">FSR गुणवत्ता प्रीसेट</string>
     <string name="video_fsr_sharpness_summary">शार्पनिंग तीव्रता: %1$d%%</string>
     <string name="video_fsr_sharpness_title">FSR RCAS तीक्ष्णता</string>
@@ -892,7 +892,7 @@
     <string name="video_vulkan_driver_unsupported">कस्टम Adreno ड्राइवर केवल Android 9 या नए पर GitHub arm64 बिल्ड में उपलब्ध हैं।</string>
     <string name="view_achievement">उपलब्धि देखें</string>
     <string name="volume">वॉल्यूम</string>
-    <string name="vulkan_driver_cat_all">All (%1$d)</string>
+    <string name="vulkan_driver_cat_all">सभी (%1$d)</string>
     <string name="vulkan_driver_mali_api_or_kernel_desc">%1$s मिला, लेकिन malisx2 PanVK के लिए Android 10 (API 29)+, 64-बिट प्रक्रिया और /dev/mali0 आवश्यक है। सिस्टम GPU ड्राइवर उपयोग हो रहा है।</string>
     <string name="vulkan_driver_mali_midgard_v6_desc">%1$s (Midgard / Bifrost v6) मिला। malisx2 PanVK के लिए Mali Bifrost v7 से 5th Gen v12 आवश्यक है। सिस्टम GPU ड्राइवर उपयोग हो रहा है।</string>
     <string name="vulkan_driver_mali_panvk_advice">Arm Mali (%1$s): अधिकतम संगतता के लिए सिस्टम GPU ड्राइवर उपयोग करें, या समर्थित GPU पर malisx2 PanVK आज़माएँ।</string>
@@ -946,4 +946,273 @@
     <string name="auto_skin_bezel_title">ऑटो: 3D स्किन (पोर्ट्रेट) / बेजल (लैंडस्केप)</string>
     <string name="auto_skin_bezel_sub">पोर्ट्रेट में 3D कंसोल स्किन और लैंडस्केप में स्टूडियो बेजल अपने आप बदलता है</string>
     <string name="cheat_add_to_code">कोड में जोड़ें</string>
+    <string-array name="fast_forward_speed_multiplier_options">
+        <item>असीमित</item>
+        <item>1.5x</item>
+        <item>2x</item>
+        <item>3x</item>
+        <item>4x</item>
+        <item>8x</item>
+    </string-array>
+    <string-array name="frame_limit_speed_multiplier_options">
+        <item>1.0x</item>
+        <item>0.75x</item>
+        <item>0.5x</item>
+        <item>0.25x</item>
+    </string-array>
+    <string-array name="dldi_sd_card_image_size_options">
+        <item>Auto</item>
+        <item>256 MB</item>
+        <item>512 MB</item>
+        <item>1 GB</item>
+        <item>2 GB</item>
+        <item>4 GB</item>
+    </string-array>
+    <string-array name="rom_icon_filtering_options">
+        <item>कोई नहीं (पिक्सेलेटेड)</item>
+        <item>लीनियर (स्मूथ)</item>
+    </string-array>
+    <string-array name="rom_view_mode_options">
+        <item>@string/rom_view_mode_grid</item>
+        <item>@string/rom_view_mode_list</item>
+    </string-array>
+    <string-array name="rom_view_mode_values">
+        <item>grid</item>
+        <item>list</item>
+    </string-array>
+    <string-array name="game_runtime_console_type_options">
+        <item>डिफ़ॉल्ट</item>
+        <item>@string/console_ds</item>
+        <item>@string/console_dsi</item>
+    </string-array>
+    <string-array name="firmware_settings_language_options">
+        <item>English</item>
+        <item>फ़्रेंच</item>
+        <item>जर्मन</item>
+        <item>इतालवी</item>
+        <item>स्पेनिश</item>
+        <item>जापानी</item>
+    </string-array>
+    <string-array name="game_runtime_mic_source_options">
+        <item>डिफ़ॉल्ट</item>
+        <item>कोई नहीं</item>
+        <item>फूँक मारें</item>
+        <item>डिवाइस माइक्रोफ़ोन</item>
+    </string-array>
+    <string-array name="rom_input_mode_options">
+        <item>@string/use_global_preference</item>
+        <item>कस्टम</item>
+    </string-array>
+    <string-array name="gba_slot_options">
+        <item>कोई नहीं</item>
+        <item>कार्ट्रिज स्लॉट ROM</item>
+        <item>रंबल पैक</item>
+        <item>मेमोरी विस्तार</item>
+        <item>एनालॉग इनपुट</item>
+    </string-array>
+    <string-array name="console_type_options">
+        <item>@string/console_ds</item>
+        <item>@string/console_dsi</item>
+    </string-array>
+    <string-array name="fps_counter_position_options">
+        <item>छिपा हुआ</item>
+        <item>ऊपर बाएँ</item>
+        <item>ऊपर केंद्र</item>
+        <item>ऊपर दाएँ</item>
+        <item>नीचे बाएँ</item>
+        <item>निचला मध्य</item>
+        <item>नीचे दाएँ</item>
+    </string-array>
+    <string-array name="video_renderer_options">
+        <item>Vulkan</item>
+        <item>OpenGL</item>
+    </string-array>
+    <string-array name="video_internal_resolution_options">
+        <item>1x मूल (320x240)</item>
+        <item>2x मूल (640x480)</item>
+        <item>3x मूल (960x720)</item>
+        <item>4x मूल (1280x960)</item>
+        <item>5x मूल (1600x1200)</item>
+        <item>6x मूल (1920x1440)</item>
+        <item>7x मूल (2240x1680)</item>
+        <item>8x मूल (2560x1920)</item>
+        <item>12x मूल (3840x2880)</item>
+        <item>16x मूल (5120x3840)</item>
+    </string-array>
+    <string-array name="video_filtering_options">
+        <item>कोई नहीं</item>
+        <item>लीनियर</item>
+        <item>2xBR</item>
+        <item>HQ2X</item>
+        <item>HQ4X</item>
+        <item>Quilez</item>
+        <item>LCD</item>
+        <item>स्कैनलाइन्स</item>
+        <item>Scale2x</item>
+        <item>AI-अपस्केल (Anime4K)</item>
+        <item>RetroArch (.slangp)</item>
+        <item>AMD FSR 1 (EASU + RCAS)</item>
+        <item>AMD FSR 3 (टेम्पोरल + RCAS)</item>
+    </string-array>
+    <string-array name="video_vulkan_driver_mode_options">
+        <item>सिस्टम</item>
+        <item>कस्टम</item>
+    </string-array>
+    <string-array name="dsi_camera_source_options">
+        <item>काली स्क्रीन</item>
+        <item>भौतिक कैमरे</item>
+        <item>स्थिर छवि</item>
+    </string-array>
+    <string-array name="external_display_screen_options">
+        <item>@string/top_screen</item>
+        <item>@string/bottom_screen</item>
+    </string-array>
+    <string-array name="external_display_mode_options">
+        <item>मिरर</item>
+        <item>STORM SATURN</item>
+    </string-array>
+    <string-array name="audio_interpolation_options">
+        <item>कोई नहीं</item>
+        <item>लीनियर</item>
+        <item>Cosine</item>
+        <item>Cubic</item>
+    </string-array>
+    <string-array name="audio_bitrate_options">
+        <item>Auto</item>
+        <item>10-बिट</item>
+        <item>16-बिट</item>
+    </string-array>
+    <string-array name="audio_latency_options">
+        <item>@string/audio_latency_6ms</item>
+        <item>@string/audio_latency_12ms</item>
+        <item>निम्न (धीमा)</item>
+        <item>मध्यम</item>
+        <item>उच्च (तेज़)</item>
+    </string-array>
+    <string-array name="mic_source_options">
+        <item>कोई नहीं</item>
+        <item>फूँक मारें</item>
+        <item>डिवाइस माइक्रोफ़ोन</item>
+    </string-array>
+    <string-array name="soft_input_behaviour_options">
+        <item>हमेशा दृश्यमान</item>
+        <item>नियंत्रक कनेक्ट होने पर कंसोल बटन छुपाएँ</item>
+        <item>नियंत्रक कनेक्ट होने पर असाइन किया गया इनपुट छुपाएँ</item>
+        <item>हमेशा अदृश्य</item>
+    </string-array>
+    <string-array name="soft_input_behaviour_descriptions">
+        <item>वर्तमान इनपुट लेआउट में सेट किए गए अनुसार, सॉफ्ट इनपुट हमेशा दृश्यमान रहता है।</item>
+        <item>जब कोई कंट्रोलर कनेक्ट होता है, तो कंसोल बटन (A B X Y, D-Pad, L, R, Start, और Select) छिपा दिए जाते हैं। वर्तमान इनपुट लेआउट में अन्य बटन दृश्यमान रहते हैं।</item>
+        <item>जब कोई कंट्रोलर कनेक्ट होता है, तो उस कंट्रोलर को सौंपे गए सभी इनपुट छिपा दिए जाते हैं। वर्तमान इनपुट लेआउट में मौजूद अन्य इनपुट जो कनेक्ट किए गए कंट्रोलर को नहीं सौंपे गए हैं, वे दृश्यमान रहते हैं।</item>
+        <item>वर्तमान इनपुट लेआउट में मौजूद बटनों से स्वतंत्र, सॉफ्ट इनपुट हमेशा अदृश्य रहता है।</item>
+    </string-array>
+    <string-array name="save_state_locations">
+        <item>सेव फ़ाइल निर्देशिका</item>
+        <item>ROM डायरेक्टरी</item>
+        <item>आंतरिक निर्देशिका</item>
+        <item>कस्टम</item>
+    </string-array>
+    <string-array name="layout_orientation_options">
+        <item>सिस्टम का पालन करें</item>
+        <item>पोर्ट्रेट</item>
+        <item>लैंडस्केप</item>
+    </string-array>
+    <string-array name="background_portrait_mode_options">
+        <item>खींचकर फ़िट करें</item>
+        <item>मध्य में फ़िट करें</item>
+        <item>ऊपर फ़िट करें</item>
+        <item>बाएँ फ़िट करें</item>
+        <item>नीचे फ़िट करें</item>
+        <item>दाएँ फ़िट करें</item>
+    </string-array>
+    <string-array name="button_color_theme_options">
+        <item>STORM CYBER NEON (स्यान और डार्क)</item>
+        <item>Sega Saturn Model 2 JP (सफेद और बहुरंगी)</item>
+        <item>Sega Saturn Model 1 Gray (मैटेलिक ग्रे और नीला)</item>
+        <item>Sega Saturn US/EU (ओब्सीडियन काला)</item>
+        <item>Sega Saturn Skeleton (स्मोक्ड पारदर्शी)</item>
+        <item>Hi-Saturn Hitachi (गोल्ड और चारकोल)</item>
+        <item>Sakura Taisen Edition (चेरी रोज़)</item>
+        <item>NiGHTS into dreams (वायलेट ड्रीम)</item>
+        <item>Panzer Dragoon (एज़्योर स्काई)</item>
+        <item>Radiant Silvergun (टाइटेनियम सिल्वर)</item>
+        <item>Castlevania Nocturne (क्रिमसन ब्लड)</item>
+        <item>Sega Rally Championship (रैली गोल्ड)</item>
+        <item>Astro City आर्केड (कैंडी लाइम)</item>
+        <item>क्लासिक सफ़ेद (शुद्ध सफ़ेद)</item>
+        <item>क्लासिक ग्रे (स्लेट ग्रे)</item>
+        <item>STORM GOTHIC CRIMSON (रूबी लाल और कार्बन)</item>
+        <item>STORM MIDNIGHT AMETHYST (गहरा जामुनी)</item>
+        <item>STORM ROYAL GOLD (सुनहरा और ओब्सीडियन)</item>
+        <item>STORM MATRIX EMERALD (नियॉन हरा)</item>
+        <item>STORM ARCADE RETRO (4-रंग आर्केड)</item>
+        <item>STORM AURORA SPECTRUM (पेस्टल स्पेक्ट्रम)</item>
+        <item>STORM CYBERPUNK 2077 (नियॉन बहुरंगी)</item>
+        <item>STORM FROST GLACIER (आइस ग्रेडिएंट)</item>
+        <item>STORM SAKURA BLOSSOM (चेरी ब्लॉसम)</item>
+        <item>STORM SOLAR FUSION (सौर स्पेक्ट्रम)</item>
+        <item>गैलेक्सी नेबुला (गहरा बैंगनी और मैजेंटा)</item>
+        <item>Virtua Fighter Carbon (कार्बन और लाल)</item>
+        <item>Daytona USA Racing (कोबाल्ट और लाल)</item>
+        <item>Shining Force III (एम्बर और इंडिगो)</item>
+        <item>Guardian Heroes (ब्लेज़ ऑरेंज और नेवी)</item>
+        <item>Dragon Force (रॉयल एमेथिस्ट)</item>
+        <item>Burning Rangers (इन्फर्नो ऑरेंज)</item>
+        <item>Crystal Prism 3D (स्मोकड शेल और आइस ग्लो)</item>
+    </string-array>
+    <string-array name="button_color_theme_values">
+        <item>cyber_cyan</item>
+        <item>saturn_model2_jp</item>
+        <item>saturn_model1_gray</item>
+        <item>saturn_black_useu</item>
+        <item>saturn_skeleton</item>
+        <item>hi_saturn_gold</item>
+        <item>sakura_taisen</item>
+        <item>nights_violet</item>
+        <item>panzer_azure</item>
+        <item>radiant_silver</item>
+        <item>castlevania_crimson</item>
+        <item>sega_rally_gold</item>
+        <item>astro_city_lime</item>
+        <item>classic_white</item>
+        <item>classic_grey</item>
+        <item>crimson_ruby</item>
+        <item>midnight_purple</item>
+        <item>gold_luxury</item>
+        <item>emerald_matrix</item>
+        <item>arcade_retro</item>
+        <item>aurora_spectrum</item>
+        <item>cyberpunk_neon</item>
+        <item>frost_glacier</item>
+        <item>sakura_blossom</item>
+        <item>solar_fusion</item>
+        <item>galaxy_nebula</item>
+        <item>virtua_carbon</item>
+        <item>daytona_racing</item>
+        <item>shining_force</item>
+        <item>guardian_heroes</item>
+        <item>dragon_force</item>
+        <item>burning_rangers</item>
+        <item>crystal_prism_3d</item>
+    </string-array>
+    <plurals name="video_retroarch_shader_browser_passes">
+        <item quantity="one">%1$d पास</item>
+        <item quantity="other">%1$d पास</item>
+    </plurals>
+    <plurals name="offline_ra_ledger_expires_days">
+        <item quantity="one">%1$d दिन</item>
+        <item quantity="other">%1$d दिन</item>
+    </plurals>
+    <plurals name="retroachievements_pending_achievement_unlocks">
+        <item quantity="one">%d अनलॉक की गई उपलब्धि</item>
+        <item quantity="other">%d अनलॉक की गई उपलब्धियां</item>
+    </plurals>
+    <plurals name="retroachievements_pending_leaderboard_entries">
+        <item quantity="one">%d लीडरबोर्ड प्रविष्टि</item>
+        <item quantity="other">%d लीडरबोर्ड प्रविष्टियां</item>
+    </plurals>
+    <plurals name="ir_pedometer_steps">
+        <item quantity="one">%1$d कदम</item>
+        <item quantity="other">%1$d कदम</item>
+    </plurals>
 </resources>

@@ -366,9 +366,9 @@
     <string name="pause_hint_navigate">탐색</string>
     <string name="pause_paused_label">일시정지</string>
     <string name="pause_resume">계속하기</string>
-    <string name="pause_session_hours_minutes">%1$d h %2$d min</string>
-    <string name="pause_session_less_than_minute">&lt; 1 min</string>
-    <string name="pause_session_minutes">%d min</string>
+    <string name="pause_session_hours_minutes">%1$d 시간 %2$d 분</string>
+    <string name="pause_session_less_than_minute">1분 미만</string>
+    <string name="pause_session_minutes">%d 분</string>
     <string name="play">플레이</string>
     <string name="play_time_hours_minutes_short">%1$dh %2$dm</string>
     <string name="play_time_less_than_minute">&lt;1m</string>
@@ -401,7 +401,7 @@
     <string name="ra_mode_hardcore">하드코어</string>
     <string name="ra_mode_softcore">소프트코어</string>
     <string name="ra_no_achievements">이 게임에는 업적이 없습니다</string>
-    <string name="ra_notification_position_top">Top</string>
+    <string name="ra_notification_position_top">상단</string>
     <string name="ra_now_playing">현재 플레이 중</string>
     <string name="ra_offline_backend_built_in">STORM SATURN 내장</string>
     <string name="ra_offline_backend_summary">내장 STORM SATURN 공급자 또는 RAOfflineProxy 선택</string>
@@ -411,7 +411,7 @@
     <string name="ra_offline_proxy_not_active">RAOfflineProxy가 선택되었지만 실행 중이 아닙니다. 게임을 시작하기 전에 RAOfflineProxy를 시작하세요.</string>
     <string name="ra_pending_process_loss_notification_message">%4$s의 %1$d개 Hardcore 제출(업적 %2$d개, 순위표 점수 %3$d개)이 동기화되지 않았을 수 있습니다.</string>
     <string name="ra_points_dot_fmt">- %1$d</string>
-    <string name="ra_points_gain_fmt">+%1$d PTS</string>
+    <string name="ra_points_gain_fmt">+%1$dPTS</string>
     <string name="ra_submission_not_retrying">이 시도에 대해 더 이상 재시도할 수 없습니다</string>
     <string name="ra_submission_retry_background">백그라운드에서 재시도하는 동안 계속 플레이하세요</string>
     <string name="ra_test_connection_close">닫기</string>
@@ -466,7 +466,7 @@
     <string name="retroachievements_logout_confirmation">RetroAchievements에서 로그아웃하시겠습니까? 플레이 중 업적을 달성할 수 없게 됩니다.</string>
     <string name="retroachievements_logout_confirmation_in_game">게임이 실행 중인 상태에서 로그아웃하면 이 세션의 대기 중인 업적 및 순위표 기록이 영구적으로 삭제되고 게임이 종료됩니다. 계속하시겠습니까?</string>
     <string name="retroachievements_summary">로그인 및 RetroAchievements 연동 관리</string>
-    <string name="retroarch_shader_all_categories">All</string>
+    <string name="retroarch_shader_all_categories">전체</string>
     <string name="retry">다시 시도</string>
     <string name="revert_changes">변경 사항 되돌리기</string>
     <string name="rewind">되감기</string>
@@ -541,22 +541,22 @@
     <string name="rom_view_toggle">그리드/목록 전환</string>
     <string name="saturn_aspect_16_10">16:10</string>
     <string name="saturn_bios_kof95">mpr-18811-mx.ic1 (KoF 95 ROM)</string>
-    <string name="saturn_bios_status_bad">BAD</string>
+    <string name="saturn_bios_status_bad">불량</string>
     <string name="saturn_bios_status_ok">OK</string>
-    <string name="saturn_cfg_off">OFF</string>
+    <string name="saturn_cfg_off">꺼짐</string>
     <string name="saturn_cfg_on">ON</string>
-    <string name="saturn_depth_3d_mode_off">Off</string>
+    <string name="saturn_depth_3d_mode_off">끔</string>
     <string name="saturn_hud_fps_fmt">FPS: %1$.1f</string>
-    <string name="saturn_image_bezel_tab_all">All</string>
-    <string name="saturn_off">Off</string>
+    <string name="saturn_image_bezel_tab_all">전체</string>
+    <string name="saturn_off">끔</string>
     <string name="saturn_overclock_desc_fmt">%1$s - 듀얼 SH-2 클럭 예산을 기본 28.6 MHz 기준으로 조정합니다.</string>
     <string name="saturn_region_eu">EUR (PAL)</string>
     <string name="saturn_region_europe">EUR (PAL)</string>
     <string name="saturn_region_kr">TWN / KOR</string>
     <string name="saturn_region_taiwan_korea">TWN / KOR</string>
     <string name="saturn_sh2_overclock_hardcore_locked">RetroAchievements 하드코어 모드 활성화 시 100%로 고정됨</string>
-    <string name="saturn_shader_preset_none">Off</string>
-    <string name="saturn_skin_tab_all">All</string>
+    <string name="saturn_shader_preset_none">끔</string>
+    <string name="saturn_skin_tab_all">전체</string>
     <string name="saturn_skin_tab_stv">ST-V</string>
     <string name="save">저장</string>
     <string name="save_and_exit">저장하고 나가기</string>
@@ -597,7 +597,7 @@
     <string name="sgw_badge_update">업데이트</string>
     <string name="sgw_banner_open_updates">보기</string>
     <string name="sgw_banner_updates_available">STORM GAMES WORLD에 %1$d개의 게임 업데이트가 있습니다</string>
-    <string name="sgw_catalog_count_summary">%1$d개 게임 (GB: %2$d, GBC: %3$d, GBA: %4$d)</string>
+    <string name="sgw_catalog_count_summary">전체: %1$d (Sega Saturn: %2$d, 번역: %3$d)</string>
     <string name="sgw_copied">복사됨</string>
     <string name="sgw_copy_id">복사</string>
     <string name="sgw_details_description_title">번역 노트 및 상세 정보</string>
@@ -780,7 +780,7 @@
     <string name="update_dialog_preparing">다운로드 준비 중...</string>
     <string name="update_dialog_remind_later">나중에 알림</string>
     <string name="update_dialog_retry">다시 시도</string>
-    <string name="update_dialog_size_mb_fmt">%.1f MB</string>
+    <string name="update_dialog_size_mb_fmt">%1$.1f MB</string>
     <string name="update_dialog_skip_version">이 버전 건너뛰기</string>
     <string name="update_dialog_speed_fmt">%1$.1f MB/s</string>
     <string name="update_dialog_title">업데이트 가능</string>
@@ -797,11 +797,11 @@
     <string name="use_global_preference_with_value">전역 설정 사용 (%1$s)</string>
     <string name="username">사용자 이름</string>
     <string name="v790_ram_cheat_name">RAM 0x%1$08X</string>
-    <string name="v790_ram_current_val">Cur: %1$s</string>
+    <string name="v790_ram_current_val">현재: %1$s</string>
     <string name="v790_ram_dec_input">DEC</string>
     <string name="v790_ram_hex_input">HEX</string>
-    <string name="v792_stats_avg_time_val">Avg: %1$s</string>
-    <string name="v792_stats_filter_platform_all">All</string>
+    <string name="v792_stats_avg_time_val">평균: %1$s</string>
+    <string name="v792_stats_filter_platform_all">전체</string>
     <string name="v792_stats_filter_platform_translated_rus">RUS</string>
     <string name="v792_stats_kpi_streak_days">%1$d d.</string>
     <string name="v792_stats_xp_progress">%1$d / %2$d XP</string>
@@ -840,7 +840,7 @@
     <string name="video_frame_gen_enable_confirm">활성화</string>
     <string name="video_frame_gen_warning_message">광학 프레임 보간은 120 Hz 디스플레이에서 부드러움을 두 배로 높이지만 약 ~16.7 ms의 입력 지연을 추가합니다. 리듬 게임에는 권장하지 않습니다.</string>
     <string name="video_frame_gen_warning_title">프레임 생성 (60 -&gt; 120 FPS)을 활성화할까요?</string>
-    <string name="video_fsr_mode_off">Off</string>
+    <string name="video_fsr_mode_off">끔</string>
     <string name="video_fsr_quality_mode_title">FSR 품질 프리셋</string>
     <string name="video_fsr_sharpness_summary">선명도 강도: %1$d%%</string>
     <string name="video_fsr_sharpness_title">FSR RCAS 선명도</string>
@@ -893,7 +893,7 @@
     <string name="video_vulkan_driver_unsupported">사용자 지정 Adreno 드라이버는 Android 9 이상 GitHub arm64 빌드에서만 사용할 수 있습니다.</string>
     <string name="view_achievement">업적 보기</string>
     <string name="volume">볼륨</string>
-    <string name="vulkan_driver_cat_all">All (%1$d)</string>
+    <string name="vulkan_driver_cat_all">모두(%1$d)</string>
     <string name="vulkan_driver_mali_api_or_kernel_desc">%1$s이(가) 감지되었으나 malisx2 PanVK에는 Android 10 (API 29)+, 64비트 프로세스 및 /dev/mali0 커널 노드가 필요합니다. 시스템 GPU 드라이버를 사용합니다.</string>
     <string name="vulkan_driver_mali_midgard_v6_desc">%1$s (Midgard / Bifrost v6)이(가) 감지되었습니다. malisx2 PanVK는 Mali Bifrost v7 ~ 5th Gen v12가 필요합니다. 시스템 GPU 드라이버를 사용합니다.</string>
     <string name="vulkan_driver_mali_panvk_advice">Arm Mali (%1$s): 최대 호환성을 위해 시스템 GPU 드라이버를 사용하거나 지원되는 GPU에서 malisx2 PanVK 빌드를 테스트하세요.</string>
@@ -947,4 +947,273 @@
     <string name="auto_skin_bezel_title">자동 전환: 세로 3D 스킨 / 가로 베젤</string>
     <string name="auto_skin_bezel_sub">세로 모드에서는 3D 콘솔 스킨, 가로 모드에서는 스튜디오 베젤로 자동 전환합니다</string>
     <string name="cheat_add_to_code">코드에 추가</string>
+    <string-array name="fast_forward_speed_multiplier_options">
+        <item>무제한</item>
+        <item>1.5x</item>
+        <item>2x</item>
+        <item>3x</item>
+        <item>4x</item>
+        <item>8x</item>
+    </string-array>
+    <string-array name="frame_limit_speed_multiplier_options">
+        <item>1.0x</item>
+        <item>0.75x</item>
+        <item>0.5x</item>
+        <item>0.25x</item>
+    </string-array>
+    <string-array name="dldi_sd_card_image_size_options">
+        <item>Auto</item>
+        <item>256 MB</item>
+        <item>512 MB</item>
+        <item>1 GB</item>
+        <item>2 GB</item>
+        <item>4 GB</item>
+    </string-array>
+    <string-array name="rom_icon_filtering_options">
+        <item>없음 (픽셀화)</item>
+        <item>선형 (부드러움)</item>
+    </string-array>
+    <string-array name="rom_view_mode_options">
+        <item>@string/rom_view_mode_grid</item>
+        <item>@string/rom_view_mode_list</item>
+    </string-array>
+    <string-array name="rom_view_mode_values">
+        <item>grid</item>
+        <item>list</item>
+    </string-array>
+    <string-array name="game_runtime_console_type_options">
+        <item>기본값</item>
+        <item>@string/console_ds</item>
+        <item>@string/console_dsi</item>
+    </string-array>
+    <string-array name="firmware_settings_language_options">
+        <item>English</item>
+        <item>프랑스어</item>
+        <item>독일어</item>
+        <item>이탈리아어</item>
+        <item>스페인어</item>
+        <item>일본어</item>
+    </string-array>
+    <string-array name="game_runtime_mic_source_options">
+        <item>기본값</item>
+        <item>없음</item>
+        <item>바람 불기</item>
+        <item>기기 마이크</item>
+    </string-array>
+    <string-array name="rom_input_mode_options">
+        <item>@string/use_global_preference</item>
+        <item>사용자 지정</item>
+    </string-array>
+    <string-array name="gba_slot_options">
+        <item>없음</item>
+        <item>카트리지 슬롯 ROM</item>
+        <item>진동 팩</item>
+        <item>메모리 확장팩</item>
+        <item>아날로그 입력</item>
+    </string-array>
+    <string-array name="console_type_options">
+        <item>@string/console_ds</item>
+        <item>@string/console_dsi</item>
+    </string-array>
+    <string-array name="fps_counter_position_options">
+        <item>숨김</item>
+        <item>상단 왼쪽</item>
+        <item>상단 중앙</item>
+        <item>상단 오른쪽</item>
+        <item>하단 왼쪽</item>
+        <item>하단 중앙</item>
+        <item>하단 오른쪽</item>
+    </string-array>
+    <string-array name="video_renderer_options">
+        <item>Vulkan</item>
+        <item>OpenGL</item>
+    </string-array>
+    <string-array name="video_internal_resolution_options">
+        <item>1배 네이티브 (320x240)</item>
+        <item>2배 네이티브 (640x480)</item>
+        <item>3배 네이티브 (960x720)</item>
+        <item>4배 네이티브 (1280x960)</item>
+        <item>5배 네이티브 (1600x1200)</item>
+        <item>6배 네이티브 (1920x1440)</item>
+        <item>7배 네이티브 (2240x1680)</item>
+        <item>8배 네이티브 (2560x1920)</item>
+        <item>12배 네이티브 (3840x2880)</item>
+        <item>16배 네이티브 (5120x3840)</item>
+    </string-array>
+    <string-array name="video_filtering_options">
+        <item>없음</item>
+        <item>선형</item>
+        <item>2xBR</item>
+        <item>HQ2X</item>
+        <item>HQ4X</item>
+        <item>Quilez</item>
+        <item>LCD</item>
+        <item>스캔라인</item>
+        <item>Scale2x</item>
+        <item>AI 업스케일 (Anime4K)</item>
+        <item>RetroArch (.slangp)</item>
+        <item>AMD FSR 1 (EASU + RCAS)</item>
+        <item>AMD FSR 3 (템포럴 + RCAS)</item>
+    </string-array>
+    <string-array name="video_vulkan_driver_mode_options">
+        <item>시스템</item>
+        <item>사용자 지정</item>
+    </string-array>
+    <string-array name="dsi_camera_source_options">
+        <item>검은 화면</item>
+        <item>실물 카메라</item>
+        <item>정지 이미지</item>
+    </string-array>
+    <string-array name="external_display_screen_options">
+        <item>@string/top_screen</item>
+        <item>@string/bottom_screen</item>
+    </string-array>
+    <string-array name="external_display_mode_options">
+        <item>대칭</item>
+        <item>STORM SATURN</item>
+    </string-array>
+    <string-array name="audio_interpolation_options">
+        <item>없음</item>
+        <item>선형</item>
+        <item>코사인</item>
+        <item>큐빅</item>
+    </string-array>
+    <string-array name="audio_bitrate_options">
+        <item>Auto</item>
+        <item>10비트</item>
+        <item>16비트</item>
+    </string-array>
+    <string-array name="audio_latency_options">
+        <item>@string/audio_latency_6ms</item>
+        <item>@string/audio_latency_12ms</item>
+        <item>낮음 (느림)</item>
+        <item>보통</item>
+        <item>높음 (빠름)</item>
+    </string-array>
+    <string-array name="mic_source_options">
+        <item>없음</item>
+        <item>바람 불기</item>
+        <item>기기 마이크</item>
+    </string-array>
+    <string-array name="soft_input_behaviour_options">
+        <item>항상 표시</item>
+        <item>컨트롤러 연결 시 콘솔 버튼 숨기기</item>
+        <item>컨트롤러 연결 시 할당된 입력 숨기기</item>
+        <item>항상 숨김</item>
+    </string-array>
+    <string-array name="soft_input_behaviour_descriptions">
+        <item>현재 입력 레이아웃 설정에 따라 가상 입력이 항상 표시됩니다.</item>
+        <item>컨트롤러가 연결되면 콘솔 버튼(A B X Y, 십자 패드, L, R, Start, Select)이 숨겨집니다. 현재 입력 레이아웃의 다른 버튼은 계속 표시됩니다.</item>
+        <item>컨트롤러가 연결되면 해당 컨트롤러에 할당된 모든 입력이 숨겨집니다. 현재 입력 레이아웃에서 연결된 컨트롤러에 할당되지 않은 다른 입력은 계속 표시됩니다.</item>
+        <item>현재 입력 레이아웃의 버튼과 무관하게 가상 입력이 항상 숨겨집니다.</item>
+    </string-array>
+    <string-array name="save_state_locations">
+        <item>저장 파일 디렉터리</item>
+        <item>ROM 디렉터리</item>
+        <item>내부 디렉터리</item>
+        <item>사용자 지정</item>
+    </string-array>
+    <string-array name="layout_orientation_options">
+        <item>시스템 설정 따름</item>
+        <item>세로</item>
+        <item>가로</item>
+    </string-array>
+    <string-array name="background_portrait_mode_options">
+        <item>전체 화면</item>
+        <item>중앙 맞춤</item>
+        <item>상단 맞춤</item>
+        <item>왼쪽 맞춤</item>
+        <item>하단 맞춤</item>
+        <item>오른쪽 맞춤</item>
+    </string-array>
+    <string-array name="button_color_theme_options">
+        <item>STORM CYBER NEON (시안 &amp; 다크)</item>
+        <item>Sega Saturn Model 2 JP (화이트 &amp; 멀티컬러)</item>
+        <item>Sega Saturn Model 1 그레이 (메탈릭 그레이 &amp; 블루)</item>
+        <item>Sega Saturn US/EU (옵시디언 블랙)</item>
+        <item>Sega Saturn 스켈레톤 (스모크 반투명)</item>
+        <item>Hi-Saturn Hitachi (골드 &amp; 차콜)</item>
+        <item>사쿠라 대전 에디션 (체리 로즈)</item>
+        <item>NiGHTS into dreams (바이올렛 드림)</item>
+        <item>Panzer Dragoon (애저 스카이)</item>
+        <item>Radiant Silvergun (티타늄 실버)</item>
+        <item>Castlevania 녹턴 (크림슨 블러드)</item>
+        <item>Sega Rally Championship (랠리 골드)</item>
+        <item>Astro City 아케이드 (캔디 라임)</item>
+        <item>클래식 화이트 (퓨어 화이트)</item>
+        <item>클래식 그레이 (슬레이트 그레이)</item>
+        <item>STORM GOTHIC CRIMSON (루비 레드 &amp; 카본)</item>
+        <item>STORM MIDNIGHT AMETHYST (딥 퍼플)</item>
+        <item>STORM ROYAL GOLD (골드 &amp; 옵시디언)</item>
+        <item>STORM MATRIX EMERALD (네온 그린)</item>
+        <item>STORM ARCADE RETRO (4색 아케이드)</item>
+        <item>STORM AURORA SPECTRUM (파스텔 스펙트럼)</item>
+        <item>STORM CYBERPUNK 2077 (네온 멀티컬러)</item>
+        <item>STORM FROST GLACIER (아이스 그라데이션)</item>
+        <item>STORM SAKURA BLOSSOM (벚꽃)</item>
+        <item>STORM SOLAR FUSION (솔라 스펙트럼)</item>
+        <item>갤럭시 성운 (딥 바이올렛 &amp; 마젠타)</item>
+        <item>버추어 파이터 카본 (카본 &amp; 레드)</item>
+        <item>Daytona USA 레이싱 (코발트 &amp; 레드)</item>
+        <item>Shining Force III (앰버 &amp; 인디고)</item>
+        <item>Guardian Heroes (블레이즈 오렌지 &amp; 네이비)</item>
+        <item>Dragon Force (로열 자수정)</item>
+        <item>Burning Rangers (인페르노 오렌지)</item>
+        <item>크리스탈 프리즘 3D (스모크 쉘 &amp; 아이스 글로우)</item>
+    </string-array>
+    <string-array name="button_color_theme_values">
+        <item>cyber_cyan</item>
+        <item>saturn_model2_jp</item>
+        <item>saturn_model1_gray</item>
+        <item>saturn_black_useu</item>
+        <item>saturn_skeleton</item>
+        <item>hi_saturn_gold</item>
+        <item>sakura_taisen</item>
+        <item>nights_violet</item>
+        <item>panzer_azure</item>
+        <item>radiant_silver</item>
+        <item>castlevania_crimson</item>
+        <item>sega_rally_gold</item>
+        <item>astro_city_lime</item>
+        <item>classic_white</item>
+        <item>classic_grey</item>
+        <item>crimson_ruby</item>
+        <item>midnight_purple</item>
+        <item>gold_luxury</item>
+        <item>emerald_matrix</item>
+        <item>arcade_retro</item>
+        <item>aurora_spectrum</item>
+        <item>cyberpunk_neon</item>
+        <item>frost_glacier</item>
+        <item>sakura_blossom</item>
+        <item>solar_fusion</item>
+        <item>galaxy_nebula</item>
+        <item>virtua_carbon</item>
+        <item>daytona_racing</item>
+        <item>shining_force</item>
+        <item>guardian_heroes</item>
+        <item>dragon_force</item>
+        <item>burning_rangers</item>
+        <item>crystal_prism_3d</item>
+    </string-array>
+    <plurals name="video_retroarch_shader_browser_passes">
+        <item quantity="one">%1$d패스</item>
+        <item quantity="other">%1$d패스</item>
+    </plurals>
+    <plurals name="offline_ra_ledger_expires_days">
+        <item quantity="one">%1$d일</item>
+        <item quantity="other">%1$d일</item>
+    </plurals>
+    <plurals name="retroachievements_pending_achievement_unlocks">
+        <item quantity="one">대기 중인 업적 %d개</item>
+        <item quantity="other">대기 중인 업적 %d개</item>
+    </plurals>
+    <plurals name="retroachievements_pending_leaderboard_entries">
+        <item quantity="one">대기 중인 리더보드 기록 %d개</item>
+        <item quantity="other">대기 중인 리더보드 기록 %d개</item>
+    </plurals>
+    <plurals name="ir_pedometer_steps">
+        <item quantity="one">%1$d걸음</item>
+        <item quantity="other">%1$d걸음</item>
+    </plurals>
 </resources>

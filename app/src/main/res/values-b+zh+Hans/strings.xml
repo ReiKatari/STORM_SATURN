@@ -374,7 +374,7 @@
     </string-array>
     <string-array name="gba_slot_options">
         <item>无</item>
-        <item>Cartridge Slot ROM</item>
+        <item>卡带插槽 ROM</item>
         <item>震动包</item>
         <item>内存扩展卡</item>
         <item>模拟输入</item>
@@ -395,8 +395,6 @@
     <string-array name="video_renderer_options">
         <item>软件</item>
         <item>OpenGL</item>
-        <item>Vulkan</item>
-        <item>Compute</item>
     </string-array>
     <string-array name="video_internal_resolution_options">
         <item>1x 原生 (320x240)</item>
@@ -420,10 +418,10 @@
         <item>LCD</item>
         <item>扫描线</item>
         <item>Scale2x</item>
-        <item>AI-Upscale (Anime4K)</item>
+        <item>AI 超分 (Anime4K)</item>
         <item>RetroArch (.slangp)</item>
         <item>AMD FSR 1 (EASU + RCAS)</item>
-        <item>AMD FSR 3 (Temporal + RCAS)</item>
+        <item>AMD FSR 3 (时域 + RCAS)</item>
     </string-array>
     <string name="video_retroarch_shader_preset_title">RetroArch 预设路径</string>
     <string name="video_retroarch_shader_parameters_title">RetroArch 预设参数</string>

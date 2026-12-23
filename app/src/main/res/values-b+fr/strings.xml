@@ -43,7 +43,7 @@
     <string name="error_invalid_directory_description">Il n\'est pas possible d\'écrire dans le répertoire sélectionné. Veuillez en sélectionner un autre. Si vous sélectionnez un fichier compressé, essayez d\'extraire son contenu.</string>
     <string name="no_roms_found">Aucune ROM trouvée</string>
     <string name="press_any_button">Appuyez sur n\'importe quel bouton…</string>
-    <string name="pause">Pause</string>
+    <string name="pause">Ouvrir le menu</string>
     <string name="reset">Redémarrer</string>
     <string name="exit">Quitter</string>
     <string name="settings">Paramètres</string>
@@ -220,10 +220,10 @@
         <item>LCD</item>
         <item>Lignes de balayage</item>
         <item>Scale2x</item>
-        <item>AI-Upscale (Anime4K)</item>
+        <item>Mise à l\'échelle IA (Anime4K)</item>
         <item>RetroArch (.slangp)</item>
         <item>AMD FSR 1 (EASU + RCAS)</item>
-        <item>AMD FSR 3 (Temporal + RCAS)</item>
+        <item>AMD FSR 3 (Temporel + RCAS)</item>
     </string-array>
     <string-array name="dsi_camera_source_options">
         <item>Écran noir</item>
@@ -261,7 +261,7 @@
     </string-array>
     <string-array name="layout_orientation_options">
         <item>Suivre le système</item>
-        <item>Portrait</item>
+        <item>Mode Portrait</item>
         <item>Paysage</item>
     </string-array>
     <string-array name="background_portrait_mode_options">
@@ -319,7 +319,7 @@
     <string name="rom_ra_cover_enabled_summary">Affiche le badge officiel du jeu RetroAchievements comme jaquette de la ROM après l\'avoir ouverte au moins une fois avec une session active.</string>
     <string name="rom_view_mode_grid">Grille</string>
     <string name="rom_view_mode_list">Liste</string>
-    <string name="rom_filter_all">All</string>
+    <string name="rom_filter_all">Tout</string>
     <string name="rom_filter_favorites">Favoris</string>
     <string name="rom_filter_retro_achievements_empty">Aucun jeu avec RetroAchievements trouvé</string>
     <string name="rom_continue_playing">Continuer à jouer</string>
@@ -493,9 +493,9 @@
     <string name="retro_achievements_unsupported">Non pris en charge</string>
     <string name="retro_achievements_unofficial">Non officiel</string>
     <string name="retro_achievements_unlocked">Débloqués</string>
-    <string name="retro_achievements_filter_type">Type</string>
+    <string name="retro_achievements_filter_type">Saisir</string>
     <string name="retro_achievements_filter_state">État</string>
-    <string name="retro_achievements_filter_all">All</string>
+    <string name="retro_achievements_filter_all">Tous</string>
     <string name="retro_achievements_filter_missable">Manquables</string>
     <string name="retro_achievements_filter_core">Principaux</string>
     <string name="retro_achievements_filter_unofficial">Non officiels</string>

@@ -336,7 +336,7 @@ public sealed class AuroraDualMirrorUpdater
                 ExpectedSha256: null,
                 SourceMirror: "None",
                 CheckSucceeded: false,
-                ErrorMessage: "Не удалось подключиться ни к GitHub Releases, ни к зеркалу STORM GAMES WORLD."
+                ErrorMessage: AuroraLocalizationService.Instance.GetString("UpdaterBothMirrorsFailed")
             );
         }
 

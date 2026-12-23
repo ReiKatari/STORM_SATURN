@@ -2,6 +2,7 @@
 // Licensed under the Mozilla Public License, Version 2.0 (MPL-2.0).
 
 using System;
+using Storm.AuroraFluid.Kit.Services;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 
@@ -62,7 +63,7 @@ public sealed class AuroraTrayManager
                 menu.Items.Add(new NativeMenuItemSeparator());
 
                 // 2. Open / Restore Item
-                var openItem = new NativeMenuItem("Открыть главное окно");
+                var openItem = new NativeMenuItem(AuroraLocalizationService.Instance.GetString("TrayOpenMainWindow"));
                 openItem.Click += (sender, e) =>
                 {
                     ShowAndActivate(onShowRequested);
@@ -72,7 +73,7 @@ public sealed class AuroraTrayManager
                 menu.Items.Add(new NativeMenuItemSeparator());
 
                 // 3. Exit Item (The ONLY way to exit per Law 1)
-                var exitItem = new NativeMenuItem("Выход");
+                var exitItem = new NativeMenuItem(AuroraLocalizationService.Instance.GetString("TrayExit"));
                 exitItem.Click += (sender, e) =>
                 {
                     RequestExit();

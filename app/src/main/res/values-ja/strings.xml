@@ -694,7 +694,7 @@
     </string-array>
     <string-array name="gba_slot_options">
         <item>なし</item>
-        <item>Cartridge Slot ROM</item>
+        <item>カートリッジスロット ROM</item>
         <item>振動パック</item>
         <item>メモリー拡張パック</item>
         <item>アナログ入力</item>
@@ -715,8 +715,6 @@
     <string-array name="video_renderer_options">
         <item>ソフトウェア</item>
         <item>OpenGL</item>
-        <item>Vulkan</item>
-        <item>Compute</item>
     </string-array>
     <string-array name="video_internal_resolution_options">
         <item>1x ネイティブ (320x240)</item>
@@ -740,10 +738,10 @@
         <item>LCD</item>
         <item>スキャンライン</item>
         <item>Scale2x</item>
-        <item>AI-Upscale (Anime4K)</item>
+        <item>AIアップスケール (Anime4K)</item>
         <item>RetroArch (.slangp)</item>
         <item>AMD FSR 1 (EASU + RCAS)</item>
-        <item>AMD FSR 3 (Temporal + RCAS)</item>
+        <item>AMD FSR 3 (テンポラル + RCAS)</item>
     </string-array>
     <string-array name="video_vulkan_driver_mode_options">
         <item>Androidシステムドライバー</item>
@@ -817,39 +815,39 @@
         <item>右に合わせる</item>
     </string-array>
     <string-array name="button_color_theme_options">
-        <item>STORM CYBER NEON (CYAN AND DARK)</item>
-        <item>Sega Saturn Model 2 JP (White and Multicolor)</item>
-        <item>Sega Saturn Model 1 Gray (Metallic Grey and Blue)</item>
-        <item>Sega Saturn US/EU (Obsidian Black)</item>
-        <item>Sega Saturn Skeleton (Smoked Translucent)</item>
-        <item>Hi-Saturn Hitachi (Gold and Charcoal)</item>
-        <item>Sakura Taisen Edition (Cherry Rose)</item>
-        <item>NiGHTS into dreams (Violet Dream)</item>
-        <item>Panzer Dragoon (Azure Sky)</item>
-        <item>Radiant Silvergun (Titanium Silver)</item>
-        <item>Castlevania Nocturne (Crimson Blood)</item>
-        <item>Sega Rally Championship (Rally Gold)</item>
-        <item>Astro City Arcade (Candy Lime)</item>
-        <item>Classic White (Pure White)</item>
-        <item>Classic Grey (Slate Grey)</item>
-        <item>STORM GOTHIC CRIMSON (RUBY RED AND CARBON)</item>
-        <item>STORM MIDNIGHT AMETHYST (DEEP PURPLE)</item>
-        <item>STORM ROYAL GOLD (GOLD AND OBSIDIAN)</item>
-        <item>STORM MATRIX EMERALD (NEON GREEN)</item>
-        <item>STORM ARCADE RETRO (4-COLOR ARCADE)</item>
-        <item>STORM AURORA SPECTRUM (PASTEL SPECTRUM)</item>
-        <item>STORM CYBERPUNK 2077 (NEON MULTI-COLOR)</item>
-        <item>STORM FROST GLACIER (ICE GRADIENT)</item>
-        <item>STORM SAKURA BLOSSOM (CHERRY BLOSSOM)</item>
-        <item>STORM SOLAR FUSION (SOLAR SPECTRUM)</item>
-        <item>Galaxy Nebula (Deep Violet and Magenta)</item>
-        <item>Virtua Fighter Carbon (Carbon and Red)</item>
-        <item>Daytona USA Racing (Cobalt and Red)</item>
-        <item>Shining Force III (Amber and Indigo)</item>
-        <item>Guardian Heroes (Blaze Orange and Navy)</item>
-        <item>Dragon Force (Royal Amethyst)</item>
-        <item>Burning Rangers (Inferno Orange)</item>
-        <item>Crystal Prism 3D (Smoked Shell and Ice Glow)</item>
+        <item>STORM CYBER NEON (シアン &amp; ダーク)</item>
+        <item>Sega Saturn モデル 2 JP (ホワイト &amp; マルチカラー)</item>
+        <item>Sega Saturn モデル 1 グレー (メタリックグレー &amp; ブルー)</item>
+        <item>Sega Saturn US/EU (オブシディアンブラック)</item>
+        <item>Sega Saturn スケルトン (スモーク半透明)</item>
+        <item>Hi-Saturn 日立 (ゴールド &amp; チャコール)</item>
+        <item>サクラ大戦エディション (チェリーローズ)</item>
+        <item>NiGHTS into dreams (バイオレットドリーム)</item>
+        <item>パンツァードラグーン (アズールスカイ)</item>
+        <item>レイディアントシルバーガン (チタニウムシルバー)</item>
+        <item>悪魔城ドラキュラ Nocturne (クリムゾンブラッド)</item>
+        <item>セガラリーチャンピオンシップ (ラリーゴールド)</item>
+        <item>アストロシティ アーケード (キャンディライム)</item>
+        <item>クラシックホワイト (ピュアホワイト)</item>
+        <item>クラシックグレー (スレートグレー)</item>
+        <item>STORM GOTHIC CRIMSON (ルビーレッド &amp; カーボン)</item>
+        <item>STORM MIDNIGHT AMETHYST (ディープパープル)</item>
+        <item>STORM ROYAL GOLD (ゴールド &amp; オブシディアン)</item>
+        <item>STORM MATRIX EMERALD (ネオングリーン)</item>
+        <item>STORM ARCADE RETRO (4色アーケード)</item>
+        <item>STORM AURORA SPECTRUM (パステルスペクトラム)</item>
+        <item>STORM CYBERPUNK 2077 (ネオンマルチカラー)</item>
+        <item>STORM FROST GLACIER (アイスグラデーション)</item>
+        <item>STORM SAKURA BLOSSOM (桜)</item>
+        <item>STORM SOLAR FUSION (ソーラースペクトラム)</item>
+        <item>ギャラクシーネビュラ (ディープバイオレット &amp; マゼンタ)</item>
+        <item>バーチャファイター カーボン (カーボン &amp; レッド)</item>
+        <item>デイトナ USA レーシング (コバルト &amp; レッド)</item>
+        <item>シャイニング・フォース III (アンバー &amp; インディゴ)</item>
+        <item>ガーディアンヒーローズ (ブレイズオレンジ &amp; ネイビー)</item>
+        <item>ドラゴンフォース (ロイヤルアメジスト)</item>
+        <item>バーニングレンジャー (インフェルノオレンジ)</item>
+        <item>クリスタルプリズム 3D (スモークシェル &amp; アイスグロー)</item>
     </string-array>
     <string-array name="button_color_theme_values">
         <item>cyber_cyan</item>
