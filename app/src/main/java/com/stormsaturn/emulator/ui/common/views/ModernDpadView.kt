@@ -114,6 +114,37 @@ class ModernDpadView @JvmOverloads constructor(
     private val holdTimerRunnables = mutableMapOf<Input, Runnable>()
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
+    private val dpadCamera = Camera()
+    private val dpadMatrix = Matrix()
+    private val skirtPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val innerBevelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val innerBevelStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeJoin = Paint.Join.ROUND
+    }
+    private val socketFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = 0xD805070B.toInt()
+    }
+    private val socketShadowStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeJoin = Paint.Join.ROUND
+        color = Color.argb(184, 0, 0, 0)
+    }
+    private val socketRimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeJoin = Paint.Join.ROUND
+    }
+    private val arrowActiveStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeJoin = Paint.Join.ROUND
+    }
+    private val cradleCrescentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val cradleBounds = RectF()
+
     init {
         dpadInputs.forEach { input ->
             directionScales[input] = 1.0f
@@ -333,94 +364,154 @@ class ModernDpadView @JvmOverloads constructor(
             return
         }
 
-        // Draw circular Saturn concave well depression in background
-        canvas.drawCircle(cx, cy, armLength * 1.05f, wellPaint)
-        canvas.drawCircle(cx, cy, armLength * 1.05f, wellStrokePaint)
-        canvas.drawCircle(cx, cy, armLength * 0.80f, centerDishRimPaint)
-
-        // Subtle diagonal glow pads when two orthogonal directions are pressed
+        val density = resources.displayMetrics.density
         val upGlow = directionGlows[Input.UP] ?: 0f
         val downGlow = directionGlows[Input.DOWN] ?: 0f
         val leftGlow = directionGlows[Input.LEFT] ?: 0f
         val rightGlow = directionGlows[Input.RIGHT] ?: 0f
-        val diagOffsets = listOf(
-            Triple(min(upGlow, leftGlow), -1f, -1f),
-            Triple(min(upGlow, rightGlow), 1f, -1f),
-            Triple(min(downGlow, leftGlow), -1f, 1f),
-            Triple(min(downGlow, rightGlow), 1f, 1f),
+        val tiltX = rightGlow - leftGlow
+        val tiltY = downGlow - upGlow
+        val press = maxOf(upGlow, downGlow, leftGlow, rightGlow).coerceIn(0f, 1f)
+
+        val skirtDepthPx = (5.5f * density).coerceAtMost(size * 0.042f)
+        val crossArmLen = (armLength * 2f).coerceAtMost(size * 0.84f)
+        val outerCornerR = (armWidth * 0.21f).coerceAtLeast(cornerRadius)
+        val innerFilletR = (armWidth * 0.16f).coerceAtLeast(2f)
+
+        // 1. Recessed dark cross socket housing + subtle rim border
+        val socketPad = (armWidth * 0.14f).coerceIn(4f, (size - crossArmLen) * 0.38f)
+        val socketPath = buildUnifiedCrossPath(
+            cx = cx,
+            cy = cy + 1.5f,
+            armWidth = armWidth + socketPad * 2f,
+            armLen = crossArmLen + socketPad * 2f,
+            outerCornerRadius = outerCornerR + socketPad * 0.35f,
+            innerFilletRadius = (innerFilletR - socketPad * 0.15f).coerceAtLeast(1.5f),
         )
-        for ((dGlow, sx, sy) in diagOffsets) {
-            if (dGlow > 0.02f) {
-                activeGlowPaint.color = Color.argb(
-                    (dGlow * 150f).toInt().coerceIn(0, 255),
-                    Color.red(p.accentGlow),
-                    Color.green(p.accentGlow),
-                    Color.blue(p.accentGlow),
-                )
-                canvas.drawCircle(cx + sx * armLength * 0.56f, cy + sy * armLength * 0.56f, size * 0.085f, activeGlowPaint)
-            }
+        canvas.drawPath(socketPath, socketFillPaint)
+        socketShadowStrokePaint.strokeWidth = (2.4f * density).coerceAtLeast(2f)
+        canvas.drawPath(socketPath, socketShadowStrokePaint)
+        socketRimPaint.strokeWidth = (1.5f * density).coerceAtLeast(1.5f)
+        socketRimPaint.color = lerpColor(
+            withAlpha(p.housingStroke, 0.38f),
+            withAlpha(p.accentGlow, 0.70f),
+            press * 0.50f,
+        )
+        canvas.drawPath(socketPath, socketRimPaint)
+
+        // 2. 5-step extruded 3D dark skirt underneath dynamically shifting opposite tilt and compressing on press
+        val capOffsetX = tiltX * skirtDepthPx * 0.14f
+        val capOffsetY = press * skirtDepthPx * 0.36f + tiltY * skirtDepthPx * 0.22f
+        val capAnchorX = cx + capOffsetX
+        val capAnchorY = cy + capOffsetY
+        val skirtBaseX = cx - tiltX * skirtDepthPx * 0.24f
+        val skirtBaseY = cy + skirtDepthPx * (1f - 0.30f * downGlow + 0.22f * upGlow)
+        val skirtDark = lerpColor(p.housingBg, Color.BLACK, 0.62f)
+        val skirtMid = lerpColor(p.housingBg, Color.BLACK, 0.38f)
+
+        val baseShadowPath = buildUnifiedCrossPath(
+            cx = skirtBaseX,
+            cy = skirtBaseY + 3f,
+            armWidth = armWidth,
+            armLen = crossArmLen,
+            outerCornerRadius = outerCornerR,
+            innerFilletRadius = innerFilletR,
+        )
+        skirtPaint.color = Color.argb(143, 0, 0, 0)
+        canvas.drawPath(baseShadowPath, skirtPaint)
+
+        for (step in 5 downTo 1) {
+            val t = step / 5f
+            val lx = skirtBaseX + (capAnchorX - skirtBaseX) * (1f - t)
+            val ly = skirtBaseY + (capAnchorY - skirtBaseY) * (1f - t)
+            val stepPath = buildUnifiedCrossPath(
+                cx = lx,
+                cy = ly,
+                armWidth = armWidth,
+                armLen = crossArmLen,
+                outerCornerRadius = outerCornerR,
+                innerFilletRadius = innerFilletR,
+            )
+            skirtPaint.color = lerpColor(skirtMid, skirtDark, t)
+            canvas.drawPath(stepPath, skirtPaint)
         }
 
-        // Build authentic cross path
-        val hw = armWidth / 2f
-        val hl = armLength
+        // 3. Visible physical 3D perspective tilt + directional translation + slight press sink
+        val crossPath = buildUnifiedCrossPath(
+            cx = cx,
+            cy = cy,
+            armWidth = armWidth,
+            armLen = crossArmLen,
+            outerCornerRadius = outerCornerR,
+            innerFilletRadius = innerFilletR,
+        )
+        val bevelInsetPx = (2.8f * density).coerceAtMost(armWidth * 0.14f)
+        val innerCrossPath = buildUnifiedCrossPath(
+            cx = cx,
+            cy = cy,
+            armWidth = (armWidth - bevelInsetPx * 2f).coerceAtLeast(8f),
+            armLen = (crossArmLen - bevelInsetPx * 2f).coerceAtLeast(16f),
+            outerCornerRadius = (outerCornerR - bevelInsetPx * 0.4f).coerceAtLeast(1f),
+            innerFilletRadius = (innerFilletR + bevelInsetPx * 0.3f).coerceAtLeast(1f),
+        )
 
-        val crossPath = Path().apply {
-            moveTo(cx - hw + cornerRadius, cy - hl)
-            lineTo(cx + hw - cornerRadius, cy - hl)
-            quadTo(cx + hw, cy - hl, cx + hw, cy - hl + cornerRadius)
-            lineTo(cx + hw, cy - hw)
-            lineTo(cx + hl - cornerRadius, cy - hw)
-            quadTo(cx + hl, cy - hw, cx + hl, cy - hw + cornerRadius)
-            lineTo(cx + hl, cy + hw - cornerRadius)
-            quadTo(cx + hl, cy + hw, cx + hl - cornerRadius, cy + hw)
-            lineTo(cx + hw, cy + hw)
-            lineTo(cx + hw, cy + hl - cornerRadius)
-            quadTo(cx + hw, cy + hl, cx + hw - cornerRadius, cy + hl)
-            lineTo(cx - hw + cornerRadius, cy + hl)
-            quadTo(cx - hw, cy + hl, cx - hw, cy + hl - cornerRadius)
-            lineTo(cx - hw, cy + hw)
-            lineTo(cx - hl + cornerRadius, cy + hw)
-            quadTo(cx - hl, cy + hw, cx - hl, cy + hw - cornerRadius)
-            lineTo(cx - hl, cy - hw + cornerRadius)
-            quadTo(cx - hl, cy - hw, cx - hl + cornerRadius, cy - hw)
-            lineTo(cx - hw, cy - hw)
-            lineTo(cx - hw, cy - hl + cornerRadius)
-            quadTo(cx - hw, cy - hl, cx - hw + cornerRadius, cy - hl)
-            close()
-        }
-
-        val activeScale = dpadInputs.mapNotNull { directionScales[it] }.minOrNull() ?: 1.0f
-        val tiltShiftX = (rightGlow - leftGlow) * 2.2f
-        val tiltShiftY = (downGlow - upGlow) * 2.2f
-
-        // Shifting contact shadow for tactile cross
-        canvas.save()
-        canvas.translate(2.5f - tiltShiftX * 0.6f, 4.5f - tiltShiftY * 0.6f)
-        canvas.scale(activeScale, activeScale, cx, cy)
-        canvas.drawPath(crossPath, shadowPaint)
-        canvas.restore()
+        val capScale = 1f - 0.015f * press
+        dpadCamera.save()
+        dpadCamera.setLocation(0f, 0f, -28f)
+        dpadCamera.rotateX(-tiltY * 8.5f)
+        dpadCamera.rotateY(tiltX * 8.5f)
+        dpadCamera.getMatrix(dpadMatrix)
+        dpadCamera.restore()
+        dpadMatrix.preScale(capScale, capScale)
+        dpadMatrix.preTranslate(-cx, -cy)
+        dpadMatrix.postTranslate(cx + capOffsetX, cy + capOffsetY)
 
         canvas.save()
-        canvas.translate(tiltShiftX, tiltShiftY)
-        canvas.scale(activeScale, activeScale, cx, cy)
+        canvas.concat(dpadMatrix)
 
-        // Draw main body and bevels
+        // Sculpted beveled outer top cap
+        val halfArmL = crossArmLen * 0.5f
+        val lightTop = lerpColor(p.thumbDark, Color.WHITE, 0.14f)
+        val darkBot = lerpColor(p.housingBg, Color.BLACK, 0.20f)
+        val lx = (-tiltX).coerceIn(-1f, 1f)
+        val ly = (-1f - tiltY * 0.6f).coerceIn(-1.4f, 0.6f)
+
+        canvas.save()
+        canvas.clipPath(crossPath)
+        bodyPaint.shader = LinearGradient(
+            cx + lx * halfArmL,
+            cy + ly * halfArmL,
+            cx - lx * halfArmL,
+            cy - ly * halfArmL,
+            intArrayOf(lightTop, p.thumbDark, darkBot),
+            floatArrayOf(0f, 0.52f, 1f),
+            Shader.TileMode.CLAMP,
+        )
         canvas.drawPath(crossPath, bodyPaint)
-        canvas.drawPath(crossPath, bevelLightPaint)
+        bodyPaint.shader = null
 
-        // Draw individual arm active states / glows scaled by directionScales
+        if (press > 0.01f) {
+            val glowCenterX = cx + tiltX * halfArmL * 0.62f
+            val glowCenterY = cy + tiltY * halfArmL * 0.62f
+            activeGlowPaint.shader = RadialGradient(
+                glowCenterX,
+                glowCenterY,
+                crossArmLen * 0.50f,
+                withAlpha(p.accentGlow, 0.50f * press),
+                Color.TRANSPARENT,
+                Shader.TileMode.CLAMP,
+            )
+            canvas.drawCircle(glowCenterX, glowCenterY, crossArmLen * 0.50f, activeGlowPaint)
+            activeGlowPaint.shader = null
+        }
+
+        // Individual arm directional press glow accents
+        val hw = armWidth * 0.5f
+        val hl = halfArmL
         dpadInputs.forEach { input ->
-            val glow = directionGlows[input] ?: 0.0f
-            val armScale = directionScales[input] ?: 1.0f
-            if (glow > 0f) {
-                activeGlowPaint.color = Color.argb(
-                    (glow * 185f).toInt().coerceIn(0, 255),
-                    Color.red(p.accentGlow),
-                    Color.green(p.accentGlow),
-                    Color.blue(p.accentGlow),
-                )
-
+            val glow = directionGlows[input] ?: 0f
+            if (glow > 0.01f) {
+                activeGlowPaint.color = withAlpha(p.accentGlow, glow * 0.42f)
                 val armRect = when (input) {
                     Input.UP -> RectF(cx - hw, cy - hl, cx + hw, cy - hw)
                     Input.DOWN -> RectF(cx - hw, cy + hw, cx + hw, cy + hl)
@@ -429,47 +520,178 @@ class ModernDpadView @JvmOverloads constructor(
                     else -> null
                 }
                 if (armRect != null) {
-                    canvas.save()
-                    canvas.scale(armScale, armScale, armRect.centerX(), armRect.centerY())
-                    canvas.drawRoundRect(armRect, cornerRadius, cornerRadius, activeGlowPaint)
-                    canvas.restore()
+                    canvas.drawRoundRect(armRect, outerCornerR, outerCornerR, activeGlowPaint)
                 }
             }
         }
+        canvas.restore()
 
-        // Center concave circular dish (Sega Saturn authentic)
-        val dishRadius = size * 0.135f
+        // Inner bevel cross
+        val satinTop = lerpColor(p.thumbDark, p.housingBg, 0.25f)
+        val satinBot = lerpColor(p.housingBg, Color.BLACK, 0.12f)
+        canvas.save()
+        canvas.clipPath(innerCrossPath)
+        innerBevelPaint.shader = LinearGradient(
+            cx - tiltX * halfArmL * 0.4f,
+            cy - halfArmL * 0.85f - tiltY * 14f,
+            cx + tiltX * halfArmL * 0.4f,
+            cy + halfArmL * 0.85f + tiltY * 14f,
+            satinTop,
+            satinBot,
+            Shader.TileMode.CLAMP,
+        )
+        canvas.drawPath(innerCrossPath, innerBevelPaint)
+        innerBevelPaint.shader = null
+        canvas.restore()
+
+        innerBevelStrokePaint.strokeWidth = (1.2f * density).coerceAtLeast(1.2f)
+        innerBevelStrokePaint.color = Color.argb(26, 255, 255, 255)
+        canvas.drawPath(innerCrossPath, innerBevelStrokePaint)
+
+        // Crisp outer rim stroke
+        val normalStrokePx = (1.4f * density).coerceAtLeast(1.4f)
+        val pressedStrokePx = (2.3f * density).coerceAtLeast(2.3f)
+        activeStrokePaint.strokeWidth = normalStrokePx + (pressedStrokePx - normalStrokePx) * press
+        activeStrokePaint.strokeJoin = Paint.Join.ROUND
+        activeStrokePaint.color = lerpColor(withAlpha(p.housingStroke, 0.68f), p.accentGlow, press)
+        canvas.drawPath(crossPath, activeStrokePaint)
+
+        // Directional arrows brightening/glowing when pressed
+        val arrowDist = crossArmLen * 0.33f
+        val arrowSize = armWidth * 0.19f
+        val idleArrowCol = lerpColor(p.housingBg, p.labelText, 0.32f)
+        drawArrow(canvas, cx, cy - arrowDist, arrowSize, 0f, upGlow, idleArrowCol, p.accentGlow)
+        drawArrow(canvas, cx + arrowDist, cy, arrowSize, 90f, rightGlow, idleArrowCol, p.accentGlow)
+        drawArrow(canvas, cx, cy + arrowDist, arrowSize, 180f, downGlow, idleArrowCol, p.accentGlow)
+        drawArrow(canvas, cx - arrowDist, cy, arrowSize, 270f, leftGlow, idleArrowCol, p.accentGlow)
+
+        // Recessed center thumb dish
+        val dishRadius = armWidth * 0.35f
+        val focusX = cx - tiltX * dishRadius * 0.24f
+        val focusY = cy + 1.4f - tiltY * dishRadius * 0.24f
+        centerDishPaint.shader = RadialGradient(
+            focusX,
+            focusY,
+            dishRadius,
+            Color.argb(138, 0, 0, 0),
+            withAlpha(p.housingBg, 0.82f),
+            Shader.TileMode.CLAMP,
+        )
         canvas.drawCircle(cx, cy, dishRadius, centerDishPaint)
-        canvas.drawCircle(cx, cy, dishRadius, centerDishRimPaint)
-        canvas.drawCircle(cx, cy, dishRadius * 0.52f, centerDishRimPaint)
+        centerDishPaint.shader = null
 
-        // Draw arrows on each arm
-        val arrowDist = (hl + hw) / 2f * 0.95f
-        val arrowSize = size * 0.055f
+        val crescentAngle = if (kotlin.math.hypot(tiltX.toDouble(), tiltY.toDouble()) > 0.05) {
+            Math.toDegrees(kotlin.math.atan2((-tiltY).toDouble(), (-tiltX).toDouble())).toFloat() - 55f
+        } else {
+            205f
+        }
+        cradleCrescentPaint.strokeWidth = (1.5f * density).coerceAtLeast(1.5f)
+        cradleCrescentPaint.color = lerpColor(Color.argb(46, 255, 255, 255), withAlpha(p.accentGlow, 0.45f), press * 0.5f)
+        cradleBounds.set(cx - dishRadius, cy - dishRadius, cx + dishRadius, cy + dishRadius)
+        canvas.drawArc(cradleBounds, crescentAngle, 110f, false, cradleCrescentPaint)
 
-        arrowPaint.color = p.labelText
-
-        drawArrow(canvas, cx, cy - arrowDist, arrowSize, 0f)
-        drawArrow(canvas, cx + arrowDist, cy, arrowSize, 90f)
-        drawArrow(canvas, cx, cy + arrowDist, arrowSize, 180f)
-        drawArrow(canvas, cx - arrowDist, cy, arrowSize, 270f)
         canvas.restore()
     }
 
-    private fun drawArrow(canvas: Canvas, x: Float, y: Float, size: Float, angle: Float) {
+    private fun buildUnifiedCrossPath(
+        cx: Float,
+        cy: Float,
+        armWidth: Float,
+        armLen: Float,
+        outerCornerRadius: Float,
+        innerFilletRadius: Float,
+    ): Path {
+        val hw = armWidth * 0.5f
+        val hl = armLen * 0.5f
+        val maxCorner = (hl - hw) * 0.45f
+        val rOut = outerCornerRadius.coerceIn(1f, minOf(hw * 0.85f, maxCorner))
+        val rIn = innerFilletRadius.coerceIn(1f, (hl - hw - rOut).coerceAtLeast(1f))
+
+        val x0 = cx - hl
+        val x1 = cx - hw
+        val x2 = cx + hw
+        val x3 = cx + hl
+        val y0 = cy - hl
+        val y1 = cy - hw
+        val y2 = cy + hw
+        val y3 = cy + hl
+
+        return Path().apply {
+            moveTo(x1 + rOut, y0)
+            lineTo(x2 - rOut, y0)
+            quadTo(x2, y0, x2, y0 + rOut)
+            lineTo(x2, y1 - rIn)
+            quadTo(x2, y1, x2 + rIn, y1)
+            lineTo(x3 - rOut, y1)
+            quadTo(x3, y1, x3, y1 + rOut)
+            lineTo(x3, y2 - rOut)
+            quadTo(x3, y2, x3 - rOut, y2)
+            lineTo(x2 + rIn, y2)
+            quadTo(x2, y2, x2, y2 + rIn)
+            lineTo(x2, y3 - rOut)
+            quadTo(x2, y3, x2 - rOut, y3)
+            lineTo(x1 + rOut, y3)
+            quadTo(x1, y3, x1, y3 - rOut)
+            lineTo(x1, y2 + rIn)
+            quadTo(x1, y2, x1 - rIn, y2)
+            lineTo(x0 + rOut, y2)
+            quadTo(x0, y2, x0, y2 - rOut)
+            lineTo(x0, y1 + rOut)
+            quadTo(x0, y1, x0 + rOut, y1)
+            lineTo(x1 - rIn, y1)
+            quadTo(x1, y1, x1, y1 - rIn)
+            lineTo(x1, y0 + rOut)
+            quadTo(x1, y0, x1 + rOut, y0)
+            close()
+        }
+    }
+
+    private fun withAlpha(color: Int, alphaFraction: Float): Int {
+        val a = (alphaFraction.coerceIn(0f, 1f) * 255f).toInt().coerceIn(0, 255)
+        return (color and 0x00FFFFFF) or (a shl 24)
+    }
+
+    private fun lerpColor(startColor: Int, endColor: Int, fraction: Float): Int {
+        val f = fraction.coerceIn(0f, 1f)
+        val a = (Color.alpha(startColor) + (Color.alpha(endColor) - Color.alpha(startColor)) * f).toInt().coerceIn(0, 255)
+        val r = (Color.red(startColor) + (Color.red(endColor) - Color.red(startColor)) * f).toInt().coerceIn(0, 255)
+        val g = (Color.green(startColor) + (Color.green(endColor) - Color.green(startColor)) * f).toInt().coerceIn(0, 255)
+        val b = (Color.blue(startColor) + (Color.blue(endColor) - Color.blue(startColor)) * f).toInt().coerceIn(0, 255)
+        return Color.argb(a, r, g, b)
+    }
+
+    private fun drawArrow(
+        canvas: Canvas,
+        x: Float,
+        y: Float,
+        size: Float,
+        angle: Float,
+        glow: Float,
+        idleColor: Int,
+        glowColor: Int,
+    ) {
         canvas.save()
         canvas.rotate(angle, x, y)
 
         val path = Path().apply {
-            moveTo(x, y - size)
-            lineTo(x + size * 0.85f, y + size * 0.6f)
-            lineTo(x, y + size * 0.2f)
-            lineTo(x - size * 0.85f, y + size * 0.6f)
+            moveTo(x, y - size * 1.05f)
+            lineTo(x + size * 0.88f, y + size * 0.65f)
+            lineTo(x - size * 0.88f, y + size * 0.65f)
             close()
         }
 
+        canvas.save()
+        canvas.translate(0f, 1.2f)
         canvas.drawPath(path, arrowShadowPaint)
+        canvas.restore()
+
+        arrowPaint.color = lerpColor(idleColor, glowColor, glow)
         canvas.drawPath(path, arrowPaint)
+        if (glow > 0.01f) {
+            arrowActiveStrokePaint.strokeWidth = 1.6f
+            arrowActiveStrokePaint.color = withAlpha(glowColor, 0.85f * glow)
+            canvas.drawPath(path, arrowActiveStrokePaint)
+        }
 
         canvas.restore()
     }

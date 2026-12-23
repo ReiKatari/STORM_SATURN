@@ -162,7 +162,8 @@ public sealed class SaturnSkinCanvasControl : Control
         SaturnSettings settings,
         SaturnSystemOverlayProfile? profile = null,
         bool isFullscreen = false,
-        SaturnPlatformKind? platform = null)
+        SaturnPlatformKind? platform = null,
+        SaturnScaleMode? scaleModeOverride = null)
     {
         var activePlat = platform ?? settings.GetActiveConsolePlatform();
         var scr = profile?.ScreenRect;
@@ -183,9 +184,10 @@ public sealed class SaturnSkinCanvasControl : Control
         }
 
         int preset = scr?.ScreenPreset ?? -1;
-        bool widePreset = preset == 1 || settings.Widescreen169 || settings.ScaleMode == SaturnScaleMode.Widescreen169;
-        bool integerPreset = preset == 2 || (preset < 0 && settings.ScaleMode == SaturnScaleMode.IntegerPixelPerfect);
-        bool fullStretchPreset = preset == 3 || (preset < 0 && settings.ScaleMode == SaturnScaleMode.StretchFill);
+        SaturnScaleMode effScaleMode = scaleModeOverride ?? settings.ScaleMode;
+        bool widePreset = preset == 1 || settings.Widescreen169 || effScaleMode == SaturnScaleMode.Widescreen169;
+        bool integerPreset = preset == 2 || (preset < 0 && effScaleMode == SaturnScaleMode.IntegerPixelPerfect);
+        bool fullStretchPreset = preset == 3 || (preset < 0 && effScaleMode == SaturnScaleMode.StretchFill);
         bool rotated = scr != null && (scr.RotationDeg == 90 || scr.RotationDeg == 270);
 
         double effAspect = widePreset && !hasBezel
@@ -198,12 +200,24 @@ public sealed class SaturnSkinCanvasControl : Control
 
         if (hasBezel && !fullStretchPreset && !integerPreset)
         {
-            var entry = BezelCatalogService.Instance.FindBezel(activeBezel);
+            var entry = BezelCatalogService.Instance.FindBezel(activeBezel, activePlat);
             bool portrait = height > width;
             if (portrait)
             {
-                double topMarquee = Math.Clamp(height * 0.14, 68, 150);
-                double sideRail = Math.Clamp(width * 0.05, 14, 34);
+                double pW = Math.Max(240, entry?.PortraitCanvasW ?? 720);
+                double pH = Math.Max(320, entry?.PortraitCanvasH ?? 1600);
+                double portLeftRatio = entry != null && entry.PortraitCutoutLeft > 0f && entry.PortraitCutoutRight > entry.PortraitCutoutLeft
+                    ? Math.Clamp(entry.PortraitCutoutLeft, 0.01, 0.20)
+                    : (entry != null && entry.PortraitCutRight > entry.PortraitCutLeft
+                        ? Math.Clamp(entry.PortraitCutLeft / pW, 0.01, 0.20)
+                        : 0.05);
+                double portTopRatio = entry != null && entry.PortraitCutoutTop > 0f && entry.PortraitCutoutBottom > entry.PortraitCutoutTop
+                    ? Math.Clamp(entry.PortraitCutoutTop, 0.04, 0.30)
+                    : (entry != null && entry.PortraitCutBottom > entry.PortraitCutTop
+                        ? Math.Clamp(entry.PortraitCutTop / pH, 0.04, 0.30)
+                        : 0.14);
+                double topMarquee = Math.Clamp(height * portTopRatio, 48, 220);
+                double sideRail = Math.Clamp(width * portLeftRatio, 12, 48);
                 double chin = Math.Clamp(height * 0.055, 34, 68);
                 double deck = showDeck ? Math.Clamp(height * 0.22, 118, 220) : 12;
                 double aW = Math.Max(80, width - sideRail * 2);

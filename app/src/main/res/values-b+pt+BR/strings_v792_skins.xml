@@ -2,34 +2,34 @@
 <resources>
     <string-array name="console_skin_entries_v792">
         <item>none</item>
-        <item>STORM AURORA (Auto Theme)</item>
+        <item>STORM AURORA (Tema Automático)</item>
         <item>Sega Saturn Model 1 (JPN Cinza)</item>
         <item>Sega Saturn Model 1 (USA/EUR Preto)</item>
         <item>Sega Saturn Model 2 (JPN Branco)</item>
-        <item>Sega Saturn Model 2 (Black)</item>
-        <item>Saturn This Is Cool (Skeleton)</item>
-        <item>Saturn Derby Stallion (Clear)</item>
+        <item>Sega Saturn Modelo 2 (Preto)</item>
+        <item>Saturn This Is Cool (Translúcido)</item>
+        <item>Saturn Derby Stallion (Transparente)</item>
         <item>Hitachi Hi-Saturn MMP-1</item>
-        <item>Hitachi Hi-Saturn Navi Gold</item>
+        <item>Hitachi Hi-Saturn Navi Dourado</item>
         <item>stv_arcade_cab</item>
-        <item>Saturn 3D Control Pad Frame</item>
+        <item>Moldura do 3D Control Pad do Saturn</item>
         <item>Virtua Stick Pro Arcade</item>
-        <item>Sakura Taisen Special Edition</item>
-        <item>Saturn Sophia DevKit Blue</item>
+        <item>Edição Especial Sakura Taisen</item>
+        <item>Saturn Sophia DevKit Azul</item>
         <item>STORM OBSIDIAN PRO</item>
         <item>STORM AURORA MIDNIGHT</item>
         <item>STORM CYBER NEON</item>
         <item>STORM SOLAR GOLD</item>
         <item>STORM MATRIX EMERALD</item>
-        <item>Panzer Dragoon Azure</item>
-        <item>NiGHTS Purple Dream</item>
-        <item>Radiant Silvergun Metallic</item>
-        <item>Castlevania Nocturne Crimson</item>
-        <item>Sega Rally Championship Gold</item>
-        <item>Virtua Fighter Carbon</item>
-        <item>Trinitron PVM Studio Monitor</item>
-        <item>Sega Astro City Cabinet</item>
-        <item>Sega New Astro City Lime</item>
-        <item>Minimal Frosted Glass</item>
+        <item>Panzer Dragoon Azul</item>
+        <item>NiGHTS Sonho Roxo</item>
+        <item>Radiant Silvergun Metálico</item>
+        <item>Castlevania Nocturne Carmesim</item>
+        <item>Sega Rally Championship Dourado</item>
+        <item>Virtua Fighter Carbono</item>
+        <item>Monitor de Estúdio Trinitron PVM</item>
+        <item>Gabinete Sega Astro City</item>
+        <item>Sega New Astro City Lima</item>
+        <item>Vidro Fosco Minimalista</item>
     </string-array>
 </resources>

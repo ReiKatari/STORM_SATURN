@@ -186,7 +186,7 @@ class DefaultLayoutProvider(
             LayoutComponent.BUTTON_PAUSE,
             LayoutComponent.BUTTON_TOGGLE_EXTRA_BUTTONS,
         )
-        val stripMaxW = (safeRight - safeLeft).coerceAtLeast(utilSize)
+        val stripMaxW = availableWidth
         controls += centeredStrip(centerX, coreBarY, utilSize, utilGap, coreStrip, stripMaxW)
 
         val extraStrip = listOf(

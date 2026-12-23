@@ -281,15 +281,48 @@ object BezelRepository {
     }
 
 
-    fun loadBezelBitmapForOrientation(context: Context, keyOrStorageId: String, isPortrait: Boolean): Bitmap? {
+    private fun computeSampleSize(srcW: Int, srcH: Int, maxW: Int, maxH: Int): Int {
+        var sample = 1
+        while ((srcW / sample) > maxW || (srcH / sample) > maxH) {
+            sample *= 2
+        }
+        return sample
+    }
+
+    private fun resolveTargetCap(context: Context, maxWidth: Int, maxHeight: Int): Pair<Int, Int> {
+        val dm = context.resources.displayMetrics
+        val capW = (if (maxWidth > 0) maxWidth else dm.widthPixels.coerceAtLeast(720)).coerceIn(256, 2400)
+        val capH = (if (maxHeight > 0) maxHeight else dm.heightPixels.coerceAtLeast(720)).coerceIn(256, 2400)
+        return capW to capH
+    }
+
+    fun loadBezelBitmapForOrientation(
+        context: Context,
+        keyOrStorageId: String,
+        isPortrait: Boolean,
+        maxWidth: Int = 0,
+        maxHeight: Int = 0,
+    ): Bitmap? {
+        val (capW, capH) = resolveTargetCap(context, maxWidth, maxHeight)
         if (isPortrait) {
             val def = findByIdOrKey(context, keyOrStorageId)
             val pFile = def?.portraitAssetFile
             if (!pFile.isNullOrBlank()) {
-                val ck = "port_${keyOrStorageId}"
+                val ck = "port_${keyOrStorageId}@${capW}x${capH}"
                 bitmapCache.get(ck)?.takeIf { !it.isRecycled }?.let { return it }
+                val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                runCatching {
+                    context.assets.open(pFile).use { BitmapFactory.decodeStream(it, null, boundsOpts) }
+                }
+                val decodeOpts = BitmapFactory.Options().apply {
+                    inSampleSize = if (boundsOpts.outWidth > 0 && boundsOpts.outHeight > 0) {
+                        computeSampleSize(boundsOpts.outWidth, boundsOpts.outHeight, capW, capH)
+                    } else 1
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                    inMutable = false
+                }
                 val bmp = runCatching {
-                    context.assets.open(pFile).use { BitmapFactory.decodeStream(it) }
+                    context.assets.open(pFile).use { BitmapFactory.decodeStream(it, null, decodeOpts) }
                 }.getOrNull()
                 if (bmp != null) {
                     bitmapCache.put(ck, bmp)
@@ -297,14 +330,34 @@ object BezelRepository {
                 }
             }
         }
-        return loadBezelBitmap(context, findByIdOrKey(context, keyOrStorageId))
+        return loadBezelBitmap(context, findByIdOrKey(context, keyOrStorageId), capW, capH)
     }
 
-    fun loadBezelBitmap(context: Context, def: ImageBezelDef?): Bitmap? {
+    fun loadBezelBitmap(
+        context: Context,
+        def: ImageBezelDef?,
+        maxWidth: Int = 0,
+        maxHeight: Int = 0,
+    ): Bitmap? {
         if (def == null) return null
-        val cacheKey = def.cacheKey
+        val (capW, capH) = resolveTargetCap(context, maxWidth, maxHeight)
+        val cacheKey = "${def.cacheKey}@${capW}x${capH}"
         bitmapCache.get(cacheKey)?.takeIf { !it.isRecycled }?.let { return it }
+
+        val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        runCatching {
+            if (def.isCustom) {
+                FileInputStream(File(def.assetFile)).use { BitmapFactory.decodeStream(it, null, boundsOpts) }
+            } else {
+                context.assets.open(def.assetFile).use { BitmapFactory.decodeStream(it, null, boundsOpts) }
+            }
+        }
+        val sample = if (boundsOpts.outWidth > 0 && boundsOpts.outHeight > 0) {
+            computeSampleSize(boundsOpts.outWidth, boundsOpts.outHeight, capW, capH)
+        } else 1
+
         val opts = BitmapFactory.Options().apply {
+            inSampleSize = sample
             inPreferredConfig = Bitmap.Config.ARGB_8888
             inMutable = false
         }

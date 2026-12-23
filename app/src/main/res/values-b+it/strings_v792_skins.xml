@@ -2,7 +2,7 @@
 <resources>
     <string-array name="console_skin_entries_v792">
         <item>none</item>
-        <item>STORM AURORA (Auto Theme)</item>
+        <item>STORM AURORA (Tema automatico)</item>
         <item>Sega Saturn Model 1 (JPN Grigio)</item>
         <item>Sega Saturn Model 1 (USA/EUR Nero)</item>
         <item>Sega Saturn Model 2 (JPN Bianco)</item>
@@ -12,7 +12,7 @@
         <item>Hitachi Hi-Saturn MMP-1</item>
         <item>Hitachi Hi-Saturn Navi Gold</item>
         <item>stv_arcade_cab</item>
-        <item>Saturn 3D Control Pad Frame</item>
+        <item>Cornice Saturn 3D Control Pad</item>
         <item>Virtua Stick Pro Arcade</item>
         <item>Sakura Taisen Special Edition</item>
         <item>Saturn Sophia DevKit Blue</item>

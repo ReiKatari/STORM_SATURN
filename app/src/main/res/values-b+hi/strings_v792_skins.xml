@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="console_skin_entries_v792">
+        <item>कोई स्किन नहीं (साफ़ स्क्रीन)</item>
+        <item>STORM AURORA (ऑटो थीम)</item>
+        <item>Sega Saturn मॉडल 1 (JPN स्लेटी)</item>
+        <item>Sega Saturn मॉडल 1 (USA/EUR काला)</item>
+        <item>Sega Saturn मॉडल 2 (JPN सफ़ेद)</item>
+        <item>Sega Saturn मॉडल 2 (काला)</item>
+        <item>Saturn This Is Cool (स्केलेटन)</item>
+        <item>Saturn Derby Stallion (पारदर्शी)</item>
+        <item>Hitachi Hi-Saturn MMP-1</item>
+        <item>Hitachi Hi-Saturn Navi गोल्ड</item>
+        <item>Sega ST-V Titan आर्केड कैबिनेट</item>
+        <item>Saturn 3D कंट्रोल पैड फ़्रेम</item>
+        <item>Virtua Stick Pro आर्केड</item>
+        <item>Sakura Taisen स्पेशल एडिशन</item>
+        <item>Saturn Sophia DevKit नीला</item>
+        <item>STORM OBSIDIAN PRO</item>
+        <item>STORM AURORA MIDNIGHT</item>
+        <item>STORM CYBER NEON</item>
+        <item>STORM SOLAR GOLD</item>
+        <item>STORM MATRIX EMERALD</item>
+        <item>Panzer Dragoon अज्योर</item>
+        <item>NiGHTS पर्पल ड्रीम</item>
+        <item>Radiant Silvergun मेटैलिक</item>
+        <item>Castlevania Nocturne क्रिमसन</item>
+        <item>Sega Rally Championship गोल्ड</item>
+        <item>Virtua Fighter कार्बन</item>
+        <item>Trinitron PVM स्टूडियो मॉनिटर</item>
+        <item>Sega Astro City कैबिनेट</item>
+        <item>Sega New Astro City लाइम</item>
+        <item>मिनिमल फ़्रॉस्टेड ग्लास</item>
+    </string-array>
+</resources>

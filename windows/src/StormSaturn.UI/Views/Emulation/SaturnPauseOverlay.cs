@@ -44,6 +44,7 @@ public sealed class SaturnPauseOverlay : Border
 
     private readonly TextBlock _titleBlock;
     private readonly TextBlock _subBlock;
+    private readonly AuroraVolumetricButton _resumeBtn;
     private readonly TextBlock _resumeLabel;
     private readonly WrapPanel _telemetryWrap;
     private readonly Border _divider;
@@ -52,26 +53,36 @@ public sealed class SaturnPauseOverlay : Border
     private readonly Border _allSlotsLinkBtn;
     private readonly List<(TextBlock SlotTitle, Button SaveBtn, TextBlock SaveLbl, Button LoadBtn, TextBlock LoadLbl, Border Card)> _slotCards = [];
 
+    private readonly Border _discTile;
     private readonly TextBlock _discTitle;
     private readonly TextBlock _discSub;
+    private readonly Border _padTile;
     private readonly TextBlock _padTitle;
     private readonly TextBlock _padSub;
+    private readonly Border _screenTile;
     private readonly TextBlock _screenTitle;
     private readonly TextBlock _screenSub;
+    private readonly Border _ffTile;
     private readonly TextBlock _ffTitle;
     private readonly TextBlock _ffSub;
+    private readonly Border _aiTile;
     private readonly TextBlock _aiTitle;
     private readonly TextBlock _aiSub;
+    private readonly Border _cheatsTile;
     private readonly TextBlock _cheatsTitle;
     private readonly TextBlock _cheatsSub;
+    private readonly Border _raTile;
     private readonly TextBlock _raTitle;
     private readonly TextBlock _raSub;
+    private readonly Border _settingsTile;
     private readonly TextBlock _settingsTitle;
     private readonly TextBlock _settingsSub;
 
     private readonly Button _rewindBtn;
     private readonly TextBlock _rewindLabel;
+    private readonly Button _resetBtn;
     private readonly TextBlock _resetLabel;
+    private readonly AuroraVolumetricButton _exitBtn;
     private readonly TextBlock _exitLabel;
     private readonly List<Border> _actionTiles = [];
 
@@ -119,7 +130,7 @@ public sealed class SaturnPauseOverlay : Border
         titleStack.Children.Add(_telemetryWrap);
         headerRow.Children.Add(titleStack);
 
-        var resumeBtn = new AuroraVolumetricButton
+        _resumeBtn = new AuroraVolumetricButton
         {
             IsHero = true,
             Height = 36,
@@ -142,14 +153,14 @@ public sealed class SaturnPauseOverlay : Border
         };
         resContent.Children.Add(new AuroraVectorIcon { Kind = AuroraIconKind.PlayPrism, Size = 14, VerticalAlignment = VerticalAlignment.Center });
         resContent.Children.Add(_resumeLabel);
-        resumeBtn.Content = resContent;
-        resumeBtn.Click += (_, _) =>
+        _resumeBtn.Content = resContent;
+        _resumeBtn.Click += (_, _) =>
         {
             AuroraTactileFeedbackService.Instance.PlayClick();
             ResumeRequested?.Invoke();
         };
-        headerRow.Children.Add(resumeBtn);
-        Grid.SetColumn(resumeBtn, 1);
+        headerRow.Children.Add(_resumeBtn);
+        Grid.SetColumn(_resumeBtn, 1);
 
         stack.Children.Add(headerRow);
         _divider = new Border { Height = 1, Background = StormThemeBrushes.SubtleBorder };
@@ -242,44 +253,52 @@ public sealed class SaturnPauseOverlay : Border
         var tuningGrid = new UniformGrid { Columns = 2 };
 
         var discTile = CreateActionTile(AuroraIconKind.ResetCycle, () => DiscSwapperRequested?.Invoke());
+        _discTile = discTile.Tile;
         _discTitle = discTile.Title;
         _discSub = discTile.Sub;
-        tuningGrid.Children.Add(discTile.Tile);
+        tuningGrid.Children.Add(_discTile);
 
         var padTile = CreateActionTile(AuroraIconKind.GamepadController, () => ToggleControllerModeRequested?.Invoke());
+        _padTile = padTile.Tile;
         _padTitle = padTile.Title;
         _padSub = padTile.Sub;
-        tuningGrid.Children.Add(padTile.Tile);
+        tuningGrid.Children.Add(_padTile);
 
         var screenTile = CreateActionTile(AuroraIconKind.Depth3dMode, () => ScreenAnd3DRequested?.Invoke());
+        _screenTile = screenTile.Tile;
         _screenTitle = screenTile.Title;
         _screenSub = screenTile.Sub;
-        tuningGrid.Children.Add(screenTile.Tile);
+        tuningGrid.Children.Add(_screenTile);
 
         var ffTile = CreateActionTile(AuroraIconKind.FastForwardBolt, () => ToggleFastForwardRequested?.Invoke());
+        _ffTile = ffTile.Tile;
         _ffTitle = ffTile.Title;
         _ffSub = ffTile.Sub;
-        tuningGrid.Children.Add(ffTile.Tile);
+        tuningGrid.Children.Add(_ffTile);
 
         var aiTile = CreateActionTile(AuroraIconKind.AiTranslatorSpark, () => TranslateFrameRequested?.Invoke());
+        _aiTile = aiTile.Tile;
         _aiTitle = aiTile.Title;
         _aiSub = aiTile.Sub;
-        tuningGrid.Children.Add(aiTile.Tile);
+        tuningGrid.Children.Add(_aiTile);
 
         var cheatsTile = CreateActionTile(AuroraIconKind.CheatMatrix, () => CheatsRequested?.Invoke());
+        _cheatsTile = cheatsTile.Tile;
         _cheatsTitle = cheatsTile.Title;
         _cheatsSub = cheatsTile.Sub;
-        tuningGrid.Children.Add(cheatsTile.Tile);
+        tuningGrid.Children.Add(_cheatsTile);
 
         var raTile = CreateActionTile(AuroraIconKind.TrophyCrown, () => RetroAchievementsRequested?.Invoke());
+        _raTile = raTile.Tile;
         _raTitle = raTile.Title;
         _raSub = raTile.Sub;
-        tuningGrid.Children.Add(raTile.Tile);
+        tuningGrid.Children.Add(_raTile);
 
         var settingsTile = CreateActionTile(AuroraIconKind.SettingsCore, () => SettingsRequested?.Invoke());
+        _settingsTile = settingsTile.Tile;
         _settingsTitle = settingsTile.Title;
         _settingsSub = settingsTile.Sub;
-        tuningGrid.Children.Add(settingsTile.Tile);
+        tuningGrid.Children.Add(_settingsTile);
 
         stack.Children.Add(tuningGrid);
 
@@ -327,7 +346,7 @@ public sealed class SaturnPauseOverlay : Border
         };
         leftActions.Children.Add(_rewindBtn);
 
-        var resetBtn = new Button
+        _resetBtn = new Button
         {
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0),
@@ -344,17 +363,17 @@ public sealed class SaturnPauseOverlay : Border
         var rstStack = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
         rstStack.Children.Add(new AuroraVectorIcon { Kind = AuroraIconKind.ResetCycle, Size = 14, VerticalAlignment = VerticalAlignment.Center });
         rstStack.Children.Add(_resetLabel);
-        resetBtn.Content = rstStack;
-        resetBtn.Click += (_, _) =>
+        _resetBtn.Content = rstStack;
+        _resetBtn.Click += (_, _) =>
         {
             AuroraTactileFeedbackService.Instance.PlayClick();
             ResetRequested?.Invoke();
         };
-        leftActions.Children.Add(resetBtn);
+        leftActions.Children.Add(_resetBtn);
 
         bottomRow.Children.Add(leftActions);
 
-        var exitBtn = new AuroraVolumetricButton
+        _exitBtn = new AuroraVolumetricButton
         {
             Height = 32,
             MinWidth = 170,
@@ -376,14 +395,14 @@ public sealed class SaturnPauseOverlay : Border
         };
         exStack.Children.Add(new AuroraVectorIcon { Kind = AuroraIconKind.StopOctagon, Size = 13, VerticalAlignment = VerticalAlignment.Center });
         exStack.Children.Add(_exitLabel);
-        exitBtn.Content = exStack;
-        exitBtn.Click += (_, _) =>
+        _exitBtn.Content = exStack;
+        _exitBtn.Click += (_, _) =>
         {
             AuroraTactileFeedbackService.Instance.PlayClick();
             StopEmulationRequested?.Invoke();
         };
-        bottomRow.Children.Add(exitBtn);
-        Grid.SetColumn(exitBtn, 1);
+        bottomRow.Children.Add(_exitBtn);
+        Grid.SetColumn(_exitBtn, 1);
 
         stack.Children.Add(bottomRow);
 
@@ -414,12 +433,18 @@ public sealed class SaturnPauseOverlay : Border
         _slotsHeaderLabel.Text = LocalizationService.T("PauseQuickSlotsTitle").ToUpperInvariant();
         _allSlotsLinkLabel.Text = LocalizationService.T("PauseAllSlotsLink");
 
+        StormTooltipHelper.SetTip(_resumeBtn, LocalizationService.T("PauseResumeBtn"));
+        StormTooltipHelper.SetTip(_allSlotsLinkBtn, LocalizationService.T("PauseAllSlotsLink"));
+
         for (int i = 0; i < _slotCards.Count; i++)
         {
             var entry = _slotCards[i];
-            entry.SlotTitle.Text = LocalizationService.F("SlotNumFmt", i + 1);
+            string slotName = LocalizationService.F("SlotNumFmt", i + 1);
+            entry.SlotTitle.Text = slotName;
             entry.SaveLbl.Text = LocalizationService.T("BtnSave");
             entry.LoadLbl.Text = LocalizationService.T("BtnLoad");
+            StormTooltipHelper.SetTip(entry.SaveBtn, $"{slotName}: {LocalizationService.T("BtnSave")}");
+            StormTooltipHelper.SetTip(entry.LoadBtn, $"{slotName}: {LocalizationService.T("BtnLoad")}");
         }
 
         _discTitle.Text = LocalizationService.T("PauseTileDiscTitle");
@@ -436,6 +461,18 @@ public sealed class SaturnPauseOverlay : Border
         _rewindLabel.Text = LocalizationService.T("PauseRewindBtn");
         _resetLabel.Text = LocalizationService.T("PauseResetShort");
         _exitLabel.Text = LocalizationService.T("ConfirmExitBtn");
+
+        StormTooltipHelper.SetTip(_discTile, LocalizationService.T("PauseTileDiscTitle"));
+        StormTooltipHelper.SetTip(_padTile, LocalizationService.T("PauseTilePadTitle"));
+        StormTooltipHelper.SetTip(_screenTile, LocalizationService.T("PauseTileScreenTitle"));
+        StormTooltipHelper.SetTip(_ffTile, LocalizationService.T("PauseTileFfTitle"));
+        StormTooltipHelper.SetTip(_aiTile, $"{LocalizationService.T("PauseTileAiTitle")} - {LocalizationService.T("PauseTileAiSub")}");
+        StormTooltipHelper.SetTip(_cheatsTile, LocalizationService.T("PauseTileCheatsTitle"));
+        StormTooltipHelper.SetTip(_raTile, LocalizationService.T("PauseTileRaTitle"));
+        StormTooltipHelper.SetTip(_settingsTile, $"{LocalizationService.T("PauseTileSettingsTitle")} - {LocalizationService.T("PauseTileSettingsSub")}");
+        StormTooltipHelper.SetTip(_rewindBtn, LocalizationService.T("PauseRewindBtn"));
+        StormTooltipHelper.SetTip(_resetBtn, LocalizationService.T("PauseReset"));
+        StormTooltipHelper.SetTip(_exitBtn, LocalizationService.T("ConfirmExitDesc"));
 
         RefreshState();
     }
@@ -501,7 +538,8 @@ public sealed class SaturnPauseOverlay : Border
         string d3dText = s.Depth3DMode == Saturn3DMode.Off
             ? LocalizationService.T("Hud3dOff")
             : $"3D {s.Depth3DStrength}%";
-        string scaleText = s.ScaleMode switch
+        SaturnScaleMode effScale = st.SelectedGame?.OverrideScaleMode ?? s.ScaleMode;
+        string scaleText = effScale switch
         {
             SaturnScaleMode.IntegerPixelPerfect => LocalizationService.T("ScaleInteger"),
             SaturnScaleMode.StretchFill => LocalizationService.T("ScaleStretch"),
@@ -510,9 +548,10 @@ public sealed class SaturnPauseOverlay : Border
         };
         _screenSub.Text = $"{scaleText} | {d3dText}";
 
+        float effFfMult = Math.Clamp(st.SelectedGame?.OverrideFastForwardMultiplier ?? s.FastForwardMultiplier, 1f, 8f);
         _ffSub.Text = emu.IsFastForward
             ? LocalizationService.F("PauseTileFfActiveFmt", emu.SpeedMultiplier)
-            : LocalizationService.F("PauseTileFfIdleFmt", s.FastForwardMultiplier);
+            : LocalizationService.F("PauseTileFfIdleFmt", effFfMult);
 
         _cheatsSub.Text = hc
             ? LocalizationService.T("PauseTileCheatsHcSub")
@@ -521,6 +560,14 @@ public sealed class SaturnPauseOverlay : Border
         _raSub.Text = hc
             ? LocalizationService.T("PauseRaHardcore")
             : LocalizationService.T("PauseRaCasual");
+
+        StormTooltipHelper.SetTip(_discTile, $"{_discTitle.Text}: {_discSub.Text}");
+        StormTooltipHelper.SetTip(_padTile, $"{_padTitle.Text}: {_padSub.Text}");
+        StormTooltipHelper.SetTip(_screenTile, $"{_screenTitle.Text}: {_screenSub.Text}");
+        StormTooltipHelper.SetTip(_ffTile, $"{_ffTitle.Text}: {_ffSub.Text}");
+        StormTooltipHelper.SetTip(_cheatsTile, $"{_cheatsTitle.Text}: {_cheatsSub.Text}");
+        StormTooltipHelper.SetTip(_raTile, $"{_raTitle.Text}: {_raSub.Text}");
+        StormTooltipHelper.SetTip(_rewindBtn, hc ? LocalizationService.T("PauseRewindHardcoreBlocked") : LocalizationService.T("PauseRewindBtn"));
     }
 
     private void ApplyThemeColors()
@@ -566,7 +613,7 @@ public sealed class SaturnPauseOverlay : Border
         _settingsSub.Foreground = StormThemeBrushes.SecondaryText;
     }
 
-    private static (Button Btn, TextBlock Label) CreateMiniSlotButton(Color accent, Action onClick)
+    private static (Button Btn, TextBlock Label) CreateMiniSlotButton(Color accent, Action onClick, string? tooltip = null)
     {
         var lbl = new TextBlock
         {
@@ -590,6 +637,7 @@ public sealed class SaturnPauseOverlay : Border
             VerticalContentAlignment = VerticalAlignment.Center,
             Content = lbl
         };
+        StormTooltipHelper.SetTip(btn, tooltip);
         btn.Click += (_, _) =>
         {
             AuroraTactileFeedbackService.Instance.PlayClick();
@@ -598,7 +646,7 @@ public sealed class SaturnPauseOverlay : Border
         return (btn, lbl);
     }
 
-    private (Border Tile, TextBlock Title, TextBlock Sub) CreateActionTile(AuroraIconKind icon, Action onClick)
+    private (Border Tile, TextBlock Title, TextBlock Sub) CreateActionTile(AuroraIconKind icon, Action onClick, string? tooltip = null)
     {
         var border = new Border
         {
@@ -610,6 +658,7 @@ public sealed class SaturnPauseOverlay : Border
             BorderThickness = new Thickness(1),
             Cursor = new Cursor(StandardCursorType.Hand)
         };
+        StormTooltipHelper.SetTip(border, tooltip);
 
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
         row.Children.Add(new AuroraVectorIcon

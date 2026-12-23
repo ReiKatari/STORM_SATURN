@@ -32,6 +32,10 @@ public sealed class BezelEntry
     public int PortraitCutBottom { get; set; }
     public int PortraitCanvasW { get; set; } = 720;
     public int PortraitCanvasH { get; set; } = 1600;
+    public float PortraitCutoutLeft { get; set; }
+    public float PortraitCutoutTop { get; set; }
+    public float PortraitCutoutRight { get; set; }
+    public float PortraitCutoutBottom { get; set; }
     public string AccentHex { get; set; } = "#38BDF8";
 
     [JsonIgnore]

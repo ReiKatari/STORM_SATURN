@@ -2,34 +2,34 @@
 <resources>
     <string-array name="console_skin_entries_v792">
         <item>none</item>
-        <item>STORM AURORA (Auto Theme)</item>
+        <item>STORM AURORA (自動テーマ)</item>
         <item>Sega Saturn Model 1 (JPN グレー)</item>
         <item>Sega Saturn Model 1 (USA/EUR ブラック)</item>
         <item>Sega Saturn Model 2 (JPN ホワイト)</item>
-        <item>Sega Saturn Model 2 (Black)</item>
-        <item>Saturn This Is Cool (Skeleton)</item>
-        <item>Saturn Derby Stallion (Clear)</item>
+        <item>Sega Saturn モデル 2 (ブラック)</item>
+        <item>サターン This Is Cool (スケルトン)</item>
+        <item>サターン ダービースタリオン (クリア)</item>
         <item>Hitachi Hi-Saturn MMP-1</item>
         <item>Hitachi Hi-Saturn Navi Gold</item>
         <item>stv_arcade_cab</item>
-        <item>Saturn 3D Control Pad Frame</item>
-        <item>Virtua Stick Pro Arcade</item>
-        <item>Sakura Taisen Special Edition</item>
-        <item>Saturn Sophia DevKit Blue</item>
+        <item>サターン 3D コントロールパッドフレーム</item>
+        <item>バーチャスティックプロ アーケード</item>
+        <item>サクラ大戦スペシャルエディション</item>
+        <item>サターン ソフィア開発キットブルー</item>
         <item>STORM OBSIDIAN PRO</item>
         <item>STORM AURORA MIDNIGHT</item>
         <item>STORM CYBER NEON</item>
         <item>STORM SOLAR GOLD</item>
         <item>STORM MATRIX EMERALD</item>
-        <item>Panzer Dragoon Azure</item>
-        <item>NiGHTS Purple Dream</item>
-        <item>Radiant Silvergun Metallic</item>
-        <item>Castlevania Nocturne Crimson</item>
-        <item>Sega Rally Championship Gold</item>
-        <item>Virtua Fighter Carbon</item>
-        <item>Trinitron PVM Studio Monitor</item>
-        <item>Sega Astro City Cabinet</item>
-        <item>Sega New Astro City Lime</item>
-        <item>Minimal Frosted Glass</item>
+        <item>パンツァードラグーン アズール</item>
+        <item>NiGHTS パープルドリーム</item>
+        <item>レイディアントシルバーガン メタリック</item>
+        <item>悪魔城ドラキュラ Nocturne クリムゾン</item>
+        <item>セガラリーチャンピオンシップ ゴールド</item>
+        <item>バーチャファイター カーボン</item>
+        <item>Trinitron PVM スタジオモニター</item>
+        <item>Sega アストロシティ 筐体</item>
+        <item>Sega ニューアストロシティ ライム</item>
+        <item>ミニマルフロストグラス</item>
     </string-array>
 </resources>

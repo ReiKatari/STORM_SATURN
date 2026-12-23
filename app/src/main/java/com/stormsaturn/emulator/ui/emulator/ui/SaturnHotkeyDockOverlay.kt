@@ -6,26 +6,40 @@ import android.os.Looper
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.Icon
 import androidx.compose.material.icons.Icons
@@ -45,11 +59,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -70,6 +86,45 @@ private val STORM_HOTKEY_IDLE_BG = Color(0xCC111827)
 private val STORM_HOTKEY_CRIMSON = Color(0xFFEF4444)
 private val STORM_HOTKEY_REWIND_ACTIVE = Color(0xFF00E5FF)
 
+private fun Modifier.stormTvFocusRing(
+    interactionSource: MutableInteractionSource,
+    shape: Shape = CircleShape,
+    focusBorderColor: Color = Color(0xFF00E5FF),
+    hoverBorderColor: Color = Color(0x6600E5FF),
+    focusScale: Float = 1.03f,
+    focusBorderWidth: Dp = 2.5.dp,
+    hoverBorderWidth: Dp = 1.5.dp,
+): Modifier = composed {
+    val focused by interactionSource.collectIsFocusedAsState()
+    val hovered by interactionSource.collectIsHoveredAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (focused) focusScale else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "saturn_tv_focus_scale",
+    )
+    val tintColor by animateColorAsState(
+        targetValue = if (focused) focusBorderColor.copy(alpha = 0.12f) else Color.Transparent,
+        label = "saturn_tv_focus_tint",
+    )
+    val base = this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .hoverable(interactionSource = interactionSource)
+    when {
+        focused -> base
+            .background(tintColor, shape)
+            .border(focusBorderWidth, focusBorderColor, shape)
+        hovered -> base
+            .border(hoverBorderWidth, hoverBorderColor, shape)
+        else -> base
+    }
+}
+
 @Composable
 internal fun StormHotkeyButton(
     icon: ImageVector,
@@ -85,6 +140,7 @@ internal fun StormHotkeyButton(
     gestureController: SpeedHotkeyGestureController? = null,
 ) {
     val haptic = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
     val latestOnClick by rememberUpdatedState(onClick)
     val latestOnLongClick by rememberUpdatedState(onLongClick)
     val activeAccent = lerp(activeBorderGlow, accent, 0.35f)
@@ -197,6 +253,9 @@ internal fun StormHotkeyButton(
             .clip(CircleShape)
             .background(bgColor)
             .border(width = if (active) 1.6.dp else 1.0.dp, color = borderColor, shape = CircleShape)
+            .hoverable(interactionSource)
+            .stormTvFocusRing(interactionSource, shape = CircleShape)
+            .focusable(interactionSource = interactionSource)
             .then(gestureMod),
     ) {
         Icon(
@@ -304,6 +363,11 @@ internal fun SaturnHotkeyDockOverlay(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .windowInsetsPadding(
+                            WindowInsets.safeDrawing
+                                .only(WindowInsetsSides.Horizontal)
+                                .union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
+                        )
                         .padding(horizontal = 8.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically,
@@ -410,7 +474,16 @@ internal fun SaturnHotkeyDockOverlay(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .statusBarsPadding()
+                    .windowInsetsPadding(
+                        WindowInsets.statusBars
+                            .union(WindowInsets.displayCutout)
+                            .only(WindowInsetsSides.Top),
+                    )
+                    .windowInsetsPadding(
+                        WindowInsets.safeDrawing
+                            .only(WindowInsetsSides.Horizontal)
+                            .union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
+                    )
                     .padding(top = topAnchor, start = 6.dp, end = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top,

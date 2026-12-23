@@ -2,19 +2,19 @@
 <resources>
     <string-array name="console_skin_entries_v792">
         <item>none</item>
-        <item>STORM AURORA (Auto Theme)</item>
+        <item>STORM AURORA (Tema Otomatis)</item>
         <item>Sega Saturn Model 1 (JPN Abu-abu)</item>
         <item>Sega Saturn Model 1 (USA/EUR Hitam)</item>
         <item>Sega Saturn Model 2 (JPN Putih)</item>
-        <item>Sega Saturn Model 2 (Black)</item>
-        <item>Saturn This Is Cool (Skeleton)</item>
-        <item>Saturn Derby Stallion (Clear)</item>
+        <item>Sega Saturn Model 2 (Hitam)</item>
+        <item>Saturn This Is Cool (Transparan)</item>
+        <item>Saturn Derby Stallion (Bening)</item>
         <item>Hitachi Hi-Saturn MMP-1</item>
         <item>Hitachi Hi-Saturn Navi Gold</item>
         <item>stv_arcade_cab</item>
-        <item>Saturn 3D Control Pad Frame</item>
+        <item>Bingkai Saturn 3D Control Pad</item>
         <item>Virtua Stick Pro Arcade</item>
-        <item>Sakura Taisen Special Edition</item>
+        <item>Edisi Khusus Sakura Taisen</item>
         <item>Saturn Sophia DevKit Blue</item>
         <item>STORM OBSIDIAN PRO</item>
         <item>STORM AURORA MIDNIGHT</item>
@@ -27,8 +27,8 @@
         <item>Castlevania Nocturne Crimson</item>
         <item>Sega Rally Championship Gold</item>
         <item>Virtua Fighter Carbon</item>
-        <item>Trinitron PVM Studio Monitor</item>
-        <item>Sega Astro City Cabinet</item>
+        <item>Monitor Studio Trinitron PVM</item>
+        <item>Kabinet Sega Astro City</item>
         <item>Sega New Astro City Lime</item>
         <item>Minimal Frosted Glass</item>
     </string-array>

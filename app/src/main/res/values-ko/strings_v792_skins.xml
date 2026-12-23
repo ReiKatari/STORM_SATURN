@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="console_skin_entries_v792">
+        <item>스킨 없음 (깨끗한 화면)</item>
+        <item>STORM AURORA (자동 테마)</item>
+        <item>Sega Saturn 모델 1 (일본 그레이)</item>
+        <item>Sega Saturn 모델 1 (미국/유럽 블랙)</item>
+        <item>Sega Saturn 모델 2 (일본 화이트)</item>
+        <item>Sega Saturn 모델 2 (블랙)</item>
+        <item>Saturn This Is Cool (스켈레톤)</item>
+        <item>Saturn Derby Stallion (클리어)</item>
+        <item>Hitachi Hi-Saturn MMP-1</item>
+        <item>Hitachi Hi-Saturn Navi 골드</item>
+        <item>Sega ST-V Titan 아케이드 캐비닛</item>
+        <item>Saturn 3D 컨트롤 패드 프레임</item>
+        <item>Virtua Stick Pro 아케이드</item>
+        <item>Sakura Taisen 스페셜 에디션</item>
+        <item>Saturn Sophia DevKit 블루</item>
+        <item>STORM OBSIDIAN PRO</item>
+        <item>STORM AURORA MIDNIGHT</item>
+        <item>STORM CYBER NEON</item>
+        <item>STORM SOLAR GOLD</item>
+        <item>STORM MATRIX EMERALD</item>
+        <item>Panzer Dragoon 애저</item>
+        <item>NiGHTS 퍼플 드림</item>
+        <item>Radiant Silvergun 메탈릭</item>
+        <item>Castlevania Nocturne 크림슨</item>
+        <item>Sega Rally Championship 골드</item>
+        <item>Virtua Fighter 카본</item>
+        <item>Trinitron PVM 스튜디오 모니터</item>
+        <item>Sega Astro City 캐비닛</item>
+        <item>Sega New Astro City 라임</item>
+        <item>미니멀 반투명 유리</item>
+    </string-array>
+</resources>

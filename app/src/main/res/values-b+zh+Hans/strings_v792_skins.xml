@@ -2,34 +2,34 @@
 <resources>
     <string-array name="console_skin_entries_v792">
         <item>none</item>
-        <item>STORM AURORA (Auto Theme)</item>
+        <item>STORM AURORA (自动主题)</item>
         <item>Sega Saturn Model 1 (JPN 灰)</item>
         <item>Sega Saturn Model 1 (USA/EUR 黑)</item>
         <item>Sega Saturn Model 2 (JPN 白)</item>
-        <item>Sega Saturn Model 2 (Black)</item>
-        <item>Saturn This Is Cool (Skeleton)</item>
-        <item>Saturn Derby Stallion (Clear)</item>
+        <item>Sega Saturn Model 2 (黑)</item>
+        <item>Saturn This Is Cool (透明骨骼)</item>
+        <item>Saturn 德比纯种马 (透明)</item>
         <item>Hitachi Hi-Saturn MMP-1</item>
-        <item>Hitachi Hi-Saturn Navi Gold</item>
+        <item>Hitachi Hi-Saturn Navi 金</item>
         <item>stv_arcade_cab</item>
-        <item>Saturn 3D Control Pad Frame</item>
-        <item>Virtua Stick Pro Arcade</item>
-        <item>Sakura Taisen Special Edition</item>
-        <item>Saturn Sophia DevKit Blue</item>
+        <item>Saturn 3D 控制手柄边框</item>
+        <item>Virtua Stick Pro 街机摇杆</item>
+        <item>樱花大战特别版</item>
+        <item>Saturn Sophia 开发机蓝</item>
         <item>STORM OBSIDIAN PRO</item>
         <item>STORM AURORA MIDNIGHT</item>
         <item>STORM CYBER NEON</item>
         <item>STORM SOLAR GOLD</item>
         <item>STORM MATRIX EMERALD</item>
-        <item>Panzer Dragoon Azure</item>
-        <item>NiGHTS Purple Dream</item>
-        <item>Radiant Silvergun Metallic</item>
-        <item>Castlevania Nocturne Crimson</item>
-        <item>Sega Rally Championship Gold</item>
-        <item>Virtua Fighter Carbon</item>
-        <item>Trinitron PVM Studio Monitor</item>
-        <item>Sega Astro City Cabinet</item>
-        <item>Sega New Astro City Lime</item>
-        <item>Minimal Frosted Glass</item>
+        <item>Panzer Dragoon 蔚蓝</item>
+        <item>NiGHTS 紫梦</item>
+        <item>Radiant Silvergun 金属银</item>
+        <item>Castlevania Nocturne 绯红</item>
+        <item>Sega Rally Championship 金</item>
+        <item>Virtua Fighter 碳黑</item>
+        <item>Trinitron PVM 演播室监视器</item>
+        <item>Sega Astro City 机台</item>
+        <item>Sega New Astro City 青柠</item>
+        <item>极简磨砂玻璃</item>
     </string-array>
 </resources>

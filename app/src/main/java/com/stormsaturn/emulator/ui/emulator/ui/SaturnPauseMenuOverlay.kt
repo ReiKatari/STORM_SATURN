@@ -104,6 +104,7 @@ import com.stormsaturn.emulator.di.entrypoint.BoxArtEntryPoint
 import com.stormsaturn.emulator.domain.model.SaturnDepth3dMode
 import com.stormsaturn.emulator.domain.model.rom.Rom
 import com.stormsaturn.emulator.ui.common.RequestInitialFocus
+import com.stormsaturn.emulator.ui.common.StormHintTrigger
 import com.stormsaturn.emulator.ui.common.UnifiedBackButton
 import com.stormsaturn.emulator.ui.common.bouncingClickable
 import com.stormsaturn.emulator.ui.emulator.rom.PauseMenuCustomizationStore
@@ -730,16 +731,27 @@ fun SaturnPauseMenuOverlay(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                text = stringResource(R.string.extended_pause_menu_toggle),
-                                color = colors.text,
-                                fontFamily = Manrope,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 modifier = Modifier.weight(1f),
-                            )
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.extended_pause_menu_toggle),
+                                    color = colors.text,
+                                    fontFamily = Manrope,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                StormHintTrigger(
+                                    title = stringResource(R.string.pref_extended_pause_menu_title),
+                                    message = stringResource(R.string.pref_extended_pause_menu_summary),
+                                    iconSize = 14.dp,
+                                )
+                            }
                             WatermelonSwitch(
                                 checked = isExtendedPauseMenuEnabled,
                                 onCheckedChange = { onToggleExtendedPauseMenu(it) },
@@ -1204,6 +1216,12 @@ fun SaturnPauseMenuOverlay(
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        StormHintTrigger(
+                            title = stringResource(R.string.pref_extended_pause_menu_title),
+                            message = stringResource(R.string.pref_extended_pause_menu_summary),
+                            iconSize = 15.dp,
                         )
                     }
 

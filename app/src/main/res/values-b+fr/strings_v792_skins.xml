@@ -2,34 +2,34 @@
 <resources>
     <string-array name="console_skin_entries_v792">
         <item>none</item>
-        <item>STORM AURORA (Auto Theme)</item>
+        <item>STORM AURORA (Thème auto)</item>
         <item>Sega Saturn Model 1 (JPN Gris)</item>
         <item>Sega Saturn Model 1 (USA/EUR Noir)</item>
         <item>Sega Saturn Model 2 (JPN Blanc)</item>
-        <item>Sega Saturn Model 2 (Black)</item>
-        <item>Saturn This Is Cool (Skeleton)</item>
-        <item>Saturn Derby Stallion (Clear)</item>
+        <item>Sega Saturn Modèle 2 (Noir)</item>
+        <item>Saturn This Is Cool (Squelette)</item>
+        <item>Saturn Derby Stallion (Transparente)</item>
         <item>Hitachi Hi-Saturn MMP-1</item>
-        <item>Hitachi Hi-Saturn Navi Gold</item>
+        <item>Hitachi Hi-Saturn Navi Or</item>
         <item>stv_arcade_cab</item>
-        <item>Saturn 3D Control Pad Frame</item>
+        <item>Cadre manette Saturn 3D Control Pad</item>
         <item>Virtua Stick Pro Arcade</item>
-        <item>Sakura Taisen Special Edition</item>
-        <item>Saturn Sophia DevKit Blue</item>
+        <item>Édition Spéciale Sakura Taisen</item>
+        <item>Saturn Sophia DevKit Bleu</item>
         <item>STORM OBSIDIAN PRO</item>
         <item>STORM AURORA MIDNIGHT</item>
         <item>STORM CYBER NEON</item>
         <item>STORM SOLAR GOLD</item>
         <item>STORM MATRIX EMERALD</item>
-        <item>Panzer Dragoon Azure</item>
-        <item>NiGHTS Purple Dream</item>
-        <item>Radiant Silvergun Metallic</item>
-        <item>Castlevania Nocturne Crimson</item>
-        <item>Sega Rally Championship Gold</item>
-        <item>Virtua Fighter Carbon</item>
-        <item>Trinitron PVM Studio Monitor</item>
-        <item>Sega Astro City Cabinet</item>
-        <item>Sega New Astro City Lime</item>
-        <item>Minimal Frosted Glass</item>
+        <item>Panzer Dragoon Azur</item>
+        <item>NiGHTS Rêve violet</item>
+        <item>Radiant Silvergun Métallisé</item>
+        <item>Castlevania Nocturne Cramoisi</item>
+        <item>Sega Rally Championship Or</item>
+        <item>Virtua Fighter Carbone</item>
+        <item>Moniteur studio Trinitron PVM</item>
+        <item>Borne Sega Astro City</item>
+        <item>Sega New Astro City Citron vert</item>
+        <item>Verre dépoli minimaliste</item>
     </string-array>
 </resources>

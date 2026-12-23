@@ -2,34 +2,34 @@
 <resources>
     <string-array name="console_skin_entries_v792">
         <item>none</item>
-        <item>STORM AURORA (Auto Theme)</item>
+        <item>STORM AURORA (Auto-Design)</item>
         <item>Sega Saturn Model 1 (JPN Grau)</item>
         <item>Sega Saturn Model 1 (USA/EUR Schwarz)</item>
         <item>Sega Saturn Model 2 (JPN Weiß)</item>
-        <item>Sega Saturn Model 2 (Black)</item>
+        <item>Sega Saturn Modell 2 (Schwarz)</item>
         <item>Saturn This Is Cool (Skeleton)</item>
-        <item>Saturn Derby Stallion (Clear)</item>
+        <item>Saturn Derby Stallion (Klar)</item>
         <item>Hitachi Hi-Saturn MMP-1</item>
         <item>Hitachi Hi-Saturn Navi Gold</item>
         <item>stv_arcade_cab</item>
-        <item>Saturn 3D Control Pad Frame</item>
+        <item>Saturn 3D Control Pad Rahmen</item>
         <item>Virtua Stick Pro Arcade</item>
         <item>Sakura Taisen Special Edition</item>
-        <item>Saturn Sophia DevKit Blue</item>
+        <item>Saturn Sophia DevKit Blau</item>
         <item>STORM OBSIDIAN PRO</item>
         <item>STORM AURORA MIDNIGHT</item>
         <item>STORM CYBER NEON</item>
         <item>STORM SOLAR GOLD</item>
         <item>STORM MATRIX EMERALD</item>
-        <item>Panzer Dragoon Azure</item>
-        <item>NiGHTS Purple Dream</item>
+        <item>Panzer Dragoon Azur</item>
+        <item>NiGHTS Violetter Traum</item>
         <item>Radiant Silvergun Metallic</item>
-        <item>Castlevania Nocturne Crimson</item>
+        <item>Castlevania Nocturne Karmesin</item>
         <item>Sega Rally Championship Gold</item>
         <item>Virtua Fighter Carbon</item>
-        <item>Trinitron PVM Studio Monitor</item>
-        <item>Sega Astro City Cabinet</item>
-        <item>Sega New Astro City Lime</item>
-        <item>Minimal Frosted Glass</item>
+        <item>Trinitron PVM Studiomonitor</item>
+        <item>Sega Astro City Gehäuse</item>
+        <item>Sega New Astro City Limette</item>
+        <item>Minimalistisches Milchglas</item>
     </string-array>
 </resources>

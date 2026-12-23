@@ -63,17 +63,17 @@ class StormSaturnV241Rules25To27Test {
     @Test
     fun version241_remainsHarmonizedWithoutVPrefix() {
         val appCfg = resolveRepoFile("buildSrc/src/main/kotlin/AppConfig.kt").readText()
-        assertTrue(appCfg.contains("versionCode = 20412"))
-        assertTrue(appCfg.contains("""versionName = "2.4.12""""))
+        assertTrue(appCfg.contains("versionCode = 20413"))
+        assertTrue(appCfg.contains("""versionName = "2.4.13""""))
 
         for (engine in SaturnCoreEngine.entries) {
-            assertEquals("2.4.12", engine.version)
+            assertEquals("2.4.13", engine.version)
         }
 
         val winCsproj = resolveRepoFile("windows/src/StormSaturn.Desktop/StormSaturn.Desktop.csproj").readText()
-        assertTrue(winCsproj.contains("<Version>2.4.12</Version>"))
+        assertTrue(winCsproj.contains("<Version>2.4.13</Version>"))
         val winLoc = resolveRepoFile("windows/src/StormSaturn.Core/Localization/LocalizationService.cs").readText()
-        assertTrue(winLoc.contains("""AppVersion = "2.4.12""""))
+        assertTrue(winLoc.contains("""AppVersion = "2.4.13""""))
     }
 
     @Test
@@ -138,8 +138,8 @@ class StormSaturnV241Rules25To27Test {
         assertEquals(listOf("Chief-Net", "Vector"), SgwFilterIcons.extractOtherTranslationTeams(sampleItems))
 
         val winSgw = resolveRepoFile("windows/src/StormSaturn.UI/Views/Sections/SgwStoreView.cs").readText()
-        assertTrue(winSgw.contains("StormDropdownIcons.GetRegionIconFile"))
-        assertTrue(winSgw.contains("StormDropdownIcons.GetSourceIconFile"))
+        assertTrue(winSgw.contains("StormDropdownIcons.GetRegionIconFile") || winSgw.contains("StormPlatformDropdownHelper.GetRegionIconFile"))
+        assertTrue(winSgw.contains("StormDropdownIcons.GetSourceIconFile") || winSgw.contains("StormPlatformDropdownHelper.GetSourceTeamIconFile"))
         assertTrue(winSgw.contains("RegionFilter.Bra"))
         assertTrue(winSgw.contains("RegionFilter.Kor"))
     }

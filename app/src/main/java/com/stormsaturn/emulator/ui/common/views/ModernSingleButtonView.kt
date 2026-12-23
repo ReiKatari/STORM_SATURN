@@ -263,66 +263,182 @@ class ModernSingleButtonView @JvmOverloads constructor(
 
         val isShoulder = (component == LayoutComponent.BUTTON_L && !isStvArcadeMode) || component == LayoutComponent.BUTTON_R
         val isLeftShoulder = component == LayoutComponent.BUTTON_L && !isStvArcadeMode
-        val isStartSelect = component == LayoutComponent.BUTTON_START || (component == LayoutComponent.BUTTON_L && isStvArcadeMode)
+        val isStartSelect = component == LayoutComponent.BUTTON_START ||
+            (component == LayoutComponent.BUTTON_L && isStvArcadeMode) ||
+            component == LayoutComponent.BUTTON_COMBO_1 ||
+            component == LayoutComponent.BUTTON_COMBO_2
 
         if (isShoulder) {
-            val cornerRadius = min(w, h) * 0.45f
-            val shoulderPath = Path()
-            if (isLeftShoulder) {
-                val radii = floatArrayOf(
-                    cornerRadius, cornerRadius,
-                    cornerRadius * 0.25f, cornerRadius * 0.25f,
-                    cornerRadius * 0.25f, cornerRadius * 0.25f,
-                    cornerRadius * 0.75f, cornerRadius * 0.75f
-                )
-                shoulderPath.addRoundRect(rect, radii, Path.Direction.CW)
-            } else {
-                val radii = floatArrayOf(
-                    cornerRadius * 0.25f, cornerRadius * 0.25f,
-                    cornerRadius, cornerRadius,
-                    cornerRadius * 0.75f, cornerRadius * 0.75f,
-                    cornerRadius * 0.25f, cornerRadius * 0.25f
-                )
-                shoulderPath.addRoundRect(rect, radii, Path.Direction.CW)
+            // Undo outer scale/pivot so we can render stationary socket & 3D skirt, then physically depress cap
+            canvas.restore()
+            canvas.save()
+
+            val density = resources.displayMetrics.density
+            val pressAnim = ((1f - buttonScale) / (1f - 0.87f)).coerceIn(0f, 1f)
+            val effPressGlow = maxOf(pressAnim, buttonGlow)
+            val padX = (3.5f * density).coerceAtMost(w * 0.10f)
+            val skirtDepth = (3.5f * density).coerceAtMost(h * 0.22f)
+            val capRect = RectF(padX, 2f * density, w - padX, (h - skirtDepth - 2.5f * density).coerceAtLeast(8f))
+            val cornerRadius = min(capRect.width(), capRect.height()) * 0.45f
+
+            fun buildShoulderPath(r: RectF, cr: Float): Path {
+                val rArr = if (isLeftShoulder) {
+                    floatArrayOf(cr, cr, cr * 0.25f, cr * 0.25f, cr * 0.25f, cr * 0.25f, cr * 0.75f, cr * 0.75f)
+                } else {
+                    floatArrayOf(cr * 0.25f, cr * 0.25f, cr, cr, cr * 0.75f, cr * 0.75f, cr * 0.25f, cr * 0.25f)
+                }
+                return Path().apply { addRoundRect(r, rArr, Path.Direction.CW) }
             }
 
-            // Drop shadow
-            canvas.drawRoundRect(RectF(rect.left + 2f, rect.top + 4f, rect.right + 2f, rect.bottom + 4f), cornerRadius * 0.5f, cornerRadius * 0.5f, shadowPaint)
+            val capShiftY = skirtDepth * 0.85f * pressAnim
+            val baseSkirtY = skirtDepth * (1f - 0.14f * pressAnim)
+
+            // Recessed shadow socket
+            val socketRect = RectF(capRect.left - 1.5f, capRect.top + skirtDepth * 0.25f - 1f, capRect.right + 1.5f, capRect.bottom + skirtDepth + 1.5f)
+            val socketPath = buildShoulderPath(socketRect, cornerRadius + 1.5f)
+            shadowPaint.color = 0xCC05070C.toInt()
+            canvas.drawPath(socketPath, shadowPaint)
+            shadowPaint.color = Color.parseColor("#59000000")
+
+            // 3-step extruded 3D dark skirt
+            val skirtDark = lerpColor(baseBot, Color.BLACK, 0.62f)
+            val skirtMid = lerpColor(baseBot, Color.BLACK, 0.36f)
+            for (step in 3 downTo 1) {
+                val t = step / 3f
+                val sy = capShiftY + (baseSkirtY - capShiftY) * t
+                val sRect = RectF(capRect.left, capRect.top + sy, capRect.right, capRect.bottom + sy)
+                bgPaint.color = lerpColor(skirtMid, skirtDark, t)
+                canvas.drawPath(buildShoulderPath(sRect, cornerRadius), bgPaint)
+            }
+
+            // Physically depressed top bumper cap
+            val capScale = 1f - 0.045f * pressAnim
+            canvas.save()
+            canvas.translate(0f, capShiftY)
+            canvas.scale(capScale, capScale, capRect.centerX(), capRect.centerY())
+
+            val shoulderPath = buildShoulderPath(capRect, cornerRadius)
+            if (effPressGlow > 0.01f) {
+                val glowR = capRect.width() * 0.58f
+                activeGlowPaint.shader = RadialGradient(
+                    capRect.centerX(), capRect.centerY(), glowR,
+                    Color.argb((effPressGlow * 100f).toInt().coerceIn(0, 255), Color.red(palette.accentGlow), Color.green(palette.accentGlow), Color.blue(palette.accentGlow)),
+                    Color.TRANSPARENT, Shader.TileMode.CLAMP,
+                )
+                canvas.drawCircle(capRect.centerX(), capRect.centerY(), glowR, activeGlowPaint)
+                activeGlowPaint.shader = null
+            }
 
             apply3dGradient(
-                rect,
-                lerpColor(baseTop, activeTop, buttonGlow),
-                lerpColor(baseBot, activeBot, buttonGlow),
+                capRect,
+                lerpColor(lerpColor(baseTop, Color.WHITE, 0.14f), activeTop, effPressGlow * 0.65f),
+                lerpColor(baseBot, activeBot, effPressGlow * 0.65f),
             )
-            if (buttonGlow > 0f) {
-                canvas.drawPath(shoulderPath, activeGlowPaint)
-            }
             canvas.drawPath(shoulderPath, bgPaint)
             bgPaint.shader = null
-            canvas.drawLine(rect.left + cornerRadius * 0.45f, rect.top + 2f, rect.right - cornerRadius * 0.45f, rect.top + 2f, rimHighlightPaint)
-            canvas.drawPath(shoulderPath, if (buttonGlow > 0.2f) activeStrokePaint else strokePaint)
 
-            drawTextLabel(canvas, cx, cy, getLabel(), min(w, h) * 0.52f, w - padding * 2, buttonStyle)
+            // Inner bevel dish
+            val inset = (2.4f * density).coerceAtMost(capRect.height() * 0.18f)
+            val innerRect = RectF(capRect.left + inset, capRect.top + inset, capRect.right - inset, capRect.bottom - inset)
+            val innerPath = buildShoulderPath(innerRect, (cornerRadius - inset * 0.5f).coerceAtLeast(2f))
+            apply3dGradient(innerRect, lerpColor(baseBot, Color.BLACK, 0.18f), lerpColor(baseBot, baseTop, 0.55f))
+            canvas.drawPath(innerPath, bgPaint)
+            bgPaint.shader = null
+
+            // Upper specular highlight arc
+            rimHighlightPaint.strokeWidth = (1.6f * density).coerceAtLeast(1.5f)
+            rimHighlightPaint.color = lerpColor(Color.argb(85, 255, 255, 255), activeStroke, effPressGlow * 0.65f)
+            canvas.drawLine(capRect.left + cornerRadius * 0.45f, capRect.top + 1.8f, capRect.right - cornerRadius * 0.45f, capRect.top + 1.8f, rimHighlightPaint)
+
+            // Crisp border
+            val bStroke = Paint(strokePaint).apply {
+                strokeWidth = (1.4f + 1.0f * effPressGlow) * density.coerceAtLeast(1f)
+                color = lerpColor(normalStroke, activeStroke, effPressGlow)
+                strokeJoin = Paint.Join.ROUND
+            }
+            canvas.drawPath(shoulderPath, bStroke)
+
+            drawTextLabel(canvas, capRect.centerX(), capRect.centerY(), getLabel(), min(capRect.width(), capRect.height()) * 0.54f, capRect.width() - padX, buttonStyle)
+            canvas.restore()
         } else if (isStartSelect) {
-            val rx = min(w, h) * 0.44f
-            // Drop shadow
-            canvas.drawRoundRect(RectF(rect.left + 2f, rect.top + 3.5f, rect.right + 2f, rect.bottom + 3.5f), rx, rx, shadowPaint)
+            // Undo outer scale/pivot so we can render stationary socket & 3D skirt, then physically depress pill cap
+            canvas.restore()
+            canvas.save()
+
+            val density = resources.displayMetrics.density
+            val pressAnim = ((1f - buttonScale) / (1f - 0.87f)).coerceIn(0f, 1f)
+            val effPressGlow = maxOf(pressAnim, effGlow)
+            val padX = (3.0f * density).coerceAtMost(w * 0.08f)
+            val skirtDepth = (2.8f * density).coerceAtMost(h * 0.22f)
+            val capRect = RectF(padX, 2f * density, w - padX, (h - skirtDepth - 2.0f * density).coerceAtLeast(8f))
+            val rx = min(capRect.width(), capRect.height()) * 0.5f
+            val capShiftY = skirtDepth * 0.78f * pressAnim
+            val baseSkirtY = skirtDepth * (1f - 0.15f * pressAnim)
+
+            // Recessed shadow socket + rim
+            val socketRect = RectF(capRect.left - 1.5f, capRect.top + skirtDepth * 0.25f - 1f, capRect.right + 1.5f, capRect.bottom + skirtDepth + 1.5f)
+            shadowPaint.color = 0xCC05070C.toInt()
+            canvas.drawRoundRect(socketRect, rx + 1.5f, rx + 1.5f, shadowPaint)
+            shadowPaint.color = Color.parseColor("#59000000")
+
+            // 3-step extruded 3D dark skirt
+            val skirtDark = lerpColor(baseBot, Color.BLACK, 0.60f)
+            val skirtMid = lerpColor(baseBot, Color.BLACK, 0.36f)
+            for (step in 3 downTo 1) {
+                val t = step / 3f
+                val sy = capShiftY + (baseSkirtY - capShiftY) * t
+                val sRect = RectF(capRect.left, capRect.top + sy, capRect.right, capRect.bottom + sy)
+                bgPaint.color = lerpColor(skirtMid, skirtDark, t)
+                canvas.drawRoundRect(sRect, rx, rx, bgPaint)
+            }
+
+            // Physically depressed pill cap
+            val capScale = 1f - 0.045f * pressAnim
+            canvas.save()
+            canvas.translate(0f, capShiftY)
+            canvas.scale(capScale, capScale, capRect.centerX(), capRect.centerY())
+
+            if (effPressGlow > 0.01f) {
+                val glowR = capRect.width() * 0.60f
+                activeGlowPaint.shader = RadialGradient(
+                    capRect.centerX(), capRect.centerY(), glowR,
+                    Color.argb((effPressGlow * 96f).toInt().coerceIn(0, 255), Color.red(palette.accentGlow), Color.green(palette.accentGlow), Color.blue(palette.accentGlow)),
+                    Color.TRANSPARENT, Shader.TileMode.CLAMP,
+                )
+                canvas.drawCircle(capRect.centerX(), capRect.centerY(), glowR, activeGlowPaint)
+                activeGlowPaint.shader = null
+            }
 
             apply3dGradient(
-                rect,
-                lerpColor(baseTop, activeTop, buttonGlow),
-                lerpColor(baseBot, activeBot, buttonGlow),
+                capRect,
+                lerpColor(lerpColor(baseTop, Color.WHITE, 0.14f * (1f - pressAnim)), activeTop, effPressGlow * 0.65f),
+                lerpColor(baseBot, activeBot, effPressGlow * 0.65f),
             )
-            if (buttonGlow > 0f) {
-                val glowRect = RectF(rect.left - 3f, rect.top - 3f, rect.right + 3f, rect.bottom + 3f)
-                canvas.drawRoundRect(glowRect, rx + 3f, rx + 3f, activeGlowPaint)
-            }
-            canvas.drawRoundRect(rect, rx, rx, bgPaint)
+            canvas.drawRoundRect(capRect, rx, rx, bgPaint)
             bgPaint.shader = null
-            canvas.drawLine(rect.left + rx, rect.top + 2f, rect.right - rx, rect.top + 2f, rimHighlightPaint)
-            canvas.drawRoundRect(rect, rx, rx, if (effGlow > 0.2f) activeStrokePaint else strokePaint)
 
-            drawTextLabel(canvas, cx, cy, getLabel(), min(w, h) * 0.31f, w - padding * 4, buttonStyle)
+            // Inner bevel dish
+            val inset = (2.0f * density).coerceAtMost(capRect.height() * 0.16f)
+            val innerRect = RectF(capRect.left + inset, capRect.top + inset, capRect.right - inset, capRect.bottom - inset)
+            val innerRx = (rx - inset).coerceAtLeast(2f)
+            apply3dGradient(innerRect, lerpColor(baseBot, Color.BLACK, 0.16f), lerpColor(baseBot, baseTop, 0.55f))
+            canvas.drawRoundRect(innerRect, innerRx, innerRx, bgPaint)
+            bgPaint.shader = null
+
+            // Upper specular highlight arc
+            rimHighlightPaint.strokeWidth = (1.5f * density).coerceAtLeast(1.4f)
+            rimHighlightPaint.color = lerpColor(Color.argb(80, 255, 255, 255), activeStroke, effPressGlow * 0.65f)
+            canvas.drawLine(capRect.left + rx * 0.85f, capRect.top + 1.6f, capRect.right - rx * 0.85f, capRect.top + 1.6f, rimHighlightPaint)
+
+            // Crisp border
+            val bStroke = Paint(strokePaint).apply {
+                strokeWidth = (1.2f + 0.9f * effPressGlow) * density.coerceAtLeast(1f)
+                color = lerpColor(normalStroke, activeStroke, effPressGlow)
+            }
+            canvas.drawRoundRect(capRect, rx, rx, bStroke)
+
+            drawTextLabel(canvas, capRect.centerX(), capRect.centerY(), getLabel(), min(capRect.width(), capRect.height()) * 0.34f, capRect.width() - padX * 2, buttonStyle)
+            canvas.restore()
         } else {
             val rx = min(w, h) * 0.38f
             // Drop shadow

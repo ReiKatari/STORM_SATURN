@@ -31,11 +31,13 @@ import com.stormsaturn.emulator.ui.common.views.ModernButtonsView
 import com.stormsaturn.emulator.ui.common.views.ModernDpadView
 import com.stormsaturn.emulator.ui.common.views.ModernSingleButtonView
 import com.stormsaturn.emulator.ui.emulator.input.SpeedHotkeyGestureController
+import com.stormsaturn.emulator.ui.emulator.skin.Skin3DTouchAlignmentMapper
 import com.stormsaturn.emulator.ui.layouteditor.model.LayoutTarget
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
@@ -315,6 +317,101 @@ class SaturnRuntimeLayoutView @JvmOverloads constructor(
                 val shifted = orig.copy(y = (orig.y + effectiveShift).coerceAtLeast(0))
                 updateComponentRect(cv.component, shifted)
             }
+        }
+    }
+
+    fun applySkin3DTouchAlignment(
+        skinAssetPathOrId: String?,
+        isLandscape: Boolean,
+        enabled: Boolean,
+    ) {
+        val totalW = width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+        val totalH = height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+        if (totalW <= 1 || totalH <= 1) return
+
+        fun restoreComponent(comp: LayoutComponent) {
+            val cv = getLayoutComponentView(comp) ?: return
+            val orig = cv.initialRect ?: return
+            val target = if (leftHandedMirrored) {
+                val mirroredX = (totalW - orig.x - orig.width).coerceIn(0, (totalW - orig.width).coerceAtLeast(0))
+                orig.copy(x = mirroredX)
+            } else {
+                orig
+            }
+            updateComponentRect(comp, target)
+        }
+
+        val alignedComponents = listOf(
+            LayoutComponent.DPAD,
+            LayoutComponent.ANALOG_STICK,
+            LayoutComponent.BUTTONS,
+            LayoutComponent.BUTTON_L,
+            LayoutComponent.BUTTON_R,
+            LayoutComponent.BUTTON_START,
+        )
+
+        if (!enabled || skinAssetPathOrId.isNullOrBlank()) {
+            alignedComponents.forEach(::restoreComponent)
+            return
+        }
+
+        val regions = Skin3DTouchAlignmentMapper.resolveRegions(
+            context = context,
+            skinAssetPathOrId = skinAssetPathOrId,
+            isLandscape = isLandscape,
+            containerWidth = totalW,
+            containerHeight = totalH,
+        )
+        if (regions.isEmpty()) {
+            alignedComponents.forEach(::restoreComponent)
+            return
+        }
+
+        val screenBottomY = if (!isLandscape) {
+            getSaturnScreenRect()?.let { it.y + it.height } ?: 0
+        } else {
+            0
+        }
+
+        fun alignToRegion(comp: LayoutComponent, region: android.graphics.RectF?) {
+            val cv = getLayoutComponentView(comp) ?: return
+            val orig = cv.initialRect ?: return
+            if (region == null) {
+                restoreComponent(comp)
+                return
+            }
+            val cx = if (leftHandedMirrored) (totalW - region.centerX()) else region.centerX()
+            val cy = region.centerY()
+            val targetX = (cx - orig.width * 0.5f).roundToInt()
+                .coerceIn(0, (totalW - orig.width).coerceAtLeast(0))
+            val minY = screenBottomY.coerceIn(0, (totalH - orig.height).coerceAtLeast(0))
+            val targetY = (cy - orig.height * 0.5f).roundToInt()
+                .coerceIn(minY, (totalH - orig.height).coerceAtLeast(minY))
+            updateComponentRect(comp, orig.copy(x = targetX, y = targetY))
+        }
+
+        alignToRegion(LayoutComponent.DPAD, regions["dpad"])
+        alignToRegion(LayoutComponent.ANALOG_STICK, regions["dpad"])
+        alignToRegion(LayoutComponent.BUTTON_L, regions["l"])
+        alignToRegion(LayoutComponent.BUTTON_R, regions["r"])
+        alignToRegion(LayoutComponent.BUTTON_START, regions["start"])
+
+        val faceRegions = listOfNotNull(
+            regions["a"],
+            regions["b"],
+            regions["c"],
+            regions["x"],
+            regions["y"],
+            regions["z"],
+        )
+        if (faceRegions.isNotEmpty()) {
+            val union = android.graphics.RectF(faceRegions.first())
+            for (i in 1 until faceRegions.size) {
+                union.union(faceRegions[i])
+            }
+            alignToRegion(LayoutComponent.BUTTONS, union)
+        } else {
+            restoreComponent(LayoutComponent.BUTTONS)
         }
     }
 
