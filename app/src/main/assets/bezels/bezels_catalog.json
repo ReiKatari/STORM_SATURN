@@ -36,7 +36,10 @@
     "portraitCutoutTop": 0.17,
     "portraitCutoutRight": 0.9403,
     "portraitCutoutBottom": 0.4675,
-    "accentHex": "#38BDF8"
+    "accentHex": "#38BDF8",
+    "portraitFile": "saturn/hardware_art_portrait.webp",
+    "portraitWidth": 720,
+    "portraitHeight": 1600
   },
   {
     "id": "saturn__classic_cartridge",
@@ -75,7 +78,10 @@
     "portraitCutoutTop": 0.17,
     "portraitCutoutRight": 0.9403,
     "portraitCutoutBottom": 0.4675,
-    "accentHex": "#38BDF8"
+    "accentHex": "#38BDF8",
+    "portraitFile": "saturn/classic_cartridge_portrait.webp",
+    "portraitWidth": 720,
+    "portraitHeight": 1600
   },
   {
     "id": "saturn__super_border",
@@ -114,7 +120,10 @@
     "portraitCutoutTop": 0.17,
     "portraitCutoutRight": 0.9403,
     "portraitCutoutBottom": 0.4675,
-    "accentHex": "#38BDF8"
+    "accentHex": "#38BDF8",
+    "portraitFile": "saturn/super_border_portrait.webp",
+    "portraitWidth": 720,
+    "portraitHeight": 1600
   },
   {
     "id": "saturn__cyber_arcade",
@@ -153,7 +162,10 @@
     "portraitCutoutTop": 0.17,
     "portraitCutoutRight": 0.9403,
     "portraitCutoutBottom": 0.4675,
-    "accentHex": "#38BDF8"
+    "accentHex": "#38BDF8",
+    "portraitFile": "saturn/cyber_arcade_portrait.webp",
+    "portraitWidth": 720,
+    "portraitHeight": 1600
   },
   {
     "id": "saturn__museum_dark",
@@ -192,7 +204,10 @@
     "portraitCutoutTop": 0.17,
     "portraitCutoutRight": 0.9403,
     "portraitCutoutBottom": 0.4675,
-    "accentHex": "#38BDF8"
+    "accentHex": "#38BDF8",
+    "portraitFile": "saturn/museum_dark_portrait.webp",
+    "portraitWidth": 720,
+    "portraitHeight": 1600
   },
   {
     "id": "saturn__retro_magazine",
@@ -231,7 +246,10 @@
     "portraitCutoutTop": 0.17,
     "portraitCutoutRight": 0.9403,
     "portraitCutoutBottom": 0.4675,
-    "accentHex": "#38BDF8"
+    "accentHex": "#38BDF8",
+    "portraitFile": "saturn/retro_magazine_portrait.webp",
+    "portraitWidth": 720,
+    "portraitHeight": 1600
   },
   {
     "id": "v_saturn__hardware_art",
@@ -270,7 +288,10 @@
     "portraitCutoutTop": 0.17,
     "portraitCutoutRight": 0.9403,
     "portraitCutoutBottom": 0.4675,
-    "accentHex": "#22D3EE"
+    "accentHex": "#22D3EE",
+    "portraitFile": "v_saturn/hardware_art_portrait.webp",
+    "portraitWidth": 720,
+    "portraitHeight": 1600
   },
   {
     "id": "v_saturn__classic_cartridge",
@@ -309,7 +330,10 @@
     "portraitCutoutTop": 0.17,
     "portraitCutoutRight": 0.9403,
     "portraitCutoutBottom": 0.4675,
-    "accentHex": "#22D3EE"
+    "accentHex": "#22D3EE",
+    "portraitFile": "v_saturn/classic_cartridge_portrait.webp",
+    "portraitWidth": 720,
+    "portraitHeight": 1600
   },
   {
     "id": "v_saturn__super_border",
@@ -348,7 +372,10 @@
     "portraitCutoutTop": 0.17,
     "portraitCutoutRight": 0.9403,
     "portraitCutoutBottom": 0.4675,
-    "accentHex": "#22D3EE"
+    "accentHex": "#22D3EE",
+    "portraitFile": "v_saturn/super_border_portrait.webp",
+    "portraitWidth": 720,
+    "portraitHeight": 1600
   },
   {
     "id": "v_saturn__cyber_arcade",
@@ -387,7 +414,10 @@
     "portraitCutoutTop": 0.17,
     "portraitCutoutRight": 0.9403,
     "portraitCutoutBottom": 0.4675,
-    "accentHex": "#22D3EE"
+    "accentHex": "#22D3EE",
+    "portraitFile": "v_saturn/cyber_arcade_portrait.webp",
+    "portraitWidth": 720,
+    "portraitHeight": 1600
   },
   {
     "id": "v_saturn__museum_dark",
@@ -426,7 +456,10 @@
     "portraitCutoutTop": 0.17,
     "portraitCutoutRight": 0.9403,
     "portraitCutoutBottom": 0.4675,
-    "accentHex": "#22D3EE"
+    "accentHex": "#22D3EE",
+    "portraitFile": "v_saturn/museum_dark_portrait.webp",
+    "portraitWidth": 720,
+    "portraitHeight": 1600
   },
   {
     "id": "v_saturn__retro_magazine",
@@ -465,7 +498,10 @@
     "portraitCutoutTop": 0.17,
     "portraitCutoutRight": 0.9403,
     "portraitCutoutBottom": 0.4675,
-    "accentHex": "#22D3EE"
+    "accentHex": "#22D3EE",
+    "portraitFile": "v_saturn/retro_magazine_portrait.webp",
+    "portraitWidth": 720,
+    "portraitHeight": 1600
   },
   {
     "id": "hi_saturn__hardware_art",
@@ -504,7 +540,10 @@
     "portraitCutoutTop": 0.17,
     "portraitCutoutRight": 0.9403,
     "portraitCutoutBottom": 0.4675,
-    "accentHex": "#F59E0B"
+    "accentHex": "#F59E0B",
+    "portraitFile": "hi_saturn/hardware_art_portrait.webp",
+    "portraitWidth": 720,
+    "portraitHeight": 1600
   },
   {
     "id": "hi_saturn__classic_cartridge",
@@ -543,7 +582,10 @@
     "portraitCutoutTop": 0.17,
     "portraitCutoutRight": 0.9403,
     "portraitCutoutBottom": 0.4675,
-    "accentHex": "#F59E0B"
+    "accentHex": "#F59E0B",
+    "portraitFile": "hi_saturn/classic_cartridge_portrait.webp",
+    "portraitWidth": 720,
+    "portraitHeight": 1600
   },
   {
     "id": "hi_saturn__super_border",
@@ -582,7 +624,10 @@
     "portraitCutoutTop": 0.17,
     "portraitCutoutRight": 0.9403,
     "portraitCutoutBottom": 0.4675,
-    "accentHex": "#F59E0B"
+    "accentHex": "#F59E0B",
+    "portraitFile": "hi_saturn/super_border_portrait.webp",
+    "portraitWidth": 720,
+    "portraitHeight": 1600
   },
   {
     "id": "hi_saturn__cyber_arcade",
@@ -621,7 +666,10 @@
     "portraitCutoutTop": 0.17,
     "portraitCutoutRight": 0.9403,
     "portraitCutoutBottom": 0.4675,
-    "accentHex": "#F59E0B"
+    "accentHex": "#F59E0B",
+    "portraitFile": "hi_saturn/cyber_arcade_portrait.webp",
+    "portraitWidth": 720,
+    "portraitHeight": 1600
   },
   {
     "id": "hi_saturn__museum_dark",
@@ -660,7 +708,10 @@
     "portraitCutoutTop": 0.17,
     "portraitCutoutRight": 0.9403,
     "portraitCutoutBottom": 0.4675,
-    "accentHex": "#F59E0B"
+    "accentHex": "#F59E0B",
+    "portraitFile": "hi_saturn/museum_dark_portrait.webp",
+    "portraitWidth": 720,
+    "portraitHeight": 1600
   },
   {
     "id": "hi_saturn__retro_magazine",
@@ -699,7 +750,10 @@
     "portraitCutoutTop": 0.17,
     "portraitCutoutRight": 0.9403,
     "portraitCutoutBottom": 0.4675,
-    "accentHex": "#F59E0B"
+    "accentHex": "#F59E0B",
+    "portraitFile": "hi_saturn/retro_magazine_portrait.webp",
+    "portraitWidth": 720,
+    "portraitHeight": 1600
   },
   {
     "id": "stv__hardware_art",
@@ -738,7 +792,10 @@
     "portraitCutoutTop": 0.17,
     "portraitCutoutRight": 0.9403,
     "portraitCutoutBottom": 0.4675,
-    "accentHex": "#EC4899"
+    "accentHex": "#EC4899",
+    "portraitFile": "stv/hardware_art_portrait.webp",
+    "portraitWidth": 720,
+    "portraitHeight": 1600
   },
   {
     "id": "stv__classic_cartridge",
@@ -777,7 +834,10 @@
     "portraitCutoutTop": 0.17,
     "portraitCutoutRight": 0.9403,
     "portraitCutoutBottom": 0.4675,
-    "accentHex": "#EC4899"
+    "accentHex": "#EC4899",
+    "portraitFile": "stv/classic_cartridge_portrait.webp",
+    "portraitWidth": 720,
+    "portraitHeight": 1600
   },
   {
     "id": "stv__super_border",
@@ -816,7 +876,10 @@
     "portraitCutoutTop": 0.17,
     "portraitCutoutRight": 0.9403,
     "portraitCutoutBottom": 0.4675,
-    "accentHex": "#EC4899"
+    "accentHex": "#EC4899",
+    "portraitFile": "stv/super_border_portrait.webp",
+    "portraitWidth": 720,
+    "portraitHeight": 1600
   },
   {
     "id": "stv__cyber_arcade",
@@ -855,7 +918,10 @@
     "portraitCutoutTop": 0.17,
     "portraitCutoutRight": 0.9403,
     "portraitCutoutBottom": 0.4675,
-    "accentHex": "#EC4899"
+    "accentHex": "#EC4899",
+    "portraitFile": "stv/cyber_arcade_portrait.webp",
+    "portraitWidth": 720,
+    "portraitHeight": 1600
   },
   {
     "id": "stv__museum_dark",
@@ -894,7 +960,10 @@
     "portraitCutoutTop": 0.17,
     "portraitCutoutRight": 0.9403,
     "portraitCutoutBottom": 0.4675,
-    "accentHex": "#EC4899"
+    "accentHex": "#EC4899",
+    "portraitFile": "stv/museum_dark_portrait.webp",
+    "portraitWidth": 720,
+    "portraitHeight": 1600
   },
   {
     "id": "stv__retro_magazine",
@@ -933,6 +1002,9 @@
     "portraitCutoutTop": 0.17,
     "portraitCutoutRight": 0.9403,
     "portraitCutoutBottom": 0.4675,
-    "accentHex": "#EC4899"
+    "accentHex": "#EC4899",
+    "portraitFile": "stv/retro_magazine_portrait.webp",
+    "portraitWidth": 720,
+    "portraitHeight": 1600
   }
 ]

@@ -1,12 +1,197 @@
 {
-  "version": 1,
+  "version": 2,
   "skins": [
+    {
+      "id": "hi_saturn__atomic_smoke_3d",
+      "platform": "hi_saturn",
+      "style": "atomic_smoke_3d",
+      "assetFile": "hi_saturn/atomic_smoke_3d.webp",
+      "portraitAssetFile": "hi_saturn/atomic_smoke_3d.webp",
+      "landscapeAssetFile": "hi_saturn/atomic_smoke_3d_landscape.webp",
+      "file": "hi_saturn/atomic_smoke_3d_landscape.webp",
+      "portraitFile": "hi_saturn/atomic_smoke_3d.webp",
+      "dual": false,
+      "dualScreen": false,
+      "width": 1600,
+      "height": 900,
+      "portraitWidth": 720,
+      "portraitHeight": 1600,
+      "cutouts": [
+        {
+          "left": 0.0597,
+          "top": 0.1125,
+          "right": 0.9403,
+          "bottom": 0.41
+        }
+      ],
+      "landscapeCutouts": [
+        {
+          "left": 0.185,
+          "top": 0.08,
+          "right": 0.815,
+          "bottom": 0.92
+        }
+      ],
+      "touchRegions": {
+        "l": {
+          "x": 0.05,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "r": {
+          "x": 0.76,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "dpad": {
+          "x": 0.075,
+          "y": 0.6112,
+          "w": 0.24,
+          "h": 0.115
+        },
+        "x": {
+          "x": 0.58,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "y": {
+          "x": 0.71,
+          "y": 0.6112,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "z": {
+          "x": 0.84,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "a": {
+          "x": 0.58,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "b": {
+          "x": 0.71,
+          "y": 0.6812,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "c": {
+          "x": 0.84,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "start": {
+          "x": 0.24,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        },
+        "mode": {
+          "x": 0.58,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        }
+      },
+      "landscapeTouchRegions": {
+        "l": {
+          "x": 0.0262,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "r": {
+          "x": 0.8488,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "dpad": {
+          "x": 0.0425,
+          "y": 0.4567,
+          "w": 0.0925,
+          "h": 0.1644
+        },
+        "x": {
+          "x": 0.8644,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "y": {
+          "x": 0.8944,
+          "y": 0.4533,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "z": {
+          "x": 0.9244,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "a": {
+          "x": 0.8644,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "b": {
+          "x": 0.8944,
+          "y": 0.5156,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "c": {
+          "x": 0.9244,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "start": {
+          "x": 0.0575,
+          "y": 0.8678,
+          "w": 0.0625,
+          "h": 0.0378
+        },
+        "mode": {
+          "x": 0.8825,
+          "y": 0.8678,
+          "w": 0.0575,
+          "h": 0.0378
+        }
+      },
+      "portraitCutoutLeft": 0.0597,
+      "portraitCutoutTop": 0.1125,
+      "portraitCutoutRight": 0.9403,
+      "portraitCutoutBottom": 0.41,
+      "cutoutLeft": 0.185,
+      "cutoutTop": 0.08,
+      "cutoutRight": 0.815,
+      "cutoutBottom": 0.92
+    },
     {
       "id": "hi_saturn__classic_3d",
       "platform": "hi_saturn",
       "style": "classic_3d",
       "assetFile": "hi_saturn/classic_3d.webp",
+      "portraitAssetFile": "hi_saturn/classic_3d.webp",
+      "landscapeAssetFile": "hi_saturn/classic_3d_landscape.webp",
+      "file": "hi_saturn/classic_3d_landscape.webp",
+      "portraitFile": "hi_saturn/classic_3d.webp",
       "dual": false,
+      "dualScreen": false,
+      "width": 1600,
+      "height": 900,
+      "portraitWidth": 720,
+      "portraitHeight": 1600,
       "cutouts": [
         {
           "left": 0.0597,
@@ -14,29 +199,175 @@
           "right": 0.9403,
           "bottom": 0.41
         }
-      ]
-    },
-    {
-      "id": "hi_saturn__pearl_white_3d",
-      "platform": "hi_saturn",
-      "style": "pearl_white_3d",
-      "assetFile": "hi_saturn/pearl_white_3d.webp",
-      "dual": false,
-      "cutouts": [
+      ],
+      "landscapeCutouts": [
         {
-          "left": 0.0597,
-          "top": 0.1125,
-          "right": 0.9403,
-          "bottom": 0.41
+          "left": 0.185,
+          "top": 0.08,
+          "right": 0.815,
+          "bottom": 0.92
         }
-      ]
+      ],
+      "touchRegions": {
+        "l": {
+          "x": 0.05,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "r": {
+          "x": 0.76,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "dpad": {
+          "x": 0.075,
+          "y": 0.6112,
+          "w": 0.24,
+          "h": 0.115
+        },
+        "x": {
+          "x": 0.58,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "y": {
+          "x": 0.71,
+          "y": 0.6112,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "z": {
+          "x": 0.84,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "a": {
+          "x": 0.58,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "b": {
+          "x": 0.71,
+          "y": 0.6812,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "c": {
+          "x": 0.84,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "start": {
+          "x": 0.24,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        },
+        "mode": {
+          "x": 0.58,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        }
+      },
+      "landscapeTouchRegions": {
+        "l": {
+          "x": 0.0262,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "r": {
+          "x": 0.8488,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "dpad": {
+          "x": 0.0425,
+          "y": 0.4567,
+          "w": 0.0925,
+          "h": 0.1644
+        },
+        "x": {
+          "x": 0.8644,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "y": {
+          "x": 0.8944,
+          "y": 0.4533,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "z": {
+          "x": 0.9244,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "a": {
+          "x": 0.8644,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "b": {
+          "x": 0.8944,
+          "y": 0.5156,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "c": {
+          "x": 0.9244,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "start": {
+          "x": 0.0575,
+          "y": 0.8678,
+          "w": 0.0625,
+          "h": 0.0378
+        },
+        "mode": {
+          "x": 0.8825,
+          "y": 0.8678,
+          "w": 0.0575,
+          "h": 0.0378
+        }
+      },
+      "portraitCutoutLeft": 0.0597,
+      "portraitCutoutTop": 0.1125,
+      "portraitCutoutRight": 0.9403,
+      "portraitCutoutBottom": 0.41,
+      "cutoutLeft": 0.185,
+      "cutoutTop": 0.08,
+      "cutoutRight": 0.815,
+      "cutoutBottom": 0.92
     },
     {
       "id": "hi_saturn__cobalt_matte_3d",
       "platform": "hi_saturn",
       "style": "cobalt_matte_3d",
       "assetFile": "hi_saturn/cobalt_matte_3d.webp",
+      "portraitAssetFile": "hi_saturn/cobalt_matte_3d.webp",
+      "landscapeAssetFile": "hi_saturn/cobalt_matte_3d_landscape.webp",
+      "file": "hi_saturn/cobalt_matte_3d_landscape.webp",
+      "portraitFile": "hi_saturn/cobalt_matte_3d.webp",
       "dual": false,
+      "dualScreen": false,
+      "width": 1600,
+      "height": 900,
+      "portraitWidth": 720,
+      "portraitHeight": 1600,
       "cutouts": [
         {
           "left": 0.0597,
@@ -44,14 +375,175 @@
           "right": 0.9403,
           "bottom": 0.41
         }
-      ]
+      ],
+      "landscapeCutouts": [
+        {
+          "left": 0.185,
+          "top": 0.08,
+          "right": 0.815,
+          "bottom": 0.92
+        }
+      ],
+      "touchRegions": {
+        "l": {
+          "x": 0.05,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "r": {
+          "x": 0.76,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "dpad": {
+          "x": 0.075,
+          "y": 0.6112,
+          "w": 0.24,
+          "h": 0.115
+        },
+        "x": {
+          "x": 0.58,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "y": {
+          "x": 0.71,
+          "y": 0.6112,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "z": {
+          "x": 0.84,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "a": {
+          "x": 0.58,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "b": {
+          "x": 0.71,
+          "y": 0.6812,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "c": {
+          "x": 0.84,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "start": {
+          "x": 0.24,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        },
+        "mode": {
+          "x": 0.58,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        }
+      },
+      "landscapeTouchRegions": {
+        "l": {
+          "x": 0.0262,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "r": {
+          "x": 0.8488,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "dpad": {
+          "x": 0.0425,
+          "y": 0.4567,
+          "w": 0.0925,
+          "h": 0.1644
+        },
+        "x": {
+          "x": 0.8644,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "y": {
+          "x": 0.8944,
+          "y": 0.4533,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "z": {
+          "x": 0.9244,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "a": {
+          "x": 0.8644,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "b": {
+          "x": 0.8944,
+          "y": 0.5156,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "c": {
+          "x": 0.9244,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "start": {
+          "x": 0.0575,
+          "y": 0.8678,
+          "w": 0.0625,
+          "h": 0.0378
+        },
+        "mode": {
+          "x": 0.8825,
+          "y": 0.8678,
+          "w": 0.0575,
+          "h": 0.0378
+        }
+      },
+      "portraitCutoutLeft": 0.0597,
+      "portraitCutoutTop": 0.1125,
+      "portraitCutoutRight": 0.9403,
+      "portraitCutoutBottom": 0.41,
+      "cutoutLeft": 0.185,
+      "cutoutTop": 0.08,
+      "cutoutRight": 0.815,
+      "cutoutBottom": 0.92
     },
     {
       "id": "hi_saturn__obsidian_3d",
       "platform": "hi_saturn",
       "style": "obsidian_3d",
       "assetFile": "hi_saturn/obsidian_3d.webp",
+      "portraitAssetFile": "hi_saturn/obsidian_3d.webp",
+      "landscapeAssetFile": "hi_saturn/obsidian_3d_landscape.webp",
+      "file": "hi_saturn/obsidian_3d_landscape.webp",
+      "portraitFile": "hi_saturn/obsidian_3d.webp",
       "dual": false,
+      "dualScreen": false,
+      "width": 1600,
+      "height": 900,
+      "portraitWidth": 720,
+      "portraitHeight": 1600,
       "cutouts": [
         {
           "left": 0.0597,
@@ -59,44 +551,175 @@
           "right": 0.9403,
           "bottom": 0.41
         }
-      ]
+      ],
+      "landscapeCutouts": [
+        {
+          "left": 0.185,
+          "top": 0.08,
+          "right": 0.815,
+          "bottom": 0.92
+        }
+      ],
+      "touchRegions": {
+        "l": {
+          "x": 0.05,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "r": {
+          "x": 0.76,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "dpad": {
+          "x": 0.075,
+          "y": 0.6112,
+          "w": 0.24,
+          "h": 0.115
+        },
+        "x": {
+          "x": 0.58,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "y": {
+          "x": 0.71,
+          "y": 0.6112,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "z": {
+          "x": 0.84,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "a": {
+          "x": 0.58,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "b": {
+          "x": 0.71,
+          "y": 0.6812,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "c": {
+          "x": 0.84,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "start": {
+          "x": 0.24,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        },
+        "mode": {
+          "x": 0.58,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        }
+      },
+      "landscapeTouchRegions": {
+        "l": {
+          "x": 0.0262,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "r": {
+          "x": 0.8488,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "dpad": {
+          "x": 0.0425,
+          "y": 0.4567,
+          "w": 0.0925,
+          "h": 0.1644
+        },
+        "x": {
+          "x": 0.8644,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "y": {
+          "x": 0.8944,
+          "y": 0.4533,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "z": {
+          "x": 0.9244,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "a": {
+          "x": 0.8644,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "b": {
+          "x": 0.8944,
+          "y": 0.5156,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "c": {
+          "x": 0.9244,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "start": {
+          "x": 0.0575,
+          "y": 0.8678,
+          "w": 0.0625,
+          "h": 0.0378
+        },
+        "mode": {
+          "x": 0.8825,
+          "y": 0.8678,
+          "w": 0.0575,
+          "h": 0.0378
+        }
+      },
+      "portraitCutoutLeft": 0.0597,
+      "portraitCutoutTop": 0.1125,
+      "portraitCutoutRight": 0.9403,
+      "portraitCutoutBottom": 0.41,
+      "cutoutLeft": 0.185,
+      "cutoutTop": 0.08,
+      "cutoutRight": 0.815,
+      "cutoutBottom": 0.92
     },
     {
-      "id": "hi_saturn__atomic_smoke_3d",
+      "id": "hi_saturn__pearl_white_3d",
       "platform": "hi_saturn",
-      "style": "atomic_smoke_3d",
-      "assetFile": "hi_saturn/atomic_smoke_3d.webp",
-      "dual": false,
-      "cutouts": [
-        {
-          "left": 0.0597,
-          "top": 0.1125,
-          "right": 0.9403,
-          "bottom": 0.41
-        }
-      ]
-    },
-    {
-      "id": "saturn__classic_3d",
-      "platform": "saturn",
-      "style": "classic_3d",
-      "assetFile": "saturn/classic_3d.webp",
-      "dual": false,
-      "cutouts": [
-        {
-          "left": 0.0597,
-          "top": 0.1125,
-          "right": 0.9403,
-          "bottom": 0.41
-        }
-      ]
-    },
-    {
-      "id": "saturn__pearl_white_3d",
-      "platform": "saturn",
       "style": "pearl_white_3d",
-      "assetFile": "saturn/pearl_white_3d.webp",
+      "assetFile": "hi_saturn/pearl_white_3d.webp",
+      "portraitAssetFile": "hi_saturn/pearl_white_3d.webp",
+      "landscapeAssetFile": "hi_saturn/pearl_white_3d_landscape.webp",
+      "file": "hi_saturn/pearl_white_3d_landscape.webp",
+      "portraitFile": "hi_saturn/pearl_white_3d.webp",
       "dual": false,
+      "dualScreen": false,
+      "width": 1600,
+      "height": 900,
+      "portraitWidth": 720,
+      "portraitHeight": 1600,
       "cutouts": [
         {
           "left": 0.0597,
@@ -104,44 +727,175 @@
           "right": 0.9403,
           "bottom": 0.41
         }
-      ]
-    },
-    {
-      "id": "saturn__cobalt_matte_3d",
-      "platform": "saturn",
-      "style": "cobalt_matte_3d",
-      "assetFile": "saturn/cobalt_matte_3d.webp",
-      "dual": false,
-      "cutouts": [
+      ],
+      "landscapeCutouts": [
         {
-          "left": 0.0597,
-          "top": 0.1125,
-          "right": 0.9403,
-          "bottom": 0.41
+          "left": 0.185,
+          "top": 0.08,
+          "right": 0.815,
+          "bottom": 0.92
         }
-      ]
-    },
-    {
-      "id": "saturn__obsidian_3d",
-      "platform": "saturn",
-      "style": "obsidian_3d",
-      "assetFile": "saturn/obsidian_3d.webp",
-      "dual": false,
-      "cutouts": [
-        {
-          "left": 0.0597,
-          "top": 0.1125,
-          "right": 0.9403,
-          "bottom": 0.41
+      ],
+      "touchRegions": {
+        "l": {
+          "x": 0.05,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "r": {
+          "x": 0.76,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "dpad": {
+          "x": 0.075,
+          "y": 0.6112,
+          "w": 0.24,
+          "h": 0.115
+        },
+        "x": {
+          "x": 0.58,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "y": {
+          "x": 0.71,
+          "y": 0.6112,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "z": {
+          "x": 0.84,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "a": {
+          "x": 0.58,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "b": {
+          "x": 0.71,
+          "y": 0.6812,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "c": {
+          "x": 0.84,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "start": {
+          "x": 0.24,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        },
+        "mode": {
+          "x": 0.58,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
         }
-      ]
+      },
+      "landscapeTouchRegions": {
+        "l": {
+          "x": 0.0262,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "r": {
+          "x": 0.8488,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "dpad": {
+          "x": 0.0425,
+          "y": 0.4567,
+          "w": 0.0925,
+          "h": 0.1644
+        },
+        "x": {
+          "x": 0.8644,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "y": {
+          "x": 0.8944,
+          "y": 0.4533,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "z": {
+          "x": 0.9244,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "a": {
+          "x": 0.8644,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "b": {
+          "x": 0.8944,
+          "y": 0.5156,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "c": {
+          "x": 0.9244,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "start": {
+          "x": 0.0575,
+          "y": 0.8678,
+          "w": 0.0625,
+          "h": 0.0378
+        },
+        "mode": {
+          "x": 0.8825,
+          "y": 0.8678,
+          "w": 0.0575,
+          "h": 0.0378
+        }
+      },
+      "portraitCutoutLeft": 0.0597,
+      "portraitCutoutTop": 0.1125,
+      "portraitCutoutRight": 0.9403,
+      "portraitCutoutBottom": 0.41,
+      "cutoutLeft": 0.185,
+      "cutoutTop": 0.08,
+      "cutoutRight": 0.815,
+      "cutoutBottom": 0.92
     },
     {
       "id": "saturn__atomic_smoke_3d",
       "platform": "saturn",
       "style": "atomic_smoke_3d",
       "assetFile": "saturn/atomic_smoke_3d.webp",
+      "portraitAssetFile": "saturn/atomic_smoke_3d.webp",
+      "landscapeAssetFile": "saturn/atomic_smoke_3d_landscape.webp",
+      "file": "saturn/atomic_smoke_3d_landscape.webp",
+      "portraitFile": "saturn/atomic_smoke_3d.webp",
       "dual": false,
+      "dualScreen": false,
+      "width": 1600,
+      "height": 900,
+      "portraitWidth": 720,
+      "portraitHeight": 1600,
       "cutouts": [
         {
           "left": 0.0597,
@@ -149,14 +903,175 @@
           "right": 0.9403,
           "bottom": 0.41
         }
-      ]
+      ],
+      "landscapeCutouts": [
+        {
+          "left": 0.185,
+          "top": 0.08,
+          "right": 0.815,
+          "bottom": 0.92
+        }
+      ],
+      "touchRegions": {
+        "l": {
+          "x": 0.05,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "r": {
+          "x": 0.76,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "dpad": {
+          "x": 0.075,
+          "y": 0.6112,
+          "w": 0.24,
+          "h": 0.115
+        },
+        "x": {
+          "x": 0.58,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "y": {
+          "x": 0.71,
+          "y": 0.6112,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "z": {
+          "x": 0.84,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "a": {
+          "x": 0.58,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "b": {
+          "x": 0.71,
+          "y": 0.6812,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "c": {
+          "x": 0.84,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "start": {
+          "x": 0.24,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        },
+        "mode": {
+          "x": 0.58,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        }
+      },
+      "landscapeTouchRegions": {
+        "l": {
+          "x": 0.0262,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "r": {
+          "x": 0.8488,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "dpad": {
+          "x": 0.0425,
+          "y": 0.4567,
+          "w": 0.0925,
+          "h": 0.1644
+        },
+        "x": {
+          "x": 0.8644,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "y": {
+          "x": 0.8944,
+          "y": 0.4533,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "z": {
+          "x": 0.9244,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "a": {
+          "x": 0.8644,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "b": {
+          "x": 0.8944,
+          "y": 0.5156,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "c": {
+          "x": 0.9244,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "start": {
+          "x": 0.0575,
+          "y": 0.8678,
+          "w": 0.0625,
+          "h": 0.0378
+        },
+        "mode": {
+          "x": 0.8825,
+          "y": 0.8678,
+          "w": 0.0575,
+          "h": 0.0378
+        }
+      },
+      "portraitCutoutLeft": 0.0597,
+      "portraitCutoutTop": 0.1125,
+      "portraitCutoutRight": 0.9403,
+      "portraitCutoutBottom": 0.41,
+      "cutoutLeft": 0.185,
+      "cutoutTop": 0.08,
+      "cutoutRight": 0.815,
+      "cutoutBottom": 0.92
     },
     {
-      "id": "stv__classic_3d",
-      "platform": "stv",
+      "id": "saturn__classic_3d",
+      "platform": "saturn",
       "style": "classic_3d",
-      "assetFile": "stv/classic_3d.webp",
+      "assetFile": "saturn/classic_3d.webp",
+      "portraitAssetFile": "saturn/classic_3d.webp",
+      "landscapeAssetFile": "saturn/classic_3d_landscape.webp",
+      "file": "saturn/classic_3d_landscape.webp",
+      "portraitFile": "saturn/classic_3d.webp",
       "dual": false,
+      "dualScreen": false,
+      "width": 1600,
+      "height": 900,
+      "portraitWidth": 720,
+      "portraitHeight": 1600,
       "cutouts": [
         {
           "left": 0.0597,
@@ -164,29 +1079,175 @@
           "right": 0.9403,
           "bottom": 0.41
         }
-      ]
-    },
-    {
-      "id": "stv__pearl_white_3d",
-      "platform": "stv",
-      "style": "pearl_white_3d",
-      "assetFile": "stv/pearl_white_3d.webp",
-      "dual": false,
-      "cutouts": [
+      ],
+      "landscapeCutouts": [
         {
-          "left": 0.0597,
-          "top": 0.1125,
-          "right": 0.9403,
-          "bottom": 0.41
+          "left": 0.185,
+          "top": 0.08,
+          "right": 0.815,
+          "bottom": 0.92
         }
-      ]
+      ],
+      "touchRegions": {
+        "l": {
+          "x": 0.05,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "r": {
+          "x": 0.76,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "dpad": {
+          "x": 0.075,
+          "y": 0.6112,
+          "w": 0.24,
+          "h": 0.115
+        },
+        "x": {
+          "x": 0.58,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "y": {
+          "x": 0.71,
+          "y": 0.6112,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "z": {
+          "x": 0.84,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "a": {
+          "x": 0.58,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "b": {
+          "x": 0.71,
+          "y": 0.6812,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "c": {
+          "x": 0.84,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "start": {
+          "x": 0.24,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        },
+        "mode": {
+          "x": 0.58,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        }
+      },
+      "landscapeTouchRegions": {
+        "l": {
+          "x": 0.0262,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "r": {
+          "x": 0.8488,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "dpad": {
+          "x": 0.0425,
+          "y": 0.4567,
+          "w": 0.0925,
+          "h": 0.1644
+        },
+        "x": {
+          "x": 0.8644,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "y": {
+          "x": 0.8944,
+          "y": 0.4533,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "z": {
+          "x": 0.9244,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "a": {
+          "x": 0.8644,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "b": {
+          "x": 0.8944,
+          "y": 0.5156,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "c": {
+          "x": 0.9244,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "start": {
+          "x": 0.0575,
+          "y": 0.8678,
+          "w": 0.0625,
+          "h": 0.0378
+        },
+        "mode": {
+          "x": 0.8825,
+          "y": 0.8678,
+          "w": 0.0575,
+          "h": 0.0378
+        }
+      },
+      "portraitCutoutLeft": 0.0597,
+      "portraitCutoutTop": 0.1125,
+      "portraitCutoutRight": 0.9403,
+      "portraitCutoutBottom": 0.41,
+      "cutoutLeft": 0.185,
+      "cutoutTop": 0.08,
+      "cutoutRight": 0.815,
+      "cutoutBottom": 0.92
     },
     {
-      "id": "stv__cobalt_matte_3d",
-      "platform": "stv",
+      "id": "saturn__cobalt_matte_3d",
+      "platform": "saturn",
       "style": "cobalt_matte_3d",
-      "assetFile": "stv/cobalt_matte_3d.webp",
+      "assetFile": "saturn/cobalt_matte_3d.webp",
+      "portraitAssetFile": "saturn/cobalt_matte_3d.webp",
+      "landscapeAssetFile": "saturn/cobalt_matte_3d_landscape.webp",
+      "file": "saturn/cobalt_matte_3d_landscape.webp",
+      "portraitFile": "saturn/cobalt_matte_3d.webp",
       "dual": false,
+      "dualScreen": false,
+      "width": 1600,
+      "height": 900,
+      "portraitWidth": 720,
+      "portraitHeight": 1600,
       "cutouts": [
         {
           "left": 0.0597,
@@ -194,14 +1255,175 @@
           "right": 0.9403,
           "bottom": 0.41
         }
-      ]
+      ],
+      "landscapeCutouts": [
+        {
+          "left": 0.185,
+          "top": 0.08,
+          "right": 0.815,
+          "bottom": 0.92
+        }
+      ],
+      "touchRegions": {
+        "l": {
+          "x": 0.05,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "r": {
+          "x": 0.76,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "dpad": {
+          "x": 0.075,
+          "y": 0.6112,
+          "w": 0.24,
+          "h": 0.115
+        },
+        "x": {
+          "x": 0.58,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "y": {
+          "x": 0.71,
+          "y": 0.6112,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "z": {
+          "x": 0.84,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "a": {
+          "x": 0.58,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "b": {
+          "x": 0.71,
+          "y": 0.6812,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "c": {
+          "x": 0.84,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "start": {
+          "x": 0.24,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        },
+        "mode": {
+          "x": 0.58,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        }
+      },
+      "landscapeTouchRegions": {
+        "l": {
+          "x": 0.0262,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "r": {
+          "x": 0.8488,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "dpad": {
+          "x": 0.0425,
+          "y": 0.4567,
+          "w": 0.0925,
+          "h": 0.1644
+        },
+        "x": {
+          "x": 0.8644,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "y": {
+          "x": 0.8944,
+          "y": 0.4533,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "z": {
+          "x": 0.9244,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "a": {
+          "x": 0.8644,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "b": {
+          "x": 0.8944,
+          "y": 0.5156,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "c": {
+          "x": 0.9244,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "start": {
+          "x": 0.0575,
+          "y": 0.8678,
+          "w": 0.0625,
+          "h": 0.0378
+        },
+        "mode": {
+          "x": 0.8825,
+          "y": 0.8678,
+          "w": 0.0575,
+          "h": 0.0378
+        }
+      },
+      "portraitCutoutLeft": 0.0597,
+      "portraitCutoutTop": 0.1125,
+      "portraitCutoutRight": 0.9403,
+      "portraitCutoutBottom": 0.41,
+      "cutoutLeft": 0.185,
+      "cutoutTop": 0.08,
+      "cutoutRight": 0.815,
+      "cutoutBottom": 0.92
     },
     {
-      "id": "stv__obsidian_3d",
-      "platform": "stv",
+      "id": "saturn__obsidian_3d",
+      "platform": "saturn",
       "style": "obsidian_3d",
-      "assetFile": "stv/obsidian_3d.webp",
+      "assetFile": "saturn/obsidian_3d.webp",
+      "portraitAssetFile": "saturn/obsidian_3d.webp",
+      "landscapeAssetFile": "saturn/obsidian_3d_landscape.webp",
+      "file": "saturn/obsidian_3d_landscape.webp",
+      "portraitFile": "saturn/obsidian_3d.webp",
       "dual": false,
+      "dualScreen": false,
+      "width": 1600,
+      "height": 900,
+      "portraitWidth": 720,
+      "portraitHeight": 1600,
       "cutouts": [
         {
           "left": 0.0597,
@@ -209,14 +1431,351 @@
           "right": 0.9403,
           "bottom": 0.41
         }
-      ]
+      ],
+      "landscapeCutouts": [
+        {
+          "left": 0.185,
+          "top": 0.08,
+          "right": 0.815,
+          "bottom": 0.92
+        }
+      ],
+      "touchRegions": {
+        "l": {
+          "x": 0.05,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "r": {
+          "x": 0.76,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "dpad": {
+          "x": 0.075,
+          "y": 0.6112,
+          "w": 0.24,
+          "h": 0.115
+        },
+        "x": {
+          "x": 0.58,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "y": {
+          "x": 0.71,
+          "y": 0.6112,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "z": {
+          "x": 0.84,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "a": {
+          "x": 0.58,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "b": {
+          "x": 0.71,
+          "y": 0.6812,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "c": {
+          "x": 0.84,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "start": {
+          "x": 0.24,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        },
+        "mode": {
+          "x": 0.58,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        }
+      },
+      "landscapeTouchRegions": {
+        "l": {
+          "x": 0.0262,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "r": {
+          "x": 0.8488,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "dpad": {
+          "x": 0.0425,
+          "y": 0.4567,
+          "w": 0.0925,
+          "h": 0.1644
+        },
+        "x": {
+          "x": 0.8644,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "y": {
+          "x": 0.8944,
+          "y": 0.4533,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "z": {
+          "x": 0.9244,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "a": {
+          "x": 0.8644,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "b": {
+          "x": 0.8944,
+          "y": 0.5156,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "c": {
+          "x": 0.9244,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "start": {
+          "x": 0.0575,
+          "y": 0.8678,
+          "w": 0.0625,
+          "h": 0.0378
+        },
+        "mode": {
+          "x": 0.8825,
+          "y": 0.8678,
+          "w": 0.0575,
+          "h": 0.0378
+        }
+      },
+      "portraitCutoutLeft": 0.0597,
+      "portraitCutoutTop": 0.1125,
+      "portraitCutoutRight": 0.9403,
+      "portraitCutoutBottom": 0.41,
+      "cutoutLeft": 0.185,
+      "cutoutTop": 0.08,
+      "cutoutRight": 0.815,
+      "cutoutBottom": 0.92
+    },
+    {
+      "id": "saturn__pearl_white_3d",
+      "platform": "saturn",
+      "style": "pearl_white_3d",
+      "assetFile": "saturn/pearl_white_3d.webp",
+      "portraitAssetFile": "saturn/pearl_white_3d.webp",
+      "landscapeAssetFile": "saturn/pearl_white_3d_landscape.webp",
+      "file": "saturn/pearl_white_3d_landscape.webp",
+      "portraitFile": "saturn/pearl_white_3d.webp",
+      "dual": false,
+      "dualScreen": false,
+      "width": 1600,
+      "height": 900,
+      "portraitWidth": 720,
+      "portraitHeight": 1600,
+      "cutouts": [
+        {
+          "left": 0.0597,
+          "top": 0.1125,
+          "right": 0.9403,
+          "bottom": 0.41
+        }
+      ],
+      "landscapeCutouts": [
+        {
+          "left": 0.185,
+          "top": 0.08,
+          "right": 0.815,
+          "bottom": 0.92
+        }
+      ],
+      "touchRegions": {
+        "l": {
+          "x": 0.05,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "r": {
+          "x": 0.76,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "dpad": {
+          "x": 0.075,
+          "y": 0.6112,
+          "w": 0.24,
+          "h": 0.115
+        },
+        "x": {
+          "x": 0.58,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "y": {
+          "x": 0.71,
+          "y": 0.6112,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "z": {
+          "x": 0.84,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "a": {
+          "x": 0.58,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "b": {
+          "x": 0.71,
+          "y": 0.6812,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "c": {
+          "x": 0.84,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "start": {
+          "x": 0.24,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        },
+        "mode": {
+          "x": 0.58,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        }
+      },
+      "landscapeTouchRegions": {
+        "l": {
+          "x": 0.0262,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "r": {
+          "x": 0.8488,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "dpad": {
+          "x": 0.0425,
+          "y": 0.4567,
+          "w": 0.0925,
+          "h": 0.1644
+        },
+        "x": {
+          "x": 0.8644,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "y": {
+          "x": 0.8944,
+          "y": 0.4533,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "z": {
+          "x": 0.9244,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "a": {
+          "x": 0.8644,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "b": {
+          "x": 0.8944,
+          "y": 0.5156,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "c": {
+          "x": 0.9244,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "start": {
+          "x": 0.0575,
+          "y": 0.8678,
+          "w": 0.0625,
+          "h": 0.0378
+        },
+        "mode": {
+          "x": 0.8825,
+          "y": 0.8678,
+          "w": 0.0575,
+          "h": 0.0378
+        }
+      },
+      "portraitCutoutLeft": 0.0597,
+      "portraitCutoutTop": 0.1125,
+      "portraitCutoutRight": 0.9403,
+      "portraitCutoutBottom": 0.41,
+      "cutoutLeft": 0.185,
+      "cutoutTop": 0.08,
+      "cutoutRight": 0.815,
+      "cutoutBottom": 0.92
     },
     {
       "id": "stv__atomic_smoke_3d",
       "platform": "stv",
       "style": "atomic_smoke_3d",
       "assetFile": "stv/atomic_smoke_3d.webp",
+      "portraitAssetFile": "stv/atomic_smoke_3d.webp",
+      "landscapeAssetFile": "stv/atomic_smoke_3d_landscape.webp",
+      "file": "stv/atomic_smoke_3d_landscape.webp",
+      "portraitFile": "stv/atomic_smoke_3d.webp",
       "dual": false,
+      "dualScreen": false,
+      "width": 1600,
+      "height": 900,
+      "portraitWidth": 720,
+      "portraitHeight": 1600,
       "cutouts": [
         {
           "left": 0.0597,
@@ -224,14 +1783,175 @@
           "right": 0.9403,
           "bottom": 0.41
         }
-      ]
+      ],
+      "landscapeCutouts": [
+        {
+          "left": 0.185,
+          "top": 0.08,
+          "right": 0.815,
+          "bottom": 0.92
+        }
+      ],
+      "touchRegions": {
+        "l": {
+          "x": 0.05,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "r": {
+          "x": 0.76,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "dpad": {
+          "x": 0.075,
+          "y": 0.6112,
+          "w": 0.24,
+          "h": 0.115
+        },
+        "x": {
+          "x": 0.58,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "y": {
+          "x": 0.71,
+          "y": 0.6112,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "z": {
+          "x": 0.84,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "a": {
+          "x": 0.58,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "b": {
+          "x": 0.71,
+          "y": 0.6812,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "c": {
+          "x": 0.84,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "start": {
+          "x": 0.24,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        },
+        "mode": {
+          "x": 0.58,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        }
+      },
+      "landscapeTouchRegions": {
+        "l": {
+          "x": 0.0262,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "r": {
+          "x": 0.8488,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "dpad": {
+          "x": 0.0425,
+          "y": 0.4567,
+          "w": 0.0925,
+          "h": 0.1644
+        },
+        "x": {
+          "x": 0.8644,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "y": {
+          "x": 0.8944,
+          "y": 0.4533,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "z": {
+          "x": 0.9244,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "a": {
+          "x": 0.8644,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "b": {
+          "x": 0.8944,
+          "y": 0.5156,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "c": {
+          "x": 0.9244,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "start": {
+          "x": 0.0575,
+          "y": 0.8678,
+          "w": 0.0625,
+          "h": 0.0378
+        },
+        "mode": {
+          "x": 0.8825,
+          "y": 0.8678,
+          "w": 0.0575,
+          "h": 0.0378
+        }
+      },
+      "portraitCutoutLeft": 0.0597,
+      "portraitCutoutTop": 0.1125,
+      "portraitCutoutRight": 0.9403,
+      "portraitCutoutBottom": 0.41,
+      "cutoutLeft": 0.185,
+      "cutoutTop": 0.08,
+      "cutoutRight": 0.815,
+      "cutoutBottom": 0.92
     },
     {
-      "id": "v_saturn__classic_3d",
-      "platform": "v_saturn",
+      "id": "stv__classic_3d",
+      "platform": "stv",
       "style": "classic_3d",
-      "assetFile": "v_saturn/classic_3d.webp",
+      "assetFile": "stv/classic_3d.webp",
+      "portraitAssetFile": "stv/classic_3d.webp",
+      "landscapeAssetFile": "stv/classic_3d_landscape.webp",
+      "file": "stv/classic_3d_landscape.webp",
+      "portraitFile": "stv/classic_3d.webp",
       "dual": false,
+      "dualScreen": false,
+      "width": 1600,
+      "height": 900,
+      "portraitWidth": 720,
+      "portraitHeight": 1600,
       "cutouts": [
         {
           "left": 0.0597,
@@ -239,29 +1959,175 @@
           "right": 0.9403,
           "bottom": 0.41
         }
-      ]
-    },
-    {
-      "id": "v_saturn__pearl_white_3d",
-      "platform": "v_saturn",
-      "style": "pearl_white_3d",
-      "assetFile": "v_saturn/pearl_white_3d.webp",
-      "dual": false,
-      "cutouts": [
+      ],
+      "landscapeCutouts": [
         {
-          "left": 0.0597,
-          "top": 0.1125,
-          "right": 0.9403,
-          "bottom": 0.41
+          "left": 0.185,
+          "top": 0.08,
+          "right": 0.815,
+          "bottom": 0.92
         }
-      ]
+      ],
+      "touchRegions": {
+        "l": {
+          "x": 0.05,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "r": {
+          "x": 0.76,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "dpad": {
+          "x": 0.075,
+          "y": 0.6112,
+          "w": 0.24,
+          "h": 0.115
+        },
+        "x": {
+          "x": 0.58,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "y": {
+          "x": 0.71,
+          "y": 0.6112,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "z": {
+          "x": 0.84,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "a": {
+          "x": 0.58,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "b": {
+          "x": 0.71,
+          "y": 0.6812,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "c": {
+          "x": 0.84,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "start": {
+          "x": 0.24,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        },
+        "mode": {
+          "x": 0.58,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        }
+      },
+      "landscapeTouchRegions": {
+        "l": {
+          "x": 0.0262,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "r": {
+          "x": 0.8488,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "dpad": {
+          "x": 0.0425,
+          "y": 0.4567,
+          "w": 0.0925,
+          "h": 0.1644
+        },
+        "x": {
+          "x": 0.8644,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "y": {
+          "x": 0.8944,
+          "y": 0.4533,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "z": {
+          "x": 0.9244,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "a": {
+          "x": 0.8644,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "b": {
+          "x": 0.8944,
+          "y": 0.5156,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "c": {
+          "x": 0.9244,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "start": {
+          "x": 0.0575,
+          "y": 0.8678,
+          "w": 0.0625,
+          "h": 0.0378
+        },
+        "mode": {
+          "x": 0.8825,
+          "y": 0.8678,
+          "w": 0.0575,
+          "h": 0.0378
+        }
+      },
+      "portraitCutoutLeft": 0.0597,
+      "portraitCutoutTop": 0.1125,
+      "portraitCutoutRight": 0.9403,
+      "portraitCutoutBottom": 0.41,
+      "cutoutLeft": 0.185,
+      "cutoutTop": 0.08,
+      "cutoutRight": 0.815,
+      "cutoutBottom": 0.92
     },
     {
-      "id": "v_saturn__cobalt_matte_3d",
-      "platform": "v_saturn",
+      "id": "stv__cobalt_matte_3d",
+      "platform": "stv",
       "style": "cobalt_matte_3d",
-      "assetFile": "v_saturn/cobalt_matte_3d.webp",
+      "assetFile": "stv/cobalt_matte_3d.webp",
+      "portraitAssetFile": "stv/cobalt_matte_3d.webp",
+      "landscapeAssetFile": "stv/cobalt_matte_3d_landscape.webp",
+      "file": "stv/cobalt_matte_3d_landscape.webp",
+      "portraitFile": "stv/cobalt_matte_3d.webp",
       "dual": false,
+      "dualScreen": false,
+      "width": 1600,
+      "height": 900,
+      "portraitWidth": 720,
+      "portraitHeight": 1600,
       "cutouts": [
         {
           "left": 0.0597,
@@ -269,14 +2135,175 @@
           "right": 0.9403,
           "bottom": 0.41
         }
-      ]
+      ],
+      "landscapeCutouts": [
+        {
+          "left": 0.185,
+          "top": 0.08,
+          "right": 0.815,
+          "bottom": 0.92
+        }
+      ],
+      "touchRegions": {
+        "l": {
+          "x": 0.05,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "r": {
+          "x": 0.76,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "dpad": {
+          "x": 0.075,
+          "y": 0.6112,
+          "w": 0.24,
+          "h": 0.115
+        },
+        "x": {
+          "x": 0.58,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "y": {
+          "x": 0.71,
+          "y": 0.6112,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "z": {
+          "x": 0.84,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "a": {
+          "x": 0.58,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "b": {
+          "x": 0.71,
+          "y": 0.6812,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "c": {
+          "x": 0.84,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "start": {
+          "x": 0.24,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        },
+        "mode": {
+          "x": 0.58,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        }
+      },
+      "landscapeTouchRegions": {
+        "l": {
+          "x": 0.0262,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "r": {
+          "x": 0.8488,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "dpad": {
+          "x": 0.0425,
+          "y": 0.4567,
+          "w": 0.0925,
+          "h": 0.1644
+        },
+        "x": {
+          "x": 0.8644,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "y": {
+          "x": 0.8944,
+          "y": 0.4533,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "z": {
+          "x": 0.9244,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "a": {
+          "x": 0.8644,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "b": {
+          "x": 0.8944,
+          "y": 0.5156,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "c": {
+          "x": 0.9244,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "start": {
+          "x": 0.0575,
+          "y": 0.8678,
+          "w": 0.0625,
+          "h": 0.0378
+        },
+        "mode": {
+          "x": 0.8825,
+          "y": 0.8678,
+          "w": 0.0575,
+          "h": 0.0378
+        }
+      },
+      "portraitCutoutLeft": 0.0597,
+      "portraitCutoutTop": 0.1125,
+      "portraitCutoutRight": 0.9403,
+      "portraitCutoutBottom": 0.41,
+      "cutoutLeft": 0.185,
+      "cutoutTop": 0.08,
+      "cutoutRight": 0.815,
+      "cutoutBottom": 0.92
     },
     {
-      "id": "v_saturn__obsidian_3d",
-      "platform": "v_saturn",
+      "id": "stv__obsidian_3d",
+      "platform": "stv",
       "style": "obsidian_3d",
-      "assetFile": "v_saturn/obsidian_3d.webp",
+      "assetFile": "stv/obsidian_3d.webp",
+      "portraitAssetFile": "stv/obsidian_3d.webp",
+      "landscapeAssetFile": "stv/obsidian_3d_landscape.webp",
+      "file": "stv/obsidian_3d_landscape.webp",
+      "portraitFile": "stv/obsidian_3d.webp",
       "dual": false,
+      "dualScreen": false,
+      "width": 1600,
+      "height": 900,
+      "portraitWidth": 720,
+      "portraitHeight": 1600,
       "cutouts": [
         {
           "left": 0.0597,
@@ -284,14 +2311,351 @@
           "right": 0.9403,
           "bottom": 0.41
         }
-      ]
+      ],
+      "landscapeCutouts": [
+        {
+          "left": 0.185,
+          "top": 0.08,
+          "right": 0.815,
+          "bottom": 0.92
+        }
+      ],
+      "touchRegions": {
+        "l": {
+          "x": 0.05,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "r": {
+          "x": 0.76,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "dpad": {
+          "x": 0.075,
+          "y": 0.6112,
+          "w": 0.24,
+          "h": 0.115
+        },
+        "x": {
+          "x": 0.58,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "y": {
+          "x": 0.71,
+          "y": 0.6112,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "z": {
+          "x": 0.84,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "a": {
+          "x": 0.58,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "b": {
+          "x": 0.71,
+          "y": 0.6812,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "c": {
+          "x": 0.84,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "start": {
+          "x": 0.24,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        },
+        "mode": {
+          "x": 0.58,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        }
+      },
+      "landscapeTouchRegions": {
+        "l": {
+          "x": 0.0262,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "r": {
+          "x": 0.8488,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "dpad": {
+          "x": 0.0425,
+          "y": 0.4567,
+          "w": 0.0925,
+          "h": 0.1644
+        },
+        "x": {
+          "x": 0.8644,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "y": {
+          "x": 0.8944,
+          "y": 0.4533,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "z": {
+          "x": 0.9244,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "a": {
+          "x": 0.8644,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "b": {
+          "x": 0.8944,
+          "y": 0.5156,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "c": {
+          "x": 0.9244,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "start": {
+          "x": 0.0575,
+          "y": 0.8678,
+          "w": 0.0625,
+          "h": 0.0378
+        },
+        "mode": {
+          "x": 0.8825,
+          "y": 0.8678,
+          "w": 0.0575,
+          "h": 0.0378
+        }
+      },
+      "portraitCutoutLeft": 0.0597,
+      "portraitCutoutTop": 0.1125,
+      "portraitCutoutRight": 0.9403,
+      "portraitCutoutBottom": 0.41,
+      "cutoutLeft": 0.185,
+      "cutoutTop": 0.08,
+      "cutoutRight": 0.815,
+      "cutoutBottom": 0.92
+    },
+    {
+      "id": "stv__pearl_white_3d",
+      "platform": "stv",
+      "style": "pearl_white_3d",
+      "assetFile": "stv/pearl_white_3d.webp",
+      "portraitAssetFile": "stv/pearl_white_3d.webp",
+      "landscapeAssetFile": "stv/pearl_white_3d_landscape.webp",
+      "file": "stv/pearl_white_3d_landscape.webp",
+      "portraitFile": "stv/pearl_white_3d.webp",
+      "dual": false,
+      "dualScreen": false,
+      "width": 1600,
+      "height": 900,
+      "portraitWidth": 720,
+      "portraitHeight": 1600,
+      "cutouts": [
+        {
+          "left": 0.0597,
+          "top": 0.1125,
+          "right": 0.9403,
+          "bottom": 0.41
+        }
+      ],
+      "landscapeCutouts": [
+        {
+          "left": 0.185,
+          "top": 0.08,
+          "right": 0.815,
+          "bottom": 0.92
+        }
+      ],
+      "touchRegions": {
+        "l": {
+          "x": 0.05,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "r": {
+          "x": 0.76,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "dpad": {
+          "x": 0.075,
+          "y": 0.6112,
+          "w": 0.24,
+          "h": 0.115
+        },
+        "x": {
+          "x": 0.58,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "y": {
+          "x": 0.71,
+          "y": 0.6112,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "z": {
+          "x": 0.84,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "a": {
+          "x": 0.58,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "b": {
+          "x": 0.71,
+          "y": 0.6812,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "c": {
+          "x": 0.84,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "start": {
+          "x": 0.24,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        },
+        "mode": {
+          "x": 0.58,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        }
+      },
+      "landscapeTouchRegions": {
+        "l": {
+          "x": 0.0262,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "r": {
+          "x": 0.8488,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "dpad": {
+          "x": 0.0425,
+          "y": 0.4567,
+          "w": 0.0925,
+          "h": 0.1644
+        },
+        "x": {
+          "x": 0.8644,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "y": {
+          "x": 0.8944,
+          "y": 0.4533,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "z": {
+          "x": 0.9244,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "a": {
+          "x": 0.8644,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "b": {
+          "x": 0.8944,
+          "y": 0.5156,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "c": {
+          "x": 0.9244,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "start": {
+          "x": 0.0575,
+          "y": 0.8678,
+          "w": 0.0625,
+          "h": 0.0378
+        },
+        "mode": {
+          "x": 0.8825,
+          "y": 0.8678,
+          "w": 0.0575,
+          "h": 0.0378
+        }
+      },
+      "portraitCutoutLeft": 0.0597,
+      "portraitCutoutTop": 0.1125,
+      "portraitCutoutRight": 0.9403,
+      "portraitCutoutBottom": 0.41,
+      "cutoutLeft": 0.185,
+      "cutoutTop": 0.08,
+      "cutoutRight": 0.815,
+      "cutoutBottom": 0.92
     },
     {
       "id": "v_saturn__atomic_smoke_3d",
       "platform": "v_saturn",
       "style": "atomic_smoke_3d",
       "assetFile": "v_saturn/atomic_smoke_3d.webp",
+      "portraitAssetFile": "v_saturn/atomic_smoke_3d.webp",
+      "landscapeAssetFile": "v_saturn/atomic_smoke_3d_landscape.webp",
+      "file": "v_saturn/atomic_smoke_3d_landscape.webp",
+      "portraitFile": "v_saturn/atomic_smoke_3d.webp",
       "dual": false,
+      "dualScreen": false,
+      "width": 1600,
+      "height": 900,
+      "portraitWidth": 720,
+      "portraitHeight": 1600,
       "cutouts": [
         {
           "left": 0.0597,
@@ -299,7 +2663,863 @@
           "right": 0.9403,
           "bottom": 0.41
         }
-      ]
+      ],
+      "landscapeCutouts": [
+        {
+          "left": 0.185,
+          "top": 0.08,
+          "right": 0.815,
+          "bottom": 0.92
+        }
+      ],
+      "touchRegions": {
+        "l": {
+          "x": 0.05,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "r": {
+          "x": 0.76,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "dpad": {
+          "x": 0.075,
+          "y": 0.6112,
+          "w": 0.24,
+          "h": 0.115
+        },
+        "x": {
+          "x": 0.58,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "y": {
+          "x": 0.71,
+          "y": 0.6112,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "z": {
+          "x": 0.84,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "a": {
+          "x": 0.58,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "b": {
+          "x": 0.71,
+          "y": 0.6812,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "c": {
+          "x": 0.84,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "start": {
+          "x": 0.24,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        },
+        "mode": {
+          "x": 0.58,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        }
+      },
+      "landscapeTouchRegions": {
+        "l": {
+          "x": 0.0262,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "r": {
+          "x": 0.8488,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "dpad": {
+          "x": 0.0425,
+          "y": 0.4567,
+          "w": 0.0925,
+          "h": 0.1644
+        },
+        "x": {
+          "x": 0.8644,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "y": {
+          "x": 0.8944,
+          "y": 0.4533,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "z": {
+          "x": 0.9244,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "a": {
+          "x": 0.8644,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "b": {
+          "x": 0.8944,
+          "y": 0.5156,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "c": {
+          "x": 0.9244,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "start": {
+          "x": 0.0575,
+          "y": 0.8678,
+          "w": 0.0625,
+          "h": 0.0378
+        },
+        "mode": {
+          "x": 0.8825,
+          "y": 0.8678,
+          "w": 0.0575,
+          "h": 0.0378
+        }
+      },
+      "portraitCutoutLeft": 0.0597,
+      "portraitCutoutTop": 0.1125,
+      "portraitCutoutRight": 0.9403,
+      "portraitCutoutBottom": 0.41,
+      "cutoutLeft": 0.185,
+      "cutoutTop": 0.08,
+      "cutoutRight": 0.815,
+      "cutoutBottom": 0.92
+    },
+    {
+      "id": "v_saturn__classic_3d",
+      "platform": "v_saturn",
+      "style": "classic_3d",
+      "assetFile": "v_saturn/classic_3d.webp",
+      "portraitAssetFile": "v_saturn/classic_3d.webp",
+      "landscapeAssetFile": "v_saturn/classic_3d_landscape.webp",
+      "file": "v_saturn/classic_3d_landscape.webp",
+      "portraitFile": "v_saturn/classic_3d.webp",
+      "dual": false,
+      "dualScreen": false,
+      "width": 1600,
+      "height": 900,
+      "portraitWidth": 720,
+      "portraitHeight": 1600,
+      "cutouts": [
+        {
+          "left": 0.0597,
+          "top": 0.1125,
+          "right": 0.9403,
+          "bottom": 0.41
+        }
+      ],
+      "landscapeCutouts": [
+        {
+          "left": 0.185,
+          "top": 0.08,
+          "right": 0.815,
+          "bottom": 0.92
+        }
+      ],
+      "touchRegions": {
+        "l": {
+          "x": 0.05,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "r": {
+          "x": 0.76,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "dpad": {
+          "x": 0.075,
+          "y": 0.6112,
+          "w": 0.24,
+          "h": 0.115
+        },
+        "x": {
+          "x": 0.58,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "y": {
+          "x": 0.71,
+          "y": 0.6112,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "z": {
+          "x": 0.84,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "a": {
+          "x": 0.58,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "b": {
+          "x": 0.71,
+          "y": 0.6812,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "c": {
+          "x": 0.84,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "start": {
+          "x": 0.24,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        },
+        "mode": {
+          "x": 0.58,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        }
+      },
+      "landscapeTouchRegions": {
+        "l": {
+          "x": 0.0262,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "r": {
+          "x": 0.8488,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "dpad": {
+          "x": 0.0425,
+          "y": 0.4567,
+          "w": 0.0925,
+          "h": 0.1644
+        },
+        "x": {
+          "x": 0.8644,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "y": {
+          "x": 0.8944,
+          "y": 0.4533,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "z": {
+          "x": 0.9244,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "a": {
+          "x": 0.8644,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "b": {
+          "x": 0.8944,
+          "y": 0.5156,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "c": {
+          "x": 0.9244,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "start": {
+          "x": 0.0575,
+          "y": 0.8678,
+          "w": 0.0625,
+          "h": 0.0378
+        },
+        "mode": {
+          "x": 0.8825,
+          "y": 0.8678,
+          "w": 0.0575,
+          "h": 0.0378
+        }
+      },
+      "portraitCutoutLeft": 0.0597,
+      "portraitCutoutTop": 0.1125,
+      "portraitCutoutRight": 0.9403,
+      "portraitCutoutBottom": 0.41,
+      "cutoutLeft": 0.185,
+      "cutoutTop": 0.08,
+      "cutoutRight": 0.815,
+      "cutoutBottom": 0.92
+    },
+    {
+      "id": "v_saturn__cobalt_matte_3d",
+      "platform": "v_saturn",
+      "style": "cobalt_matte_3d",
+      "assetFile": "v_saturn/cobalt_matte_3d.webp",
+      "portraitAssetFile": "v_saturn/cobalt_matte_3d.webp",
+      "landscapeAssetFile": "v_saturn/cobalt_matte_3d_landscape.webp",
+      "file": "v_saturn/cobalt_matte_3d_landscape.webp",
+      "portraitFile": "v_saturn/cobalt_matte_3d.webp",
+      "dual": false,
+      "dualScreen": false,
+      "width": 1600,
+      "height": 900,
+      "portraitWidth": 720,
+      "portraitHeight": 1600,
+      "cutouts": [
+        {
+          "left": 0.0597,
+          "top": 0.1125,
+          "right": 0.9403,
+          "bottom": 0.41
+        }
+      ],
+      "landscapeCutouts": [
+        {
+          "left": 0.185,
+          "top": 0.08,
+          "right": 0.815,
+          "bottom": 0.92
+        }
+      ],
+      "touchRegions": {
+        "l": {
+          "x": 0.05,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "r": {
+          "x": 0.76,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "dpad": {
+          "x": 0.075,
+          "y": 0.6112,
+          "w": 0.24,
+          "h": 0.115
+        },
+        "x": {
+          "x": 0.58,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "y": {
+          "x": 0.71,
+          "y": 0.6112,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "z": {
+          "x": 0.84,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "a": {
+          "x": 0.58,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "b": {
+          "x": 0.71,
+          "y": 0.6812,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "c": {
+          "x": 0.84,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "start": {
+          "x": 0.24,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        },
+        "mode": {
+          "x": 0.58,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        }
+      },
+      "landscapeTouchRegions": {
+        "l": {
+          "x": 0.0262,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "r": {
+          "x": 0.8488,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "dpad": {
+          "x": 0.0425,
+          "y": 0.4567,
+          "w": 0.0925,
+          "h": 0.1644
+        },
+        "x": {
+          "x": 0.8644,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "y": {
+          "x": 0.8944,
+          "y": 0.4533,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "z": {
+          "x": 0.9244,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "a": {
+          "x": 0.8644,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "b": {
+          "x": 0.8944,
+          "y": 0.5156,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "c": {
+          "x": 0.9244,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "start": {
+          "x": 0.0575,
+          "y": 0.8678,
+          "w": 0.0625,
+          "h": 0.0378
+        },
+        "mode": {
+          "x": 0.8825,
+          "y": 0.8678,
+          "w": 0.0575,
+          "h": 0.0378
+        }
+      },
+      "portraitCutoutLeft": 0.0597,
+      "portraitCutoutTop": 0.1125,
+      "portraitCutoutRight": 0.9403,
+      "portraitCutoutBottom": 0.41,
+      "cutoutLeft": 0.185,
+      "cutoutTop": 0.08,
+      "cutoutRight": 0.815,
+      "cutoutBottom": 0.92
+    },
+    {
+      "id": "v_saturn__obsidian_3d",
+      "platform": "v_saturn",
+      "style": "obsidian_3d",
+      "assetFile": "v_saturn/obsidian_3d.webp",
+      "portraitAssetFile": "v_saturn/obsidian_3d.webp",
+      "landscapeAssetFile": "v_saturn/obsidian_3d_landscape.webp",
+      "file": "v_saturn/obsidian_3d_landscape.webp",
+      "portraitFile": "v_saturn/obsidian_3d.webp",
+      "dual": false,
+      "dualScreen": false,
+      "width": 1600,
+      "height": 900,
+      "portraitWidth": 720,
+      "portraitHeight": 1600,
+      "cutouts": [
+        {
+          "left": 0.0597,
+          "top": 0.1125,
+          "right": 0.9403,
+          "bottom": 0.41
+        }
+      ],
+      "landscapeCutouts": [
+        {
+          "left": 0.185,
+          "top": 0.08,
+          "right": 0.815,
+          "bottom": 0.92
+        }
+      ],
+      "touchRegions": {
+        "l": {
+          "x": 0.05,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "r": {
+          "x": 0.76,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "dpad": {
+          "x": 0.075,
+          "y": 0.6112,
+          "w": 0.24,
+          "h": 0.115
+        },
+        "x": {
+          "x": 0.58,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "y": {
+          "x": 0.71,
+          "y": 0.6112,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "z": {
+          "x": 0.84,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "a": {
+          "x": 0.58,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "b": {
+          "x": 0.71,
+          "y": 0.6812,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "c": {
+          "x": 0.84,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "start": {
+          "x": 0.24,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        },
+        "mode": {
+          "x": 0.58,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        }
+      },
+      "landscapeTouchRegions": {
+        "l": {
+          "x": 0.0262,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "r": {
+          "x": 0.8488,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "dpad": {
+          "x": 0.0425,
+          "y": 0.4567,
+          "w": 0.0925,
+          "h": 0.1644
+        },
+        "x": {
+          "x": 0.8644,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "y": {
+          "x": 0.8944,
+          "y": 0.4533,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "z": {
+          "x": 0.9244,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "a": {
+          "x": 0.8644,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "b": {
+          "x": 0.8944,
+          "y": 0.5156,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "c": {
+          "x": 0.9244,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "start": {
+          "x": 0.0575,
+          "y": 0.8678,
+          "w": 0.0625,
+          "h": 0.0378
+        },
+        "mode": {
+          "x": 0.8825,
+          "y": 0.8678,
+          "w": 0.0575,
+          "h": 0.0378
+        }
+      },
+      "portraitCutoutLeft": 0.0597,
+      "portraitCutoutTop": 0.1125,
+      "portraitCutoutRight": 0.9403,
+      "portraitCutoutBottom": 0.41,
+      "cutoutLeft": 0.185,
+      "cutoutTop": 0.08,
+      "cutoutRight": 0.815,
+      "cutoutBottom": 0.92
+    },
+    {
+      "id": "v_saturn__pearl_white_3d",
+      "platform": "v_saturn",
+      "style": "pearl_white_3d",
+      "assetFile": "v_saturn/pearl_white_3d.webp",
+      "portraitAssetFile": "v_saturn/pearl_white_3d.webp",
+      "landscapeAssetFile": "v_saturn/pearl_white_3d_landscape.webp",
+      "file": "v_saturn/pearl_white_3d_landscape.webp",
+      "portraitFile": "v_saturn/pearl_white_3d.webp",
+      "dual": false,
+      "dualScreen": false,
+      "width": 1600,
+      "height": 900,
+      "portraitWidth": 720,
+      "portraitHeight": 1600,
+      "cutouts": [
+        {
+          "left": 0.0597,
+          "top": 0.1125,
+          "right": 0.9403,
+          "bottom": 0.41
+        }
+      ],
+      "landscapeCutouts": [
+        {
+          "left": 0.185,
+          "top": 0.08,
+          "right": 0.815,
+          "bottom": 0.92
+        }
+      ],
+      "touchRegions": {
+        "l": {
+          "x": 0.05,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "r": {
+          "x": 0.76,
+          "y": 0.46,
+          "w": 0.19,
+          "h": 0.032
+        },
+        "dpad": {
+          "x": 0.075,
+          "y": 0.6112,
+          "w": 0.24,
+          "h": 0.115
+        },
+        "x": {
+          "x": 0.58,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "y": {
+          "x": 0.71,
+          "y": 0.6112,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "z": {
+          "x": 0.84,
+          "y": 0.6212,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "a": {
+          "x": 0.58,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "b": {
+          "x": 0.71,
+          "y": 0.6812,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "c": {
+          "x": 0.84,
+          "y": 0.6912,
+          "w": 0.1,
+          "h": 0.048
+        },
+        "start": {
+          "x": 0.24,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        },
+        "mode": {
+          "x": 0.58,
+          "y": 0.885,
+          "w": 0.18,
+          "h": 0.03
+        }
+      },
+      "landscapeTouchRegions": {
+        "l": {
+          "x": 0.0262,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "r": {
+          "x": 0.8488,
+          "y": 0.04,
+          "w": 0.125,
+          "h": 0.0444
+        },
+        "dpad": {
+          "x": 0.0425,
+          "y": 0.4567,
+          "w": 0.0925,
+          "h": 0.1644
+        },
+        "x": {
+          "x": 0.8644,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "y": {
+          "x": 0.8944,
+          "y": 0.4533,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "z": {
+          "x": 0.9244,
+          "y": 0.4667,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "a": {
+          "x": 0.8644,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "b": {
+          "x": 0.8944,
+          "y": 0.5156,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "c": {
+          "x": 0.9244,
+          "y": 0.5289,
+          "w": 0.0338,
+          "h": 0.06
+        },
+        "start": {
+          "x": 0.0575,
+          "y": 0.8678,
+          "w": 0.0625,
+          "h": 0.0378
+        },
+        "mode": {
+          "x": 0.8825,
+          "y": 0.8678,
+          "w": 0.0575,
+          "h": 0.0378
+        }
+      },
+      "portraitCutoutLeft": 0.0597,
+      "portraitCutoutTop": 0.1125,
+      "portraitCutoutRight": 0.9403,
+      "portraitCutoutBottom": 0.41,
+      "cutoutLeft": 0.185,
+      "cutoutTop": 0.08,
+      "cutoutRight": 0.815,
+      "cutoutBottom": 0.92
     }
   ]
 }
