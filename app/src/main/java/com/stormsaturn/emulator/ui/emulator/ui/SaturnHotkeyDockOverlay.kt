@@ -337,7 +337,7 @@ internal fun SaturnHotkeyDockOverlay(
         val totalWidthPx = with(density) { maxWidth.toPx() }
 
         if (!isLandscape) {
-            // Portrait: unified clean top hotkey strip strictly ABOVE viewport/bezel respecting statusBars & cutout
+            // PortraitDockBar: unified edge-to-edge full-width rectangular top hotkey strip strictly ABOVE viewport/bezel
             val barH = 46.dp
             val fitBtnDp = ((maxWidth - 16.dp - 42.dp) / 8f).coerceIn(30.dp, 40.dp)
             val portraitBtnDp = minOf(36.dp, fitBtnDp).coerceIn(30.dp, 40.dp)
@@ -352,8 +352,8 @@ internal fun SaturnHotkeyDockOverlay(
                             .only(WindowInsetsSides.Top),
                     )
                     .height(barH)
-                    .background(STORM_HOTKEY_DOCK_BG)
-                    .border(0.8.dp, STORM_HOTKEY_CRIMSON.copy(alpha = 0.28f)),
+                    .background(STORM_HOTKEY_DOCK_BG, androidx.compose.ui.graphics.RectangleShape)
+                    .border(0.8.dp, STORM_HOTKEY_CRIMSON.copy(alpha = 0.28f), androidx.compose.ui.graphics.RectangleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Row(
