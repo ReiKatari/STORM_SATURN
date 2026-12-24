@@ -115,7 +115,7 @@
     <string name="rom_ra_cover_enabled_summary">Show the official RetroAchievements game badge as the ROM cover. The badge appears once you\'ve opened the ROM at least once with a RetroAchievements session active.</string>
     <string name="rom_view_mode_grid">Grid</string>
     <string name="rom_view_mode_list">List</string>
-    <string name="rom_filter_all">All</string>
+    <string name="rom_filter_all">All Games</string>
     <string name="rom_filter_favorites">Favorites</string>
     <string name="rom_filter_retro_achievements">RetroAchievements</string>
     <string name="rom_filter_retro_achievements_empty">No games with RetroAchievements found</string>

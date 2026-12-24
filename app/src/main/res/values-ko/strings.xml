@@ -502,7 +502,7 @@
     <string name="rom_filter_all">전체</string>
     <string name="rom_filter_favorites">즐겨찾기</string>
     <string name="rom_filter_mod_empty">선택한 MOD 필터와 일치하는 게임이 없습니다.</string>
-    <string name="rom_filter_mods_all">모든 MOD</string>
+    <string name="rom_filter_mods_all">모든 모드</string>
     <string name="rom_filter_retro_achievements_empty">RetroAchievements 지원 게임을 찾을 수 없습니다</string>
     <string name="rom_games_count">%1$d개 게임</string>
     <string name="rom_icon_filtering">아이콘 필터링</string>
@@ -639,7 +639,7 @@
     <string name="sgw_sort_translations_first">번역 우선</string>
     <string name="sgw_status_installed">설치됨</string>
     <string name="sgw_store_subtitle">DS 및 DSi 카탈로그 및 러시아어 현지화</string>
-    <string name="sgw_tab_all_platforms">All</string>
+    <string name="sgw_tab_all_platforms">모든 플랫폼</string>
     <string name="sgw_tab_translations">번역</string>
     <string name="sgw_tab_updates">업데이트 (%1$d)</string>
     <string name="sgw_trans_type_full">완전 번역</string>

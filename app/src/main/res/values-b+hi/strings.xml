@@ -501,7 +501,7 @@
     <string name="rom_filter_all">सभी</string>
     <string name="rom_filter_favorites">पसंदीदा</string>
     <string name="rom_filter_mod_empty">चयनित MOD फ़िल्टर से कोई गेम मेल नहीं खाता।</string>
-    <string name="rom_filter_mods_all">सभी MOD</string>
+    <string name="rom_filter_mods_all">सभी मॉड</string>
     <string name="rom_filter_retro_achievements_empty">RetroAchievements वाला कोई गेम नहीं मिला</string>
     <string name="rom_games_count">%1$d गेम</string>
     <string name="rom_icon_filtering">आइकन फ़िल्टरिंग</string>
@@ -638,7 +638,7 @@
     <string name="sgw_sort_translations_first">पहले अनुवाद</string>
     <string name="sgw_status_installed">इंस्टॉल है</string>
     <string name="sgw_store_subtitle">DS और DSi कैटलॉग और रूसी अनुवाद</string>
-    <string name="sgw_tab_all_platforms">All</string>
+    <string name="sgw_tab_all_platforms">सभी प्लेटफॉर्म</string>
     <string name="sgw_tab_translations">अनुवाद</string>
     <string name="sgw_tab_updates">अपडेट (%1$d)</string>
     <string name="sgw_trans_type_full">पूर्ण</string>
