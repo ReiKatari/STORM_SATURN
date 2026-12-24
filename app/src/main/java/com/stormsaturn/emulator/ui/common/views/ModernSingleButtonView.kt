@@ -68,13 +68,13 @@ class ModernSingleButtonView @JvmOverloads constructor(
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#F0F4F8")
         textAlign = Paint.Align.LEFT
-        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        typeface = Typeface.create("sans-serif", Typeface.BOLD)
     }
 
     private val textShadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#99000000")
         textAlign = Paint.Align.LEFT
-        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        typeface = Typeface.create("sans-serif", Typeface.BOLD)
     }
 
     private var buttonScale = 1.0f
@@ -358,7 +358,7 @@ class ModernSingleButtonView @JvmOverloads constructor(
             }
             canvas.drawPath(shoulderPath, bStroke)
 
-            drawTextLabel(canvas, capRect.centerX(), capRect.centerY(), getLabel(), min(capRect.width(), capRect.height()) * 0.54f, capRect.width() - padX, buttonStyle)
+            drawTextLabel(canvas, capRect.centerX(), capRect.centerY(), getLabel(), min(capRect.width(), capRect.height()) * 0.58f, capRect.width() - padX, buttonStyle)
             canvas.restore()
         } else if (isStartSelect) {
             // Undo outer scale/pivot so we can render stationary socket & 3D skirt, then physically depress pill cap
@@ -437,7 +437,7 @@ class ModernSingleButtonView @JvmOverloads constructor(
             }
             canvas.drawRoundRect(capRect, rx, rx, bStroke)
 
-            drawTextLabel(canvas, capRect.centerX(), capRect.centerY(), getLabel(), min(capRect.width(), capRect.height()) * 0.34f, capRect.width() - padX * 2, buttonStyle)
+            drawTextLabel(canvas, capRect.centerX(), capRect.centerY(), getLabel(), min(capRect.width(), capRect.height()) * 0.42f, capRect.width() - padX * 2, buttonStyle)
             canvas.restore()
         } else {
             val rx = min(w, h) * 0.38f

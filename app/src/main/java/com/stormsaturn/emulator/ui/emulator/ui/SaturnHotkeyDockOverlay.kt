@@ -337,24 +337,20 @@ internal fun SaturnHotkeyDockOverlay(
         val totalWidthPx = with(density) { maxWidth.toPx() }
 
         if (!isLandscape) {
-            // Portrait: edge-to-edge full-width PortraitDockBar positioned right below the Saturn screen
-            val belowScreenPx = if (saturnViewportRect != null && saturnViewportRect.height > 0) {
-                saturnViewportRect.y + saturnViewportRect.height
-            } else {
-                (totalHeightPx * 0.42f).toInt()
-            }
+            // Portrait: unified clean top hotkey strip strictly ABOVE viewport/bezel respecting statusBars & cutout
             val barH = 46.dp
-            val barHPx = with(density) { barH.toPx() }
-            val dockTopPx = (belowScreenPx + with(density) { 4.dp.toPx() })
-                .coerceIn(0f, (totalHeightPx - barHPx - with(density) { 12.dp.toPx() }).coerceAtLeast(0f))
-            val fitBtnDp = ((maxWidth - 16.dp - 42.dp) / 8f).coerceIn(28.dp, 38.dp)
-            val portraitBtnDp = minOf(34.dp, fitBtnDp).coerceIn(28.dp, 38.dp)
-            val portraitIconDp = (portraitBtnDp * 0.53f).coerceIn(13.dp, 22.dp)
+            val fitBtnDp = ((maxWidth - 16.dp - 42.dp) / 8f).coerceIn(30.dp, 40.dp)
+            val portraitBtnDp = minOf(36.dp, fitBtnDp).coerceIn(30.dp, 40.dp)
+            val portraitIconDp = (portraitBtnDp * 0.54f).coerceIn(15.dp, 22.dp)
 
             Box(
                 modifier = Modifier
-                    .offset { IntOffset(0, dockTopPx.roundToInt()) }
                     .fillMaxWidth()
+                    .windowInsetsPadding(
+                        WindowInsets.statusBars
+                            .union(WindowInsets.displayCutout)
+                            .only(WindowInsetsSides.Top),
+                    )
                     .height(barH)
                     .background(STORM_HOTKEY_DOCK_BG)
                     .border(0.8.dp, STORM_HOTKEY_CRIMSON.copy(alpha = 0.28f)),
@@ -458,16 +454,16 @@ internal fun SaturnHotkeyDockOverlay(
                 }
             }
         } else {
-            // Landscape: side pillar top-wing 2x2 circular grids safely below L/R/Start shoulders
-            val topAnchor = 68.dp
+            // Landscape: top-left 2x2 + top-right 2x2 circular hotkey clusters ABOVE shoulders (>=12dp clearance)
+            val topAnchor = 6.dp
             val wingBtnDp = if (saturnViewportRect != null && saturnViewportRect.width > 0) {
                 val leftPillarPx = saturnViewportRect.x.coerceAtLeast(0)
                 val rightPillarPx = (totalWidthPx.roundToInt() - saturnViewportRect.x - saturnViewportRect.width).coerceAtLeast(0)
                 val minPillarDp = with(density) { minOf(leftPillarPx, rightPillarPx).toDp() }
-                val fitWingDp = ((minPillarDp - 18.dp) / 2f).coerceIn(36.dp, 54.dp)
-                minOf(46.dp, fitWingDp).coerceIn(36.dp, 54.dp)
+                val fitWingDp = ((minPillarDp - 18.dp) / 2f).coerceIn(38.dp, 46.dp)
+                minOf(44.dp, fitWingDp).coerceIn(38.dp, 46.dp)
             } else {
-                46.dp
+                44.dp
             }
             val wingIconDp = (wingBtnDp * 0.53f).coerceIn(13.dp, 26.dp)
 
