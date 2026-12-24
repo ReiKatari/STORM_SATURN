@@ -31,7 +31,7 @@
     <string name="saturn_pad_mode_3d_banner">コントローラー: 3D パッド (3D パッド対応ゲーム専用。反応しない場合は 6B に戻してください)</string>
     <string name="saturn_pad_mode_6b_banner">コントローラー: 標準 6B</string>
     <string name="saturn_pause_sec_system">システム</string>
-    <string name="saturn_platform_filter_all">プラットフォーム: すべて</string>
+    <string name="saturn_platform_filter_all">すべてのプラットフォーム</string>
     <string name="saturn_skin_name_aurora_auto">STORM AURORA (自動テーマ)</string>
     <string name="saturn_skin_name_cyber">STORM サイバーネオン</string>
     <string name="saturn_skin_name_stv_aero">Sega エアロシティ クラシック</string>

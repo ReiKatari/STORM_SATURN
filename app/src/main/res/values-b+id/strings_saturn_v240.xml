@@ -54,7 +54,7 @@
     <string name="saturn_pad_mode_3d_banner">Pengontrol: 3D Pad (hanya untuk game dengan dukungan 3D Pad; kembalikan ke 6B jika tidak merespons)</string>
     <string name="saturn_pad_mode_6b_banner">Pengontrol: Standar 6B</string>
     <string name="saturn_pause_sec_system">SISTEM</string>
-    <string name="saturn_platform_filter_all">Platform: Semua</string>
+    <string name="saturn_platform_filter_all">Semua platform</string>
     <string name="saturn_skin_name_aurora_auto">STORM AURORA (Tema Otomatis)</string>
     <string name="saturn_skin_name_cyber">STORM Siber Neon</string>
     <string name="saturn_skin_name_stv_aero">Sega Aero City Classic</string>

@@ -45,7 +45,7 @@ class FileSystemRomsRepository(
     companion object {
         private const val ROM_DATA_FILE = "rom_data.json"
         private val COMPANION_IMAGE_EXTENSIONS = setOf("iso", "bin", "img", "mdf")
-        private val DISC_SHEET_EXTENSIONS = setOf("cue", "ccd", "mds", "m3u")
+        private val DISC_SHEET_EXTENSIONS = setOf("cue", "ccd", "mds", "gdi", "m3u")
         private val GENERIC_ROM_BASENAMES = setOf(
             "disc", "disk", "game", "rom", "image", "boot", "eboot", "title", "track01", "track1",
             "cd", "cd1", "cd2", "iso",
@@ -556,12 +556,61 @@ class FileSystemRomsRepository(
         out: MutableList<Rom>,
     ) {
         val children = runCatching { dir.listFiles() }.getOrNull() ?: return
-        // Hide companion binary/iso tracks when a .cue/.ccd/.mds/.m3u descriptor sheet with the same stem exists.
-        val sheetStems = children.mapNotNull {
-            val name = it.name ?: return@mapNotNull null
-            val ext = name.substringAfterLast('.', "").lowercase()
-            if (ext in DISC_SHEET_EXTENSIONS) name.substringBeforeLast('.').lowercase() else null
-        }.toSet()
+        // Hide companion binary/iso/disc tracks referenced by .cue/.ccd/.mds/.gdi/.m3u sheets (content + same-stem).
+        val sheetStems = HashSet<String>()
+        val referencedTrackNames = HashSet<String>()
+        val cueQuotedRe = Regex("\"([^\"]+)\"")
+        val cueUnquotedRe = Regex("""^\s*FILE\s+([^\s"]\S*)""", setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE))
+        for (item in children) {
+            if (item.isDirectory) continue
+            val iName = item.name ?: continue
+            val iExt = iName.substringAfterLast('.', "").lowercase()
+            if (iExt !in DISC_SHEET_EXTENSIONS) continue
+            val iStem = iName.substringBeforeLast('.').lowercase()
+            sheetStems.add(iStem)
+            if (iExt == "ccd") {
+                referencedTrackNames.add("$iStem.img")
+                referencedTrackNames.add("$iStem.sub")
+            } else if (iExt == "mds") {
+                referencedTrackNames.add("$iStem.mdf")
+            } else {
+                runCatching {
+                    val sheetText = uriHandler.getUriInputStream(item.uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                    if (!sheetText.isNullOrBlank()) {
+                        when (iExt) {
+                            "cue" -> {
+                                sheetText.lineSequence().forEach { ln ->
+                                    val t = ln.trim()
+                                    if (!t.startsWith("FILE", ignoreCase = true)) return@forEach
+                                    val q = cueQuotedRe.find(t)?.groupValues?.getOrNull(1)
+                                    val u = cueUnquotedRe.find(t)?.groupValues?.getOrNull(1)
+                                    val ref = (q ?: u)?.replace('\\', '/')?.substringAfterLast('/')?.trim()?.lowercase()
+                                    if (!ref.isNullOrEmpty()) referencedTrackNames.add(ref)
+                                }
+                            }
+                            "m3u" -> {
+                                sheetText.lineSequence().forEach { ln ->
+                                    val t = ln.trim()
+                                    if (t.isEmpty() || t.startsWith("#")) return@forEach
+                                    val ref = t.replace('\\', '/').substringAfterLast('/').trim().lowercase()
+                                    if (ref.isNotEmpty()) referencedTrackNames.add(ref)
+                                }
+                            }
+                            "gdi" -> {
+                                sheetText.lineSequence().drop(1).forEach { ln ->
+                                    val t = ln.trim()
+                                    if (t.isEmpty()) return@forEach
+                                    val ref = cueQuotedRe.find(t)?.groupValues?.getOrNull(1)
+                                        ?: t.split(Regex("\\s+")).getOrNull(4)
+                                    val clean = ref?.replace('\\', '/')?.substringAfterLast('/')?.trim()?.lowercase()
+                                    if (!clean.isNullOrEmpty()) referencedTrackNames.add(clean)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         for (child in children) {
             if (child.isDirectory) {
@@ -572,6 +621,7 @@ class FileSystemRomsRepository(
             if (name.equals("stvbios.zip", ignoreCase = true)) continue
             val ext = name.substringAfterLast('.', "").lowercase()
             if (ext !in SaturnDiscFormats.ALL_SUPPORTED_EXTENSIONS) continue
+            if (name.lowercase() in referencedTrackNames) continue
             if (ext in COMPANION_IMAGE_EXTENSIONS && name.substringBeforeLast('.').lowercase() in sheetStems) continue
 
             val canonicalKey = canonicalStorageKey(child.uri.toString())

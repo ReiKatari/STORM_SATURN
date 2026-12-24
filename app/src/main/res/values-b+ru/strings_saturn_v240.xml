@@ -10,7 +10,7 @@
     <string name="saturn_credits_ymir_title">Ymir (StrikerX3)</string>
     <string name="saturn_filter_hisaturn">Hitachi Hi-Saturn</string>
     <string name="saturn_filter_vsaturn">JVC V-Saturn</string>
-    <string name="saturn_platform_filter_all">Платформа: Все</string>
+    <string name="saturn_platform_filter_all">Все платформы</string>
     <string name="sgw_meta_title_id">Идентификатор Title ID</string>
     <string name="sgw_stage_connecting">Подключение к STORM GAMES WORLD</string>
     <string name="sgw_stage_downloading">Загрузка</string>

@@ -379,18 +379,18 @@ public sealed class SaturnLibraryView : Grid
 
             string platAllLabel = LocalizationService.CurrentLanguage switch
             {
-                "ru" => "Платформа: Все",
-                "de" => "Plattform: Alle",
-                "es" => "Plataforma: Todas",
-                "fr" => "Plateforme : Toutes",
-                "id" => "Platform: Semua",
-                "it" => "Piattaforma: Tutte",
-                "ja" => "プラットフォーム: すべて",
-                "pt" => "Plataforma: Todas",
-                "zh" => "平台: 全部",
-                "hi" => "प्लेटफ़ॉर्म: सभी",
-                "ko" => "플랫폼: 전체",
-                _ => "Platform: All"
+                "ru" => "Все платформы",
+                "de" => "Alle Plattformen",
+                "es" => "Todas las plataformas",
+                "fr" => "Toutes les plateformes",
+                "id" => "Semua platform",
+                "it" => "Tutte le piattaforme",
+                "ja" => "すべてのプラットフォーム",
+                "pt" => "Todas as plataformas",
+                "zh" => "全部平台",
+                "hi" => "सभी प्लेटफॉर्म",
+                "ko" => "모든 플랫폼",
+                _ => "All Platforms"
             };
             _platCombo.Items.Clear();
             var plats = new (SaturnLibraryFilter F, string Icon, string Label)[]

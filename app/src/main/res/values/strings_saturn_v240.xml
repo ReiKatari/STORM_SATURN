@@ -4,7 +4,7 @@
     <string name="saturn_credits_ymir_title">Ymir (StrikerX3)</string>
     <string name="saturn_filter_hisaturn">Hitachi Hi-Saturn</string>
     <string name="saturn_filter_vsaturn">JVC V-Saturn</string>
-    <string name="saturn_platform_filter_all">Platform: All</string>
+    <string name="saturn_platform_filter_all">All Platforms</string>
     <string name="sgw_stage_connecting">Connecting to STORM GAMES WORLD</string>
     <string name="sgw_stage_downloading">Downloading</string>
     <string name="sgw_stage_extracting">Extracting archive</string>

@@ -36,7 +36,7 @@
     <string name="saturn_pad_mode_3d_banner">控制器: 3D 手柄 (仅限支持 3D 手柄的游戏；若无响应请切回 6 键手柄)</string>
     <string name="saturn_pad_mode_6b_banner">控制器: 标准 6 键手柄</string>
     <string name="saturn_pause_sec_system">系统</string>
-    <string name="saturn_platform_filter_all">平台: 全部</string>
+    <string name="saturn_platform_filter_all">全部平台</string>
     <string name="saturn_skin_name_aurora_auto">STORM AURORA (自动主题)</string>
     <string name="saturn_skin_name_cyber">STORM 赛博霓虹</string>
     <string name="saturn_skin_name_stv_aero">Sega Aero City 经典</string>

@@ -415,7 +415,7 @@
     <string name="saturn_perf_desc_balanced">निरंतर फ़्रेम समय के लिए ADPF पेसिंग के साथ स्थिर मध्यम-उच्च कोर एफ़िनिटी।</string>
     <string name="saturn_perf_desc_battery">बैटरी जीवन बढ़ाने के लिए अधिकतम CPU बूस्ट कम करता है और कम-ऊर्जा कोर को प्राथमिकता देता है।</string>
     <string name="saturn_perf_desc_performance">भारी 3D गेम और उच्च-रेज़ॉल्यूशन स्केलिंग के लिए अधिकतम क्लॉक संकेत + बड़े कोर पर पिनिंग।</string>
-    <string name="saturn_platform_filter_all">प्लेटफ़ॉर्म: सभी</string>
+    <string name="saturn_platform_filter_all">सभी प्लेटफॉर्म</string>
     <string name="saturn_postprocess_cat">शेडर, अपस्केलिंग और 3D गहराई</string>
     <string name="saturn_quicksaves_summary">सेव स्टेट स्नैपशॉट और त्वरित-पुनरारंभ स्लॉट</string>
     <string name="saturn_quicksaves_title">त्वरित सेव फ़ोल्डर</string>

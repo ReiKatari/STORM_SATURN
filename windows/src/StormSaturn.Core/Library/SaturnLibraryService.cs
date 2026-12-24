@@ -43,7 +43,7 @@ public enum SaturnSortMode
 /// </summary>
 public sealed class SaturnLibraryService
 {
-    private static readonly string[] s_supportedExts = [".m3u", ".chd", ".cue", ".ccd", ".iso", ".mds", ".mdf", ".zip", ".7z", ".rar"];
+    private static readonly string[] s_supportedExts = [".m3u", ".chd", ".cue", ".ccd", ".iso", ".mds", ".mdf", ".bin", ".img", ".zip", ".7z", ".rar"];
     private static readonly HttpClient s_coverHttp = new() { Timeout = TimeSpan.FromSeconds(15) };
     private static readonly Regex s_discNumberRegex = new(@"(?:\(|\[|\b)(?:Disc|Disk|CD|Part|Диск)\s*(\d+)(?:\s*(?:of|/)\s*(\d+))?(?:\)|\]|\b)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex s_libretroUnsafeChars = new(@"[&*/:?<>|\\""]", RegexOptions.Compiled);
@@ -248,17 +248,84 @@ public sealed class SaturnLibraryService
                         if (!IsSupportedDiscExtension(file)) continue;
                         foundPaths.Add(file);
 
-                        if (string.Equals(Path.GetExtension(file), ".m3u", StringComparison.OrdinalIgnoreCase))
+                        string extLower = Path.GetExtension(file).ToLowerInvariant();
+                        string baseDir = Path.GetDirectoryName(file) ?? dir;
+                        if (extLower == ".m3u")
                         {
                             try
                             {
-                                string baseDir = Path.GetDirectoryName(file) ?? dir;
                                 foreach (string line in File.ReadLines(file))
                                 {
                                     string t = line.Trim();
                                     if (string.IsNullOrWhiteSpace(t) || t.StartsWith('#')) continue;
-                                    string target = Path.GetFullPath(Path.Combine(baseDir, t));
-                                    m3uReferencedDiscs.Add(target);
+                                    m3uReferencedDiscs.Add(Path.GetFullPath(Path.Combine(baseDir, t)));
+                                }
+                            }
+                            catch { }
+                        }
+                        else if (extLower == ".cue")
+                        {
+                            try
+                            {
+                                foreach (string line in File.ReadLines(file))
+                                {
+                                    string t = line.Trim();
+                                    if (!t.StartsWith("FILE ", StringComparison.OrdinalIgnoreCase)) continue;
+                                    string? refName = null;
+                                    int q1 = t.IndexOf('"');
+                                    if (q1 >= 0)
+                                    {
+                                        int q2 = t.IndexOf('"', q1 + 1);
+                                        if (q2 > q1) refName = t.Substring(q1 + 1, q2 - q1 - 1).Trim();
+                                    }
+                                    else
+                                    {
+                                        var parts = t.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                                        if (parts.Length >= 2) refName = parts[1].Trim();
+                                    }
+                                    if (!string.IsNullOrWhiteSpace(refName))
+                                    {
+                                        m3uReferencedDiscs.Add(Path.GetFullPath(Path.Combine(baseDir, refName)));
+                                    }
+                                }
+                            }
+                            catch { }
+                        }
+                        else if (extLower == ".ccd")
+                        {
+                            string stem = Path.GetFileNameWithoutExtension(file);
+                            m3uReferencedDiscs.Add(Path.GetFullPath(Path.Combine(baseDir, stem + ".img")));
+                            m3uReferencedDiscs.Add(Path.GetFullPath(Path.Combine(baseDir, stem + ".sub")));
+                        }
+                        else if (extLower == ".mds")
+                        {
+                            string stem = Path.GetFileNameWithoutExtension(file);
+                            m3uReferencedDiscs.Add(Path.GetFullPath(Path.Combine(baseDir, stem + ".mdf")));
+                        }
+                        else if (extLower == ".gdi")
+                        {
+                            try
+                            {
+                                foreach (string line in File.ReadLines(file).Skip(1))
+                                {
+                                    string t = line.Trim();
+                                    if (string.IsNullOrWhiteSpace(t)) continue;
+                                    int q1 = t.IndexOf('"');
+                                    string? refName = null;
+                                    if (q1 >= 0)
+                                    {
+                                        int q2 = t.IndexOf('"', q1 + 1);
+                                        if (q2 > q1) refName = t.Substring(q1 + 1, q2 - q1 - 1).Trim();
+                                    }
+                                    else
+                                    {
+                                        var parts = t.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                                        if (parts.Length >= 5) refName = parts[4].Trim();
+                                    }
+                                    if (!string.IsNullOrWhiteSpace(refName))
+                                    {
+                                        m3uReferencedDiscs.Add(Path.GetFullPath(Path.Combine(baseDir, refName)));
+                                    }
                                 }
                             }
                             catch { }

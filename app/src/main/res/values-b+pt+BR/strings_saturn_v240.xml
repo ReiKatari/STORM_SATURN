@@ -52,7 +52,7 @@
     <string name="saturn_pad_mode_3d_banner">Controle: 3D Pad (apenas para jogos compatíveis com 3D Pad; volte para 6B se não responder)</string>
     <string name="saturn_pad_mode_6b_banner">Controle: Padrão 6B</string>
     <string name="saturn_pause_sec_system">SISTEMA</string>
-    <string name="saturn_platform_filter_all">Plataforma: Todas</string>
+    <string name="saturn_platform_filter_all">Todas as plataformas</string>
     <string name="saturn_skin_name_aurora_auto">STORM AURORA (Tema Automático)</string>
     <string name="saturn_skin_name_cyber">STORM Ciber Neon</string>
     <string name="saturn_skin_name_stv_aero">Sega Aero City Clássico</string>
