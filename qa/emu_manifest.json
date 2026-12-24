@@ -52,9 +52,9 @@
     "internal_storage_storm_root_verified": true,
     "live_game_boot_verified": true
   },
-  "version": "2.4.14",
-  "version_code": 20414,
-  "artifact_path": "F:\\STORM SATURN\\app\\build\\outputs\\apk\\gitHubProd\\release\\STORM_SATURN_2.4.14.apk",
+  "version": "2.4.15",
+  "version_code": 20415,
+  "artifact_path": "F:\\STORM SATURN\\app\\build\\outputs\\apk\\gitHubProd\\release\\STORM_SATURN_2.4.15.apk",
   "verified_at_utc": "2026-12-22T21:16:19Z",
   "measured_fps_win64": {
     "Sega Saturn": 54.9,
@@ -92,7 +92,7 @@
     }
   ],
   "status": "READY_FOR_BUILD",
-  "artifact_sha256": "cc18d7fca2178575b646fbe849788e2dfdcad2639b607a105b4c954afb979b75",
+  "artifact_sha256": "ff1c1a7696cce6738b6f8096b19d6195765932b6206862cfffddbc4fc659f6f8",
   "release_artifacts": {
     "android_apk": {
       "path": "releases/STORM_SATURN_2.4.12.apk",

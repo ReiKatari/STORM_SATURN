@@ -9,7 +9,7 @@
 
 > Мультиядерный кроссплатформенный эмулятор Sega Saturn и аркадной платы ST-V (Sega Titan Video) для Android 10+ и Windows x64 с Vulkan, OpenGL ES 3.2, Direct3D 12, шейдерами librashader, 30 3D-скинами, RetroAchievements и экранным AI-переводчиком.
 
-**Версия:** `2.4.14` | **GitHub:** [ReiKatari/STORM_SATURN](https://github.com/ReiKatari/STORM_SATURN) | **Релизы:** [2.4.14](https://github.com/ReiKatari/STORM_SATURN/releases/tag/2.4.14) | **STORM GAMES WORLD:** [STORM_SATURN](https://stormgamesworld.ru/programs?repo=STORM_SATURN) | **Конфиденциальность:** [PRIVACY_POLICY.md](PRIVACY_POLICY.md) | **Лицензии:** [LICENSES.md](LICENSES.md)
+**Версия:** `2.4.15` | **GitHub:** [ReiKatari/STORM_SATURN](https://github.com/ReiKatari/STORM_SATURN) | **Релизы:** [2.4.15](https://github.com/ReiKatari/STORM_SATURN/releases/tag/2.4.15) | **STORM GAMES WORLD:** [STORM_SATURN](https://stormgamesworld.ru/programs?repo=STORM_SATURN) | **Конфиденциальность:** [PRIVACY_POLICY.md](PRIVACY_POLICY.md) | **Лицензии:** [LICENSES.md](LICENSES.md)
 
 ## О проекте
 

@@ -48,5 +48,5 @@ Full source code is published at:
 
 In accordance with RetroAchievements Hardcore Compliance Requirements:
 - STORM SATURN integrates native `rcheevos 12.5.0` (`RC_CONSOLE_SATURN`) with `.chd`, `.cue`, and `.m3u` verification via `libchdr`.
-- Every HTTP request to RetroAchievements identifies strictly with the unique client header `STORM_SATURN/2.4.14 (<OS>) <Core>/<Ver>`.
+- Every HTTP request to RetroAchievements identifies strictly with the unique client header `STORM_SATURN/2.4.15 (<OS>) <Core>/<Ver>`.
 - Hardcore Mode restrictions (blocking save states, cheats, rewind, and frame-altering speedhacks) are enforced symmetrically in both the native C++ core wrapper (`Hardcore Gatekeeper`) and the Android/Windows user interface.
