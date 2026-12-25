@@ -337,20 +337,33 @@ internal fun SaturnHotkeyDockOverlay(
         val totalWidthPx = with(density) { maxWidth.toPx() }
 
         if (!isLandscape) {
-            // PortraitDockBar: unified edge-to-edge full-width rectangular top hotkey strip strictly ABOVE viewport/bezel
-            val barH = 46.dp
-            val fitBtnDp = ((maxWidth - 16.dp - 42.dp) / 8f).coerceIn(30.dp, 40.dp)
-            val portraitBtnDp = minOf(36.dp, fitBtnDp).coerceIn(30.dp, 40.dp)
-            val portraitIconDp = (portraitBtnDp * 0.54f).coerceIn(15.dp, 22.dp)
+            // PortraitDockBar: unified edge-to-edge full-width rectangular hotkey strip strictly BELOW viewport/bezel and ABOVE controls
+            val barH = 52.dp
+            val baseBtnDp = 44.dp
+            val fitBtnDp = ((maxWidth - 12.dp - 28.dp) / 8f).coerceIn(36.dp, 46.dp)
+            val portraitBtnDp = minOf(baseBtnDp, fitBtnDp).coerceIn(36.dp, 46.dp)
+            val portraitIconDp = (portraitBtnDp * 0.52f).coerceIn(18.dp, 24.dp)
+            val statusTopPx = WindowInsets.statusBars
+                .union(WindowInsets.displayCutout)
+                .only(WindowInsetsSides.Top)
+                .getTop(density)
+                .toFloat()
+            val barHPx = with(density) { barH.toPx() }
+            val gapPx = with(density) { 4.dp.toPx() }
+            val rawDockTopPx = if (saturnViewportRect != null && saturnViewportRect.height > 0) {
+                (saturnViewportRect.y + saturnViewportRect.height).toFloat() + gapPx
+            } else {
+                statusTopPx + (totalWidthPx * 0.75f) + gapPx
+            }
+            val dockTopPx = rawDockTopPx.coerceIn(
+                statusTopPx,
+                (totalHeightPx - barHPx).coerceAtLeast(statusTopPx),
+            )
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .windowInsetsPadding(
-                        WindowInsets.statusBars
-                            .union(WindowInsets.displayCutout)
-                            .only(WindowInsetsSides.Top),
-                    )
+                    .offset { IntOffset(0, dockTopPx.roundToInt()) }
                     .height(barH)
                     .background(STORM_HOTKEY_DOCK_BG, androidx.compose.ui.graphics.RectangleShape)
                     .border(0.8.dp, STORM_HOTKEY_CRIMSON.copy(alpha = 0.28f), androidx.compose.ui.graphics.RectangleShape),

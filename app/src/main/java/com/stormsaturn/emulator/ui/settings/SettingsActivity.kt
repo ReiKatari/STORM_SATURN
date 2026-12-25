@@ -1,48 +1,69 @@
 package com.stormsaturn.emulator.ui.settings
 
-import android.content.res.ColorStateList
-import android.graphics.drawable.GradientDrawable
+import android.Manifest
+import android.app.Dialog
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
-import android.view.MenuItem
-import android.content.SharedPreferences
-import android.view.KeyEvent
-import android.view.MotionEvent
-import androidx.constraintlayout.widget.ConstraintLayout
-import androidx.preference.PreferenceManager
-import androidx.recyclerview.widget.RecyclerView
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.ViewCompositionStrategy
-import com.stormsaturn.emulator.ui.common.StormBlockFocusCycle
-import com.stormsaturn.emulator.ui.common.StormHintTrigger
-import com.stormsaturn.emulator.ui.common.StormTvCalibrationBackgroundLayer
-import com.stormsaturn.emulator.ui.common.TvCalibrationMode
-import com.stormsaturn.emulator.ui.theme.StormTheme
-import android.view.View
-import android.view.ViewGroup
-import android.widget.ImageView
-import android.widget.TextView
-import androidx.compose.ui.graphics.toArgb
+import android.widget.Toast
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
-import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
-import com.stormsaturn.emulator.extensions.showImmersive
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.runtime.collectAsState
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updateLayoutParams
-import androidx.core.view.updatePadding
-import androidx.fragment.app.commit
-import androidx.fragment.app.commitNow
-import androidx.core.os.bundleOf
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.SettingsBackupRestore
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.preference.Preference
-import androidx.preference.PreferenceFragmentCompat
-import androidx.preference.PreferenceScreen
-import dagger.hilt.android.AndroidEntryPoint
+import androidx.preference.PreferenceManager
 import com.stormsaturn.emulator.R
-import com.stormsaturn.emulator.databinding.ActivitySettingsBinding
-import com.stormsaturn.emulator.ui.settings.fragments.MainPreferencesFragment
+import com.stormsaturn.emulator.common.Permission
+import com.stormsaturn.emulator.common.contracts.FilePickerContract
+import com.stormsaturn.emulator.domain.repositories.SettingsRepository
+import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
+import com.stormsaturn.emulator.extensions.isNotificationPermissionGranted
+import com.stormsaturn.emulator.extensions.showImmersive
+import com.stormsaturn.emulator.impl.RetroArchShaderLibraryManager
+import com.stormsaturn.emulator.impl.SettingsBackupManager
+import com.stormsaturn.emulator.multiplayer.MultiplayerActivity
+import com.stormsaturn.emulator.ui.common.LoadingDialog
+import com.stormsaturn.emulator.ui.emulator.rom.PauseMenuCustomizationStore
+import com.stormsaturn.emulator.ui.emulator.rom.SaturnPauseOption
+import com.stormsaturn.emulator.ui.emulator.ui.PauseMenuCustomizerDialog
+import com.stormsaturn.emulator.ui.inputsetup.InputSetupActivity
+import com.stormsaturn.emulator.ui.layouts.LayoutListActivity
+import com.stormsaturn.emulator.ui.settings.dialogs.SettingsChoiceDialogContent
+import com.stormsaturn.emulator.ui.settings.dialogs.SettingsConfirmDialogContent
+import com.stormsaturn.emulator.ui.settings.dialogs.SettingsRetroAchievementsLoginDialogContent
+import com.stormsaturn.emulator.ui.settings.dialogs.showCheatDatabaseSearchDialog
+import com.stormsaturn.emulator.ui.settings.dialogs.showSettingsComposeDialog
+import com.stormsaturn.emulator.ui.settings.model.RetroAchievementsAccountState
+import com.stormsaturn.emulator.ui.settings.viewmodel.CheatsPreferencesViewModel
+import com.stormsaturn.emulator.ui.settings.viewmodel.RetroAchievementsSettingsViewModel
+import com.stormsaturn.emulator.ui.settings.vulkandriver.VulkanDriverManagerActivity
+import com.stormsaturn.emulator.ui.theme.AppThemeManager
+import com.stormsaturn.emulator.ui.theme.LocalWatermelonColors
+import com.stormsaturn.emulator.ui.theme.StormTheme
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import javax.inject.Inject
 
 enum class SettingsPage {
     HOME,
@@ -51,50 +72,18 @@ enum class SettingsPage {
     AUDIO,
     CONTROLS,
     GAMEPAD,
+    TRANSLATOR,
     SAVE_FILES,
     RETRO_ACHIEVEMENTS,
     MULTIPLAYER,
+    CHEATS,
     LIBRARY,
     GENERAL,
     ABOUT,
 }
 
 @AndroidEntryPoint
-class SettingsActivity :
-    AppCompatActivity(),
-    PreferenceFragmentCompat.OnPreferenceStartFragmentCallback,
-    PreferenceFragmentCompat.OnPreferenceStartScreenCallback {
-    private val externalSettingsTitle = kotlinx.coroutines.flow.MutableStateFlow("")
-
-    data class FocusedPref(val title: String, val summary: String?, val icon: android.graphics.drawable.Drawable?)
-    private val focusedPreference = kotlinx.coroutines.flow.MutableStateFlow<FocusedPref?>(null)
-
-    fun onPreferenceFocused(preference: androidx.preference.Preference) {
-        focusedPreference.value = FocusedPref(
-            title = preference.title?.toString() ?: "",
-            summary = runCatching { preference.summary?.toString() }.getOrNull(),
-            icon = preference.icon,
-        )
-    }
-
-    override fun onStart() {
-        super.onStart()
-        externalSettingsTitle.value = supportActionBar?.title?.toString() ?: getString(com.stormsaturn.emulator.R.string.settings)
-        supportFragmentManager.addOnBackStackChangedListener(externalTitleListener)
-    }
-
-    override fun onStop() {
-        supportFragmentManager.removeOnBackStackChangedListener(externalTitleListener)
-        
-        super.onStop()
-    }
-
-    private val externalTitleListener = androidx.fragment.app.FragmentManager.OnBackStackChangedListener {
-        binding.root.post {
-            updateTitle()
-            focusedPreference.value = null
-        }
-    }
+class SettingsActivity : AppCompatActivity() {
 
     companion object {
         const val KEY_ENTRY_POINT = "entry_point"
@@ -113,152 +102,681 @@ class SettingsActivity :
         const val KEY_RETURN_DIRECT_TO_GAME = "return_direct_to_game"
     }
 
-    private lateinit var binding: ActivitySettingsBinding
-    private var accentChangeListener: ((String) -> Unit)? = null
-    private var tvCalibrationComposeView: ComposeView? = null
-    private val tvCalBgEnabledState = mutableStateOf(false)
-    private val tvCalModeState = mutableStateOf(TvCalibrationMode.OFF)
-    private val tvCalIsDarkState = mutableStateOf(true)
-    private var tvCalibrationPrefs: SharedPreferences? = null
-    private val headerHintTitleState = mutableStateOf("")
-    private val headerHintMessageState = mutableStateOf("")
-    private var currentThemeBgInt: Int = android.graphics.Color.BLACK
-    private val tvCalibrationPrefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == "tv_calibration_background" || key == "tv_calibration_mode") {
-            refreshTvCalibrationBackground()
+    @Inject lateinit var settingsRepository: SettingsRepository
+    @Inject lateinit var shaderLibraryManager: RetroArchShaderLibraryManager
+    @Inject lateinit var settingsBackupManager: SettingsBackupManager
+
+    private val cheatsViewModel by viewModels<CheatsPreferencesViewModel>()
+    private val raViewModel by viewModels<RetroAchievementsSettingsViewModel>()
+
+    private val currentPageState = mutableStateOf(SettingsPage.HOME)
+    private val externalSearchTriggerState = mutableIntStateOf(0)
+
+    private var activeComposeDialog: Dialog? = null
+    private var loginProgressDialog: LoadingDialog? = null
+
+    private val biosDirLauncher = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            persistTreePermission(uri)
+            settingsRepository.setBiosDirectory(uri)
+            Toast.makeText(this, R.string.ok, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private val romDirLauncher = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            persistTreePermission(uri)
+            settingsRepository.addRomSearchDirectory(uri)
+            Toast.makeText(this, R.string.ok, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private val savesDirLauncher = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            persistTreePermission(uri)
+            PreferenceManager.getDefaultSharedPreferences(this).edit()
+                .putString("save_file_dir", uri.toString())
+                .apply()
+            Toast.makeText(this, R.string.ok, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private val cheatFilePickerLauncher = registerForActivityResult(FilePickerContract(Permission.READ)) { uri ->
+        if (uri != null) {
+            cheatsViewModel.importCheatsDatabase(uri)
+            CheatsImportProgressDialog().show(supportFragmentManager, null)
+        }
+    }
+
+    private val cheatNotificationPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        launchCheatsImportPicker()
+    }
+
+    private val backupLauncher = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            persistTreePermission(uri)
+            lifecycleScope.launch(Dispatchers.IO) {
+                runCatching { settingsBackupManager.backup(uri) }
+                    .onSuccess {
+                        withContext(Dispatchers.Main) {
+                            if (isFinishing || isDestroyed) return@withContext
+                            showComposeDialog { dismiss ->
+                                SettingsConfirmDialogContent(
+                                    title = getString(R.string.v780_settings_maintenance_title),
+                                    message = getString(R.string.settings_backup_success),
+                                    confirmText = getString(android.R.string.ok),
+                                    cancelText = null,
+                                    icon = Icons.Filled.CheckCircle,
+                                    onConfirm = {},
+                                    onDismiss = dismiss,
+                                )
+                            }
+                        }
+                    }
+                    .onFailure {
+                        withContext(Dispatchers.Main) {
+                            if (isFinishing || isDestroyed) return@withContext
+                            Toast.makeText(this@SettingsActivity, R.string.settings_backup_error, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+            }
+        }
+    }
+
+    private val restoreLauncher = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            persistTreePermission(uri)
+            lifecycleScope.launch(Dispatchers.IO) {
+                runCatching { settingsBackupManager.restore(uri) }
+                    .onSuccess {
+                        withContext(Dispatchers.Main) {
+                            if (isFinishing || isDestroyed) return@withContext
+                            showComposeDialog { dismiss ->
+                                SettingsConfirmDialogContent(
+                                    title = getString(R.string.v780_settings_maintenance_title),
+                                    message = getString(R.string.settings_restore_success),
+                                    confirmText = getString(android.R.string.ok),
+                                    cancelText = null,
+                                    icon = Icons.Filled.CheckCircle,
+                                    onConfirm = { recreate() },
+                                    onDismiss = dismiss,
+                                )
+                            }
+                        }
+                    }
+                    .onFailure {
+                        withContext(Dispatchers.Main) {
+                            if (isFinishing || isDestroyed) return@withContext
+                            Toast.makeText(this@SettingsActivity, R.string.settings_restore_error, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+            }
+        }
+    }
+
+    private val exportJsonLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            exportSettingsToJson(uri)
+        }
+    }
+
+    private val importJsonLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            importSettingsFromJson(uri)
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        com.stormsaturn.emulator.ui.theme.AppThemeManager.applyEdgeToEdgeTheme(this)
+        AppThemeManager.applyEdgeToEdgeTheme(this)
         super.onCreate(savedInstanceState)
-        binding = ActivitySettingsBinding.inflate(layoutInflater)
-        setContentView(binding.root)
-        setupTvCalibrationOverlay()
-        setupSettingsHeaderHintTrigger()
-        setSupportActionBar(binding.toolbar)
-        supportActionBar?.setDisplayHomeAsUpEnabled(false)
-
-        val updateThemeStyles: (String) -> Unit = { _ ->
-            val colors = com.stormsaturn.emulator.ui.theme.AppThemeManager.getCurrentWatermelonColors(this)
-            val bgInt = colors.bg.toArgb()
-            currentThemeBgInt = bgInt
-            val surface2Int = colors.surface2.toArgb()
-            val accentInt = colors.green.toArgb()
-            val textInt = colors.text.toArgb()
-            val text2Int = colors.text2.toArgb()
-            val lineInt = colors.line.toArgb()
-            val density = resources.displayMetrics.density
-
-            binding.root.setBackgroundColor(bgInt)
-            binding.viewStatusBarBackground.setBackgroundColor(bgInt)
-            binding.toolbar.setBackgroundColor(bgInt)
-            refreshTvCalibrationBackground()
-            binding.toolbarDivider.setBackgroundColor(lineInt)
-            binding.textSettingsTitle.setTextColor(textInt)
-            binding.textSettingsSubtitle.setTextColor(text2Int)
-            androidx.core.widget.ImageViewCompat.setImageTintList(
-                binding.imgSettingsIcon,
-                ColorStateList.valueOf(accentInt),
-            )
-
-            binding.btnReturnToGame.background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 8f * density
-                setColor(colors.greenDim.toArgb())
-                setStroke((1f * density).toInt().coerceAtLeast(1), accentInt)
-            }
-            (binding.btnReturnToGame.getChildAt(0) as? ImageView)?.let {
-                androidx.core.widget.ImageViewCompat.setImageTintList(it, ColorStateList.valueOf(accentInt))
-            }
-            (binding.btnReturnToGame.getChildAt(1) as? TextView)?.setTextColor(accentInt)
-
-            binding.settingsFooter.btnSettingsBack.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(surface2Int)
-                setStroke((1.5f * density).toInt().coerceAtLeast(1), accentInt)
-            }
-            (binding.settingsFooter.btnSettingsBack.getChildAt(0) as? ImageView)?.let {
-                androidx.core.widget.ImageViewCompat.setImageTintList(it, ColorStateList.valueOf(textInt))
-            }
-        }
-        accentChangeListener = updateThemeStyles
-        updateThemeStyles("")
-        com.stormsaturn.emulator.ui.theme.AppThemeManager.addAccentChangeListener(updateThemeStyles)
-
-        binding.settingsFooter.btnSettingsBack.setOnClickListener {
-            onBackPressedDispatcher.onBackPressed()
-        }
-
-        var defaultContentInsetStartWithNavigation = -1
-        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, windowInsets ->
-            val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            if (defaultContentInsetStartWithNavigation == -1) {
-                defaultContentInsetStartWithNavigation = binding.toolbar.contentInsetStartWithNavigation
-            }
-
-            val startInset = if (binding.toolbar.layoutDirection == View.LAYOUT_DIRECTION_LTR) insets.left else insets.right
-            binding.toolbar.contentInsetStartWithNavigation = defaultContentInsetStartWithNavigation + startInset
-            binding.toolbar.updatePadding(
-                left = insets.left,
-                right = insets.right,
-            )
-            binding.viewStatusBarBackground.updateLayoutParams {
-                height = insets.top
-            }
-            binding.settingsContainer.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                leftMargin = insets.left
-                rightMargin = insets.right
-            }
-            binding.settingsFooter.root.updatePadding(
-                left = insets.left,
-                right = insets.right,
-                bottom = insets.bottom,
-            )
-
-            windowInsets.inset(insets.left, insets.top, insets.right, insets.bottom)
-        }
-
-        supportFragmentManager.addOnBackStackChangedListener {
-            updateTitle()
-        }
 
         if (savedInstanceState == null) {
             val rawEntry = intent.extras?.getString(KEY_ENTRY_POINT)
-            val resolvedPage = when (rawEntry?.uppercase()) {
-                CUSTOM_FIRMWARE_ENTRY_POINT.uppercase(), "SYSTEM", "SYSTEM_CORE" -> SettingsPage.SYSTEM
-                "VIDEO", "VIDEO_SHADERS" -> SettingsPage.VIDEO
-                "AUDIO" -> SettingsPage.AUDIO
-                "CONTROLS", "INPUT" -> SettingsPage.CONTROLS
-                "GAMEPAD" -> SettingsPage.GAMEPAD
-                "SAVE_FILES" -> SettingsPage.SAVE_FILES
-                "RETRO_ACHIEVEMENTS", "ACHIEVEMENTS" -> SettingsPage.RETRO_ACHIEVEMENTS
-                "MULTIPLAYER", "NETPLAY" -> SettingsPage.MULTIPLAYER
-                ROMS_ENTRY_POINT.uppercase(), "LIBRARY" -> SettingsPage.LIBRARY
-                "GENERAL", "APPEARANCE" -> SettingsPage.GENERAL
-                "ABOUT", "ABOUT_UPDATES" -> SettingsPage.ABOUT
-                else -> SettingsPage.HOME
-            }
-            val entryPoint = when {
-                rawEntry == TRANSLATOR_ENTRY_POINT -> com.stormsaturn.emulator.ui.settings.fragments.TranslatorPreferencesFragment::class
-                resolvedPage == SettingsPage.SYSTEM -> com.stormsaturn.emulator.ui.settings.fragments.SystemPreferencesFragment::class
-                resolvedPage == SettingsPage.VIDEO -> com.stormsaturn.emulator.ui.settings.fragments.VideoPreferencesFragment::class
-                resolvedPage == SettingsPage.AUDIO -> com.stormsaturn.emulator.ui.settings.fragments.AudioPreferencesFragment::class
-                resolvedPage == SettingsPage.CONTROLS || resolvedPage == SettingsPage.GAMEPAD -> com.stormsaturn.emulator.ui.settings.fragments.InputPreferencesFragment::class
-                resolvedPage == SettingsPage.SAVE_FILES -> com.stormsaturn.emulator.ui.settings.fragments.SaveFilesPreferencesFragment::class
-                resolvedPage == SettingsPage.RETRO_ACHIEVEMENTS -> com.stormsaturn.emulator.ui.settings.fragments.RetroAchievementsPreferencesFragment::class
-                resolvedPage == SettingsPage.LIBRARY -> com.stormsaturn.emulator.ui.settings.fragments.RomsPreferencesFragment::class
-                resolvedPage == SettingsPage.GENERAL -> com.stormsaturn.emulator.ui.settings.fragments.GeneralPreferencesFragment::class
-                resolvedPage == SettingsPage.ABOUT -> com.stormsaturn.emulator.ui.settings.fragments.AboutPreferencesFragment::class
-                else -> MainPreferencesFragment::class
-            }
+            currentPageState.value = resolveEntryPage(rawEntry)
+        } else {
+            val savedName = savedInstanceState.getString("compose_settings_page")
+            currentPageState.value = savedName?.let { runCatching { SettingsPage.valueOf(it) }.getOrNull() } ?: SettingsPage.HOME
+        }
 
-            supportFragmentManager.commitNow {
-                replace(binding.settingsContainer.id, entryPoint.java, null)
+        val isInGame = intent.getBooleanExtra(KEY_IN_GAME, false)
+        val lockInputMapping = intent.getBooleanExtra(KEY_LOCK_INPUT_MAPPING, false)
+        val lockInputLayout = intent.getBooleanExtra(KEY_LOCK_INPUT_LAYOUT, false)
+        val lockVideoFiltering = intent.getBooleanExtra(KEY_LOCK_VIDEO_FILTERING, false)
+
+        observeRetroAchievementsState()
+
+        setContent {
+            StormTheme {
+                StormSettingsScreen(
+                    currentPage = currentPageState.value,
+                    onNavigatePage = { page ->
+                        if (page == SettingsPage.MULTIPLAYER) {
+                            startActivity(Intent(this@SettingsActivity, MultiplayerActivity::class.java))
+                        } else {
+                            currentPageState.value = page
+                        }
+                    },
+                    onBack = {
+                        if (currentPageState.value == SettingsPage.HOME) {
+                            finish()
+                        } else if (currentPageState.value == SettingsPage.GAMEPAD) {
+                            currentPageState.value = SettingsPage.CONTROLS
+                        } else {
+                            currentPageState.value = SettingsPage.HOME
+                        }
+                    },
+                    launchedInGame = isInGame,
+                    onReturnToGame = {
+                        val returnIntent = Intent().apply {
+                            putExtra(KEY_RETURN_DIRECT_TO_GAME, true)
+                        }
+                        setResult(RESULT_OK, returnIntent)
+                        finish()
+                    },
+                    settingsRepository = settingsRepository,
+                    shaderLibraryManager = shaderLibraryManager,
+                    lockInputMapping = lockInputMapping,
+                    lockInputLayout = lockInputLayout,
+                    lockVideoFiltering = lockVideoFiltering,
+                    onOpenMultiplayer = {
+                        startActivity(Intent(this@SettingsActivity, MultiplayerActivity::class.java))
+                    },
+                    onOpenInputSetup = {
+                        startActivity(InputSetupActivity.getGlobalIntent(this@SettingsActivity))
+                    },
+                    onOpenLayouts = {
+                        startActivity(Intent(this@SettingsActivity, LayoutListActivity::class.java))
+                    },
+                    onOpenVulkanDrivers = {
+                        startActivity(Intent(this@SettingsActivity, VulkanDriverManagerActivity::class.java))
+                    },
+                    onOpenBiosDirectoryPicker = { biosDirLauncher.launch(null) },
+                    onOpenRomDirectoryPicker = { romDirLauncher.launch(null) },
+                    onOpenSavesDirectoryPicker = { savesDirLauncher.launch(null) },
+                    onOpenCheatsImport = { requestCheatsImport() },
+                    onSearchCheatsDatabase = { openCheatsSearchDialog() },
+                    onClearCheatsDatabase = { openCheatsClearDialog() },
+                    onOpenExportSettings = { showExportBackupSheet() },
+                    onOpenImportSettings = {
+                        if (isInGame) {
+                            Toast.makeText(this@SettingsActivity, R.string.video_setting_cannot_change_ingame, Toast.LENGTH_SHORT).show()
+                        } else {
+                            showImportRestoreSheet()
+                        }
+                    },
+                    onOpenPauseCustomizer = { openPauseCustomizerDialog() },
+                    onOpenRaLogin = { handleRaAccountClick() },
+                    onOpenSearchExternal = { openSearchDialog() },
+                    externalSearchTrigger = externalSearchTriggerState.intValue,
+                )
             }
         }
-        updateTitle()
         applyImmersiveMode()
+    }
+
+    override fun onDestroy() {
+        loginProgressDialog?.dismiss()
+        loginProgressDialog = null
+        activeComposeDialog?.dismiss()
+        activeComposeDialog = null
+        super.onDestroy()
+    }
+
+    private fun persistTreePermission(uri: Uri) {
+        runCatching {
+            contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        }
+    }
+
+    private fun showComposeDialog(content: @Composable (dismiss: () -> Unit) -> Unit) {
+        activeComposeDialog?.dismiss()
+        val colors = AppThemeManager.getCurrentWatermelonColors(this)
+        activeComposeDialog = showSettingsComposeDialog(this) { dismiss ->
+            CompositionLocalProvider(LocalWatermelonColors provides colors) {
+                content(dismiss)
+            }
+        }
+    }
+
+    private fun observeRetroAchievementsState() {
+        lifecycleScope.launch {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                raViewModel.accountState.collect { }
+            }
+        }
+        lifecycleScope.launch {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                raViewModel.loggingIn.collect { loggingIn ->
+                    loginProgressDialog?.dismiss()
+                    loginProgressDialog = null
+                    if (loggingIn && !isFinishing && !isDestroyed) {
+                        loginProgressDialog = LoadingDialog(this@SettingsActivity).apply { show() }
+                    }
+                }
+            }
+        }
+        lifecycleScope.launch {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                raViewModel.loginErrorEvent.collect {
+                    Toast.makeText(this@SettingsActivity, R.string.retro_achievements_login_error_short, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun requestCheatsImport() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !isNotificationPermissionGranted()) {
+            cheatNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            launchCheatsImportPicker()
+        }
+    }
+
+    private fun launchCheatsImportPicker() {
+        if (cheatsViewModel.areCheatsBeingImported()) {
+            CheatsImportProgressDialog().show(supportFragmentManager, null)
+        } else {
+            cheatFilePickerLauncher.launch(
+                Pair(null, arrayOf("text/xml", "application/xml", "application/zip", "application/octet-stream", "*/*")),
+            )
+        }
+    }
+
+    private fun openCheatsSearchDialog() {
+        lifecycleScope.launch {
+            val (games, _) = cheatsViewModel.getDatabaseStats()
+            if (isFinishing || isDestroyed) return@launch
+            activeComposeDialog?.dismiss()
+            activeComposeDialog = showCheatDatabaseSearchDialog(
+                context = this@SettingsActivity,
+                totalGamesCount = games,
+                onSearch = { query -> cheatsViewModel.searchGames(query) },
+            )
+        }
+    }
+
+    private fun openCheatsClearDialog() {
+        showComposeDialog { dismiss ->
+            SettingsConfirmDialogContent(
+                title = getString(R.string.cheats_clear_database_confirm_title),
+                message = getString(R.string.cheats_clear_database_confirm_message),
+                confirmText = getString(R.string.cheats_clear_database_confirm_action),
+                cancelText = getString(R.string.cancel),
+                icon = Icons.Filled.DeleteSweep,
+                isDestructive = true,
+                onConfirm = {
+                    lifecycleScope.launch {
+                        cheatsViewModel.clearCheatDatabase()
+                        if (isFinishing || isDestroyed) return@launch
+                        Toast.makeText(this@SettingsActivity, R.string.cheats_clear_database_success, Toast.LENGTH_SHORT).show()
+                    }
+                },
+                onDismiss = dismiss,
+            )
+        }
+    }
+
+    private fun openPauseCustomizerDialog() {
+        val prefs = PreferenceManager.getDefaultSharedPreferences(this)
+        val store = PauseMenuCustomizationStore(this)
+        val extended = prefs.getBoolean("extended_pause_menu_enabled", false)
+        showComposeDialog { dismiss ->
+            StormTheme {
+                PauseMenuCustomizerDialog(
+                    availableOptions = SaturnPauseOption.entries.toList(),
+                    store = store,
+                    isExtendedEnabled = extended,
+                    onDismiss = dismiss,
+                    onApplied = {
+                        prefs.edit().putLong("pause_menu_customization_epoch", System.currentTimeMillis()).apply()
+                        dismiss()
+                    },
+                )
+            }
+        }
+    }
+
+    private fun handleRaAccountClick() {
+        val state = raViewModel.accountState.value
+        val runtimeIdentityLocked = intent.getBooleanExtra(KEY_RA_RUNTIME_IDENTITY_LOCKED, false)
+        when (state) {
+            is RetroAchievementsAccountState.LoggedIn -> showRaLogoutConfirmationDialog()
+            is RetroAchievementsAccountState.LoginExpired -> {
+                if (runtimeIdentityLocked) {
+                    showRaInGameBlockedDialog()
+                } else {
+                    showRaLoginDialog(state.existingUsername)
+                }
+            }
+            RetroAchievementsAccountState.LoggedOut,
+            RetroAchievementsAccountState.Unknown -> {
+                if (runtimeIdentityLocked) {
+                    showRaInGameBlockedDialog()
+                } else {
+                    showRaLoginDialog(null)
+                }
+            }
+        }
+    }
+
+    private fun showRaLoginDialog(existingUsername: String?) {
+        showComposeDialog { dismiss ->
+            SettingsRetroAchievementsLoginDialogContent(
+                existingUsername = existingUsername,
+                onLogin = { username, password -> raViewModel.login(username, password) },
+                onDismiss = dismiss,
+            )
+        }
+    }
+
+    private fun showRaLogoutConfirmationDialog() {
+        val inGameRuntimeIdentityLocked =
+            intent.getBooleanExtra(KEY_IN_GAME, false) &&
+                intent.getBooleanExtra(KEY_RA_RUNTIME_IDENTITY_LOCKED, false)
+        val inGameLogoutSupported =
+            inGameRuntimeIdentityLocked &&
+                intent.getBooleanExtra(KEY_RA_IN_GAME_LOGOUT_SUPPORTED, false)
+        if (inGameRuntimeIdentityLocked && !inGameLogoutSupported) {
+            showRaInGameBlockedDialog()
+            return
+        }
+        val messageRes = if (inGameLogoutSupported) {
+            R.string.retroachievements_logout_confirmation_in_game
+        } else {
+            R.string.retroachievements_logout_confirmation
+        }
+        showComposeDialog { dismiss ->
+            SettingsConfirmDialogContent(
+                title = getString(R.string.retroachievements_logout),
+                message = getString(messageRes),
+                confirmText = getString(R.string.retroachievements_logout),
+                cancelText = getString(R.string.cancel),
+                isDestructive = true,
+                onConfirm = {
+                    if (inGameLogoutSupported) {
+                        setResult(RESULT_OK, Intent().putExtra(KEY_RA_LOGOUT_REQUESTED, true))
+                        finish()
+                    } else {
+                        raViewModel.logoutFromRetroAchievements()
+                    }
+                },
+                onDismiss = dismiss,
+            )
+        }
+    }
+
+    private fun showRaInGameBlockedDialog() {
+        showComposeDialog { dismiss ->
+            SettingsConfirmDialogContent(
+                title = getString(R.string.retroachievements),
+                message = getString(R.string.retroachievements_account_change_blocked_in_game),
+                confirmText = getString(android.R.string.ok),
+                onConfirm = {},
+                onDismiss = dismiss,
+            )
+        }
+    }
+
+    private fun showExportBackupSheet() {
+        val options = listOf<CharSequence>(
+            getString(R.string.v780_settings_export_json_title),
+            getString(R.string.backup_settings),
+            getString(R.string.v793_general_export_layouts_opt),
+        )
+        val values = listOf<CharSequence>("json", "folder", "layouts")
+        showComposeDialog { dismiss ->
+            SettingsChoiceDialogContent(
+                title = getString(R.string.storm_backup_export_title),
+                subtitle = getString(R.string.storm_backup_export_summary),
+                icon = Icons.Filled.Save,
+                options = options,
+                values = values,
+                selectedValue = null,
+                onSelect = { chosen ->
+                    when (chosen) {
+                        "json" -> {
+                            val dateStr = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+                            exportJsonLauncher.launch("storm_saturn_settings_$dateStr.json")
+                        }
+                        "folder" -> backupLauncher.launch(null)
+                        "layouts" -> exportLayoutsAction()
+                    }
+                },
+                onDismiss = dismiss,
+            )
+        }
+    }
+
+    private fun showImportRestoreSheet() {
+        val options = listOf<CharSequence>(
+            getString(R.string.v780_settings_import_json_title),
+            getString(R.string.restore_settings),
+            getString(R.string.import_storm_folder_settings),
+            getString(R.string.v793_general_import_layouts_opt),
+        )
+        val values = listOf<CharSequence>("json", "folder", "storm_folder", "layouts")
+        showComposeDialog { dismiss ->
+            SettingsChoiceDialogContent(
+                title = getString(R.string.storm_import_restore_title),
+                subtitle = getString(R.string.storm_import_restore_summary),
+                icon = Icons.Filled.SettingsBackupRestore,
+                options = options,
+                values = values,
+                selectedValue = null,
+                onSelect = { chosen ->
+                    when (chosen) {
+                        "json" -> importJsonLauncher.launch(arrayOf("application/json", "text/*"))
+                        "folder" -> restoreLauncher.launch(null)
+                        "storm_folder" -> importStormFolderAction()
+                        "layouts" -> importLayoutsAction()
+                    }
+                },
+                onDismiss = dismiss,
+            )
+        }
+    }
+
+    private fun exportLayoutsAction() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val exported = settingsBackupManager.exportLayoutsToStormFolder()
+            withContext(Dispatchers.Main) {
+                if (isFinishing || isDestroyed) return@withContext
+                val msg = if (exported != null) {
+                    getString(R.string.v793_general_layouts_saved_fmt, exported.name)
+                } else {
+                    getString(R.string.settings_backup_error)
+                }
+                Toast.makeText(this@SettingsActivity, msg, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun importLayoutsAction() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val count = settingsBackupManager.importLayoutsFromStormFolder()
+            withContext(Dispatchers.Main) {
+                if (isFinishing || isDestroyed) return@withContext
+                if (count >= 0) {
+                    Toast.makeText(this@SettingsActivity, getString(R.string.v793_general_layouts_imported_fmt, count), Toast.LENGTH_SHORT).show()
+                    recreate()
+                } else {
+                    Toast.makeText(this@SettingsActivity, R.string.settings_restore_error, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    private fun importStormFolderAction() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val imported = runCatching { settingsBackupManager.syncExternalSettingsIfModified(force = true) }.getOrDefault(false)
+            withContext(Dispatchers.Main) {
+                if (isFinishing || isDestroyed) return@withContext
+                if (imported) {
+                    showComposeDialog { dismiss ->
+                        SettingsConfirmDialogContent(
+                            title = getString(R.string.v780_settings_maintenance_title),
+                            message = getString(R.string.settings_restore_success),
+                            confirmText = getString(android.R.string.ok),
+                            cancelText = null,
+                            icon = Icons.Filled.CheckCircle,
+                            onConfirm = { recreate() },
+                            onDismiss = dismiss,
+                        )
+                    }
+                } else {
+                    Toast.makeText(this@SettingsActivity, R.string.settings_restore_error, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    private fun exportSettingsToJson(uri: Uri) {
+        val appContext = applicationContext
+        lifecycleScope.launch(Dispatchers.IO) {
+            val result = runCatching {
+                val prefs = PreferenceManager.getDefaultSharedPreferences(appContext)
+                val sensitiveKeys = listOf("token", "ra_token", "password", "cookie", "secret", "auth", "_key", "api_key")
+                val rootJson = JSONObject()
+                rootJson.put("app", "STORM SATURN")
+                val vName = (runCatching { appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName }.getOrNull() ?: "2.4.16")
+                    .removePrefix("v").removePrefix("V")
+                rootJson.put("version", vName)
+                rootJson.put("timestamp", System.currentTimeMillis())
+
+                val itemsJson = JSONObject()
+                for ((key, value) in prefs.all) {
+                    val lowerKey = key.lowercase()
+                    if (sensitiveKeys.any { lowerKey.contains(it) } || value == null) continue
+                    val entryObj = JSONObject()
+                    when (value) {
+                        is Boolean -> entryObj.put("type", "Boolean").put("value", value)
+                        is Int -> entryObj.put("type", "Int").put("value", value)
+                        is Long -> entryObj.put("type", "Long").put("value", value)
+                        is Float -> entryObj.put("type", "Float").put("value", value.toDouble())
+                        is String -> entryObj.put("type", "String").put("value", value)
+                        is Set<*> -> {
+                            val arr = JSONArray()
+                            value.filterIsInstance<String>().forEach { arr.put(it) }
+                            entryObj.put("type", "StringSet").put("value", arr)
+                        }
+                        else -> continue
+                    }
+                    itemsJson.put(key, entryObj)
+                }
+                rootJson.put("preferences", itemsJson)
+                appContext.contentResolver.openOutputStream(uri)?.use { os ->
+                    os.write(rootJson.toString(2).toByteArray(Charsets.UTF_8))
+                } ?: throw IOException("Cannot open output stream")
+                itemsJson.length()
+            }
+            withContext(Dispatchers.Main) {
+                if (isFinishing || isDestroyed) return@withContext
+                result.onSuccess {
+                    Toast.makeText(this@SettingsActivity, getString(R.string.v780_settings_export_success), Toast.LENGTH_SHORT).show()
+                }.onFailure {
+                    Toast.makeText(this@SettingsActivity, getString(R.string.v780_settings_export_error), Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    private fun importSettingsFromJson(uri: Uri) {
+        val appContext = applicationContext
+        lifecycleScope.launch(Dispatchers.IO) {
+            val result = runCatching {
+                val jsonText = appContext.contentResolver.openInputStream(uri)?.use { ins ->
+                    ins.bufferedReader(Charsets.UTF_8).readText()
+                } ?: throw IOException("Cannot open input stream")
+                val rootJson = JSONObject(jsonText)
+                val prefsJson = if (rootJson.has("preferences")) rootJson.getJSONObject("preferences") else rootJson
+                val prefs = PreferenceManager.getDefaultSharedPreferences(appContext)
+                val existingValues = prefs.all.toMap()
+                val editor = prefs.edit()
+                var appliedCount = 0
+                val sensitiveKeys = listOf("token", "ra_token", "password", "cookie", "secret", "auth", "_key", "api_key")
+                val keys = prefsJson.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    val lowerKey = key.lowercase()
+                    if (sensitiveKeys.any { lowerKey.contains(it) } || key == "app" || key == "version" || key == "timestamp") continue
+                    val objOrVal = prefsJson.get(key)
+                    if (objOrVal is JSONObject && objOrVal.has("type") && objOrVal.has("value")) {
+                        when (objOrVal.getString("type")) {
+                            "Boolean" -> {
+                                editor.putBoolean(key, objOrVal.getBoolean("value"))
+                                appliedCount++
+                            }
+                            "Int" -> if (SettingsBackupManager.putTypedPreference(editor, key, objOrVal.getInt("value"), existingValues[key])) appliedCount++
+                            "Long" -> if (SettingsBackupManager.putTypedPreference(editor, key, objOrVal.getLong("value"), existingValues[key])) appliedCount++
+                            "Float" -> {
+                                editor.putFloat(key, objOrVal.getDouble("value").toFloat())
+                                appliedCount++
+                            }
+                            "String" -> {
+                                val strVal = if (key == "saturn_core_engine") "unified" else objOrVal.getString("value")
+                                editor.putString(key, strVal)
+                                appliedCount++
+                            }
+                            "StringSet" -> {
+                                val arr = objOrVal.getJSONArray("value")
+                                val set = mutableSetOf<String>()
+                                for (i in 0 until arr.length()) set.add(arr.getString(i))
+                                editor.putStringSet(key, set)
+                                appliedCount++
+                            }
+                        }
+                    } else {
+                        val normalized = if (key == "saturn_core_engine") "unified" else objOrVal
+                        if (SettingsBackupManager.putTypedPreference(editor, key, normalized, existingValues[key])) appliedCount++
+                    }
+                }
+                editor.apply()
+                appliedCount
+            }
+            withContext(Dispatchers.Main) {
+                if (isFinishing || isDestroyed) return@withContext
+                result.onSuccess { count ->
+                    showComposeDialog { dismiss ->
+                        SettingsConfirmDialogContent(
+                            title = getString(R.string.v780_settings_maintenance_title),
+                            message = getString(R.string.v780_settings_import_success, count),
+                            confirmText = getString(android.R.string.ok),
+                            cancelText = null,
+                            icon = Icons.Filled.CheckCircle,
+                            onConfirm = { recreate() },
+                            onDismiss = dismiss,
+                        )
+                    }
+                }.onFailure {
+                    Toast.makeText(this@SettingsActivity, getString(R.string.v780_settings_import_error), Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("compose_settings_page", currentPageState.value.name)
+    }
+
+    private fun resolveEntryPage(rawEntry: String?): SettingsPage = when (rawEntry?.uppercase()) {
+        CUSTOM_FIRMWARE_ENTRY_POINT.uppercase(), "SYSTEM", "SYSTEM_CORE" -> SettingsPage.SYSTEM
+        "VIDEO", "VIDEO_SHADERS" -> SettingsPage.VIDEO
+        "AUDIO" -> SettingsPage.AUDIO
+        "CONTROLS", "INPUT" -> SettingsPage.CONTROLS
+        "GAMEPAD" -> SettingsPage.GAMEPAD
+        TRANSLATOR_ENTRY_POINT.uppercase() -> SettingsPage.TRANSLATOR
+        "SAVE_FILES" -> SettingsPage.SAVE_FILES
+        "RETRO_ACHIEVEMENTS", "ACHIEVEMENTS" -> SettingsPage.RETRO_ACHIEVEMENTS
+        "MULTIPLAYER", "NETPLAY" -> SettingsPage.MULTIPLAYER
+        "CHEATS" -> SettingsPage.CHEATS
+        ROMS_ENTRY_POINT.uppercase(), "LIBRARY" -> SettingsPage.LIBRARY
+        "GENERAL", "APPEARANCE" -> SettingsPage.GENERAL
+        "ABOUT", "ABOUT_UPDATES" -> SettingsPage.ABOUT
+        else -> SettingsPage.HOME
     }
 
     private fun applyImmersiveMode() {
@@ -272,349 +790,35 @@ class SettingsActivity :
     override fun onResume() {
         super.onResume()
         applyImmersiveMode()
-        refreshTvCalibrationBackground()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) {
-            applyImmersiveMode()
-        }
+        if (hasFocus) applyImmersiveMode()
     }
 
-    override fun onDestroy() {
-        tvCalibrationPrefs?.unregisterOnSharedPreferenceChangeListener(tvCalibrationPrefListener)
-        tvCalibrationPrefs = null
-        accentChangeListener?.let {
-            com.stormsaturn.emulator.ui.theme.AppThemeManager.removeAccentChangeListener(it)
-        }
-        accentChangeListener = null
-        super.onDestroy()
-    }
-
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (!StormBlockFocusCycle.isSoftwareKeyboardVisible(window?.decorView) &&
-            event.action == KeyEvent.ACTION_DOWN &&
-            event.repeatCount == 0
-        ) {
-            when (event.keyCode) {
-                KeyEvent.KEYCODE_BUTTON_L1 -> if (cycleFocusBlock(forward = false)) return true
-                KeyEvent.KEYCODE_BUTTON_R1 -> if (cycleFocusBlock(forward = true)) return true
-                KeyEvent.KEYCODE_TAB -> if (cycleFocusBlock(forward = !event.isShiftPressed)) return true
-            }
-        }
-        return super.dispatchKeyEvent(event)
-    }
-
-    override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
-        if (StormBlockFocusCycle.isSoftwareKeyboardVisible(window?.decorView)) {
-            return super.dispatchGenericMotionEvent(ev)
-        }
-        return super.dispatchGenericMotionEvent(ev)
-    }
-
-    private fun cycleFocusBlock(forward: Boolean): Boolean {
-        val returnBtn = binding.btnReturnToGame.takeIf { it.visibility == View.VISIBLE && it.isFocusable }
-        val listBlock: View? = findFirstRecyclerView(binding.settingsContainer) ?: binding.settingsContainer
-        val backBtn = binding.settingsFooter.btnSettingsBack.takeIf { it.visibility == View.VISIBLE && it.isFocusable }
-        val blocks = listOfNotNull(returnBtn, listBlock, backBtn)
-        if (blocks.size <= 1) return false
-        val focused = currentFocus
-        val curIdx = blocks.indexOfFirst { block -> focused != null && isViewDescendant(block, focused) }
-        val nextIdx = if (curIdx < 0) 0 else (curIdx + (if (forward) 1 else -1) + blocks.size) % blocks.size
-        val target = blocks[nextIdx]
-        if (target is RecyclerView) {
-            val child = target.focusedChild ?: target.getChildAt(0)
-            if (child?.requestFocus() == true) return true
-        }
-        return target.requestFocus()
-    }
-
-    private fun findFirstRecyclerView(root: View): RecyclerView? {
-        if (root is RecyclerView) return root
-        if (root is ViewGroup) {
-            for (i in 0 until root.childCount) {
-                val found = findFirstRecyclerView(root.getChildAt(i))
-                if (found != null) return found
-            }
-        }
-        return null
-    }
-
-    private fun isViewDescendant(ancestor: View, candidate: View): Boolean {
-        var current: View? = candidate
-        while (current != null) {
-            if (current === ancestor) return true
-            current = current.parent as? View
-        }
-        return false
-    }
-
-    private fun setupSettingsHeaderHintTrigger() {
-        val header = binding.headerLayout as? ViewGroup ?: return
-        val hintComposeView = ComposeView(this).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            layoutParams = android.widget.LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
-            setContent {
-                StormTheme {
-                    val hintTitle = headerHintTitleState.value
-                    val hintMessage = headerHintMessageState.value
-                    if (hintTitle.isNotBlank() && hintMessage.isNotBlank()) {
-                        StormHintTrigger(
-                            title = hintTitle,
-                            message = hintMessage,
-                        )
-                    }
-                }
-            }
-        }
-        val insertIndex = header.indexOfChild(binding.btnReturnToGame).let { if (it >= 0) it else header.childCount }
-        header.addView(hintComposeView, insertIndex)
-    }
-
-    private fun setupTvCalibrationOverlay() {
-        val root = binding.root as? ViewGroup ?: return
-        val overlay = ComposeView(this).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            layoutParams = ConstraintLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-            )
-            isFocusable = false
-            isClickable = false
-            visibility = View.GONE
-            setContent {
-                StormTvCalibrationBackgroundLayer(
-                    mode = tvCalModeState.value,
-                    enabled = tvCalBgEnabledState.value,
-                    isDarkTheme = tvCalIsDarkState.value,
-                )
-            }
-        }
-        root.addView(overlay, 0)
-        tvCalibrationComposeView = overlay
-        tvCalibrationPrefs = PreferenceManager.getDefaultSharedPreferences(this).also {
-            it.registerOnSharedPreferenceChangeListener(tvCalibrationPrefListener)
-        }
-        refreshTvCalibrationBackground()
-    }
-
-    private fun refreshTvCalibrationBackground() {
-        val prefs = tvCalibrationPrefs ?: PreferenceManager.getDefaultSharedPreferences(this)
-        val bgEnabled = prefs.getBoolean("tv_calibration_background", false)
-        val mode = TvCalibrationMode.fromId(prefs.getString("tv_calibration_mode", "off"))
-        val active = bgEnabled && mode != TvCalibrationMode.OFF
-        tvCalBgEnabledState.value = active
-        tvCalModeState.value = mode
-        tvCalIsDarkState.value = com.stormsaturn.emulator.ui.theme.AppThemeManager.isDarkTheme(this)
-        tvCalibrationComposeView?.visibility = if (active) View.VISIBLE else View.GONE
-        val bg = if (active) android.graphics.Color.TRANSPARENT else currentThemeBgInt
-        binding.root.setBackgroundColor(currentThemeBgInt)
-        binding.viewStatusBarBackground.setBackgroundColor(bg)
-        binding.toolbar.setBackgroundColor(bg)
-        binding.settingsContainer.setBackgroundColor(bg)
-        binding.settingsFooter.root.setBackgroundColor(bg)
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        val id = item.itemId
-        if (id == android.R.id.home) {
-            if (!supportFragmentManager.popBackStackImmediate()) {
-                finish()
-            }
-            return true
-        } else if (id == R.id.action_search_settings) {
-            openSearchDialog()
-            return true
-        }
-        return super.onOptionsItemSelected(item)
-    }
+    /** Kept for source compatibility with legacy fragment classes on disk. */
+    fun onPreferenceFocused(@Suppress("UNUSED_PARAMETER") preference: Preference) = Unit
 
     fun openSearchDialog() {
         SettingsSearchDialog(this, this).showImmersive()
     }
 
-    fun navigateToPreference(fragmentClassName: String, preferenceKey: String?, preferenceRootKey: String? = null) {
-        val current = supportFragmentManager.fragments.lastOrNull()
-        val currentRootKey = current?.arguments?.getString(PreferenceFragmentCompat.ARG_PREFERENCE_ROOT)
-        if (current != null &&
-            current::class.java.name == fragmentClassName &&
-            current is PreferenceFragmentCompat &&
-            currentRootKey == preferenceRootKey
-        ) {
-            if (preferenceKey != null) {
-                current.scrollToPreference(preferenceKey)
-            }
-            return
+    fun navigateToPreference(fragmentClassName: String, @Suppress("UNUSED_PARAMETER") preferenceKey: String?, @Suppress("UNUSED_PARAMETER") preferenceRootKey: String? = null) {
+        val lower = fragmentClassName.lowercase()
+        currentPageState.value = when {
+            "system" in lower || "bios" in lower -> SettingsPage.SYSTEM
+            "video" in lower -> SettingsPage.VIDEO
+            "audio" in lower -> SettingsPage.AUDIO
+            "input" in lower -> SettingsPage.CONTROLS
+            "translator" in lower -> SettingsPage.TRANSLATOR
+            "retroachievements" in lower -> SettingsPage.RETRO_ACHIEVEMENTS
+            "cheat" in lower -> SettingsPage.CHEATS
+            "roms" in lower -> SettingsPage.LIBRARY
+            "savefiles" in lower -> SettingsPage.SAVE_FILES
+            "general" in lower -> SettingsPage.GENERAL
+            "about" in lower -> SettingsPage.ABOUT
+            else -> SettingsPage.HOME
         }
-
-        val fragment = supportFragmentManager.fragmentFactory.instantiate(classLoader, fragmentClassName).apply {
-            if (preferenceKey != null || preferenceRootKey != null) {
-                arguments = bundleOf(
-                    PreferenceFragmentCompat.ARG_PREFERENCE_ROOT to preferenceRootKey,
-                ).apply {
-                    if (preferenceKey != null) {
-                        putString("target_preference_key", preferenceKey)
-                    }
-                }
-            }
-        }
-
-        supportFragmentManager.commit {
-            setCustomAnimations(
-                R.anim.fragment_translate_enter_push,
-                R.anim.fragment_translate_exit_push,
-                R.anim.fragment_translate_enter_pop,
-                R.anim.fragment_translate_exit_pop
-            )
-            replace(binding.settingsContainer.id, fragment)
-            addToBackStack(null)
-        }
-
-        if (preferenceKey != null) {
-            supportFragmentManager.registerFragmentLifecycleCallbacks(object : androidx.fragment.app.FragmentManager.FragmentLifecycleCallbacks() {
-                override fun onFragmentViewCreated(fm: androidx.fragment.app.FragmentManager, f: androidx.fragment.app.Fragment, v: View, savedInstanceState: Bundle?) {
-                    if (f === fragment) {
-                        fm.unregisterFragmentLifecycleCallbacks(this)
-                        v.post {
-                            (f as? PreferenceFragmentCompat)?.scrollToPreference(preferenceKey)
-                        }
-                    }
-                }
-            }, false)
-        }
-    }
-
-    private fun updateTitle() {
-        val fragment = supportFragmentManager.fragments.lastOrNull()
-        val title = if (fragment is PreferenceFragmentTitleProvider && fragment.isAdded) {
-            runCatching { fragment.getTitle() }.getOrDefault(getString(R.string.settings))
-        } else {
-            getString(R.string.settings)
-        }
-        supportActionBar?.title = ""
-
-        val (iconRes, subtitle) = getMetadataForFragment(fragment, title)
-        binding.textSettingsTitle.text = title
-        binding.textSettingsSubtitle.text = subtitle
-        binding.imgSettingsIcon.setImageResource(iconRes)
-        headerHintTitleState.value = title
-        headerHintMessageState.value = subtitle
-        externalSettingsTitle.value = title
-
-        val isInGame = intent.getBooleanExtra(KEY_IN_GAME, false)
-        binding.btnReturnToGame.visibility = if (isInGame) View.VISIBLE else View.GONE
-        binding.btnReturnToGame.setOnClickListener {
-            val returnIntent = android.content.Intent().apply {
-                putExtra(KEY_RETURN_DIRECT_TO_GAME, true)
-            }
-            setResult(RESULT_OK, returnIntent)
-            finish()
-        }
-    }
-
-    private fun getMetadataForFragment(fragment: androidx.fragment.app.Fragment?, title: String): Pair<Int, String> {
-        val lower = title.lowercase()
-        return when (fragment) {
-            is com.stormsaturn.emulator.ui.settings.fragments.GeneralPreferencesFragment ->
-                R.drawable.ic_settings to getString(R.string.settings_sub_general)
-            is com.stormsaturn.emulator.ui.settings.fragments.RomsPreferencesFragment ->
-                R.drawable.ic_folder to getString(R.string.settings_sub_roms)
-            is com.stormsaturn.emulator.ui.settings.fragments.VideoPreferencesFragment ->
-                R.drawable.ic_video to getString(R.string.settings_sub_video)
-            is com.stormsaturn.emulator.ui.settings.fragments.AudioPreferencesFragment ->
-                R.drawable.ic_audio to getString(R.string.settings_sub_audio)
-            is com.stormsaturn.emulator.ui.settings.fragments.InputPreferencesFragment ->
-                R.drawable.ic_input to getString(R.string.settings_sub_input)
-            is com.stormsaturn.emulator.ui.settings.fragments.RetroAchievementsPreferencesFragment ->
-                R.drawable.ic_trophy to getString(R.string.settings_sub_ra)
-            is com.stormsaturn.emulator.ui.settings.fragments.TranslatorPreferencesFragment ->
-                R.drawable.ic_translate to getString(R.string.settings_sub_translator)
-            is com.stormsaturn.emulator.ui.settings.fragments.SystemPreferencesFragment ->
-                R.drawable.ic_firmware to getString(R.string.settings_sub_firmware)
-            is com.stormsaturn.emulator.ui.settings.fragments.SaturnBiosCartridgeFragment ->
-                R.drawable.ic_firmware to getString(R.string.saturn_bios_manager_summary)
-            is com.stormsaturn.emulator.ui.settings.fragments.SaveFilesPreferencesFragment ->
-                R.drawable.ic_file to getString(R.string.settings_sub_save)
-            is com.stormsaturn.emulator.ui.settings.fragments.CheatsPreferencesFragment ->
-                R.drawable.ic_cheat to getString(R.string.settings_sub_cheats)
-            is com.stormsaturn.emulator.ui.settings.fragments.AboutPreferencesFragment ->
-                R.drawable.ic_info to getString(R.string.settings_sub_about)
-            is com.stormsaturn.emulator.ui.settings.fragments.MainPreferencesFragment ->
-                R.drawable.ic_settings to getString(R.string.settings_sub_main)
-            else -> {
-                val rootKey = fragment?.arguments?.getString(PreferenceFragmentCompat.ARG_PREFERENCE_ROOT)
-                when {
-                    rootKey == "video_retroarch_shader_settings" ||
-                        lower.contains("видео") || lower.contains("video") || lower.contains("график") ||
-                        lower.contains("vidéo") || lower.contains("graph") || lower.contains("shader") ||
-                        lower.contains("视频") || lower.contains("图形") || lower.contains("ビデオ") || lower.contains("映像") ->
-                        R.drawable.ic_video to getString(R.string.settings_sub_video)
-                    lower.contains("звук") || lower.contains("audio") || lower.contains("микрофон") ||
-                        lower.contains("ton") || lower.contains("son") || lower.contains("音频") || lower.contains("オーディオ") ->
-                        R.drawable.ic_audio to getString(R.string.settings_sub_audio)
-                    lower.contains("управлен") || lower.contains("input") || lower.contains("клавиш") || lower.contains("расклад") ||
-                        lower.contains("eingabe") || lower.contains("steuer") || lower.contains("contrôl") || lower.contains("entrée") ||
-                        lower.contains("输入") || lower.contains("控制") || lower.contains("入力") || lower.contains("操作") ->
-                        R.drawable.ic_input to getString(R.string.settings_sub_input)
-                    lower.contains("папк") || lower.contains("rom") || lower.contains("игр") ||
-                        lower.contains("spiel") || lower.contains("jeu") || lower.contains("游戏") || lower.contains("ゲーム") ->
-                        R.drawable.ic_folder to getString(R.string.settings_sub_roms)
-                    lower.contains("достижен") || lower.contains("achievement") ||
-                        lower.contains("erfolg") || lower.contains("succès") || lower.contains("成就") || lower.contains("実績") ->
-                        R.drawable.ic_trophy to getString(R.string.settings_sub_ra)
-                    lower.contains("перемотк") || lower.contains("rewind") ||
-                        lower.contains("rückspul") || lower.contains("rembobin") || lower.contains("倒带") || lower.contains("巻き戻し") ->
-                        R.drawable.ic_clock to getString(R.string.settings_sub_rewind)
-                    lower.contains("перевод") || lower.contains("translat") ||
-                        lower.contains("übersetz") || lower.contains("traduc") || lower.contains("翻译") || lower.contains("翻訳") ->
-                        R.drawable.ic_translate to getString(R.string.settings_sub_translator)
-                    lower.contains("bios") || lower.contains("firmware") || lower.contains("nand") || lower.contains("систем") ||
-                        lower.contains("system") || lower.contains("système") || lower.contains("系统") || lower.contains("システム") ->
-                        R.drawable.ic_firmware to getString(R.string.settings_sub_firmware)
-                    lower.contains("чит") || lower.contains("cheat") ||
-                        lower.contains("triche") || lower.contains("金手指") || lower.contains("チート") ->
-                        R.drawable.ic_cheat to getString(R.string.settings_sub_cheats)
-                    else ->
-                        R.drawable.ic_settings to getString(R.string.settings_sub_default)
-                }
-            }
-        }
-    }
-
-    override fun onPreferenceStartScreen(caller: PreferenceFragmentCompat, pref: PreferenceScreen): Boolean {
-        val classLoader = caller.javaClass.classLoader ?: this.classLoader
-        val fragment = supportFragmentManager.fragmentFactory.instantiate(
-            classLoader,
-            caller::class.java.name,
-        ).apply {
-            arguments = bundleOf(PreferenceFragmentCompat.ARG_PREFERENCE_ROOT to pref.key)
-        }
-
-        supportFragmentManager.commit {
-            setCustomAnimations(R.anim.fragment_translate_enter_push, R.anim.fragment_translate_exit_push, R.anim.fragment_translate_enter_pop, R.anim.fragment_translate_exit_pop)
-            replace(binding.settingsContainer.id, fragment)
-            addToBackStack(null)
-        }
-        return true
-    }
-
-    override fun onPreferenceStartFragment(caller: PreferenceFragmentCompat, pref: Preference): Boolean {
-        val fragmentClassName = pref.fragment ?: return false
-        val classLoader = caller.javaClass.classLoader ?: this.classLoader
-
-        val fragment = supportFragmentManager.fragmentFactory.instantiate(classLoader, fragmentClassName).apply {
-            arguments = pref.extras
-        }
-
-        supportFragmentManager.commit {
-            setCustomAnimations(R.anim.fragment_translate_enter_push, R.anim.fragment_translate_exit_push, R.anim.fragment_translate_enter_pop, R.anim.fragment_translate_exit_pop)
-            replace(binding.settingsContainer.id, fragment)
-            addToBackStack(null)
-        }
-        return true
     }
 }

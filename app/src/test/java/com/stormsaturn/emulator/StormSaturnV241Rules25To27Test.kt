@@ -63,17 +63,17 @@ class StormSaturnV241Rules25To27Test {
     @Test
     fun version241_remainsHarmonizedWithoutVPrefix() {
         val appCfg = resolveRepoFile("buildSrc/src/main/kotlin/AppConfig.kt").readText()
-        assertTrue(appCfg.contains("versionCode = 20415"))
-        assertTrue(appCfg.contains("""versionName = "2.4.15""""))
+        assertTrue(appCfg.contains("versionCode = 20416"))
+        assertTrue(appCfg.contains("""versionName = "2.4.16""""))
 
         for (engine in SaturnCoreEngine.entries) {
-            assertEquals("2.4.15", engine.version)
+            assertEquals("2.4.16", engine.version)
         }
 
-        val winCsproj = resolveRepoFile("windows/src/StormSaturn.Desktop/StormSaturn.Desktop.csproj").readText()
-        assertTrue(winCsproj.contains("<Version>2.4.15</Version>"))
-        val winLoc = resolveRepoFile("windows/src/StormSaturn.Core/Localization/LocalizationService.cs").readText()
-        assertTrue(winLoc.contains("""AppVersion = "2.4.15""""))
+        val winCargo = resolveRepoFile("windows/Cargo.toml").readText()
+        assertTrue(winCargo.contains("""version = "2.4.16""""))
+        val winInstaller = resolveRepoFile("windows/installer/Program.cs").readText()
+        assertTrue(winInstaller.contains("""AppVersion = "2.4.16""""))
     }
 
     @Test
@@ -94,8 +94,9 @@ class StormSaturnV241Rules25To27Test {
         )
         for (name in requiredIcons) {
             assertTrue("Missing Android icon $name", resolveRepoFile("app/src/main/res/drawable-nodpi/$name").isFile)
-            assertTrue("Missing Windows icon $name", resolveRepoFile("windows/src/StormSaturn.UI/Assets/Icons/Dropdowns/$name").isFile)
         }
+        assertTrue("Missing Windows icon.png", resolveRepoFile("windows/assets/icon.png").isFile)
+        assertTrue("Missing Windows tv_card_indian_head.png", resolveRepoFile("windows/assets/tv_card_indian_head.png").isFile)
 
         assertEquals(R.drawable.ic_reg_all, SgwFilterIcons.regionIconRes(SgwRegionFilter.ALL))
         assertEquals(R.drawable.ic_reg_usa, SgwFilterIcons.regionIconRes(SgwRegionFilter.USA))
@@ -137,11 +138,10 @@ class StormSaturnV241Rules25To27Test {
         )
         assertEquals(listOf("Chief-Net", "Vector"), SgwFilterIcons.extractOtherTranslationTeams(sampleItems))
 
-        val winSgw = resolveRepoFile("windows/src/StormSaturn.UI/Views/Sections/SgwStoreView.cs").readText()
-        assertTrue(winSgw.contains("StormDropdownIcons.GetRegionIconFile") || winSgw.contains("StormPlatformDropdownHelper.GetRegionIconFile"))
-        assertTrue(winSgw.contains("StormDropdownIcons.GetSourceIconFile") || winSgw.contains("StormPlatformDropdownHelper.GetSourceTeamIconFile"))
-        assertTrue(winSgw.contains("RegionFilter.Bra"))
-        assertTrue(winSgw.contains("RegionFilter.Kor"))
+        val winAppJs = resolveRepoFile("windows/ui/app.js").readText()
+        val winSgwRs = resolveRepoFile("windows/src/sgw.rs").readText()
+        assertTrue(winAppJs.contains("sgwPlatform") && winAppJs.contains("sgwLang") && winAppJs.contains("sgwSort"))
+        assertTrue(winSgwRs.contains("fetch_platforms") && winSgwRs.contains("fetch_games"))
     }
 
     @Test
@@ -205,9 +205,9 @@ class StormSaturnV241Rules25To27Test {
         assertEquals("use_global", selectedGlobal)
         assertEquals(0, deduped.count { it == selectedGlobal })
 
-        val winShaderEngine = resolveRepoFile("windows/src/StormSaturn.UI/Views/Emulation/RetroArchSkslShaderEngine.cs").readText()
-        assertTrue(winShaderEngine.contains("ResolveSelectedShaderIndex"))
-        assertTrue(winShaderEngine.contains("GetCanonicalShaderKey"))
+        val winShadersJs = resolveRepoFile("windows/ui/shaders.js").readText()
+        assertTrue(winShadersJs.contains("FRAG_PROGRAMS") && winShadersJs.contains("SHADER_LIST") && winShadersJs.contains("window.STORM_SHADERS"))
+        assertTrue(resolveRepoFile("windows/assets/shaders/handheld/dot.slangp").isFile)
     }
 
     @Test

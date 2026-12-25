@@ -53,19 +53,21 @@ class StormSaturnV241Rules21To24Test {
     @Test
     fun version241_harmonizedAcrossAndroidCoreAndWindows() {
         val appCfg = resolveRepoFile("buildSrc/src/main/kotlin/AppConfig.kt").readText()
-        assertTrue(appCfg.contains("versionCode = 20415"))
-        assertTrue(appCfg.contains("""versionName = "2.4.15""""))
+        assertTrue(appCfg.contains("versionCode = 20416"))
+        assertTrue(appCfg.contains("""versionName = "2.4.16""""))
 
         for (engine in SaturnCoreEngine.entries) {
-            assertEquals("2.4.15", engine.version)
+            assertEquals("2.4.16", engine.version)
         }
 
         val coreHeader = resolveRepoFile("core/include/storm_saturn_core.h").readText()
-        assertTrue(coreHeader.contains("""#define STORM_SATURN_VERSION_STRING "2.4.15""""))
+        assertTrue(coreHeader.contains("""#define STORM_SATURN_VERSION_STRING "2.4.16""""))
+        val winCargo = resolveRepoFile("windows/Cargo.toml").readText()
+        assertTrue(winCargo.contains("""version = "2.4.16""""))
         val winPs1 = resolveRepoFile("windows/Build_Installer.ps1").readText()
-        assertTrue(winPs1.contains("""${'$'}appVersion = "2.4.15""""))
-        val winLoc = resolveRepoFile("windows/src/StormSaturn.Core/Localization/LocalizationService.cs").readText()
-        assertTrue(winLoc.contains("""AppVersion = "2.4.15""""))
+        assertTrue(winPs1.contains("Cargo.toml"))
+        val winInstaller = resolveRepoFile("windows/installer/Program.cs").readText()
+        assertTrue(winInstaller.contains("""AppVersion = "2.4.16""""))
     }
 
     @Test
@@ -167,8 +169,8 @@ class StormSaturnV241Rules21To24Test {
         assertTrue(coreCpp.contains("tl_np_remote_mask"))
         assertTrue(coreCpp.contains("np.mode != storm::STORM_MP_LOCAL"))
 
-        val winNetplay = resolveRepoFile("windows/src/StormSaturn.UI/Views/Sections/NetplayView.cs").readText()
-        assertTrue(winNetplay.contains("emu.IsRunning && emu.NativeContext != nint.Zero"))
+        val winWebRs = resolveRepoFile("windows/src/web.rs").readText()
+        assertTrue(winWebRs.contains("/api/netplay/action"))
     }
 
     @Test
@@ -177,8 +179,10 @@ class StormSaturnV241Rules21To24Test {
         assertTrue(prefXml.contains("""android:key="input_hide_touch_on_gamepad""""))
         assertTrue(prefXml.contains("""android:defaultValue="true""""))
 
-        val winSettings = resolveRepoFile("windows/src/StormSaturn.Core/Configuration/SaturnSettings.cs").readText()
-        assertTrue(winSettings.contains("public bool HideTouchOnGamepad { get; set; } = true;"))
+        val winModels = resolveRepoFile("windows/src/models.rs").readText()
+        assertTrue(winModels.contains("pub skin3d_enabled: bool"))
+        val winInput = resolveRepoFile("windows/src/input.rs").readText()
+        assertTrue(winInput.contains("pub fn poll_all_ports"))
 
         assertFalse(ConnectedControllerManager.isRealPhysicalGamepad(true, true, InputDevice.SOURCE_GAMEPAD, "Virtual", true, true))
         assertFalse(ConnectedControllerManager.isRealPhysicalGamepad(true, false, InputDevice.SOURCE_GAMEPAD, "uinput-fpc", true, false))

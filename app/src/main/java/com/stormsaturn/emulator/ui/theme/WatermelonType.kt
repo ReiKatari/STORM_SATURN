@@ -13,6 +13,12 @@ val SpaceGrotesk = FontFamily(
     Font(R.font.space_grotesk, FontWeight.ExtraBold),
 )
 
+val SpaceGroteskExtraBold = FontFamily(
+    Font(R.font.space_grotesk, FontWeight.ExtraBold),
+)
+
+val StormFontFamily: FontFamily = SpaceGrotesk
+
 val Manrope = FontFamily(
     Font(R.font.manrope_regular, FontWeight.Normal),
     Font(R.font.manrope_medium, FontWeight.Medium),

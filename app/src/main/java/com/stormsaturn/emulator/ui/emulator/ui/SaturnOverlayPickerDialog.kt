@@ -149,10 +149,11 @@ internal fun SaturnOverlayPickerContent(
                             )
                             .clickable {
                                 selectedMode = mode
-                                prefs.edit()
-                                    .putInt(LeftControlMode.PREF_KEY, mode.prefValue)
-                                    .putBoolean("pref_touch_dpad_stick_mode", mode == LeftControlMode.VIRTUAL_STICK)
-                                    .apply()
+                                DpadStyle.write(
+                                    prefs = prefs,
+                                    style = DpadStyle.fromLeftControlMode(mode, isArcadeSystem),
+                                    isArcadeSystem = isArcadeSystem,
+                                )
                                 onModeSelected?.invoke(mode)
                             }
                             .padding(horizontal = 10.dp, vertical = 10.dp),

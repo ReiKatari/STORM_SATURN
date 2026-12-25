@@ -70,6 +70,18 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.Slider
+import androidx.compose.material.SliderDefaults
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.ui.theme.SpaceGrotesk
 import com.stormsaturn.emulator.ui.theme.WatermelonMono
@@ -481,6 +493,412 @@ fun StormHintTrigger(
                         color = colors.green,
                         fontWeight = FontWeight.Bold,
                     )
+                }
+            },
+        )
+    }
+}
+
+fun Modifier.stormTvFocusRing(
+    interactionSource: MutableInteractionSource,
+    shape: Shape = RoundedCornerShape(12.dp),
+    focusBorderColor: Color = Color(0xFF00E5FF),
+    hoverBorderColor: Color = Color(0x6600E5FF),
+    focusScale: Float = 1.02f,
+    focusBorderWidth: Dp = 2.dp,
+    hoverBorderWidth: Dp = 1.2.dp,
+): Modifier = composed {
+    val focused by interactionSource.collectIsFocusedAsState()
+    val hovered by interactionSource.collectIsHoveredAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (focused) focusScale else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "storm_tv_focus_scale",
+    )
+    val base = this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+    when {
+        focused -> base.border(focusBorderWidth, focusBorderColor, shape)
+        hovered -> base.border(hoverBorderWidth, hoverBorderColor, shape)
+        else -> base
+    }
+}
+
+@Composable
+fun StormDsSwitch(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    WatermelonSwitch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        modifier = modifier,
+        enabled = enabled,
+    )
+}
+
+@Composable
+fun StormDsPreferenceCategory(
+    title: String,
+    modifier: Modifier = Modifier,
+) {
+    val colors = watermelon
+    Text(
+        text = title.uppercase(),
+        color = colors.green,
+        fontFamily = SpaceGrotesk,
+        fontSize = 12.5.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.0.sp,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
+    )
+}
+
+@Composable
+fun StormDsPreferenceCard(
+    title: String,
+    summary: String? = null,
+    icon: ImageVector? = null,
+    iconTint: Color? = null,
+    enabled: Boolean = true,
+    horizontalPadding: Dp = 16.dp,
+    hintTitle: String? = null,
+    hintMessage: String? = null,
+    onClick: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val colors = watermelon
+    val shape = RoundedCornerShape(13.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val bgColor = if (isFocused || isPressed) colors.surface3 else colors.surface2
+    val contentAlpha = if (enabled) 1f else 0.42f
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalPadding, vertical = 4.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 58.dp)
+                .clip(shape)
+                .background(bgColor)
+                .border(1.dp, colors.line, shape)
+                .stormTvFocusRing(interactionSource, shape = shape)
+                .let { base ->
+                    if (onClick != null) {
+                        base.clickable(
+                            interactionSource = interactionSource,
+                            indication = LocalIndication.current,
+                            enabled = enabled,
+                            onClick = onClick,
+                        )
+                    } else {
+                        base
+                    }
+                }
+                .padding(start = 15.dp, end = 12.dp, top = 11.dp, bottom = 11.dp)
+                .alpha(contentAlpha),
+        ) {
+            if (icon != null) {
+                StormSettingsIconBadge(
+                    icon = icon,
+                    accent = iconTint ?: settingsCategoryAccent(icon),
+                )
+                Spacer(Modifier.width(12.dp))
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    color = colors.text,
+                    fontFamily = SpaceGrotesk,
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                if (!summary.isNullOrBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = summary,
+                        color = colors.text2,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
+            if (!hintMessage.isNullOrBlank()) {
+                Spacer(Modifier.width(6.dp))
+                StormHintTrigger(title = hintTitle ?: title, message = hintMessage)
+            }
+            if (trailing != null) {
+                Spacer(Modifier.width(10.dp))
+                trailing()
+            }
+        }
+    }
+}
+
+@Composable
+fun StormDsSwitchPreferenceCard(
+    title: String,
+    summary: String? = null,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    icon: ImageVector? = null,
+    iconTint: Color? = null,
+    enabled: Boolean = true,
+    horizontalPadding: Dp = 16.dp,
+    hintTitle: String? = null,
+    hintMessage: String? = null,
+) {
+    StormDsPreferenceCard(
+        title = title,
+        summary = summary,
+        icon = icon,
+        iconTint = iconTint,
+        enabled = enabled,
+        horizontalPadding = horizontalPadding,
+        hintTitle = hintTitle,
+        hintMessage = hintMessage,
+        onClick = { onCheckedChange(!checked) },
+        trailing = {
+            StormDsSwitch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                enabled = enabled,
+            )
+        },
+    )
+}
+
+@Composable
+fun StormDsSeekBarPreferenceCard(
+    title: String,
+    valueText: String,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    onValueChangeFinished: (Float) -> Unit,
+    formatValue: (Float) -> String = { it.toInt().toString() },
+    steps: Int = 0,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+    horizontalPadding: Dp = 16.dp,
+    summary: String? = null,
+    hintTitle: String? = null,
+    hintMessage: String? = null,
+) {
+    val colors = watermelon
+    var showDialog by remember { mutableStateOf(false) }
+    var inlineSliderValue by remember(value) {
+        mutableFloatStateOf(value.coerceIn(valueRange.start, valueRange.endInclusive))
+    }
+    val shape = RoundedCornerShape(13.dp)
+    val contentAlpha = if (enabled) 1f else 0.42f
+    val headerSrc = remember { MutableInteractionSource() }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalPadding, vertical = 4.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(colors.surface2)
+                .border(1.dp, colors.line, shape)
+                .stormTvFocusRing(headerSrc, shape = shape)
+                .padding(start = 15.dp, end = 12.dp, top = 11.dp, bottom = 9.dp)
+                .alpha(contentAlpha),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(
+                        interactionSource = headerSrc,
+                        indication = LocalIndication.current,
+                        enabled = enabled,
+                    ) { showDialog = true },
+            ) {
+                if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = colors.green,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        color = colors.text,
+                        fontFamily = SpaceGrotesk,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (!summary.isNullOrBlank()) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = summary,
+                            color = colors.text2,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
+                if (!hintMessage.isNullOrBlank()) {
+                    Spacer(Modifier.width(6.dp))
+                    StormHintTrigger(title = hintTitle ?: title, message = hintMessage)
+                }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp),
+            ) {
+                Slider(
+                    value = inlineSliderValue,
+                    onValueChange = { inlineSliderValue = it },
+                    onValueChangeFinished = {
+                        if (enabled) onValueChangeFinished(inlineSliderValue)
+                    },
+                    valueRange = valueRange,
+                    steps = steps,
+                    enabled = enabled,
+                    colors = SliderDefaults.colors(
+                        thumbColor = colors.green,
+                        activeTrackColor = colors.green,
+                        inactiveTrackColor = colors.switchOff,
+                    ),
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = formatValue(inlineSliderValue),
+                    color = colors.text2,
+                    fontFamily = WatermelonMono,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+
+    if (showDialog) {
+        var sliderValue by remember(value) {
+            mutableFloatStateOf(value.coerceIn(valueRange.start, valueRange.endInclusive))
+        }
+        val onAccentColor = if (colors.green.luminance() > 0.5f) Color(0xFF0A0A0F) else Color.White
+        val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(1f)
+        val stepDelta = if (steps > 0) span / (steps + 1).toFloat() else (span / 20f).coerceAtLeast(1f)
+        StormModalDialog(
+            onDismissRequest = { showDialog = false },
+            backgroundColor = colors.surface2,
+            contentColor = colors.text,
+            title = {
+                Text(
+                    text = title,
+                    color = colors.text,
+                    fontFamily = SpaceGrotesk,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (valueText.isNotBlank()) {
+                        Text(text = valueText, color = colors.text2, fontSize = 12.sp)
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colors.surface3)
+                                .border(1.dp, colors.line, RoundedCornerShape(10.dp))
+                                .clickable { sliderValue = (sliderValue - stepDelta).coerceIn(valueRange.start, valueRange.endInclusive) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("-", color = colors.text, fontFamily = SpaceGrotesk, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Text(
+                            text = formatValue(sliderValue),
+                            color = colors.green,
+                            fontFamily = SpaceGrotesk,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.widthIn(min = 72.dp),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colors.surface3)
+                                .border(1.dp, colors.line, RoundedCornerShape(10.dp))
+                                .clickable { sliderValue = (sliderValue + stepDelta).coerceIn(valueRange.start, valueRange.endInclusive) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("+", color = colors.text, fontFamily = SpaceGrotesk, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Slider(
+                        value = sliderValue,
+                        onValueChange = { sliderValue = it },
+                        valueRange = valueRange,
+                        steps = steps,
+                        colors = SliderDefaults.colors(
+                            thumbColor = colors.green,
+                            activeTrackColor = colors.green,
+                            inactiveTrackColor = colors.line,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        inlineSliderValue = sliderValue
+                        onValueChangeFinished(sliderValue)
+                        showDialog = false
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.ok),
+                        color = if (colors.green.luminance() > 0.2f) colors.green else onAccentColor,
+                        fontFamily = SpaceGrotesk,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDialog = false }) {
+                    Text(text = stringResource(R.string.cancel), color = colors.text2)
                 }
             },
         )

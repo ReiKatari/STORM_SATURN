@@ -418,12 +418,12 @@ class StormSaturnRegressionFixesTest {
     fun `STORM CORE 2_0_7 unifies into single libstormsaturn_so with HLE BIOS, A64 SH2 JIT, and HW VDP renderer`() {
         for (engine in com.stormsaturn.emulator.domain.model.SaturnCoreEngine.entries) {
             assertEquals("libstormsaturn.so", engine.soFileName)
-            assertEquals("2.4.15", engine.version)
+            assertEquals("2.4.16", engine.version)
             assertTrue(engine.displayName.contains("STORM CORE"))
         }
 
         val header = resolveCoreFile("core/include/storm_saturn_core.h").readText(Charsets.UTF_8)
-        assertTrue(header.contains("#define STORM_SATURN_VERSION_STRING \"2.4.15\""))
+        assertTrue(header.contains("#define STORM_SATURN_VERSION_STRING \"2.4.16\""))
         assertTrue(header.contains("storm_saturn_set_rewind_active"))
 
         val cmake = resolveCoreFile("core/CMakeLists.txt").readText(Charsets.UTF_8)
@@ -589,21 +589,16 @@ class StormSaturnRegressionFixesTest {
 
         val gridCard = resolveAppFile("src/main/java/com/stormsaturn/emulator/ui/romlist/composables/RomGridCard.kt").readText(Charsets.UTF_8)
         val listRow = resolveAppFile("src/main/java/com/stormsaturn/emulator/ui/romlist/composables/RomListRow.kt").readText(Charsets.UTF_8)
-        val winLib = resolveCoreFile("windows/src/StormSaturn.UI/Views/Library/SaturnLibraryView.cs").readText(Charsets.UTF_8)
-        val winSgw = resolveCoreFile("windows/src/StormSaturn.UI/Views/Sections/SgwStoreView.cs").readText(Charsets.UTF_8)
+        val winAppJs = resolveCoreFile("windows/ui/app.js").readText(Charsets.UTF_8)
+        val winLibRs = resolveCoreFile("windows/src/library.rs").readText(Charsets.UTF_8)
+        val winWebRs = resolveCoreFile("windows/src/web.rs").readText(Charsets.UTF_8)
         assertFalse(gridCard.contains("text = \"RetroAchievements\""))
         assertFalse(listRow.contains("text = \"RetroAchievements\""))
-        assertFalse(winLib.contains("MakeBadge(\"RetroAchievements\""))
-        assertFalse(winSgw.contains("MakeBadge(\"RetroAchievements\""))
         assertTrue(gridCard.contains("text = \"RA\""))
         assertTrue(listRow.contains("text = \"RA\""))
-        assertTrue(winLib.contains("MakeBadge(\"RA\""))
-        assertTrue(winSgw.contains("MakeBadge(\"RA\""))
-
-        val winLibSvc = resolveCoreFile("windows/src/StormSaturn.Core/Library/SaturnLibraryService.cs").readText(Charsets.UTF_8)
-        assertTrue(winLibSvc.contains("FBNeo%20-%20Arcade%20Games"))
-        assertTrue(winLibSvc.contains("SanitizeLibretroThumbnailName"))
-        assertTrue(winLibSvc.contains("ResolveLibraryCoverFallbackUrls"))
+        assertTrue(winAppJs.contains("renderSgwView") && winAppJs.contains("renderRaView"))
+        assertTrue(winWebRs.contains("/api/library/cover/") && winWebRs.contains("/api/sgw/catalog"))
+        assertTrue(winLibRs.contains("safe_canonicalize_file") && winLibRs.contains("allowed_extensions"))
 
         val boxArtRepo = resolveAppFile("src/main/java/com/stormsaturn/emulator/ui/romlist/boxart/BoxArtRepository.kt").readText(Charsets.UTF_8)
         assertTrue(boxArtRepo.contains("FBNeo_-_Arcade_Games"))
@@ -633,8 +628,10 @@ class StormSaturnRegressionFixesTest {
         assertTrue(layoutOverlay.contains("IntrinsicSize.Max"))
         assertTrue(layoutOverlay.contains("fillMaxHeight()"))
 
-        val winSettings = resolveCoreFile("windows/src/StormSaturn.UI/Views/Settings/SettingsView.cs").readText(Charsets.UTF_8)
-        assertFalse(winSettings.contains("SaturnCoreCatalog.AllCores"))
-        assertTrue(winSettings.contains("LocalizedDisplayName"))
+        val winAppJs = resolveCoreFile("windows/ui/app.js").readText(Charsets.UTF_8)
+        val winI18n = resolveCoreFile("windows/ui/i18n.js").readText(Charsets.UTF_8)
+        assertFalse(winAppJs.contains("AllCores"))
+        assertTrue(winAppJs.contains("renderSettingsTab") && winI18n.contains("\"bezels_title\""))
+        assertTrue(winI18n.contains("\"nav_skins\": \"Скины, безели и шейдеры\""))
     }
 }

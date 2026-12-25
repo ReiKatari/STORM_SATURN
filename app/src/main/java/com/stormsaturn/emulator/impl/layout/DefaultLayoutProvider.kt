@@ -221,8 +221,9 @@ class DefaultLayoutProvider(
                 rightStickSize,
             )
         } else {
+            val rsMinY = legacyExtraY + legacyStripSize + dp(4f)
             val rsY = (geom.buttonR.y - rightStickSize - dp(6f))
-                .coerceAtLeast(deckTopY + dp(2f))
+                .coerceAtLeast(rsMinY)
             val rsX = if (rsY + rightStickSize > geom.buttonR.y - dp(2f)) {
                 (geom.buttonR.x - rightStickSize - dp(6f)).coerceAtLeast(geom.start.right + dp(4f))
             } else {
@@ -848,20 +849,20 @@ class DefaultLayoutProvider(
         val skinSideInset = if (skinEnabled) dp(6f) else 0
         val safeLeft = safe.left + skinSideInset
         val safeRight = safe.right + skinSideInset
-        // Reserve unified top Portrait hotkey bar height (46dp + 6dp gap) above viewport/bezel
-        val portraitTopHotkeyReservePx = dp(52f)
-        val safeTop = (if (skinEnabled) max(safe.top, dp(28f)) else safe.top) + portraitTopHotkeyReservePx
+        // Anchor viewport cleanly below status bar / display cutout; PortraitDockBar sits directly BELOW viewport
+        val safeTop = if (skinEnabled) max(safe.top, dp(28f)) else safe.top
         val safeBottom = safe.bottom
         val safeWidth = (width - safeLeft - safeRight).coerceAtLeast(120)
         val safeHeight = (height - safeTop - safeBottom).coerceAtLeast(240)
+        val portraitBelowViewportDockReservePx = dp(56f)
 
         val isStv = consoleSystem == SaturnConsoleSystem.SEGA_STV
-        val minDeckHeight = dp(
+        val minDeckHeight = portraitBelowViewportDockReservePx + dp(
             when {
-                isStv && skinEnabled -> 238f
-                isStv -> 220f
-                skinEnabled -> 326f
-                else -> 306f
+                isStv && skinEnabled -> 218f
+                isStv -> 200f
+                skinEnabled -> 306f
+                else -> 286f
             },
         )
         val minScreenHeight = (safeHeight * 0.34f).toInt()
@@ -880,13 +881,14 @@ class DefaultLayoutProvider(
         )
 
         val screensBottom = safeTop + singleH
+        val controlsDeckTopY = screensBottom + portraitBelowViewportDockReservePx
         val bottomAnchor = height - safeBottom
         val controls = if (isStv) {
             buildStvPortraitControls(
                 width = width,
                 safeLeft = safeLeft,
                 safeRight = safeRight,
-                deckTopY = screensBottom,
+                deckTopY = controlsDeckTopY,
                 bottomAnchor = bottomAnchor,
                 skinEnabled = skinEnabled,
             )
@@ -895,7 +897,7 @@ class DefaultLayoutProvider(
                 width = width,
                 safeLeft = safeLeft,
                 safeRight = safeRight,
-                deckTopY = screensBottom,
+                deckTopY = controlsDeckTopY,
                 bottomAnchor = bottomAnchor,
                 skinEnabled = skinEnabled,
             )

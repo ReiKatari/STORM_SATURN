@@ -75,6 +75,7 @@ import com.stormsaturn.emulator.domain.model.input.LeftControlMode
 import com.stormsaturn.emulator.domain.model.layout.Insets
 import com.stormsaturn.emulator.domain.model.layout.LayoutComponent
 import com.stormsaturn.emulator.domain.model.layout.LayoutConfiguration
+import com.stormsaturn.emulator.domain.model.layout.UILayout
 import com.stormsaturn.emulator.domain.model.retroachievements.RAEvent
 import com.stormsaturn.emulator.domain.model.rom.Rom
 import com.stormsaturn.emulator.domain.model.ui.Orientation
@@ -93,6 +94,7 @@ import com.stormsaturn.emulator.ui.emulator.input.GamepadPortRouter
 import com.stormsaturn.emulator.ui.emulator.skin.SaturnSkinOverlayView
 import com.stormsaturn.emulator.ui.emulator.skin.SaturnSkinPickerDialog
 import com.stormsaturn.emulator.ui.emulator.ui.DiscSwapperDialog
+import com.stormsaturn.emulator.ui.emulator.ui.DpadStyle
 import com.stormsaturn.emulator.ui.emulator.ui.SaturnAchievementListDialog
 import com.stormsaturn.emulator.ui.emulator.ui.SaturnCheatsRamOverlay
 import com.stormsaturn.emulator.ui.emulator.ui.SaturnOverlayPickerDialog
@@ -100,6 +102,7 @@ import com.stormsaturn.emulator.ui.emulator.ui.SaturnHotkeyDockOverlay
 import com.stormsaturn.emulator.ui.emulator.ui.SaturnPauseMenuOverlay
 import com.stormsaturn.emulator.ui.emulator.ui.SaturnQuickSlotsOverlay
 import com.stormsaturn.emulator.ui.emulator.ui.SaturnScreenLayoutOverlay
+import com.stormsaturn.emulator.ui.emulator.ui.StormComposeGamepadOverlay
 import com.stormsaturn.emulator.ui.emulator.ui.StormFastForwardRadialMenu
 import com.stormsaturn.emulator.ui.emulator.ui.StormRewindRadialMenu
 import com.stormsaturn.emulator.ui.layouteditor.model.LayoutTarget
@@ -258,6 +261,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         }
         ButtonThemeManager.init(this)
         binding.viewLayoutControls.refreshThemeVisuals()
+        composeThemeRevisionState++
         AppThemeManager.applyOrientationLock(this)
         uiLayoutProvider.notifyConsoleSkinChanged()
         refreshRuntimeConfigurationAfterChildReturn()
@@ -335,6 +339,15 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     private var rewindActiveState by mutableStateOf(false)
     private var hotkeyDockVisibleState by mutableStateOf(true)
     private var hotkeyDockOpacityState by mutableStateOf(0.85f)
+    private var currentUiLayoutState by mutableStateOf<UILayout?>(null)
+    private var composeDpadStyleState by mutableStateOf(DpadStyle.CROSS)
+    private var composeTouchVisibleState by mutableStateOf(true)
+    private var composeTouchAlphaState by mutableStateOf(0.75f)
+    private var composeTouchHapticsState by mutableStateOf(true)
+    private var composeRightStickEnabledState by mutableStateOf(false)
+    private var composeRightStickMappingState by mutableStateOf(RightStickMapping.ANALOG_3D)
+    private var composeThemeRevisionState by mutableIntStateOf(0)
+    private var composeSkinTouchIdState by mutableStateOf<String?>(null)
     @Volatile private var gamepadDeadzoneThreshold: Int = 4915
     private var availableLayoutsState by mutableStateOf<List<LayoutConfiguration>>(emptyList())
     private var activeLayoutIdState by mutableStateOf(LayoutConfiguration.DEFAULT_ID)
@@ -457,6 +470,10 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                         val gpConn2 = connectedControllerManager.hasPhysicalGamepad.value
                         hotkeyDockOpacityState = (sp2.getInt("input_opacity", 75).coerceIn(25, 100) / 100f)
                         hotkeyDockVisibleState = !disableT && (!gpConn2 || !hideOnGp2 || keepHk2)
+                        composeTouchAlphaState = (sp2.getInt("input_opacity", 75).coerceIn(15, 100) / 100f)
+                        composeTouchHapticsState = sp2.getBoolean("input_touch_haptic_feedback_enabled", true)
+                        composeTouchVisibleState = !disableT && (!gpConn2 || !hideOnGp2) &&
+                            beh != com.stormsaturn.emulator.domain.model.input.SoftInputBehaviour.ALWAYS_INVISIBLE
                         binding.viewLayoutControls.configureSettings(
                             softInputBehaviour = beh,
                             inputAlpha = (sp2.getInt("input_opacity", 75).coerceIn(15, 100) / 100f),
@@ -469,19 +486,28 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                     }
                 }
                 "input_right_stick_enabled", "input_right_stick_mapping" -> {
+                    val rsEnabled = settingsRepository.isRightStickEnabled()
+                    val rsMapping = settingsRepository.getRightStickMapping()
+                    composeRightStickEnabledState = rsEnabled
+                    composeRightStickMappingState = rsMapping
                     binding.viewLayoutControls.configureRightStick(
-                        enabled = settingsRepository.isRightStickEnabled(),
-                        mapping = settingsRepository.getRightStickMapping(),
+                        enabled = rsEnabled,
+                        mapping = rsMapping,
                     )
                 }
-                LeftControlMode.PREF_KEY -> {
+                DpadStyle.PREF_DPAD_STYLE, LeftControlMode.PREF_KEY -> {
                     runOnUiThread {
                         val isStv = activeRom?.let { resolveActiveSystem(it) } == SaturnConsoleSystem.SEGA_STV
-                        val mode = LeftControlMode.normalize(
-                            LeftControlMode.fromPrefValue(sp.getInt(LeftControlMode.PREF_KEY, 0)),
-                            isArcadeSystem = isStv,
-                        ).prefValue
-                        binding.viewLayoutControls.setLeftControlMode(mode)
+                        val style = DpadStyle.read(sp, isArcadeSystem = isStv)
+                        composeDpadStyleState = style
+                        binding.viewLayoutControls.setLeftControlMode(style.toLeftControlMode(isStv).prefValue)
+                    }
+                }
+                "button_color_theme" -> {
+                    runOnUiThread {
+                        ButtonThemeManager.init(this@EmulatorActivity)
+                        composeThemeRevisionState++
+                        binding.viewLayoutControls.refreshThemeVisuals()
                     }
                 }
                 "input_gamepad_analog_deadzone" -> {
@@ -582,12 +608,18 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
 
     private fun setupRuntimeControls() {
         val controls = binding.viewLayoutControls
+        // Runtime controls are now rendered in Jetpack Compose (StormComposeGamepadOverlay).
+        controls.visibility = android.view.View.GONE
+        controls.isClickable = false
+        controls.isFocusable = false
         controls.touchVibrator = touchVibrator
         controls.setExtraButtonsVisible(false)
         controls.setAnalogPadActive(viewModel.analogPadActive.value)
+        composeRightStickEnabledState = settingsRepository.isRightStickEnabled()
+        composeRightStickMappingState = settingsRepository.getRightStickMapping()
         controls.configureRightStick(
-            enabled = settingsRepository.isRightStickEnabled(),
-            mapping = settingsRepository.getRightStickMapping(),
+            enabled = composeRightStickEnabledState,
+            mapping = composeRightStickMappingState,
         )
         controls.listener = object : SaturnRuntimeLayoutView.Listener {
             override fun onKeyMaskChanged(mask: Int) {
@@ -738,8 +770,11 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             uiLayoutProvider.currentLayout.collectLatest { pair ->
                 val (variant, uiLayout) = pair ?: return@collectLatest
                 lastInstantiatedLayoutOrientation = variant.orientation
+                currentUiLayoutState = uiLayout
                 binding.viewLayoutControls.instantiateLayout(uiLayout, LayoutTarget.MAIN_SCREEN)
-                currentScreenBounds = binding.viewLayoutControls.getSaturnScreenRect()
+                currentScreenBounds = uiLayout.mainScreenLayout.components
+                    ?.firstOrNull { it.component == LayoutComponent.SATURN_SCREEN }
+                    ?.rect
                 val cfg = activeConfig
                 if (cfg != null) {
                     computeViewportRect(cfg)
@@ -769,6 +804,11 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 hotkeyDockVisibleState = !disableTouch &&
                     behaviour != com.stormsaturn.emulator.domain.model.input.SoftInputBehaviour.ALWAYS_INVISIBLE &&
                     (!gpConn || !hideOnGp || keepHotkeys)
+                composeTouchAlphaState = alpha.coerceIn(0.15f, 1.0f)
+                composeTouchHapticsState = haptic
+                composeTouchVisibleState = !disableTouch &&
+                    behaviour != com.stormsaturn.emulator.domain.model.input.SoftInputBehaviour.ALWAYS_INVISIBLE &&
+                    (!gpConn || !hideOnGp)
                 binding.viewLayoutControls.configureSettings(
                     softInputBehaviour = behaviour,
                     inputAlpha = alpha,
@@ -820,13 +860,12 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         val isStvSystem = activeConsoleSys == SaturnConsoleSystem.SEGA_STV
         uiLayoutProvider.updateConsoleSystem(activeConsoleSys)
         binding.viewLayoutControls.setStvArcadeMode(isStvSystem)
-        val initialLeftMode = LeftControlMode.normalize(
-            LeftControlMode.fromPrefValue(
-                PreferenceManager.getDefaultSharedPreferences(this).getInt(LeftControlMode.PREF_KEY, 0),
-            ),
+        val initialStyle = DpadStyle.read(
+            PreferenceManager.getDefaultSharedPreferences(this),
             isArcadeSystem = isStvSystem,
-        ).prefValue
-        binding.viewLayoutControls.setLeftControlMode(initialLeftMode)
+        )
+        composeDpadStyleState = initialStyle
+        binding.viewLayoutControls.setLeftControlMode(initialStyle.toLeftControlMode(isStvSystem).prefValue)
         binding.layoutConsoleSkin.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
         binding.layoutConsoleSkin.setContent {
             StormTheme {
@@ -844,6 +883,31 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 val ffActiveCompose by viewModel.fastForwardActive.collectAsState()
                 val analogActiveCompose by viewModel.analogPadActive.collectAsState()
                 Box(modifier = Modifier.fillMaxSize()) {
+                    StormComposeGamepadOverlay(
+                        uiLayout = currentUiLayoutState,
+                        saturnViewportRect = saturnViewportRect,
+                        isStvArcadeMode = isStvSystem,
+                        dpadStyle = composeDpadStyleState,
+                        analogPadActive = analogActiveCompose || (padTypeP1State == SaturnPadType.CONTROL_PAD_3D),
+                        rightStickEnabled = composeRightStickEnabledState,
+                        rightStickMapping = composeRightStickMappingState,
+                        inputAlpha = composeTouchAlphaState,
+                        hapticsEnabled = composeTouchHapticsState,
+                        visible = composeTouchVisibleState && !pauseMenuVisible && !showScreenLayoutOverlay && !showSlotsDialog && !showDiscSwapDialog && !showRamCheatDialog && !showAchievementsDialog && !showBootScreenState,
+                        skinAssetPathOrId = composeSkinTouchIdState,
+                        themeRevision = composeThemeRevisionState,
+                        onKeyMaskChanged = { mask ->
+                            currentKeyMask = mask
+                            val h = nativeHandle
+                            if (h != 0L) pushCombinedNativeKeys(h)
+                        },
+                        onAnalogChanged = { lx, ly ->
+                            currentAnalogX = lx
+                            currentAnalogY = ly
+                            val h = nativeHandle
+                            if (h != 0L) NativeSaturnCore.nativeSetAnalog(h, 0, lx, ly, 0, 0)
+                        },
+                    )
                     SaturnHotkeyDockOverlay(
                         saturnViewportRect = saturnViewportRect,
                         fastForwardActive = ffActiveCompose,
@@ -1688,6 +1752,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             activeLayoutIdState != com.stormsaturn.emulator.domain.model.layout.LayoutConfiguration.FULLSCREEN_LANDSCAPE_ID
 
         if (!use3dSkin || isCustomLayout) {
+            composeSkinTouchIdState = null
             binding.viewLayoutControls.applySkin3DTouchAlignment(null, isLandscape, enabled = false)
             return
         }
@@ -1701,11 +1766,13 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         }
         val styleKey = com.stormsaturn.emulator.ui.emulator.skin.Skin3DRepository.resolveStyleForTheme(theme)
         if (styleKey == null) {
+            composeSkinTouchIdState = null
             binding.viewLayoutControls.applySkin3DTouchAlignment(null, isLandscape, enabled = false)
             return
         }
         val sys = activeRom?.let { resolveActiveSystem(it) } ?: SaturnConsoleSystem.SEGA_SATURN
         val platKey = com.stormsaturn.emulator.ui.emulator.skin.Skin3DRepository.platformKey(sys)
+        composeSkinTouchIdState = "${platKey}__${styleKey}"
         binding.viewLayoutControls.applySkin3DTouchAlignment(
             skinAssetPathOrId = "${platKey}__${styleKey}",
             isLandscape = isLandscape,
@@ -1826,7 +1893,9 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
             isArcadeSystem = isStv,
         )
         val nextMode = LeftControlMode.cycleNext(currentMode, isArcadeSystem = isStv)
-        sp.edit().putInt(LeftControlMode.PREF_KEY, nextMode.prefValue).apply()
+        val nextStyle = DpadStyle.fromLeftControlMode(nextMode, isStv)
+        DpadStyle.write(sp, nextStyle, isArcadeSystem = isStv)
+        composeDpadStyleState = nextStyle
         binding.viewLayoutControls.setLeftControlMode(nextMode.prefValue)
         val bannerRes = when {
             isStv && nextMode == LeftControlMode.FLOATING_STICK -> R.string.saturn_left_mode_floating_arcade

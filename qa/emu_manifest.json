@@ -52,10 +52,10 @@
     "internal_storage_storm_root_verified": true,
     "live_game_boot_verified": true
   },
-  "version": "2.4.15",
-  "version_code": 20415,
-  "artifact_path": "F:\\STORM SATURN\\app\\build\\outputs\\apk\\gitHubProd\\release\\STORM_SATURN_2.4.15.apk",
-  "verified_at_utc": "2026-12-22T21:16:19Z",
+  "version": "2.4.16",
+  "version_code": 20416,
+  "artifact_path": "F:\\STORM SATURN\\Files\\STORM_SATURN_2.4.16.apk",
+  "verified_at_utc": "2026-12-25T09:33:37Z",
   "measured_fps_win64": {
     "Sega Saturn": 54.9,
     "Hitachi Hi-Saturn": 55.4,
@@ -64,7 +64,7 @@
     "Sega ST-V (rsgun)": 45.1
   },
   "notes": "Block 23 Step 2 (2.4.10): E301 Android 13+ storage safety, E302 authentic TV cards + indian_head assets, E303 false credits removed, E304 scanning card & frosted onboarding buttons, E305 SGW overview merge + CHD v5 SHA-1 + /dl/<releaseId> + .part.meta + size check, E306 MOD dropdown audit, E307 live TV calibration background (Android + Windows), E308 Dual-Stage Stereo Panorama DSP (Android + Windows, RU Выключено)",
-  "previous_version": "2.4.11",
+  "previous_version": "2.4.15",
   "platforms_verified": [
     {
       "platform": "Sega Saturn",
@@ -92,22 +92,22 @@
     }
   ],
   "status": "READY_FOR_BUILD",
-  "artifact_sha256": "ff1c1a7696cce6738b6f8096b19d6195765932b6206862cfffddbc4fc659f6f8",
+  "artifact_sha256": "7577c8720519fc23571313e5d3361323c0791ae503b688549a91bc7cd7b77381",
   "release_artifacts": {
     "android_apk": {
-      "path": "releases/STORM_SATURN_2.4.12.apk",
-      "sha256": "77896ad70b4c951585cee5f951d2f7e8d993b3e096ac6876fc9fc71583967d7a",
-      "size_bytes": 68334224
+      "path": "Files/STORM_SATURN_2.4.16.apk",
+      "sha256": "7577c8720519fc23571313e5d3361323c0791ae503b688549a91bc7cd7b77381",
+      "size_bytes": 68939229
     },
     "windows_setup": {
-      "path": "releases/STORM_SATURN_2.4.12_Setup.exe",
-      "sha256": "d45baafc59eb640b99d760909a0a130e7c46479cc613c254eaf1d2b4d4b7f058",
-      "size_bytes": 147058088
+      "path": "Files/STORM_SATURN_2.4.16_Setup.exe",
+      "sha256": "a003fff2a2324035402230751e9436a6e6c998433fd4ffd458f7bdfe761f26d7",
+      "size_bytes": 77231600
     },
     "windows_zip": {
-      "path": "releases/STORM_SATURN_2.4.12_Windows_x64.zip",
-      "sha256": "2fdb68b266ec48f9ef745a14302ea57775eaf36d0c43cf7b34b0bfe2d05ae6e4",
-      "size_bytes": 94095008
+      "path": "Files/STORM_SATURN_2.4.16_Portable.zip",
+      "sha256": "55ba8c402d55933e101695f7bdc8650e711b3bf87615f8ab22b1b385c21c74da",
+      "size_bytes": 24166324
     }
   }
 }

@@ -149,10 +149,17 @@ class StormSaturnPhase2VerificationTest {
         val keys = SaturnSkinTheme.entries.map { it.key.lowercase() }
         assertEquals("Skin keys must be unique", keys.size, keys.distinct().size)
 
-        // Verify Windows ST-V & Saturn skin parity in C# sources as well
-        val winSkinCanvas = resolveRepoFile("windows/src/StormSaturn.UI/Views/Emulation/SaturnSkinCanvasControl.cs").readText()
-        assertTrue("Windows SaturnSkinCanvasControl must include STV_VERSUS_CITY / StvVersusCity", winSkinCanvas.contains("StvVersusCity"))
-        assertTrue("Windows SaturnSkinCanvasControl must include StvStormCyberCab", winSkinCanvas.contains("StvStormCyberCab"))
+        // Verify Windows Rust desktop 3D skin & bezel parity across Saturn / ST-V platforms
+        val winSkinsManifest = resolveRepoFile("windows/assets/skins3d/skins3d_manifest.json").readText()
+        for (plat in listOf("saturn", "v_saturn", "hi_saturn", "stv")) {
+            assertTrue("Windows skins3d_manifest.json missing platform $plat", winSkinsManifest.contains("\"platform\": \"$plat\""))
+        }
+        val winBezelCatalog = resolveRepoFile("windows/assets/bezels/bezels_catalog.json").readText()
+        for (plat in listOf("saturn", "v_saturn", "hi_saturn", "stv")) {
+            assertTrue("Windows bezels_catalog.json missing platform $plat", winBezelCatalog.contains("\"${plat}__hardware_art\""))
+        }
+        val winSpec = resolveRepoFile("windows/src/spec.rs").readText()
+        assertTrue(winSpec.contains("\"Sega Saturn\"") && winSpec.contains("\"ST-V Arcade\""))
     }
 
     @Test
@@ -289,21 +296,17 @@ class StormSaturnPhase2VerificationTest {
             assertFalse("RU strings_saturn.xml UI text must not contain '$term'", ruValues.contains(term, ignoreCase = true))
         }
 
-        val winLoc = resolveRepoFile("windows/src/StormSaturn.Core/Localization/LocalizationService.cs").readText()
-        val winUiStrings = winLoc.lines()
-            .filter {
-                val t = it.trimStart()
-                t.startsWith("[\"") && "=" in t && !t.startsWith("[\"AboutCreditsBody\"")
-            }
-            .joinToString("\n") { it.substringAfter("=") }
+        val winI18n = resolveRepoFile("windows/ui/i18n.js").readText()
         for (term in listOf("Nintendo 3DS", "STORM 3DS", "STORM GBCA", "Nintendo Game Boy", "Ymir", "Kronos", "YabaSanshiro", "Beetle", "Yabause")) {
-            assertFalse("Windows LocalizationService UI values must not contain '$term'", winUiStrings.contains(term, ignoreCase = true))
+            assertFalse("Windows ui/i18n.js must not contain '$term'", winI18n.contains(term, ignoreCase = true))
         }
-
-        val winSettings = resolveRepoFile("windows/src/StormSaturn.UI/Views/Settings/SettingsView.cs").readText()
-        assertFalse("Windows SettingsView must not expose SaturnCoreCatalog.AllCores", winSettings.contains("SaturnCoreCatalog.AllCores"))
-        val winModals = resolveRepoFile("windows/src/StormSaturn.UI/Views/Modals/SaturnModals.cs").readText()
-        assertFalse("Windows SaturnModals must not expose SaturnCoreCatalog.AllCores", winModals.contains("SaturnCoreCatalog.AllCores"))
+        for (dash in listOf('\u2012', '\u2013', '\u2014', '\u2015')) {
+            assertFalse("Forbidden dash in Windows ui/i18n.js", winI18n.contains(dash))
+        }
+        val winSpec = resolveRepoFile("windows/src/spec.rs").readText()
+        assertTrue(winSpec.contains("APP_NAME: &str = \"STORM SATURN\""))
+        val winAppJs = resolveRepoFile("windows/ui/app.js").readText()
+        assertFalse("Windows ui/app.js must not expose legacy AllCores selector", winAppJs.contains("AllCores"))
     }
 
     @Test
