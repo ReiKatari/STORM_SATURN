@@ -148,6 +148,8 @@ public:
         }
     }
 
+    std::atomic<int32_t> pending_buf_frames_{0};
+
     oboe::DataCallbackResult onAudioReady(oboe::AudioStream* stream, void* audioData, int32_t numFrames) override {
         callback_count_.fetch_add(1, std::memory_order_relaxed);
         if (!audioData || numFrames <= 0) {
@@ -238,7 +240,7 @@ public:
                 if (underrun_guard_.active_bump_bursts > prev_bump) {
                     const int32_t cap = stream->getBufferCapacityInFrames();
                     if (cap > 0) {
-                        stream->setBufferSizeInFrames(std::min(cap, safe_frames));
+                        pending_buf_frames_.store(std::min(cap, safe_frames), std::memory_order_release);
                     }
                 }
             }

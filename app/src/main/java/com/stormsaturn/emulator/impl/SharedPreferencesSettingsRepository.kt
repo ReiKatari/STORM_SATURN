@@ -869,7 +869,7 @@ class SharedPreferencesSettingsRepository(
                 hookLibDir = nativeLibraryDir,
                 customDriverDir = null,
                 customDriverName = null,
-                customDriverDisplayName = "System Driver",
+                customDriverDisplayName = null,
             )
         }
     }
@@ -928,7 +928,7 @@ class SharedPreferencesSettingsRepository(
         if (preferences.getString("vulkan_driver_mode", "system") == "custom") VulkanDriverMode.CUSTOM else VulkanDriverMode.SYSTEM
 
     override fun setVulkanDriverMode(mode: VulkanDriverMode) {
-        preferences.edit { putString("vulkan_driver_mode", if (mode == VulkanDriverMode.CUSTOM) "custom" else "system") }
+        preferences.edit(commit = true) { putString("vulkan_driver_mode", if (mode == VulkanDriverMode.CUSTOM) "custom" else "system") }
     }
 
     override fun getInstalledVulkanDrivers(): List<VulkanDriverInfo> =
@@ -938,7 +938,7 @@ class SharedPreferencesSettingsRepository(
         preferences.getString("selected_vulkan_driver_id", null)?.takeIf { it.isNotBlank() }
 
     override fun setSelectedVulkanDriver(id: String) {
-        preferences.edit {
+        preferences.edit(commit = true) {
             putString("selected_vulkan_driver_id", id)
             putString("vulkan_driver_mode", "custom")
         }
@@ -991,7 +991,7 @@ class SharedPreferencesSettingsRepository(
     }
 
     override fun clearCustomVulkanDrivers() {
-        preferences.edit {
+        preferences.edit(commit = true) {
             remove("installed_vulkan_drivers_json")
             remove("selected_vulkan_driver_id")
             putString("vulkan_driver_mode", "system")

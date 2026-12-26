@@ -216,7 +216,7 @@ struct VkFuncs {
 
         auto get = reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(h, "vk_icdGetInstanceProcAddr"));
         if (!get) {
-            dlclose(h);
+            safe_close_vk_lib(h, true);
             return nullptr;
         }
         auto negotiate = reinterpret_cast<PFN_vk_icdNegotiateLoaderICDInterfaceVersion>(
@@ -227,7 +227,7 @@ struct VkFuncs {
         }
         uint32_t iface_ver = 5;
         if (negotiate && (negotiate(&iface_ver) != VK_SUCCESS || iface_ver < 4)) {
-            dlclose(h);
+            safe_close_vk_lib(h, true);
             return nullptr;
         }
 
@@ -236,12 +236,12 @@ struct VkFuncs {
         uint32_t ext_cnt = 0;
         if (!get(VK_NULL_HANDLE, "vkCreateInstance") || !enum_exts ||
             enum_exts(nullptr, &ext_cnt, nullptr) != VK_SUCCESS || ext_cnt == 0) {
-            dlclose(h);
+            safe_close_vk_lib(h, true);
             return nullptr;
         }
         std::vector<VkExtensionProperties> exts(ext_cnt);
         if (enum_exts(nullptr, &ext_cnt, exts.data()) != VK_SUCCESS) {
-            dlclose(h);
+            safe_close_vk_lib(h, true);
             return nullptr;
         }
         auto has_ext = [&](const char* name) {
@@ -251,7 +251,7 @@ struct VkFuncs {
             return false;
         };
         if (!has_ext(VK_KHR_SURFACE_EXTENSION_NAME) || !has_ext("VK_KHR_android_surface")) {
-            dlclose(h);
+            safe_close_vk_lib(h, true);
             return nullptr;
         }
         out_get = get;

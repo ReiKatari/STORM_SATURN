@@ -1,6 +1,6 @@
 [package]
 name = "storm_saturn"
-version = "2.4.16"
+version = "2.4.17"
 edition = "2021"
 description = "STORM SATURN - Unified STORM Desktop Emulator"
 
@@ -11,7 +11,7 @@ path = "src/main.rs"
 [profile.release]
 opt-level = 3
 lto = "thin"
-codegen-units = 1
+codegen-units = 4
 strip = true
 panic = "abort"
 

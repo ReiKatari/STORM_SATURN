@@ -1,6 +1,16 @@
 cmake_minimum_required(VERSION 3.22)
 project(stormsaturn LANGUAGES C CXX)
 
+# Portable sccache auto-detection for fast incremental rebuilds
+if(NOT CMAKE_C_COMPILER_LAUNCHER)
+    find_program(STORM_SCCACHE_EXE sccache)
+    if(STORM_SCCACHE_EXE)
+        set(CMAKE_C_COMPILER_LAUNCHER "${STORM_SCCACHE_EXE}")
+        set(CMAKE_CXX_COMPILER_LAUNCHER "${STORM_SCCACHE_EXE}")
+    endif()
+endif()
+
+
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

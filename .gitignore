@@ -57,3 +57,7 @@ third_party/cores/android_x86_64/
 storm_signing.properties
 storm_git_token.env
 WORK/
+# STORM unified ignores
+dist/
+*.log
+windows/target/

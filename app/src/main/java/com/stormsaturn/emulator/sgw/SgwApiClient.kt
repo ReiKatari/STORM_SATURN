@@ -28,7 +28,7 @@ object SgwApiClient {
         "https://storm-games.world",
     )
 
-    private const val USER_AGENT = "STORM-SATURN/2.4.16 (Android)"
+    private const val USER_AGENT = "STORM-SATURN/2.4.17 (Android)"
     private const val CACHE_TTL_MS = 10 * 60_000L
 
     private val REGION_TOKEN_REGEX = Regex("""[\[\(]([A-Za-z\s]{2,24}(?:[,/+][A-Za-z\s]{2,24})*)[\]\)]""")

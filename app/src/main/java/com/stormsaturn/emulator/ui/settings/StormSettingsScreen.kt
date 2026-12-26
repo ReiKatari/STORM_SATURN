@@ -481,7 +481,7 @@ private fun StormSettingsHomePage(
     val generalSub = "$themeName - $pauseTag"
 
     val appVer = remember {
-        (runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "2.4.16")
+        (runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "2.4.17")
             .removePrefix("v").removePrefix("V")
     }
     val aboutSub = "STORM SATURN $appVer - Android ${android.os.Build.VERSION.RELEASE}"
