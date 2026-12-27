@@ -6,15 +6,15 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon>..\..\assets\AppIcon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <AssemblyName>STORM_SATURN_2.4.17_Setup</AssemblyName>
+    <AssemblyName>STORM_SATURN_2.4.18_Setup</AssemblyName>
     <AssemblyTitle>STORM SATURN</AssemblyTitle>
     <Title>STORM SATURN</Title>
     <RootNamespace>StormSaturn.Installer</RootNamespace>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>2.4.17</Version>
-    <AssemblyVersion>2.4.17.0</AssemblyVersion>
-    <FileVersion>2.4.17.0</FileVersion>
+    <Version>2.4.18</Version>
+    <AssemblyVersion>2.4.18.0</AssemblyVersion>
+    <FileVersion>2.4.18.0</FileVersion>
     <Product>STORM SATURN</Product>
     <Company>STORM TEAM</Company>
     <Copyright>Copyright (c) 2026 STORM TEAM. All rights reserved.</Copyright>
@@ -22,6 +22,11 @@
     <NoWarn>$(NoWarn);WFO1000;SYSLIB0057</NoWarn>
     <StormCertFile Condition="'$(STORM_CERT_FILE)' != ''">$(STORM_CERT_FILE)</StormCertFile>
     <StormCertFile Condition="'$(StormCertFile)' == '' and Exists('F:\STORM ALL PROJECTS\.storm-secrets\STORM_SERTIFICATE.cer')">F:\STORM ALL PROJECTS\.storm-secrets\STORM_SERTIFICATE.cer</StormCertFile>
+      <PublishSingleFile>true</PublishSingleFile>
+      <SelfContained>true</SelfContained>
+      <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+      <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+      <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
   </PropertyGroup>
 
   <ItemGroup>

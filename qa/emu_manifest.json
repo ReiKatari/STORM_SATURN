@@ -52,10 +52,10 @@
     "internal_storage_storm_root_verified": true,
     "live_game_boot_verified": true
   },
-  "version": "2.4.17",
-  "version_code": 20417,
-  "artifact_path": "Files/STORM_SATURN_2.4.17.apk",
-  "verified_at_utc": "2026-12-26T01:32:49Z",
+  "version": "2.4.18",
+  "version_code": 20418,
+  "artifact_path": "Files/STORM_SATURN_2.4.18.apk",
+  "verified_at_utc": "2026-12-27T20:27:55Z",
   "measured_fps_win64": {
     "Sega Saturn": 54.9,
     "Hitachi Hi-Saturn": 55.4,
@@ -63,8 +63,8 @@
     "Sega ST-V (cotton2)": 55.4,
     "Sega ST-V (rsgun)": 45.1
   },
-  "notes": "EQ8 Ultra 333-rule release 2.4.17 (STORM SATURN): Rust Aurora Fluid desktop (close exits by default, E333), canonical STORM LIMITS installer, malisx2/Vulkan Driver Center persistence fixes, 3D/Neural shader fixes, and C++ core upgrades.",
-  "previous_version": "2.4.16",
+  "notes": "EQ8 Ultra 333-rule Wave 2 release 2.4.18 (STORM SATURN): In-game SGW Walkthrough overlay (Windows & Android) with levels, bosses, secrets, 1-click cheats, mods & maps; guaranteed complete exit on [X] (E333, 1500ms watchdog, native WM_CLOSE verified); STORM CONNECT installer standard; STORM LIMITS UI (Laws 1-69, Law 66 About tab, 34 WOFF2 fonts).",
+  "previous_version": "2.4.17",
   "platforms_verified": [
     {
       "platform": "Sega Saturn",
@@ -92,22 +92,22 @@
     }
   ],
   "status": "release",
-  "artifact_sha256": "3cadd73372a324e29c16a537d9d73ed08fa319915a632ab0ddc17b168fdef2d1",
+  "artifact_sha256": "eecdc53400f5f725d7521d46ade3534ccce06c53677db0e198e5738a0c79e482",
   "release_artifacts": {
     "android_apk": {
-      "path": "Files/STORM_SATURN_2.4.17.apk",
-      "sha256": "3cadd73372a324e29c16a537d9d73ed08fa319915a632ab0ddc17b168fdef2d1",
-      "size_bytes": 68972799
+      "path": "Files/STORM_SATURN_2.4.18.apk",
+      "sha256": "eecdc53400f5f725d7521d46ade3534ccce06c53677db0e198e5738a0c79e482",
+      "size_bytes": 69048035
     },
     "windows_setup": {
-      "path": "Files/STORM_SATURN_2.4.17_Setup.exe",
-      "sha256": "58985891eb78d72d161abbe0f431c881af90cb2063a79dfd98b5ad8299cf77e2",
-      "size_bytes": 143541856
+      "path": "Files/STORM_SATURN_2.4.18_Setup.exe",
+      "sha256": "2631428f56508ced6d6f58095ddc918c606743e0c531312d64e9969e783653c7",
+      "size_bytes": 145385056
     },
     "windows_zip": {
-      "path": "Files/STORM_SATURN_2.4.17_Portable.zip",
-      "sha256": "a2d72ae64a54ac439805dfb8bb749b8662dddc638db591ce03fe8d1155aa7e41",
-      "size_bytes": 24910045
+      "path": "Files/STORM_SATURN_2.4.18_Portable.zip",
+      "sha256": "086b6ff2453193210f08a9144ff7847e6fd3217c8865aa21905a53f4e23c87c5",
+      "size_bytes": 26843749
     }
   }
 }

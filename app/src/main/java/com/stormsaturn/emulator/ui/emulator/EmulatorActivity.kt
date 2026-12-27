@@ -1010,6 +1010,22 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         }
 
         binding.layoutPauseMenu.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+
+        // Wave 2: Floating In-Game SGW Walkthrough Overlay (transparent touch passthrough)
+        binding.stormWalkthroughOverlay.setViewCompositionStrategy(androidx.compose.ui.platform.ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+        binding.stormWalkthroughOverlay.setContent {
+            StormTheme {
+                val hardcore by viewModel.hardcoreActive.collectAsState()
+                val title = activeRom?.let { it.config.customName ?: it.name } ?: ""
+                StormWalkthroughHudHost(
+                    gameTitle = title,
+                    platformName = "Sega Saturn",
+                    sgwPlatformId = 246,
+                    isRaHardcore = hardcore,
+                )
+            }
+        }
+
         binding.layoutPauseMenu.setContent {
             StormTheme {
                 val hardcore by viewModel.hardcoreActive.collectAsState()

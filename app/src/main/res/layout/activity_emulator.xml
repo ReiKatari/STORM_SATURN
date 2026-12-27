@@ -95,6 +95,12 @@
     </androidx.constraintlayout.widget.ConstraintLayout>
 
     <!-- Pause / RetroAchievements / Save States / Cheats / Rewind / Disc Swap Compose Layer -->
+        <!-- Wave 2: Floating In-Game SGW Walkthrough Overlay -->
+    <androidx.compose.ui.platform.ComposeView
+        android:id="@+id/storm_walkthrough_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
     <androidx.compose.ui.platform.ComposeView
         android:id="@+id/layout_pause_menu"
         android:layout_width="match_parent"
