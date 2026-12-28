@@ -1,6 +1,7 @@
 package com.stormsaturn.emulator.ui.inputsetup.ui
 
 import android.content.SharedPreferences
+import com.stormsaturn.emulator.extensions.StormPopupImmersiveEffect
 import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.activity.compose.BackHandler
@@ -261,6 +262,7 @@ private fun InputSetupScreenContent(
                     expanded = menuExpanded,
                     onDismissRequest = { menuExpanded = false },
                 ) {
+                    StormPopupImmersiveEffect()
                     DropdownMenuItem(onClick = {
                         menuExpanded = false
                         onAutoMapClick()

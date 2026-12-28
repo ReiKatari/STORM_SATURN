@@ -670,7 +670,16 @@ fun SaturnPauseMenuOverlay(
                         icon = Icons.Filled.FastForward,
                         accent = Color(0xFFEF4444),
                         active = fastForwardActive,
-                        options = listOf("1.5" to "1.5x", "2.0" to "2x", "4.0" to "4x", "-1" to "MAX"),
+                        options = listOf(
+                            "0.5" to "0.5x",
+                            "1.0" to "1x",
+                            "2.0" to "2x",
+                            "3.0" to "3x",
+                            "4.0" to "4x",
+                            "5.0" to "5x",
+                            "6.0" to "6x",
+                            "-1" to "MAX",
+                        ),
                         selectedValue = ffSpeedPref,
                         onSelect = { valStr ->
                             ffSpeedPref = valStr
@@ -790,7 +799,12 @@ fun SaturnPauseMenuOverlay(
                                 SaturnPauseOption.QUICK_SAVE,
                                 SaturnPauseOption.QUICK_LOAD -> "#${activeQuickSlot.coerceIn(1, 11)}"
                                 SaturnPauseOption.FAST_FORWARD -> if (fastForwardActive) {
-                                    if (fastForwardMultiplier <= 0f) "MAX" else "${fastForwardMultiplier.toInt()}x"
+                                    when {
+                                        fastForwardMultiplier <= 0f -> "MAX"
+                                        fastForwardMultiplier == 0.5f -> "0.5x"
+                                        fastForwardMultiplier == 1.5f -> "1.5x"
+                                        else -> "${fastForwardMultiplier.toInt()}x"
+                                    }
                                 } else null
                                 SaturnPauseOption.DEPTH_3D_MODE -> if (depth3dMode != SaturnDepth3dMode.OFF) stringResource(R.string.on).uppercase() else null
                                 SaturnPauseOption.DISC_SWAP -> if (discCount > 1) "${discCount}x" else null
@@ -1651,34 +1665,42 @@ private fun SaturnPauseSpeedBarRow(
                 modifier = Modifier.weight(1f),
             )
         }
-        Row(
+        val rows = options.chunked(4)
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            options.forEach { (valueKey, chipLabel) ->
-                val isSelected = selectedValue == valueKey || selectedValue.toFloatOrNull() == valueKey.toFloatOrNull()
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(24.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(if (isSelected) accent.copy(alpha = 0.24f) else colors.surface)
-                        .border(
-                            1.dp,
-                            if (isSelected) accent else colors.line,
-                            RoundedCornerShape(6.dp),
-                        )
-                        .clickable { onSelect(valueKey) },
-                    contentAlignment = Alignment.Center,
+            rows.forEach { rowOptions ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text(
-                        text = chipLabel,
-                        color = if (isSelected) accent else colors.text2,
-                        fontFamily = WatermelonMono,
-                        fontSize = 9.5.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 1,
-                    )
+                    rowOptions.forEach { (valueKey, chipLabel) ->
+                        val isSelected = selectedValue == valueKey || selectedValue.toFloatOrNull() == valueKey.toFloatOrNull()
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(24.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(if (isSelected) accent.copy(alpha = 0.24f) else colors.surface)
+                                .border(
+                                    1.dp,
+                                    if (isSelected) accent else colors.line,
+                                    RoundedCornerShape(6.dp),
+                                )
+                                .clickable { onSelect(valueKey) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = chipLabel,
+                                color = if (isSelected) accent else colors.text2,
+                                fontFamily = WatermelonMono,
+                                fontSize = 9.5.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                            )
+                        }
+                    }
                 }
             }
         }

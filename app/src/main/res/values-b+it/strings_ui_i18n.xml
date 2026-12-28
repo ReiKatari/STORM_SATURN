@@ -10,7 +10,7 @@
     <string name="ui_bookmark_generic_boss">⚔️ Battaglia boss</string>
     <string name="ui_bookmark_generic_story">📍 Punto storia</string>
     <string name="ui_bookmark_mario_bowser">🏰 Castello di Bowser</string>
-    <string name="ui_bookmark_mario_checkpoint">🚩 Checkpoint</string>
+    <string name="ui_bookmark_mario_checkpoint">🚩 Punto di salvataggio</string>
     <string name="ui_bookmark_mario_world">🍄 Mondo sfida</string>
     <string name="ui_bookmark_pokemon_center">🏛️ Centro Pokémon / Lega</string>
     <string name="ui_bookmark_pokemon_gym">⚔️ Sfida Capopalestra</string>

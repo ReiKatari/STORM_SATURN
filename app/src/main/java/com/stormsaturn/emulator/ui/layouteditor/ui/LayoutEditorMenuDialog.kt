@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.stormsaturn.emulator.R
+import com.stormsaturn.emulator.ui.common.UnifiedBackButton
 import com.stormsaturn.emulator.ui.layouteditor.LayoutEditorActivity.MenuOption
 import com.stormsaturn.emulator.ui.theme.LocalWatermelonColors
 import com.stormsaturn.emulator.ui.theme.SpaceGrotesk
@@ -64,7 +65,7 @@ fun LayoutEditorMenuDialog(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         ApplyImmersiveDialogWindow()
         Box(
@@ -77,11 +78,16 @@ fun LayoutEditorMenuDialog(
                 .clickable(onClick = onDismiss),
             contentAlignment = Alignment.Center,
         ) {
-            Box(
+            Column(
                 modifier = Modifier
                     .widthIn(max = 440.dp)
-                    .fillMaxWidth(0.92f)
-                    .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.85f).dp)
+                    .fillMaxWidth(0.92f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.78f).dp)
                     .clip(RoundedCornerShape(20.dp))
                     .background(colors.surface)
                     .border(1.2.dp, colors.line, RoundedCornerShape(20.dp))
@@ -114,21 +120,6 @@ fun LayoutEditorMenuDialog(
                                 color = colors.text3,
                                 fontFamily = WatermelonMono,
                                 fontSize = 11.sp,
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(colors.surface2)
-                                .clickable(onClick = onDismiss),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Close,
-                                contentDescription = stringResource(R.string.cancel),
-                                tint = colors.text2,
-                                modifier = Modifier.size(18.dp),
                             )
                         }
                     }
@@ -249,6 +240,9 @@ fun LayoutEditorMenuDialog(
                         }
                     }
                 }
+            }
+            Spacer(Modifier.height(10.dp))
+            UnifiedBackButton(onClick = onDismiss)
             }
         }
     }

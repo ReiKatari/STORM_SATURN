@@ -1,6 +1,7 @@
 package com.stormsaturn.emulator.ui.settings
 
 import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
+import com.stormsaturn.emulator.extensions.installImmersiveGuard
 import com.stormsaturn.emulator.extensions.showImmersive
 
 import android.app.Dialog
@@ -41,6 +42,10 @@ class CheatsImportProgressDialog : DialogFragment() {
 
     override fun onStart() {
         super.onStart()
+        dialog?.window?.apply {
+            applyImmersiveFullscreen()
+            installImmersiveGuard()
+        }
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {

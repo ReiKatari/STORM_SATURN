@@ -8,8 +8,10 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
+import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ProgressBar
+import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
 import com.stormsaturn.emulator.extensions.installImmersiveGuard
 import com.stormsaturn.emulator.ui.Theme
 import com.stormsaturn.emulator.ui.theme.AppThemeManager
@@ -24,6 +26,18 @@ import com.stormsaturn.emulator.ui.theme.SolarWatermelonColors
 import com.stormsaturn.emulator.ui.theme.getCustomizedAccentColors
 
 class LoadingDialog(context: Context) : Dialog(context) {
+
+    override fun show() {
+        val w = window
+        w?.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+        w?.applyImmersiveFullscreen()
+        super.show()
+        w?.apply {
+            applyImmersiveFullscreen()
+            clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+            decorView.post { applyImmersiveFullscreen() }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

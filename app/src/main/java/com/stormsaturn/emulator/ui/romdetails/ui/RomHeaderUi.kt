@@ -3,6 +3,7 @@ package com.stormsaturn.emulator.ui.romdetails.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import com.stormsaturn.emulator.extensions.StormPopupImmersiveEffect
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -268,6 +269,7 @@ fun SaveActionsButton(
             }
         }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            StormPopupImmersiveEffect()
             DropdownMenuItem(onClick = { menuOpen = false; onSendSaveFile() }) {
                 Text(stringResource(R.string.rom_action_send_save_file))
             }

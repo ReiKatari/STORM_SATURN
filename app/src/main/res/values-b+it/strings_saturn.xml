@@ -162,7 +162,7 @@
     <string name="saturn_bios_ultraman">mpr-19367-mx.ic1 (ROM Ultraman)</string>
     <string name="saturn_bios_stv">stvbios.zip (ST-V Arcade)</string>
     <string name="saturn_aspect_4_3">4:3 (Originale)</string>
-    <string name="saturn_aspect_16_9">16:9 (Widescreen)</string>
+    <string name="saturn_aspect_16_9">16:9 (Schermo intero)</string>
     <string name="saturn_aspect_16_10">16:10</string>
     <string name="saturn_tools_card_title">MOTORE E DISCO SEGA SATURN</string>
     <string name="saturn_tools_discs_fmt">%1$d Dischi</string>
@@ -193,7 +193,7 @@
     <string name="cpu_clock_100">100% (3DS nativo)</string>
     <string name="cpu_clock_125">125%</string>
     <string name="cpu_clock_150">150%</string>
-    <string name="cpu_clock_200">200% (Overclock)</string>
+    <string name="cpu_clock_200">200% (Overclock spinto)</string>
     <string name="cpu_clock_25">25% (Risparmio batteria)</string>
     <string name="cpu_clock_50">50%</string>
     <string name="cpu_clock_75">75%</string>
@@ -319,7 +319,7 @@
     <string name="v870_rom_info_time_hm">%1$dh %2$dm</string>
     <string name="v870_rom_info_time_ms">%1$dm %2$ds</string>
     <string name="v870_rom_info_time_s">%1$ds</string>
-    <string name="rom_info_crc32_label">CRC32 / Hash</string>
+    <string name="rom_info_crc32_label">Checksum CRC32</string>
     <string name="sgw_catalog_count_summary">Totale: %1$d (Sega Saturn: %2$d, Traduzioni: %3$d)</string>
     <string name="v870_rom_info_clipboard_header">STORM SATURN - SPECIFICHE TECNICHE ROM</string>
     <string name="notification_channel_app_updates">Aggiornamenti dell\'app</string>
@@ -374,10 +374,10 @@
     <string name="saturn_skin_name_nocturne">Castlevania Nocturne Crimson</string>
     <string name="saturn_skin_name_rally">Sega Rally Championship Gold</string>
     <string name="saturn_skin_name_vf">Virtua Fighter Carbon</string>
-    <string name="saturn_skin_name_pvm">Trinitron PVM Studio Monitor</string>
+    <string name="saturn_skin_name_pvm">Monitor Studio Trinitron PVM</string>
     <string name="saturn_skin_name_astro">Sega Astro City Cabinet</string>
     <string name="saturn_skin_name_new_astro">Sega New Astro City Lime</string>
-    <string name="saturn_skin_name_glass">Minimal Frosted Glass</string>
+    <string name="saturn_skin_name_glass">Vetro smerigliato minimale</string>
     <string name="video_fsr_quality_mode_title">Preimpostazione qualità FSR</string>
     <string name="video_fsr_sharpness_title">Nitidezza FSR RCAS</string>
     <string name="video_fsr_sharpness_summary">Intensità nitidezza: %1$d%%</string>
@@ -404,7 +404,7 @@
     <string name="update_download_source_sgw">STORM GAMES WORLD</string>
     <string name="storm_unified_core_title">STORM CORE</string>
     <string name="sgw_tab_all_platforms">Tutte le piattaforme</string>
-    <string name="saturn_pause_controller_mode">Controller 6B / 3D</string>
+    <string name="saturn_pause_controller_mode">Controller 6 tasti / 3D</string>
     <string name="saturn_image_bezel_enable">Cornici (Bezel) artistiche</string>
     <string name="saturn_image_bezel_enable_summary">Cornici per Saturn e ST-V con adattamento automatico orizzontale e verticale</string>
     <string name="saturn_image_bezel_picker_title">Seleziona cornice (Bezel)</string>

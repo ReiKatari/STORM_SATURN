@@ -38,7 +38,7 @@
     <string name="v793_general_order_default">Predeterminado</string>
     <string name="v793_general_snapshot_create_now">➕ Crear instantánea de ajustes ahora</string>
     <string name="v793_general_snapshot_auto_before_import">Automático antes de importar</string>
-    <string name="v793_general_snapshot_manual">Manual</string>
+    <string name="v793_general_snapshot_manual">Captura manual</string>
     <string name="v793_general_snapshot_saved_fmt">Instantánea guardada: %1$s</string>
     <string name="v793_general_export_layouts_opt">📤 Exportar diseños (layouts_backup.stormlayout)</string>
     <string name="v793_general_import_layouts_opt">📥 Importar diseños (.stormlayout / layouts.json)</string>

@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.sp
 import com.stormsaturn.emulator.NativeCoreLoader
 import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.core.NativeSaturnCore
+import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
+import com.stormsaturn.emulator.extensions.installImmersiveGuard
 import com.stormsaturn.emulator.impl.emulator.SaturnRuntimeBridge
 import com.stormsaturn.emulator.ui.common.UnifiedBackButton
 import com.stormsaturn.emulator.ui.common.WatermelonRowSeparator
@@ -109,6 +111,7 @@ class MultiplayerActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         AppThemeManager.applyEdgeToEdgeTheme(this)
         super.onCreate(savedInstanceState)
+        window.installImmersiveGuard()
         val prefs = getSharedPreferences("storm_saturn_multiplayer", Context.MODE_PRIVATE)
         val gameTitle = intent?.getStringExtra("game_title")?.takeIf { it.isNotBlank() } ?: "Sega Saturn"
 
@@ -299,7 +302,7 @@ class MultiplayerActivity : AppCompatActivity() {
                                 modifier = Modifier.weight(1f),
                             )
                             IconButton(onClick = { runCatching { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) } }) {
-                                Icon(Icons.Filled.Wifi, contentDescription = null, tint = accent)
+                                Icon(Icons.Filled.Wifi, contentDescription = stringResource(R.string.settings), tint = accent)
                             }
                         }
                         WatermelonRowSeparator()
@@ -578,5 +581,15 @@ class MultiplayerActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        window.applyImmersiveFullscreen()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) window.applyImmersiveFullscreen()
     }
 }

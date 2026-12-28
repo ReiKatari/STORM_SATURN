@@ -23,7 +23,7 @@
     <string name="v793_summary_autoload">Carregamento automático</string>
     <string name="v793_summary_interval_save">Salvamento por intervalo</string>
     <string name="v793_summary_standard_mode">Modo padrão</string>
-    <string name="v793_summary_skin">Skin</string>
+    <string name="v793_summary_skin">Tema do console</string>
     <string name="v793_summary_touch">Toque</string>
     <string name="v793_summary_vibration">Vibração</string>
     <string name="v793_summary_gyro">Giroscópio</string>
@@ -38,7 +38,7 @@
     <string name="v793_general_order_default">Padrão</string>
     <string name="v793_general_snapshot_create_now">➕ Criar instantâneo de configurações agora</string>
     <string name="v793_general_snapshot_auto_before_import">Automático antes de importar</string>
-    <string name="v793_general_snapshot_manual">Manual</string>
+    <string name="v793_general_snapshot_manual">Captura manual</string>
     <string name="v793_general_snapshot_saved_fmt">Instantâneo salvo: %1$s</string>
     <string name="v793_general_export_layouts_opt">📤 Exportar layouts (layouts_backup.stormlayout)</string>
     <string name="v793_general_import_layouts_opt">📥 Importar layouts (.stormlayout / layouts.json)</string>

@@ -123,7 +123,7 @@ private fun List(
                                     IconButton(onClick = { searchQuery = "" }) {
                                         Icon(
                                             imageVector = Icons.Filled.Clear,
-                                            contentDescription = null,
+                                            contentDescription = stringResource(R.string.close),
                                             tint = com.stormsaturn.emulator.ui.theme.watermelon.text3,
                                         )
                                     }

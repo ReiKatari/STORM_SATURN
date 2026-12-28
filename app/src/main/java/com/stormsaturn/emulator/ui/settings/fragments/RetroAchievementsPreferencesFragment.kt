@@ -1,5 +1,7 @@
 package com.stormsaturn.emulator.ui.settings.fragments
 
+import com.stormsaturn.emulator.extensions.showImmersive
+
 import com.stormsaturn.emulator.extensions.setSummarySafe
 
 import android.app.Activity

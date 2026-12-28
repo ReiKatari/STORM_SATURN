@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
@@ -41,7 +42,9 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Icon
+import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.AspectRatio
@@ -63,6 +66,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -74,11 +78,16 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.domain.model.Rect
 import com.stormsaturn.emulator.ui.emulator.input.SpeedHotkeyGestureController
+import com.stormsaturn.emulator.ui.theme.WatermelonMono
 import kotlin.math.roundToInt
 
 private val STORM_HOTKEY_DOCK_BG = Color(0xEB0B0F1A)
@@ -135,6 +144,8 @@ internal fun StormHotkeyButton(
     pulseWhenActive: Boolean = false,
     sizeDp: Dp = 34.dp,
     iconSizeDp: Dp = (sizeDp * 0.53f).coerceIn(13.dp, 26.dp),
+    contentDescription: String? = null,
+    speedBadgeText: String? = null,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     gestureController: SpeedHotkeyGestureController? = null,
@@ -260,18 +271,48 @@ internal fun StormHotkeyButton(
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = null,
+            contentDescription = contentDescription,
             tint = iconTint,
             modifier = Modifier.size(iconSizeDp),
         )
+        if (!speedBadgeText.isNullOrBlank()) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(1.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Color(0xEE0B1220))
+                    .border(0.6.dp, activeAccent.copy(alpha = 0.85f), RoundedCornerShape(4.dp))
+                    .padding(horizontal = 3.dp, vertical = 0.5.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = speedBadgeText,
+                    color = Color.White,
+                    fontFamily = WatermelonMono,
+                    fontSize = 7.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                )
+            }
+        }
     }
+}
+
+private fun formatSpeedBadge(mult: Float): String = when {
+    mult <= 0f -> "MAX"
+    mult == 0.5f -> "0.5x"
+    mult == 1.5f -> "1.5x"
+    else -> "${mult.toInt()}x"
 }
 
 @Composable
 internal fun SaturnHotkeyDockOverlay(
     saturnViewportRect: Rect?,
     fastForwardActive: Boolean,
+    fastForwardMultiplier: Float = -1f,
     rewindActive: Boolean,
+    rewindSpeedMultiplier: Float = 1.0f,
     isAnalog3dPad: Boolean,
     discCount: Int,
     inputAlpha: Float,
@@ -327,6 +368,17 @@ internal fun SaturnHotkeyDockOverlay(
     }
 
     val safeAlpha = inputAlpha.coerceIn(0.35f, 1.0f)
+    val ffBadge = if (fastForwardActive) formatSpeedBadge(fastForwardMultiplier) else null
+    val rwBadge = if (rewindActive) formatSpeedBadge(rewindSpeedMultiplier) else null
+    val a11yMenu = stringResource(R.string.a11y_hotkey_menu)
+    val a11ySave = stringResource(R.string.a11y_hotkey_save)
+    val a11yLoad = stringResource(R.string.a11y_hotkey_load)
+    val a11yFf = stringResource(R.string.a11y_hotkey_ff)
+    val a11yRewind = stringResource(R.string.a11y_hotkey_rewind)
+    val a11yScreenshot = stringResource(R.string.a11y_hotkey_screenshot)
+    val a11yLayout = stringResource(R.string.input_cycle_layout)
+    val a11yDiscSwap = stringResource(R.string.disc_swap)
+    val a11yMode = stringResource(R.string.a11y_hotkey_mode)
 
     BoxWithConstraints(
         modifier = Modifier
@@ -337,12 +389,12 @@ internal fun SaturnHotkeyDockOverlay(
         val totalWidthPx = with(density) { maxWidth.toPx() }
 
         if (!isLandscape) {
-            // PortraitDockBar: unified edge-to-edge full-width rectangular hotkey strip strictly BELOW viewport/bezel and ABOVE controls
-            val barH = 52.dp
-            val baseBtnDp = 44.dp
-            val fitBtnDp = ((maxWidth - 12.dp - 28.dp) / 8f).coerceIn(36.dp, 46.dp)
-            val portraitBtnDp = minOf(baseBtnDp, fitBtnDp).coerceIn(36.dp, 46.dp)
-            val portraitIconDp = (portraitBtnDp * 0.52f).coerceIn(18.dp, 24.dp)
+            // PortraitDockBar: unified edge-to-edge 48dp circular hotkey strip with subtle top/bottom crimson hairlines
+            val barH = 48.dp
+            val baseBtnDp = 40.dp
+            val fitBtnDp = ((maxWidth - 12.dp - 28.dp) / 8f).coerceIn(34.dp, 42.dp)
+            val portraitBtnDp = minOf(baseBtnDp, fitBtnDp).coerceIn(34.dp, 42.dp)
+            val portraitIconDp = (portraitBtnDp * 0.52f).coerceIn(17.dp, 22.dp)
             val statusTopPx = WindowInsets.statusBars
                 .union(WindowInsets.displayCutout)
                 .only(WindowInsetsSides.Top)
@@ -359,6 +411,7 @@ internal fun SaturnHotkeyDockOverlay(
                 statusTopPx,
                 (totalHeightPx - barHPx).coerceAtLeast(statusTopPx),
             )
+            val hairlineColor = STORM_HOTKEY_CRIMSON.copy(alpha = 0.28f)
 
             Box(
                 modifier = Modifier
@@ -366,7 +419,11 @@ internal fun SaturnHotkeyDockOverlay(
                     .offset { IntOffset(0, dockTopPx.roundToInt()) }
                     .height(barH)
                     .background(STORM_HOTKEY_DOCK_BG, androidx.compose.ui.graphics.RectangleShape)
-                    .border(0.8.dp, STORM_HOTKEY_CRIMSON.copy(alpha = 0.28f), androidx.compose.ui.graphics.RectangleShape),
+                    .drawBehind {
+                        val sw = 0.8.dp.toPx()
+                        drawLine(hairlineColor, Offset(0f, sw * 0.5f), Offset(size.width, sw * 0.5f), strokeWidth = sw)
+                        drawLine(hairlineColor, Offset(0f, size.height - sw * 0.5f), Offset(size.width, size.height - sw * 0.5f), strokeWidth = sw)
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Row(
@@ -387,6 +444,7 @@ internal fun SaturnHotkeyDockOverlay(
                         active = false,
                         sizeDp = portraitBtnDp,
                         iconSizeDp = portraitIconDp,
+                        contentDescription = a11yMenu,
                         onClick = onOpenMenu,
                     )
                     StormHotkeyButton(
@@ -395,6 +453,7 @@ internal fun SaturnHotkeyDockOverlay(
                         active = false,
                         sizeDp = portraitBtnDp,
                         iconSizeDp = portraitIconDp,
+                        contentDescription = a11ySave,
                         onClick = onQuickSave,
                         onLongClick = onQuickSaveLongPress,
                     )
@@ -404,6 +463,7 @@ internal fun SaturnHotkeyDockOverlay(
                         active = false,
                         sizeDp = portraitBtnDp,
                         iconSizeDp = portraitIconDp,
+                        contentDescription = a11yLoad,
                         onClick = onQuickLoad,
                         onLongClick = onQuickLoadLongPress,
                     )
@@ -414,6 +474,8 @@ internal fun SaturnHotkeyDockOverlay(
                         pulseWhenActive = true,
                         sizeDp = portraitBtnDp,
                         iconSizeDp = portraitIconDp,
+                        contentDescription = a11yFf,
+                        speedBadgeText = ffBadge,
                         onClick = { onSetFastForwardActive(!fastForwardActive) },
                         gestureController = ffController,
                     )
@@ -426,6 +488,8 @@ internal fun SaturnHotkeyDockOverlay(
                         pulseWhenActive = true,
                         sizeDp = portraitBtnDp,
                         iconSizeDp = portraitIconDp,
+                        contentDescription = a11yRewind,
+                        speedBadgeText = rwBadge,
                         onClick = { onSetRewindActive(true) },
                         gestureController = rwController,
                     )
@@ -435,35 +499,41 @@ internal fun SaturnHotkeyDockOverlay(
                         active = false,
                         sizeDp = portraitBtnDp,
                         iconSizeDp = portraitIconDp,
+                        contentDescription = a11yScreenshot,
                         onClick = onScreenshot,
-                    )
-                    StormHotkeyButton(
-                        icon = Icons.Filled.AspectRatio,
-                        accent = Color(0xFF10B981),
-                        active = false,
-                        sizeDp = portraitBtnDp,
-                        iconSizeDp = portraitIconDp,
-                        onClick = onOpenLayout,
                     )
                     if (discCount > 1) {
                         StormHotkeyButton(
                             icon = Icons.Filled.Album,
-                            accent = STORM_HOTKEY_CRIMSON,
+                            accent = Color(0xFF10B981),
                             active = false,
                             sizeDp = portraitBtnDp,
                             iconSizeDp = portraitIconDp,
+                            contentDescription = a11yDiscSwap,
                             onClick = onDiscSwap,
+                            onLongClick = onOpenLayout,
                         )
                     } else {
                         StormHotkeyButton(
-                            icon = Icons.Filled.SportsEsports,
-                            accent = STORM_HOTKEY_CRIMSON,
-                            active = isAnalog3dPad,
+                            icon = Icons.Filled.AspectRatio,
+                            accent = Color(0xFF10B981),
+                            active = false,
                             sizeDp = portraitBtnDp,
                             iconSizeDp = portraitIconDp,
-                            onClick = onToggleAnalog,
+                            contentDescription = a11yLayout,
+                            onClick = onOpenLayout,
                         )
                     }
+                    StormHotkeyButton(
+                        icon = Icons.Filled.SportsEsports,
+                        accent = STORM_HOTKEY_CRIMSON,
+                        active = isAnalog3dPad,
+                        sizeDp = portraitBtnDp,
+                        iconSizeDp = portraitIconDp,
+                        contentDescription = a11yMode,
+                        onClick = onToggleAnalog,
+                        onLongClick = if (discCount > 1) onOpenLayout else null,
+                    )
                 }
             }
         } else {
@@ -505,6 +575,7 @@ internal fun SaturnHotkeyDockOverlay(
                             active = false,
                             sizeDp = wingBtnDp,
                             iconSizeDp = wingIconDp,
+                            contentDescription = a11yMenu,
                             onClick = onOpenMenu,
                         )
                         StormHotkeyButton(
@@ -513,6 +584,7 @@ internal fun SaturnHotkeyDockOverlay(
                             active = false,
                             sizeDp = wingBtnDp,
                             iconSizeDp = wingIconDp,
+                            contentDescription = a11ySave,
                             onClick = onQuickSave,
                             onLongClick = onQuickSaveLongPress,
                         )
@@ -524,6 +596,7 @@ internal fun SaturnHotkeyDockOverlay(
                             active = false,
                             sizeDp = wingBtnDp,
                             iconSizeDp = wingIconDp,
+                            contentDescription = a11yLoad,
                             onClick = onQuickLoad,
                             onLongClick = onQuickLoadLongPress,
                         )
@@ -534,6 +607,8 @@ internal fun SaturnHotkeyDockOverlay(
                             pulseWhenActive = true,
                             sizeDp = wingBtnDp,
                             iconSizeDp = wingIconDp,
+                            contentDescription = a11yFf,
+                            speedBadgeText = ffBadge,
                             onClick = { onSetFastForwardActive(!fastForwardActive) },
                             gestureController = ffController,
                         )
@@ -554,6 +629,8 @@ internal fun SaturnHotkeyDockOverlay(
                             pulseWhenActive = true,
                             sizeDp = wingBtnDp,
                             iconSizeDp = wingIconDp,
+                            contentDescription = a11yRewind,
+                            speedBadgeText = rwBadge,
                             onClick = { onSetRewindActive(true) },
                             gestureController = rwController,
                         )
@@ -563,37 +640,43 @@ internal fun SaturnHotkeyDockOverlay(
                             active = false,
                             sizeDp = wingBtnDp,
                             iconSizeDp = wingIconDp,
+                            contentDescription = a11yScreenshot,
                             onClick = onScreenshot,
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        StormHotkeyButton(
-                            icon = Icons.Filled.AspectRatio,
-                            accent = Color(0xFF10B981),
-                            active = false,
-                            sizeDp = wingBtnDp,
-                            iconSizeDp = wingIconDp,
-                            onClick = onOpenLayout,
-                        )
                         if (discCount > 1) {
                             StormHotkeyButton(
                                 icon = Icons.Filled.Album,
-                                accent = STORM_HOTKEY_CRIMSON,
+                                accent = Color(0xFF10B981),
                                 active = false,
                                 sizeDp = wingBtnDp,
                                 iconSizeDp = wingIconDp,
+                                contentDescription = a11yDiscSwap,
                                 onClick = onDiscSwap,
+                                onLongClick = onOpenLayout,
                             )
                         } else {
                             StormHotkeyButton(
-                                icon = Icons.Filled.SportsEsports,
-                                accent = STORM_HOTKEY_CRIMSON,
-                                active = isAnalog3dPad,
+                                icon = Icons.Filled.AspectRatio,
+                                accent = Color(0xFF10B981),
+                                active = false,
                                 sizeDp = wingBtnDp,
                                 iconSizeDp = wingIconDp,
-                                onClick = onToggleAnalog,
+                                contentDescription = a11yLayout,
+                                onClick = onOpenLayout,
                             )
                         }
+                        StormHotkeyButton(
+                            icon = Icons.Filled.SportsEsports,
+                            accent = STORM_HOTKEY_CRIMSON,
+                            active = isAnalog3dPad,
+                            sizeDp = wingBtnDp,
+                            iconSizeDp = wingIconDp,
+                            contentDescription = a11yMode,
+                            onClick = onToggleAnalog,
+                            onLongClick = if (discCount > 1) onOpenLayout else null,
+                        )
                     }
                 }
             }

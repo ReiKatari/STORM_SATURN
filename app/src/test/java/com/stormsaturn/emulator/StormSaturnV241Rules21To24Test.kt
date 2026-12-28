@@ -53,21 +53,21 @@ class StormSaturnV241Rules21To24Test {
     @Test
     fun version241_harmonizedAcrossAndroidCoreAndWindows() {
         val appCfg = resolveRepoFile("buildSrc/src/main/kotlin/AppConfig.kt").readText()
-        assertTrue(appCfg.contains("versionCode = 20418"))
-        assertTrue(appCfg.contains("""versionName = "2.4.18""""))
+        assertTrue(appCfg.contains("versionCode = 20419"))
+        assertTrue(appCfg.contains("""versionName = "2.4.19""""))
 
         for (engine in SaturnCoreEngine.entries) {
-            assertEquals("2.4.18", engine.version)
+            assertEquals("2.4.19", engine.version)
         }
 
         val coreHeader = resolveRepoFile("core/include/storm_saturn_core.h").readText()
-        assertTrue(coreHeader.contains("""#define STORM_SATURN_VERSION_STRING "2.4.18""""))
+        assertTrue(coreHeader.contains("""#define STORM_SATURN_VERSION_STRING "2.4.19""""))
         val winCargo = resolveRepoFile("windows/Cargo.toml").readText()
-        assertTrue(winCargo.contains("""version = "2.4.18""""))
+        assertTrue(winCargo.contains("""version = "2.4.19""""))
         val winPs1 = resolveRepoFile("windows/Build_Installer.ps1").readText()
         assertTrue(winPs1.contains("Cargo.toml"))
         val winInstaller = resolveRepoFile("windows/installer/Program.cs").readText()
-        assertTrue(winInstaller.contains("""AppVersion = "2.4.18""""))
+        assertTrue(winInstaller.contains("""AppVersion = "2.4.19""""))
     }
 
     @Test

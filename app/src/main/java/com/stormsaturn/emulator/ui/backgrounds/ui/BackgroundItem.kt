@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.rememberAsyncImagePainter
 import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.domain.model.Background
+import com.stormsaturn.emulator.extensions.StormPopupImmersiveEffect
 import com.stormsaturn.emulator.ui.common.MelonPreviewSet
 import com.stormsaturn.emulator.ui.theme.StormTheme
 
@@ -206,6 +207,7 @@ private fun BackgroundItemBase(
                             onDismissRequest = { isOptionsPopupVisible = false },
                             modifier = Modifier.background(colors.surface),
                         ) {
+                            StormPopupImmersiveEffect()
                             DropdownMenuItem(
                                 onClick = {
                                     isOptionsPopupVisible = false

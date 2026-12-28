@@ -1465,10 +1465,10 @@ STORM_SATURN_API int storm_saturn_run_frame(StormSaturnContext* ctx) {
 
 STORM_SATURN_API void storm_saturn_set_fast_forward(StormSaturnContext* ctx, float mult) {
     if (!ctx) return;
-    const bool was_ff = (ctx->fast_forward_mult > 1.03f);
-    ctx->fast_forward_mult = std::clamp(mult, 1.0f, 16.0f);
+    const bool was_ff = (ctx->fast_forward_mult > 1.03f) || (ctx->fast_forward_mult < 0.97f);
+    ctx->fast_forward_mult = (mult <= 0.0f) ? 16.0f : std::clamp(mult, 0.25f, 16.0f);
     ctx->audio_ff_mult_atomic.store(ctx->fast_forward_mult, std::memory_order_relaxed);
-    if (was_ff && ctx->fast_forward_mult <= 1.03f) {
+    if (was_ff && ctx->fast_forward_mult >= 0.97f && ctx->fast_forward_mult <= 1.03f) {
         ctx->audio.flush_on_ff_exit();
     }
 }

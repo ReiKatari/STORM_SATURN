@@ -105,7 +105,8 @@ inline bool pp_get_frame_gen() {
 }
 
 inline void pp_set_fast_forward(float mult) {
-    post_process_state().fast_forward_mult.store(std::clamp(mult, 1.0f, 8.0f), std::memory_order_relaxed);
+    const float normalized = (mult <= 0.0f) ? 16.0f : std::clamp(mult, 0.25f, 16.0f);
+    post_process_state().fast_forward_mult.store(normalized, std::memory_order_relaxed);
 }
 
 inline float pp_get_fast_forward() {

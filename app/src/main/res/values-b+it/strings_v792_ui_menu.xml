@@ -22,7 +22,7 @@
     <string name="v793_summary_autoload">Caricamento automatico</string>
     <string name="v793_summary_interval_save">Salvataggio a intervalli</string>
     <string name="v793_summary_standard_mode">Modalità standard</string>
-    <string name="v793_summary_skin">Skin</string>
+    <string name="v793_summary_skin">Tema console</string>
     <string name="v793_summary_touch">Tocco</string>
     <string name="v793_summary_vibration">Vibrazione</string>
     <string name="v793_summary_gyro">Giroscopio</string>

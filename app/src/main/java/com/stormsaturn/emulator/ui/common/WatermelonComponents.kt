@@ -62,7 +62,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.hoverable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.composed
@@ -258,14 +260,21 @@ fun UnifiedBackButton(
     val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
     val resolvedSize = size ?: if (isLandscape) 38.dp else 42.dp
     val resolvedIconSize = iconSize ?: if (isLandscape) 19.dp else 20.dp
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val borderWidth = if (isFocused) 2.5.dp else if (isHovered) 2.dp else 1.5.dp
+    val borderColor = if (isFocused) Color(0xFF00E5FF) else accentColor
 
     Box(
         modifier = modifier
             .size(resolvedSize)
             .clip(CircleShape)
             .background(colors.surface2)
-            .border(1.5.dp, accentColor, CircleShape)
-            .bouncingClickable(onClick = onClick),
+            .border(borderWidth, borderColor, CircleShape)
+            .hoverable(interactionSource)
+            .focusable(interactionSource = interactionSource)
+            .bouncingClickable(interactionSource = interactionSource, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

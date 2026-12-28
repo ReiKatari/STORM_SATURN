@@ -42,6 +42,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.text.style.TextAlign
 import com.stormsaturn.emulator.ui.theme.WatermelonColors
+import com.stormsaturn.emulator.extensions.StormPopupImmersiveEffect
 import androidx.compose.material.DropdownMenu
 import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.Icon
@@ -271,9 +272,10 @@ fun WatermelonLibraryHeader(
                 }
                 Box {
                     IconButton(onClick = { overflowOpen = true }, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Filled.MoreVert, contentDescription = null, tint = colors.text2, modifier = Modifier.size(19.dp))
+                        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.options), tint = colors.text2, modifier = Modifier.size(19.dp))
                     }
                     DropdownMenu(expanded = overflowOpen, onDismissRequest = { overflowOpen = false }) {
+                        StormPopupImmersiveEffect()
                         DropdownMenuItem(onClick = { overflowOpen = false; onOpenSingleRom() }) {
                             Text(stringResource(R.string.action_open_single_rom))
                         }
@@ -315,6 +317,7 @@ fun WatermelonLibraryHeader(
                         onDismissRequest = { showFullExitConfirm = false },
                         properties = DialogProperties(usePlatformDefaultWidth = false),
                     ) {
+        com.stormsaturn.emulator.extensions.ApplyImmersiveDialogWindow()
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth(0.86f)

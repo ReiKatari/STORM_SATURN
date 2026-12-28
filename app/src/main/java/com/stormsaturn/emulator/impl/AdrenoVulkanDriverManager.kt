@@ -264,18 +264,47 @@ class AdrenoVulkanDriverManager(
 
     private fun syncNativeDriverConfiguration() {
         runCatching {
-            val config = settingsRepository.getVulkanDriverConfiguration(context.applicationInfo.nativeLibraryDir)
+            val config = resolveSafeDriverConfiguration()
             StormSaturnAndroidInterface.configureVulkanDriver(config)
         }
     }
 
+    fun resolveSafeDriverConfiguration(
+        rawConfig: VulkanDriverConfiguration? = null,
+    ): VulkanDriverConfiguration {
+        val raw = rawConfig ?: settingsRepository.getVulkanDriverConfiguration(context.applicationInfo.nativeLibraryDir)
+        val dir = raw.customDriverDir
+        val name = raw.customDriverName
+        if (raw.mode != VulkanDriverMode.CUSTOM || dir.isNullOrBlank() || name.isNullOrBlank()) {
+            return raw
+        }
+        val path = File(dir, name).absolutePath
+        if (!VulkanDriverSafeProbe.beginProbe(context, path)) {
+            VulkanDriverSafeProbe.clearDriverState(context, path)
+            settingsRepository.setVulkanDriverMode(VulkanDriverMode.SYSTEM)
+            return settingsRepository.getVulkanDriverConfiguration(context.applicationInfo.nativeLibraryDir)
+        }
+        VulkanDriverSafeProbe.endProbe(context, markSuccess = true)
+        return raw
+    }
+
+    fun runReadOnlyDriverProbe(block: () -> Unit) {
+        runCatching { block() }
+    }
+
+    fun clearDriverState() {
+        VulkanDriverSafeProbe.clearDriverState(context)
+    }
+
     fun setSystemDriver() {
+        clearDriverState()
         settingsRepository.setVulkanDriverMode(VulkanDriverMode.SYSTEM)
         updateActiveDriverPipelineCachePath()
         syncNativeDriverConfiguration()
     }
 
     fun selectDriver(id: String) {
+        clearDriverState()
         settingsRepository.setSelectedVulkanDriver(id)
         settingsRepository.setVulkanDriverMode(VulkanDriverMode.CUSTOM)
         updateActiveDriverPipelineCachePath()

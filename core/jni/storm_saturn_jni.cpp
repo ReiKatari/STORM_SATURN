@@ -1224,14 +1224,29 @@ Java_com_stormsaturn_emulator_core_NativeSaturnCore_nativeNetplayDiscoverLan(JNI
     StormNetplayLanRoom rooms[16]{};
     int n = storm_saturn_netplay_discover_lan(rooms, 16, static_cast<int>(timeoutMs));
     jclass strCls = env->FindClass("java/lang/String");
-    jobjectArray arr = env->NewObjectArray(n > 0 ? n : 0, strCls, nullptr);
+    if (!strCls || env->ExceptionCheck()) {
+        if (env->ExceptionCheck()) env->ExceptionClear();
+        return nullptr;
+    }
+    const jsize count = (n > 0) ? static_cast<jsize>(n) : 0;
+    jobjectArray arr = env->NewObjectArray(count, strCls, nullptr);
+    if (!arr || env->ExceptionCheck()) {
+        if (env->ExceptionCheck()) env->ExceptionClear();
+        env->DeleteLocalRef(strCls);
+        return nullptr;
+    }
     for (int i = 0; i < n; ++i) {
         char line[512]{};
         std::snprintf(line, sizeof(line), "%s|%u|%s|%s|%s|%d",
                       rooms[i].host_ip, static_cast<unsigned>(rooms[i].port),
                       rooms[i].room_name, rooms[i].emulator, rooms[i].game_title, rooms[i].player_count);
-        env->SetObjectArrayElement(arr, i, safe_new_string_utf(env, line));
+        jstring s = safe_new_string_utf(env, line);
+        if (s) {
+            env->SetObjectArrayElement(arr, i, s);
+            env->DeleteLocalRef(s);
+        }
     }
+    env->DeleteLocalRef(strCls);
     return arr;
 }
 

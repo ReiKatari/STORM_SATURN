@@ -481,7 +481,7 @@ private fun StormSettingsHomePage(
     val generalSub = "$themeName - $pauseTag"
 
     val appVer = remember {
-        (runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "2.4.18")
+        (runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "2.4.19")
             .removePrefix("v").removePrefix("V")
     }
     val aboutSub = "STORM SATURN $appVer - Android ${android.os.Build.VERSION.RELEASE}"
@@ -605,9 +605,6 @@ private fun StormSettingsQuickSearchDialog(
                         cursorBrush = SolidColor(colors.green),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                }
-                IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.close), tint = colors.text2, modifier = Modifier.size(18.dp))
                 }
             }
         },

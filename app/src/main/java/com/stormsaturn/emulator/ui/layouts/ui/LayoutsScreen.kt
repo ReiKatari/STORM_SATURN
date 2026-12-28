@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.filled.Dashboard
 import com.stormsaturn.emulator.ui.common.UnifiedBackButton
+import com.stormsaturn.emulator.extensions.StormPopupImmersiveEffect
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.ContentAlpha
@@ -472,6 +473,7 @@ private fun LayoutItem(
                 expanded = showMenu,
                 onDismissRequest = { showMenu = false },
             ) {
+                StormPopupImmersiveEffect()
                 DropdownMenuItem(
                     onClick = {
                         showMenu = false

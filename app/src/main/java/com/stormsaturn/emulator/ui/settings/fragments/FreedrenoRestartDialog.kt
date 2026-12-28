@@ -15,6 +15,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.stormsaturn.emulator.R
+import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
+import com.stormsaturn.emulator.extensions.installImmersiveGuard
 import com.stormsaturn.emulator.ui.romlist.RomListActivity
 
 class FreedrenoRestartDialog : DialogFragment() {
@@ -38,6 +40,10 @@ class FreedrenoRestartDialog : DialogFragment() {
 
     override fun onStart() {
         super.onStart()
+        dialog?.window?.apply {
+            applyImmersiveFullscreen()
+            installImmersiveGuard()
+        }
         val dialog = requireDialog() as AlertDialog
         val button = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
         button.setOnClickListener {

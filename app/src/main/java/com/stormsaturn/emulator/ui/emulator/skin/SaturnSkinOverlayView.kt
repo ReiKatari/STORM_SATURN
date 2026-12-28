@@ -385,7 +385,10 @@ internal object Skin3DRepository {
         val platform: String,
         val style: String,
         val assetFile: String,
+        val portraitAssetFile: String,
+        val landscapeAssetFile: String,
         val cutout: Skin3DCutout,
+        val landscapeCutout: Skin3DCutout,
     )
 
     private val bitmapCache = object : LruCache<String, ImageBitmap>(18 * 1024 * 1024) {
@@ -419,8 +422,31 @@ internal object Skin3DRepository {
                         right = (c0?.optDouble("right", 0.9403) ?: 0.9403).toFloat().coerceIn(0.65f, 0.99f),
                         bottom = (c0?.optDouble("bottom", 0.41) ?: 0.41).toFloat().coerceIn(0.25f, 0.85f),
                     )
+                    val lCuts = obj.optJSONArray("landscapeCutouts")
+                    val lc0 = if (lCuts != null && lCuts.length() > 0) lCuts.optJSONObject(0) else null
+                    val landscapeCutout = if (lc0 != null) {
+                        Skin3DCutout(
+                            left = lc0.optDouble("left", 0.185).toFloat().coerceIn(0.01f, 0.45f),
+                            top = lc0.optDouble("top", 0.08).toFloat().coerceIn(0.01f, 0.45f),
+                            right = lc0.optDouble("right", 0.815).toFloat().coerceIn(0.55f, 0.99f),
+                            bottom = lc0.optDouble("bottom", 0.92).toFloat().coerceIn(0.55f, 0.99f),
+                        )
+                    } else {
+                        Skin3DCutout(left = 0.185f, top = 0.08f, right = 0.815f, bottom = 0.92f)
+                    }
                     val assetFile = obj.optString("assetFile", "$platform/$style.webp").trim()
-                    map["${platform}__${style}"] = Skin3DManifestEntry(id, platform, style, assetFile, cutout)
+                    val portraitAssetFile = obj.optString("portraitAssetFile", "$platform/$style.webp").trim()
+                    val landscapeAssetFile = obj.optString("landscapeAssetFile", assetFile).trim()
+                    map["${platform}__${style}"] = Skin3DManifestEntry(
+                        id = id,
+                        platform = platform,
+                        style = style,
+                        assetFile = assetFile,
+                        portraitAssetFile = portraitAssetFile,
+                        landscapeAssetFile = landscapeAssetFile,
+                        cutout = cutout,
+                        landscapeCutout = landscapeCutout,
+                    )
                 }
                 map.toMap()
             }.getOrDefault(emptyMap())
@@ -485,19 +511,25 @@ internal object Skin3DRepository {
         else -> R.string.skin_3d_classic
     }
 
-    fun getCutout(context: Context, system: SaturnConsoleSystem, styleKey: String): Skin3DCutout {
+    fun getCutout(context: Context, system: SaturnConsoleSystem, styleKey: String, isPortrait: Boolean = true): Skin3DCutout {
         val plat = platformKey(system)
         val key = "${plat}__${styleKey.lowercase()}"
-        return getManifestMap(context)[key]?.cutout ?: Skin3DCutout()
+        val entry = getManifestMap(context)[key]
+        return if (isPortrait) {
+            entry?.cutout ?: Skin3DCutout()
+        } else {
+            entry?.landscapeCutout ?: Skin3DCutout(left = 0.185f, top = 0.08f, right = 0.815f, bottom = 0.92f)
+        }
     }
 
-    private fun cacheKey(system: SaturnConsoleSystem, styleKey: String, maxW: Int, maxH: Int): String {
+    private fun cacheKey(system: SaturnConsoleSystem, styleKey: String, maxW: Int, maxH: Int, isPortrait: Boolean): String {
         val bucket = maxOf(maxW, maxH).coerceIn(256, 2400)
-        return "${platformKey(system)}_${styleKey.lowercase()}_$bucket"
+        val orient = if (isPortrait) "port" else "land"
+        return "${platformKey(system)}_${styleKey.lowercase()}_${orient}_$bucket"
     }
 
-    fun getCachedBitmap(system: SaturnConsoleSystem, styleKey: String, maxW: Int, maxH: Int): ImageBitmap? =
-        bitmapCache.get(cacheKey(system, styleKey, maxW, maxH))
+    fun getCachedBitmap(system: SaturnConsoleSystem, styleKey: String, maxW: Int, maxH: Int, isPortrait: Boolean = true): ImageBitmap? =
+        bitmapCache.get(cacheKey(system, styleKey, maxW, maxH, isPortrait))
 
     fun loadSkin3DBitmap(
         context: Context,
@@ -505,17 +537,28 @@ internal object Skin3DRepository {
         styleKey: String,
         maxW: Int,
         maxH: Int,
+        isPortrait: Boolean = true,
     ): ImageBitmap? {
         val plat = platformKey(system)
         val styleLower = styleKey.lowercase()
-        val cKey = cacheKey(system, styleLower, maxW, maxH)
+        val cKey = cacheKey(system, styleLower, maxW, maxH, isPortrait)
         bitmapCache.get(cKey)?.let { return it }
 
         val entry = getManifestMap(context)["${plat}__${styleLower}"]
-        val candidates = listOfNotNull(
-            "skins3d/$plat/$styleLower.webp",
-            entry?.assetFile?.let { "skins3d/$it" },
-        ).distinct()
+        val candidates = if (isPortrait) {
+            listOfNotNull(
+                "skins3d/$plat/$styleLower.webp",
+                entry?.portraitAssetFile?.let { "skins3d/$it" },
+                entry?.assetFile?.let { "skins3d/$it" },
+            ).distinct()
+        } else {
+            listOfNotNull(
+                "skins3d/$plat/${styleLower}_landscape.webp",
+                entry?.landscapeAssetFile?.let { "skins3d/$it" },
+                entry?.assetFile?.let { "skins3d/$it" },
+                "skins3d/$plat/$styleLower.webp",
+            ).distinct()
+        }
 
         for (rel in candidates) {
             val bmp = runCatching {
@@ -774,8 +817,8 @@ fun SaturnSkinOverlayView(
         }
     }
     val styleKey = remember(theme) { Skin3DRepository.resolveStyleForTheme(theme) }
-    val skin3dCutout = remember(effectiveSystem, styleKey) {
-        if (styleKey != null) Skin3DRepository.getCutout(context, effectiveSystem, styleKey) else Skin3DRepository.Skin3DCutout()
+    val skin3dCutout = remember(effectiveSystem, styleKey, isPortrait) {
+        if (styleKey != null) Skin3DRepository.getCutout(context, effectiveSystem, styleKey, isPortrait) else Skin3DRepository.Skin3DCutout()
     }
 
     val accent = Color(AppThemeManager.getAccentColor(context))
@@ -792,8 +835,8 @@ fun SaturnSkinOverlayView(
         val loadedBmp = bezelBmp?.takeIf { !it.isRecycled }
         val loadedDef = activeBezel
         val loaded3dBmp by produceState<ImageBitmap?>(
-            initialValue = if (use3dSkin && isPortrait && styleKey != null) {
-                Skin3DRepository.getCachedBitmap(effectiveSystem, styleKey, wInt, hInt)
+            initialValue = if (use3dSkin && styleKey != null) {
+                Skin3DRepository.getCachedBitmap(effectiveSystem, styleKey, wInt, hInt, isPortrait)
             } else {
                 null
             },
@@ -804,9 +847,9 @@ fun SaturnSkinOverlayView(
             wInt,
             hInt,
         ) {
-            value = if (use3dSkin && isPortrait && styleKey != null) {
+            value = if (use3dSkin && styleKey != null) {
                 withContext(Dispatchers.IO) {
-                    Skin3DRepository.loadSkin3DBitmap(context, effectiveSystem, styleKey, wInt, hInt)
+                    Skin3DRepository.loadSkin3DBitmap(context, effectiveSystem, styleKey, wInt, hInt, isPortrait)
                 }
             } else {
                 null
@@ -853,7 +896,7 @@ fun SaturnSkinOverlayView(
                             bmp = loadedBmp,
                             alphaFactor = bezelAlpha,
                         )
-                    } else if (use3dSkin && isPortrait && loaded3dBmp != null) {
+                    } else if (use3dSkin && loaded3dBmp != null) {
                         drawSkin3DWebpFrame(
                             bmp = loaded3dBmp!!,
                             cw = wInt,

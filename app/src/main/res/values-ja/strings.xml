@@ -21,8 +21,6 @@
     <string name="ellipsis">…</string>
     <string name="navigate_back">戻る</string>
     <string name="version_nightly">Nightly</string>
-    <string name="console_ds">Sega Saturn</string>
-    <string name="console_dsi">Sega Saturn</string>
     <string name="size_bytes">B</string>
     <string name="size_kb">KB</string>
     <string name="size_mb">MB</string>
@@ -143,8 +141,6 @@
     <string name="pause_hint_navigate">移動</string>
     <string name="pause_hint_accept">決定</string>
     <string name="pause_hint_back">戻る</string>
-    <string name="app_brand_watermelon">STORM</string>
-    <string name="app_brand_ds"> Saturn</string>
     <string name="cheats_footer_note">チートは再開時に適用されます · ハードコアモードでは利用できません</string>
     <string name="rom_sort_recent_chip">最近プレイ</string>
     <string name="rom_sort_most_played_chip">最多プレイ</string>
@@ -636,26 +632,20 @@
     <string name="settings_sub_main">エミュレータのパラメータと設定</string>
     <string name="settings_sub_default">パラメータと設定</string>
     <string-array name="fast_forward_speed_multiplier_options">
-        <item>無制限</item>
-        <item>1.5倍</item>
-        <item>2倍</item>
-        <item>3倍</item>
-        <item>4倍</item>
-        <item>8倍</item>
+        <item>MAX</item>
+        <item>@string/speed_0_5x</item>
+        <item>@string/speed_1x</item>
+        <item>@string/speed_2x</item>
+        <item>@string/speed_3x</item>
+        <item>@string/speed_4x</item>
+        <item>@string/speed_5x</item>
+        <item>@string/speed_6x</item>
     </string-array>
     <string-array name="frame_limit_speed_multiplier_options">
         <item>1.0倍 (等速)</item>
         <item>0.75倍</item>
         <item>0.5倍</item>
         <item>0.25倍</item>
-    </string-array>
-    <string-array name="dldi_sd_card_image_size_options">
-        <item>自動</item>
-        <item>256 MB</item>
-        <item>512 MB</item>
-        <item>1 GB</item>
-        <item>2 GB</item>
-        <item>4 GB</item>
     </string-array>
     <string-array name="rom_icon_filtering_options">
         <item>なし (ピクセル)</item>
@@ -671,8 +661,8 @@
     </string-array>
     <string-array name="game_runtime_console_type_options">
         <item>デフォルト</item>
-        <item>@string/console_ds</item>
-        <item>@string/console_dsi</item>
+        <item>Sega Saturn</item>
+        <item>Sega Saturni</item>
     </string-array>
     <string-array name="firmware_settings_language_options">
         <item>英語</item>
@@ -1020,4 +1010,23 @@
     <string name="storm_walkthrough_applied">チートを有効化しました</string>
     <string name="storm_walkthrough_open">開く</string>
     <string name="storm_walkthrough_opacity">透明度</string>
+
+    <string name="speed_0_5x">0.5X</string>
+    <string name="speed_1x">1X</string>
+    <string name="speed_2x">2X</string>
+    <string name="speed_3x">3X</string>
+    <string name="speed_4x">4X</string>
+    <string name="speed_5x">5X</string>
+    <string name="speed_6x">6X</string>
+    <string name="speed_max">最大</string>
+    <string name="rewind_speed_fmt">巻き戻し %s</string>
+    <string name="a11y_hotkey_menu">メニュー</string>
+    <string name="a11y_hotkey_save">クイックセーブ</string>
+    <string name="a11y_hotkey_load">クイックロード</string>
+    <string name="a11y_hotkey_ff">早送り</string>
+    <string name="a11y_hotkey_rewind">巻き戻し</string>
+    <string name="a11y_hotkey_screenshot">スクリーンショット</string>
+    <string name="a11y_hotkey_mode">操作モード</string>
+    <string name="a11y_hotkey_swap">画面入れ替え</string>
+    <string name="pref_motion_gyro_mode_title">ジャイロモード</string>
 </resources>

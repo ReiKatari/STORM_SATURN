@@ -22,7 +22,7 @@
         <ListPreference
             android:key="soft_input_behaviour"
             android:title="@string/soft_input_behaviour"
-            android:summary="%s"
+            app:useSimpleSummaryProvider="true"
             android:entries="@array/soft_input_behaviour_options"
             android:entryValues="@array/soft_input_behaviour"
             android:defaultValue="hide_system_buttons_when_controller_connected"
@@ -52,7 +52,7 @@
         <ListPreference
             android:key="input_fast_forward_mode"
             android:title="@string/input_fast_forward_mode_title"
-            android:summary="%s"
+            app:useSimpleSummaryProvider="true"
             android:entries="@array/fast_forward_mode_entries"
             android:entryValues="@array/fast_forward_mode_values"
             android:defaultValue="toggle"
@@ -61,7 +61,7 @@
         <ListPreference
             android:key="saturn_pad_type_p1"
             android:title="@string/saturn_pad_type_title"
-            android:summary="%s"
+            app:useSimpleSummaryProvider="true"
             app:iconSpaceReserved="false"
             android:entries="@array/saturn_pad_type_options"
             android:entryValues="@array/saturn_pad_type_values"
@@ -70,7 +70,7 @@
         <ListPreference
             android:key="saturn_pad_type_p2"
             android:title="@string/saturn_pad_type_p2_title"
-            android:summary="%s"
+            app:useSimpleSummaryProvider="true"
             app:iconSpaceReserved="false"
             android:entries="@array/saturn_pad_type_options"
             android:entryValues="@array/saturn_pad_type_values"
@@ -84,7 +84,7 @@
         <ListPreference
             android:key="button_color_theme"
             android:title="@string/button_color_theme"
-            android:summary="%s"
+            app:useSimpleSummaryProvider="true"
             app:iconSpaceReserved="false"
             android:entries="@array/button_color_theme_options"
             android:entryValues="@array/button_color_theme_values"
@@ -107,7 +107,7 @@
         <ListPreference
             android:key="input_right_stick_mapping"
             android:title="@string/input_right_stick_mapping_title"
-            android:summary="%s"
+            app:useSimpleSummaryProvider="true"
             android:dependency="input_right_stick_enabled"
             android:entries="@array/input_right_stick_mapping_options"
             android:entryValues="@array/input_right_stick_mapping_values"
@@ -188,7 +188,7 @@
         <ListPreference
             android:key="pref_motion_gyro_mode"
             android:title="@string/v780_gyro_mode_title"
-            android:summary="%s"
+            app:useSimpleSummaryProvider="true"
             android:dependency="input_gyro_aiming_enabled"
             android:defaultValue="touch_aim"
             app:iconSpaceReserved="false" />
@@ -196,7 +196,7 @@
         <ListPreference
             android:key="input_gyro_activation_mode"
             android:title="@string/input_gyro_activation_mode_title"
-            android:summary="%s"
+            app:useSimpleSummaryProvider="true"
             android:dependency="input_gyro_aiming_enabled"
             android:entries="@array/input_gyro_activation_mode_options"
             android:entryValues="@array/input_gyro_activation_mode_values"
@@ -278,7 +278,7 @@
         <ListPreference
             android:key="input_turbo_frequency_hz"
             android:title="@string/pref_input_turbo_frequency_title"
-            android:summary="%s"
+            app:useSimpleSummaryProvider="true"
             android:entries="@array/pref_input_turbo_frequency_entries"
             android:entryValues="@array/pref_input_turbo_frequency_values"
             android:defaultValue="15"

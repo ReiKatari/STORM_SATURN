@@ -9,7 +9,7 @@
     <string name="delete">Supprimer</string>
     <string name="edit">Modifier</string>
     <string name="none">Aucun</string>
-    <string name="options">Options</string>
+    <string name="options">Options générales</string>
     <string name="preview">Prévisualiser</string>
     <string name="undo">Annuler</string>
     <string name="update">Mettre à jour</string>
@@ -17,8 +17,6 @@
     <string name="play">Jouer</string>
     <string name="ellipsis">…</string>
     <string name="version_beta">Bêta</string>
-    <string name="console_ds">Sega Saturn</string>
-    <string name="console_dsi">Sega Saturn</string>
     <string name="size_bytes">octets</string>
     <string name="size_kb">ko</string>
     <string name="size_mb">Mo</string>
@@ -167,12 +165,14 @@
     <string name="achievement_missable">Manquable</string>
     <string name="achievement_missable_description">Ce succès peut être manqué pendant une session de jeu.</string>
     <string-array name="fast_forward_speed_multiplier_options">
-        <item>Illimitée</item>
-        <item>x1,5</item>
-        <item>x2</item>
-        <item>x3</item>
-        <item>x4</item>
-        <item>x8</item>
+        <item>MAX</item>
+        <item>@string/speed_0_5x</item>
+        <item>@string/speed_1x</item>
+        <item>@string/speed_2x</item>
+        <item>@string/speed_3x</item>
+        <item>@string/speed_4x</item>
+        <item>@string/speed_5x</item>
+        <item>@string/speed_6x</item>
     </string-array>
     <string-array name="rom_icon_filtering_options">
         <item>Aucun (pixelisé)</item>
@@ -180,8 +180,8 @@
     </string-array>
     <string-array name="game_runtime_console_type_options">
         <item>Par défaut</item>
-        <item>@string/console_ds</item>
-        <item>@string/console_dsi</item>
+        <item>Sega Saturn</item>
+        <item>Sega Saturni</item>
     </string-array>
     <string-array name="firmware_settings_language_options">
         <item>Anglais</item>
@@ -198,8 +198,8 @@
         <item>Microphone de l\'appareil</item>
     </string-array>
     <string-array name="console_type_options">
-        <item>@string/console_ds</item>
-        <item>@string/console_dsi</item>
+        <item>Sega Saturn</item>
+        <item>Sega Saturni</item>
     </string-array>
     <string-array name="fps_counter_position_options">
         <item>Caché</item>
@@ -349,8 +349,6 @@
     <string name="pause_hint_navigate">Naviguer</string>
     <string name="pause_hint_accept">Valider</string>
     <string name="pause_hint_back">Retour</string>
-    <string name="app_brand_watermelon">STORM</string>
-    <string name="app_brand_ds"> Saturn</string>
     <string name="rom_sort_recent_chip">Récents</string>
     <string name="rom_sort_most_played_chip">Les plus joués</string>
     <string name="rom_games_count">%1$d jeux</string>
@@ -426,7 +424,7 @@
     <string name="new_cheat">Nouveau code de triche</string>
     <string name="edit_cheat">Modifier le code de triche</string>
     <string name="cheat_name">Nom du code de triche</string>
-    <string name="cheat_code">Code</string>
+    <string name="cheat_code">Code de triche</string>
     <string name="error_name_cannot_be_empty">Le nom du code de triche ne peut pas être vide</string>
     <string name="error_code_cannot_be_empty">Le code ne peut pas être vide</string>
     <string name="error_code_invalid_format">Le format du code est invalide</string>
@@ -456,12 +454,12 @@
     <string name="label_rom_config_video">Vidéo</string>
     <string name="video_setting_cannot_change_ingame">Impossible de modifier en cours de jeu</string>
     <string name="named_layout_deleted">Disposition \"%1$s\" supprimée</string>
-    <string name="label_position">Position</string>
+    <string name="label_position">Position et alignement</string>
     <string name="label_width">Largeur</string>
     <string name="label_height">Hauteur</string>
     <string name="label_alpha">Opacité</string>
     <string name="label_aspect_ratio">Format d\'image :</string>
-    <string name="aspect_ratio_4_3">4:3 (Original)</string>
+    <string name="aspect_ratio_4_3">4:3 (Format d\'origine)</string>
     <string name="aspect_ratio_16_9">16:9 (Écran large)</string>
     <string name="aspect_ratio_unrestricted">Sans restriction</string>
     <string name="above_other_screen">Au-dessus de l\'autre écran</string>
@@ -542,7 +540,7 @@
     <string name="leaderboard_attempt_failed">Tentative de classement échouée</string>
     <string name="leaderboard_attempt_value">%1$s: %2$s</string>
     <string name="leaderboard_attempt_time_label">Temps</string>
-    <string name="leaderboard_attempt_score_label">Score</string>
+    <string name="leaderboard_attempt_score_label">Score obtenu</string>
     <string name="leaderboard_attempt_value_label">Valeur</string>
     <string name="leaderboard_submission_success">Score envoyé au classement</string>
     <string name="leaderboard_submission_pending">Envoi du score au classement…</string>
@@ -562,7 +560,7 @@
         <item quantity="one">%d entrée de classement</item>
         <item quantity="other">%d entrées de classement</item>
     </plurals>
-    <string name="video_retroarch_shader_preset_title">Shader</string>
+    <string name="video_retroarch_shader_preset_title">Préréglage Shader</string>
     <string name="video_retroarch_shader_parameters_title">Paramètres du préréglage RetroArch</string>
     <string name="video_retroarch_shader_source_scan_retroarch">Rechercher sur l\'appareil (RetroArch)</string>
     <string name="video_retroarch_shader_source_scan_retroarch_description">Recherche automatiquement les shaders RetroArch installés et les importe dans STORM SATURN.</string>
@@ -861,7 +859,7 @@
     <string name="storm_walkthrough_title">Soluce</string>
     <string name="storm_walkthrough_tab_guide">Niveaux</string>
     <string name="storm_walkthrough_tab_bosses">Boss</string>
-    <string name="storm_walkthrough_tab_secrets">Secrets</string>
+    <string name="storm_walkthrough_tab_secrets">Secrets cachés</string>
     <string name="storm_walkthrough_tab_codes">Codes</string>
     <string name="storm_walkthrough_tab_mods">Mods</string>
     <string name="storm_walkthrough_search">Rechercher chapitres, boss, codes...</string>
@@ -879,4 +877,23 @@
     <string name="storm_walkthrough_applied">Code activé</string>
     <string name="storm_walkthrough_open">Ouvrir</string>
     <string name="storm_walkthrough_opacity">Opacité</string>
+
+    <string name="speed_0_5x">0.5X</string>
+    <string name="speed_1x">1X</string>
+    <string name="speed_2x">2X</string>
+    <string name="speed_3x">3X</string>
+    <string name="speed_4x">4X</string>
+    <string name="speed_5x">5X</string>
+    <string name="speed_6x">6X</string>
+    <string name="speed_max">MAX</string>
+    <string name="rewind_speed_fmt">Rembobinage %s</string>
+    <string name="a11y_hotkey_menu">Menu de pause</string>
+    <string name="a11y_hotkey_save">Sauvegarde rapide</string>
+    <string name="a11y_hotkey_load">Chargement rapide</string>
+    <string name="a11y_hotkey_ff">Avance rapide</string>
+    <string name="a11y_hotkey_rewind">Rembobiner</string>
+    <string name="a11y_hotkey_screenshot">Capture d\'écran</string>
+    <string name="a11y_hotkey_mode">Mode de contrôle</string>
+    <string name="a11y_hotkey_swap">Inverser les écrans</string>
+    <string name="pref_motion_gyro_mode_title">Mode gyroscope</string>
 </resources>

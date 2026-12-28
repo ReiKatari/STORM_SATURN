@@ -1,5 +1,7 @@
 package com.stormsaturn.emulator.ui.settings.fragments
 
+import com.stormsaturn.emulator.extensions.showImmersive
+
 import com.stormsaturn.emulator.extensions.setSummarySafe
 
 import android.net.Uri
@@ -103,7 +105,7 @@ class RomsPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTitl
                     )
                 }
                 .setNegativeButton(android.R.string.cancel, null)
-                .show()
+                .create().showImmersive()
             true
         }
 

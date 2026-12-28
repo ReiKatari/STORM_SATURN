@@ -34,7 +34,7 @@
     <string name="saturn_threaded_vdp_summary">VDP-Softwarerasterisierung auf Worker-Threads auslagern</string>
     <string name="saturn_show_boot_anim_title">3D-Saturn-Boot-Animation</string>
     <string name="saturn_show_boot_anim_summary">3D-Saturn-Ring- &amp; Planeten-Startsequenz vor dem Disc-Start anzeigen</string>
-    <string name="saturn_deinterlace_title">Deinterlacing</string>
+    <string name="saturn_deinterlace_title">Deinterlacing (Zeilensprung)</string>
     <string name="saturn_deinterlace_summary">480i-Saturn-Interlaced-Videoausgabe glätten</string>
     <string name="saturn_mesh_smoothing_title">Gittertransparenz-Glättung</string>
     <string name="saturn_mesh_smoothing_summary">Saturn-Schachbrett-VDP1-Gittertransparenzen sauber überblenden</string>
@@ -163,7 +163,7 @@
     <string name="saturn_bios_stv">stvbios.zip (ST-V Arcade)</string>
     <string name="saturn_aspect_16_9">16:9 (Breitbild)</string>
     <string name="saturn_aspect_16_10">16:10</string>
-    <string name="saturn_tools_card_title">SEGA SATURN ENGINE &amp; DISC</string>
+    <string name="saturn_tools_card_title">SEGA SATURN ENGINE UND LAUFWERK</string>
     <string name="saturn_tools_discs_fmt">%1$d Discs</string>
     <string name="saturn_tools_global_default">Globaler Standard</string>
     <string name="saturn_cfg_section_hardware">Hardware &amp; Modul</string>
@@ -179,7 +179,7 @@
     <string name="saturn_tech_file">Datei</string>
     <string name="saturn_tech_product_id">Produkt-ID</string>
     <string name="saturn_tech_publisher">Publisher / Entwickler</string>
-    <string name="saturn_tech_discs">Discs</string>
+    <string name="saturn_tech_discs">Discs / Medien</string>
     <string name="saturn_tech_recommended_cart">Empfohlenes Modul</string>
     <string name="saturn_tech_3d_pad">3D Control Pad</string>
     <string name="saturn_tech_3d_pad_supported">Unterstützt</string>
@@ -311,7 +311,7 @@
     <string name="v870_rom_info_time_hm">%1$dStd %2$dMin</string>
     <string name="v870_rom_info_time_ms">%1$dMin %2$dSek</string>
     <string name="v870_rom_info_time_s">%1$dSek</string>
-    <string name="rom_info_crc32_label">CRC32 / Hash</string>
+    <string name="rom_info_crc32_label">CRC32-Prüfsumme</string>
     <string name="sgw_catalog_count_summary">Gesamt: %1$d (Sega Saturn: %2$d, Übersetzungen: %3$d)</string>
     <string name="v870_rom_info_clipboard_header">STORM SATURN - TECHNISCHE ROM-DATEN</string>
     <string name="notification_channel_app_updates">App-Updates</string>
@@ -365,7 +365,7 @@
     <string name="saturn_skin_name_silvergun">Radiant Silvergun Metallic</string>
     <string name="saturn_skin_name_nocturne">Castlevania Nocturne Karmesin</string>
     <string name="saturn_skin_name_rally">Sega Rally Championship Gold</string>
-    <string name="saturn_skin_name_vf">Virtua Fighter Carbon</string>
+    <string name="saturn_skin_name_vf">Virtua Fighter Karbon</string>
     <string name="saturn_skin_name_pvm">Trinitron PVM Studiomonitor</string>
     <string name="saturn_skin_name_astro">Sega Astro City Gehäuse</string>
     <string name="saturn_skin_name_new_astro">Sega New Astro City Limette</string>
@@ -396,7 +396,7 @@
     <string name="update_download_source_sgw">STORM GAMES WORLD</string>
     <string name="storm_unified_core_title">STORM CORE</string>
     <string name="sgw_tab_all_platforms">Alle Plattformen</string>
-    <string name="saturn_pause_controller_mode">Controller 6B / 3D</string>
+    <string name="saturn_pause_controller_mode">Controller 6-Tasten / 3D</string>
     <string name="saturn_image_bezel_enable">Hardware-Bezels</string>
     <string name="saturn_image_bezel_enable_summary">Rahmen-Artwork fuer Saturn und ST-V (automatische Anpassung im Quer- und Hochformat)</string>
     <string name="saturn_image_bezel_picker_title">Hardware-Bezel waehlen</string>
@@ -404,11 +404,11 @@
     <string name="saturn_image_bezel_opacity_fmt">Bezel-Deckkraft: %1$d%%</string>
     <string name="saturn_image_bezel_auto">Auto (nach System)</string>
     <string name="saturn_image_bezel_tab_all">Alle</string>
-    <string name="saturn_image_bezel_tab_universal">Universal</string>
+    <string name="saturn_image_bezel_tab_universal">Universell</string>
     <string name="saturn_image_bezel_tab_custom">Eigene</string>
     <string name="saturn_image_bezel_imported_fmt">Bezel importiert: %1$s</string>
     <string name="saturn_image_bezel_import_failed">Nicht unterstuetzte Datei (PNG, WebP oder .cfg)</string>
-    <string name="retroarch_shader_filter_title">Shader #0 Filter:</string>
+    <string name="retroarch_shader_filter_title">Shader-#0-Filter:</string>
     <string name="retroarch_shader_filter_default">Standard</string>
     <string name="retroarch_shader_filter_nearest">Naechster</string>
     <string name="retroarch_shader_scale_title">Shader #0 Skalierung:</string>

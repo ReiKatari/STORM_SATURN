@@ -21,8 +21,6 @@
     <string name="ellipsis">…</string>
     <string name="navigate_back">Zurück</string>
     <string name="version_nightly">Nightly</string>
-    <string name="console_ds">Sega Saturn</string>
-    <string name="console_dsi">Sega Saturn</string>
     <string name="size_bytes">B</string>
     <string name="size_kb">KB</string>
     <string name="size_mb">MB</string>
@@ -142,8 +140,6 @@
     <string name="pause_hint_navigate">Navigieren</string>
     <string name="pause_hint_accept">Auswählen</string>
     <string name="pause_hint_back">Zurück</string>
-    <string name="app_brand_watermelon">STORM</string>
-    <string name="app_brand_ds"> Saturn</string>
     <string name="cheats_footer_note">CHEATS WERDEN BEIM FORTSETZEN ANGEWENDET · IM HARDCORE-MODUS NICHT VERFÜCartridge SlotR</string>
     <string name="rom_sort_recent_chip">Kürzlich</string>
     <string name="rom_sort_most_played_chip">Meistgespielt</string>
@@ -303,7 +299,7 @@
     <string name="layout_auto_rotate">Automatisch drehen (Sensor)</string>
     <string name="layout_open_editor">Layout-Editor</string>
     <string name="input_group_hotkeys">Hotkeys und Schnellzugriffe</string>
-    <string name="layouts">Layouts</string>
+    <string name="layouts">Layouts und Steuerung</string>
     <string name="layouts_summary">Benutzerdefinierte Layouts verwalten</string>
     <string name="action_layouts_new">Neues Layout</string>
     <string name="default_layout_name">Standard</string>
@@ -318,7 +314,7 @@
     <string name="named_layout_deleted">Layout \"%1$s\" gelöscht</string>
     <string name="layout_editor">Layout-Editor</string>
     <string name="add_component">Komponente hinzufügen</string>
-    <string name="label_position">Position</string>
+    <string name="label_position">Position und Ausrichtung</string>
     <string name="label_size">Größe</string>
     <string name="label_width">Breite</string>
     <string name="label_height">Höhe</string>
@@ -465,7 +461,7 @@
         <item quantity="one">%d Bestenlisteneintrag</item>
         <item quantity="other">%d Bestenlisteneinträge</item>
     </plurals>
-    <string name="video_retroarch_shader_preset_title">Shader</string>
+    <string name="video_retroarch_shader_preset_title">Shader-Voreinstellung</string>
     <string name="video_retroarch_shader_parameters_title">RetroArch-Voreinstellungsparameter</string>
     <string name="video_retroarch_shader_source_scan_retroarch">Auf dem Gerät suchen (RetroArch)</string>
     <string name="video_retroarch_shader_source_scan_retroarch_description">Automatisch nach installierten RetroArch-Shadern suchen und in STORM SATURN importieren.</string>
@@ -747,7 +743,7 @@
     <string name="skin_3d_classic">3D Klassik Original</string>
     <string name="skin_3d_pearl_white">3D Perlweiss Keramik</string>
     <string name="skin_3d_cobalt_matte">3D Kobalt Matt</string>
-    <string name="skin_3d_obsidian">3D Obsidian Carbon</string>
+    <string name="skin_3d_obsidian">3D Obsidian-Carbon</string>
     <string name="skin_3d_atomic_smoke">3D Rauch Transparent</string>
     <string name="auto_skin_bezel_title">Auto: 3D-Skin (Hoch) / Bezel (Quer)</string>
     <string name="auto_skin_bezel_sub">Wechselt automatisch zwischen 3D-Gehaeuse im Hochformat und Studio-Bezel im Querformat</string>
@@ -757,7 +753,7 @@
     <string name="storm_walkthrough_tab_guide">Level</string>
     <string name="storm_walkthrough_tab_bosses">Bosse</string>
     <string name="storm_walkthrough_tab_secrets">Geheimnisse</string>
-    <string name="storm_walkthrough_tab_codes">Cheats</string>
+    <string name="storm_walkthrough_tab_codes">Cheats und Codes</string>
     <string name="storm_walkthrough_tab_mods">Mods</string>
     <string name="storm_walkthrough_search">Kapitel, Bosse, Cheats suchen...</string>
     <string name="storm_walkthrough_loading">Lade Komplettlösung von STORM GAMES WORLD...</string>
@@ -774,4 +770,23 @@
     <string name="storm_walkthrough_applied">Cheat aktiviert</string>
     <string name="storm_walkthrough_open">Öffnen</string>
     <string name="storm_walkthrough_opacity">Deckkraft</string>
+
+    <string name="speed_0_5x">0.5X</string>
+    <string name="speed_1x">1X</string>
+    <string name="speed_2x">2X</string>
+    <string name="speed_3x">3X</string>
+    <string name="speed_4x">4X</string>
+    <string name="speed_5x">5X</string>
+    <string name="speed_6x">6X</string>
+    <string name="speed_max">MAX</string>
+    <string name="rewind_speed_fmt">Rücklauf %s</string>
+    <string name="a11y_hotkey_menu">Menü</string>
+    <string name="a11y_hotkey_save">Schnellspeichern</string>
+    <string name="a11y_hotkey_load">Schnellladen</string>
+    <string name="a11y_hotkey_ff">Vorspulen</string>
+    <string name="a11y_hotkey_rewind">Zurückspulen</string>
+    <string name="a11y_hotkey_screenshot">Bildschirmfoto</string>
+    <string name="a11y_hotkey_mode">Steuerungsmodus</string>
+    <string name="a11y_hotkey_swap">Bildschirme tauschen</string>
+    <string name="pref_motion_gyro_mode_title">Gyroskop-Modus</string>
 </resources>

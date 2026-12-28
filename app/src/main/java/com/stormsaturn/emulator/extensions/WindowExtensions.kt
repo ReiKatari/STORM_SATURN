@@ -94,3 +94,16 @@ fun ApplyImmersiveDialogWindow() {
         onDispose { }
     }
 }
+
+@Composable
+fun StormPopupImmersiveEffect() {
+    val view = LocalView.current
+    val popupWindow = (view.parent as? DialogWindowProvider)?.window
+    SideEffect {
+        popupWindow?.applyImmersiveFullscreen()
+    }
+    DisposableEffect(popupWindow) {
+        popupWindow?.installImmersiveGuard()
+        onDispose { }
+    }
+}

@@ -1,4 +1,5 @@
 package com.stormsaturn.emulator.ui.romdetails.ui
+import androidx.compose.ui.res.stringResource
 
 import com.stormsaturn.emulator.extensions.ApplyImmersiveDialogWindow
 
@@ -47,6 +48,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.stormsaturn.emulator.domain.model.rom.Rom
+import com.stormsaturn.emulator.ui.common.UnifiedBackButton
 import com.stormsaturn.emulator.ui.romlist.composables.romDisplayName
 import com.stormsaturn.emulator.ui.romlist.composables.romIconRequest
 import com.stormsaturn.emulator.ui.theme.SpaceGrotesk
@@ -167,7 +169,7 @@ fun FullScreenCoverDialog(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
         ApplyImmersiveDialogWindow()
         Box(
@@ -207,14 +209,14 @@ fun FullScreenCoverDialog(
                 )
             }
 
-            // Top Bar: Game Title & Close Button
+            // Top Bar: Game Title
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.TopCenter)
-                    .padding(horizontal = 16.dp, vertical = 24.dp),
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
                     text = romDisplayName(rom),
@@ -222,25 +224,16 @@ fun FullScreenCoverDialog(
                     fontFamily = SpaceGrotesk,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f).padding(end = 12.dp)
+                    modifier = Modifier.weight(1f)
                 )
-
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White.copy(alpha = 0.15f))
-                ) {
-                    Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White)
-                }
             }
 
-            // Bottom Actions Bar: Save Button & Format Selection & Pick from Gallery
+            // Bottom Actions Bar: Save Button & Format Selection & Pick from Gallery & Back Button
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 36.dp),
+                    .navigationBarsPadding()
+                    .padding(bottom = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (showFormatSelector) {
@@ -335,6 +328,8 @@ fun FullScreenCoverDialog(
                         }
                     }
                 }
+                Spacer(Modifier.height(14.dp))
+                UnifiedBackButton(onClick = onDismiss)
             }
         }
     }

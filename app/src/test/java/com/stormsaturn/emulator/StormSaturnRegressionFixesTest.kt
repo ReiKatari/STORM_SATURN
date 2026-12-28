@@ -187,7 +187,7 @@ class StormSaturnRegressionFixesTest {
         assertFalse("SgwStoreScreen must not use SettingsDialogScaffold", content.contains("SettingsDialogScaffold"))
         assertTrue("SgwStoreScreen must use StormModalDialog (E310 AlertDialog wrapper)", content.contains("StormModalDialog("))
         val modalFile = resolveAppFile("src/main/java/com/stormsaturn/emulator/ui/common/StormModalDialog.kt")
-        assertTrue("StormModalDialog must wrap Material AlertDialog", modalFile.readText(Charsets.UTF_8).contains("AlertDialog("))
+        assertTrue("StormModalDialog must wrap immersive Dialog", modalFile.readText(Charsets.UTF_8).let { it.contains("Dialog(") && it.contains("ApplyImmersiveDialogWindow()") })
     }
 
     @Test
@@ -418,12 +418,12 @@ class StormSaturnRegressionFixesTest {
     fun `STORM CORE 2_0_7 unifies into single libstormsaturn_so with HLE BIOS, A64 SH2 JIT, and HW VDP renderer`() {
         for (engine in com.stormsaturn.emulator.domain.model.SaturnCoreEngine.entries) {
             assertEquals("libstormsaturn.so", engine.soFileName)
-            assertEquals("2.4.18", engine.version)
+            assertEquals("2.4.19", engine.version)
             assertTrue(engine.displayName.contains("STORM CORE"))
         }
 
         val header = resolveCoreFile("core/include/storm_saturn_core.h").readText(Charsets.UTF_8)
-        assertTrue(header.contains("#define STORM_SATURN_VERSION_STRING \"2.4.18\""))
+        assertTrue(header.contains("#define STORM_SATURN_VERSION_STRING \"2.4.19\""))
         assertTrue(header.contains("storm_saturn_set_rewind_active"))
 
         val cmake = resolveCoreFile("core/CMakeLists.txt").readText(Charsets.UTF_8)
@@ -568,7 +568,8 @@ class StormSaturnRegressionFixesTest {
         val dspSrc = resolveCoreFile("core/src/storm_audio_dsp.cpp").readText(Charsets.UTF_8)
         assertTrue(dspSrc.contains("AudioDsp::wsola("))
         assertTrue(dspSrc.contains("AudioDsp::clear_ring()"))
-        assertTrue(dspSrc.contains("fast_forward_mult > 4.0f"))
+        assertTrue(dspSrc.contains("fast_forward_mult <= 6.5f"))
+        assertFalse(dspSrc.contains("fast_forward_mult > 4.0f"))
         assertTrue(dspSrc.contains("wsola_hann_in"))
 
         val ymirSrc = resolveCoreFile("core/src/storm_ymir_core.cpp").readText(Charsets.UTF_8)

@@ -63,17 +63,17 @@ class StormSaturnV241Rules25To27Test {
     @Test
     fun version241_remainsHarmonizedWithoutVPrefix() {
         val appCfg = resolveRepoFile("buildSrc/src/main/kotlin/AppConfig.kt").readText()
-        assertTrue(appCfg.contains("versionCode = 20418"))
-        assertTrue(appCfg.contains("""versionName = "2.4.18""""))
+        assertTrue(appCfg.contains("versionCode = 20419"))
+        assertTrue(appCfg.contains("""versionName = "2.4.19""""))
 
         for (engine in SaturnCoreEngine.entries) {
-            assertEquals("2.4.18", engine.version)
+            assertEquals("2.4.19", engine.version)
         }
 
         val winCargo = resolveRepoFile("windows/Cargo.toml").readText()
-        assertTrue(winCargo.contains("""version = "2.4.18""""))
+        assertTrue(winCargo.contains("""version = "2.4.19""""))
         val winInstaller = resolveRepoFile("windows/installer/Program.cs").readText()
-        assertTrue(winInstaller.contains("""AppVersion = "2.4.18""""))
+        assertTrue(winInstaller.contains("""AppVersion = "2.4.19""""))
     }
 
     @Test
@@ -309,9 +309,11 @@ class StormSaturnV241Rules25To27Test {
         assertFalse("Latched rewind must auto-disable once buffer empties", driver.isToggleActive())
         assertEquals(listOf(true, false), transitions)
 
-        // Radial wheel options match 1.5x..8x for FF and 0.5x..4x for Rewind
-        assertTrue(FAST_FORWARD_RADIAL_SPEED_OPTIONS.any { it.multiplier == 1.5f })
-        assertTrue(FAST_FORWARD_RADIAL_SPEED_OPTIONS.any { it.multiplier == 8.0f })
+        // Radial wheel options match canonical 0.5x..6x + MAX for FF and 0.5x..4x for Rewind
+        assertTrue(FAST_FORWARD_RADIAL_SPEED_OPTIONS.any { it.multiplier == 0.5f })
+        assertTrue(FAST_FORWARD_RADIAL_SPEED_OPTIONS.any { it.multiplier == 6.0f })
+        assertTrue(FAST_FORWARD_RADIAL_SPEED_OPTIONS.any { it.multiplier == -1.0f })
+        assertFalse(FAST_FORWARD_RADIAL_SPEED_OPTIONS.any { it.multiplier == 1.5f || it.multiplier == 8.0f })
         assertTrue(REWIND_RADIAL_SPEED_OPTIONS.any { it.multiplier == 0.5f })
         assertTrue(REWIND_RADIAL_SPEED_OPTIONS.any { it.multiplier == 4.0f })
     }

@@ -1441,7 +1441,7 @@ class LayoutEditorManagerView(
             setType(WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG)
             attributes.token = this@LayoutEditorManagerView.windowToken
         }
-        dialog.show()
+        dialog.showImmersive()
         return dialog
     }
 }

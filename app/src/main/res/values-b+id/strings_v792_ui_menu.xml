@@ -23,7 +23,7 @@
     <string name="v793_summary_autoload">Pemuatan otomatis</string>
     <string name="v793_summary_interval_save">Penyimpanan interval</string>
     <string name="v793_summary_standard_mode">Mode standar</string>
-    <string name="v793_summary_skin">Skin</string>
+    <string name="v793_summary_skin">Skin Konsol</string>
     <string name="v793_summary_touch">Sentuh</string>
     <string name="v793_summary_vibration">Getaran</string>
     <string name="v793_summary_gyro">Giroskop</string>
@@ -37,7 +37,7 @@
     <string name="v793_general_order_custom">Kustom</string>
     <string name="v793_general_snapshot_create_now">➕ Buat snapshot pengaturan sekarang</string>
     <string name="v793_general_snapshot_auto_before_import">Otomatis sebelum impor</string>
-    <string name="v793_general_snapshot_manual">Manual</string>
+    <string name="v793_general_snapshot_manual">Pengambilan Manual</string>
     <string name="v793_general_snapshot_saved_fmt">Snapshot disimpan: %1$s</string>
     <string name="v793_general_export_layouts_opt">📤 Ekspor tata letak (layouts_backup.stormlayout)</string>
     <string name="v793_general_import_layouts_opt">📥 Impor tata letak (.stormlayout / layouts.json)</string>

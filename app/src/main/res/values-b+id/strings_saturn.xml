@@ -34,7 +34,7 @@
     <string name="saturn_threaded_vdp_summary">Alihkan rasterisasi perangkat lunak VDP ke thread pekerja</string>
     <string name="saturn_show_boot_anim_title">Animasi Boot 3D Saturn</string>
     <string name="saturn_show_boot_anim_summary">Tampilkan urutan pembuka cincin &amp; planet 3D Saturn sebelum boot disk</string>
-    <string name="saturn_deinterlace_title">Deinterlacing</string>
+    <string name="saturn_deinterlace_title">Deinterlacing Layar</string>
     <string name="saturn_deinterlace_summary">Haluskan output video Saturn interlaced 480i</string>
     <string name="saturn_mesh_smoothing_title">Penghalusan Transparansi Jaring</string>
     <string name="saturn_mesh_smoothing_summary">Memadukan transparansi jaring VDP1 kotak-kotak Saturn dengan bersih</string>
@@ -192,7 +192,7 @@
     <string name="cpu_clock_100">100% (3DS Bawaan)</string>
     <string name="cpu_clock_125">125%</string>
     <string name="cpu_clock_150">150%</string>
-    <string name="cpu_clock_200">200% (Overclock)</string>
+    <string name="cpu_clock_200">200% (Overclock Tinggi)</string>
     <string name="cpu_clock_25">25% (Hemat Baterai)</string>
     <string name="cpu_clock_50">50%</string>
     <string name="cpu_clock_75">75%</string>
@@ -227,7 +227,7 @@
     <string name="video_skin_type_hyrule_gold">Sega Saturn (Edisi Emas)</string>
     <string name="video_skin_type_obsidian_pro">STORM SATURN Obsidian Pro</string>
     <string name="video_vulkan_3d_depth_mode_cardboard_vr">Cardboard VR</string>
-    <string name="video_vulkan_3d_depth_mode_interlaced">Interlaced</string>
+    <string name="video_vulkan_3d_depth_mode_interlaced">Mode Interlaced</string>
     <string name="video_vulkan_3d_depth_mode_reverse_interlaced">Interlaced Terbalik</string>
     <string name="video_vulkan_3d_depth_mode_sbs_full">Berdampingan (Penuh)</string>
     <string name="sgw_tab_translations">Terjemahan</string>
@@ -317,7 +317,7 @@
     <string name="v870_rom_info_time_hm">%1$dj %2$dm</string>
     <string name="v870_rom_info_time_ms">%1$dm %2$dd</string>
     <string name="v870_rom_info_time_s">%1$dd</string>
-    <string name="rom_info_crc32_label">CRC32 / Hash</string>
+    <string name="rom_info_crc32_label">Checksum CRC32</string>
     <string name="sgw_catalog_count_summary">Total: %1$d (Sega Saturn: %2$d, Terjemahan: %3$d)</string>
     <string name="v870_rom_info_clipboard_header">STORM SATURN - SPESIFIKASI TEKNIS ROM</string>
     <string name="notification_channel_app_updates">Pembaruan aplikasi</string>
@@ -371,11 +371,11 @@
     <string name="saturn_skin_name_silvergun">Radiant Silvergun Metallic</string>
     <string name="saturn_skin_name_nocturne">Castlevania Nocturne Crimson</string>
     <string name="saturn_skin_name_rally">Sega Rally Championship Gold</string>
-    <string name="saturn_skin_name_vf">Virtua Fighter Carbon</string>
+    <string name="saturn_skin_name_vf">Virtua Fighter Karbon</string>
     <string name="saturn_skin_name_pvm">Monitor Studio Trinitron PVM</string>
     <string name="saturn_skin_name_astro">Kabinet Sega Astro City</string>
     <string name="saturn_skin_name_new_astro">Sega New Astro City Lime</string>
-    <string name="saturn_skin_name_glass">Minimal Frosted Glass</string>
+    <string name="saturn_skin_name_glass">Kaca Buram Minimalis</string>
     <string name="video_fsr_quality_mode_title">Preset kualitas FSR</string>
     <string name="video_fsr_sharpness_title">Ketajaman FSR RCAS</string>
     <string name="video_fsr_sharpness_summary">Intensitas ketajaman: %1$d%%</string>
@@ -411,7 +411,7 @@
     <string name="saturn_image_bezel_auto">Otomatis (Sesuai Sistem)</string>
     <string name="saturn_image_bezel_import">Impor</string>
     <string name="saturn_image_bezel_tab_all">Semua</string>
-    <string name="saturn_image_bezel_tab_universal">Universal</string>
+    <string name="saturn_image_bezel_tab_universal">Universal (Semua)</string>
     <string name="saturn_image_bezel_tab_custom">Kustom</string>
     <string name="saturn_image_bezel_imported_fmt">Bezel diimpor: %1$s</string>
     <string name="saturn_image_bezel_import_failed">File tidak didukung (gunakan PNG, WebP atau .cfg)</string>

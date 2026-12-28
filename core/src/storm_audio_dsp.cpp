@@ -298,7 +298,7 @@ void AudioDsp::wsola(const float* src_stereo, int frames, float speed,
         const uint32_t avail_out = w - r;
         if (avail_out > 6144u && avail_out <= kRingCapFrames) {
             const float excess = std::clamp(static_cast<float>(avail_out - 4096u) / 4096.0f, 0.0f, 1.0f);
-            eff_speed = std::min(4.25f, speed * (1.0f + 0.15f * excess));
+            eff_speed = std::min(7.0f, speed * (1.0f + 0.15f * excess));
         }
         wsola_ana_pos += static_cast<double>(kWsolaHopSyn) * static_cast<double>(eff_speed);
 
@@ -339,7 +339,7 @@ void AudioDsp::push_source_frames(const int16_t* src_interleaved, int src_frames
     const uint32_t avail = w - r;
 
     const bool rewind = rewind_active.load(std::memory_order_acquire);
-    const bool should_mute = rewind || (fast_forward_mult > 4.0f) || (master <= 0.0001f);
+    const bool should_mute = rewind || (fast_forward_mult <= 0.0f) || (fast_forward_mult > 6.5f) || (master <= 0.0001f);
     const float target_gain = should_mute ? 0.0f : master;
 
     if (should_mute) {
@@ -402,15 +402,18 @@ void AudioDsp::push_source_frames(const int16_t* src_interleaved, int src_frames
         return;
     }
 
-    const bool use_wsola = (fast_forward_mult >= 1.03f && fast_forward_mult <= 4.0f);
+    const bool use_wsola =
+        (fast_forward_mult >= 0.25f && fast_forward_mult <= 0.97f) ||
+        (fast_forward_mult >= 1.03f && fast_forward_mult <= 6.5f);
 
-    // Resample to device output rate first (pitch-accurate); WSOLA handles time compression for 1.03x..4.0x
+    // Resample to device output rate first (pitch-accurate); WSOLA handles time compression/expansion across 0.25x..6.5x
     double step = use_wsola
         ? (safe_src_rate / dst_rate)
-        : ((safe_src_rate * std::clamp(static_cast<double>(fast_forward_mult), 0.25, 1.03)) / dst_rate);
+        : (safe_src_rate / dst_rate);
     if (!use_wsola && fast_forward_mult >= 0.95f && fast_forward_mult <= 1.03f && avail <= kRingCapFrames) {
-        // Mild +-0.5% dynamic rate control around ~2400..4096-frame watermark for 25-65ms latency
-        const double err = std::clamp((static_cast<double>(avail) - 2400.0) / 1696.0, -1.0, 1.0);
+        // Mild +-0.5% dynamic rate control around adaptive target watermark for 25-65ms latency
+        const double drc_span = std::max(1.0, dst_rate * 0.064);
+        const double err = std::clamp((static_cast<double>(avail) - 2400.0) / drc_span, -1.0, 1.0);
         step *= (1.0 + 0.005 * err);
     }
 

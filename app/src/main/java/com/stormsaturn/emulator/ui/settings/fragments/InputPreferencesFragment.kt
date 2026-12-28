@@ -105,45 +105,8 @@ class InputPreferencesFragment : BasePreferenceFragment(), PreferenceFragmentTit
         }
 
         findPreference<ListPreference>("pref_motion_gyro_mode")?.apply {
-            val lang = resources.configuration.locales.get(0)?.language?.lowercase().orEmpty()
-            title = when (lang) {
-                "ru" -> "Режим работы гироскопа"
-                "de" -> "Gyroskop-Modus"
-                "fr" -> "Mode gyroscope"
-                "zh" -> "陀螺仪模式"
-                "ja" -> "ジャイロモード"
-                "es" -> "Modo de giroscopio"
-                "it" -> "Modalità giroscopio"
-                "pt" -> "Modo do giroscópio"
-                "id" -> "Mode giroskop"
-                else -> "Gyroscope mode"
-            }
-            entries = when (lang) {
-                "ru" -> arrayOf(
-                    "Прицеливание по экрану (Шутеры)",
-                    "Наклон руля D-Pad / 3D-стик (Гонки)",
-                )
-                "de" -> arrayOf(
-                    "Touchscreen-Zielen (Shooter)",
-                    "D-Pad / 3D-Stick-Lenkung (Rennen)",
-                )
-                "fr" -> arrayOf(
-                    "Visée tactile (Tir)",
-                    "Direction D-Pad / Stick 3D (Course)",
-                )
-                "zh" -> arrayOf(
-                    "触屏瞄准 (射击)",
-                    "十字键 / 3D 摇杆倾斜转向 (赛车)",
-                )
-                "ja" -> arrayOf(
-                    "タッチスクリーン照準 (シューティング)",
-                    "十字キー / 3Dパッド傾き操作",
-                )
-                else -> arrayOf(
-                    "Touchscreen aiming (Shooters)",
-                    "D-Pad / 3D Control Pad tilt steering (Racing)",
-                )
-            }
+            setTitle(R.string.pref_motion_gyro_mode_title)
+            setEntries(R.array.pref_motion_gyro_mode_entries)
             entryValues = arrayOf("touch_aim", "dpad_steer")
             if (value == "slot2_analog" || value.isNullOrBlank()) {
                 value = "touch_aim"

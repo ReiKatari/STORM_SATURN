@@ -162,7 +162,7 @@
     <string name="saturn_bios_kof95">mpr-18811-mx.ic1 (ROM KoF 95)</string>
     <string name="saturn_bios_ultraman">mpr-19367-mx.ic1 (ROM Ultraman)</string>
     <string name="saturn_bios_stv">stvbios.zip (ST-V Arcade)</string>
-    <string name="saturn_aspect_4_3">4:3 (Original)</string>
+    <string name="saturn_aspect_4_3">4:3 (Format d\'origine)</string>
     <string name="saturn_aspect_16_9">16:9 (Écran large)</string>
     <string name="saturn_aspect_16_10">16:10</string>
     <string name="saturn_tools_card_title">MOTEUR ET DISQUE SEGA SATURN</string>

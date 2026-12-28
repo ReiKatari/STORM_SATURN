@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stormsaturn.emulator.R
+import com.stormsaturn.emulator.ui.common.UnifiedBackButton
 import com.stormsaturn.emulator.ui.common.RequestInitialFocus
 import com.stormsaturn.emulator.ui.common.WatermelonSwitch
 import com.stormsaturn.emulator.ui.common.bouncingClickable
@@ -160,7 +161,6 @@ fun PauseMenuCustomizerDialog(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -197,18 +197,6 @@ fun PauseMenuCustomizerDialog(
                             fontWeight = FontWeight.Medium,
                         )
                     }
-                }
-
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.size(32.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = stringResource(R.string.cancel),
-                        tint = colors.text2,
-                        modifier = Modifier.size(20.dp),
-                    )
                 }
             }
 
@@ -457,6 +445,11 @@ fun PauseMenuCustomizerDialog(
                         fontWeight = FontWeight.Bold,
                     )
                 }
+            }
+
+            Spacer(Modifier.height(10.dp))
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                UnifiedBackButton(onClick = onDismiss)
             }
         }
 

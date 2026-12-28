@@ -161,8 +161,8 @@
     <string name="saturn_bios_kof95">mpr-18811-mx.ic1 (ROM KoF 95)</string>
     <string name="saturn_bios_ultraman">mpr-19367-mx.ic1 (ROM Ultraman)</string>
     <string name="saturn_bios_stv">stvbios.zip (ST-V Arcade)</string>
-    <string name="saturn_aspect_4_3">4:3 (Original)</string>
-    <string name="saturn_aspect_16_9">16:9 (Widescreen)</string>
+    <string name="saturn_aspect_4_3">4:3 (Original clássico)</string>
+    <string name="saturn_aspect_16_9">16:9 (Tela cheia)</string>
     <string name="saturn_aspect_16_10">16:10</string>
     <string name="saturn_tools_card_title">MOTOR E DISCO SEGA SATURN</string>
     <string name="saturn_tools_discs_fmt">%1$d Discos</string>
@@ -195,7 +195,7 @@
     <string name="cpu_clock_100">100% (3DS Nativo)</string>
     <string name="cpu_clock_125">125%</string>
     <string name="cpu_clock_150">150%</string>
-    <string name="cpu_clock_200">200% (Overclock)</string>
+    <string name="cpu_clock_200">200% (Overclock alto)</string>
     <string name="cpu_clock_25">25% (Economia de Bateria)</string>
     <string name="cpu_clock_50">50%</string>
     <string name="cpu_clock_75">75%</string>
@@ -321,7 +321,7 @@
     <string name="v870_rom_info_time_hm">%1$dh %2$dm</string>
     <string name="v870_rom_info_time_ms">%1$dm %2$ds</string>
     <string name="v870_rom_info_time_s">%1$ds</string>
-    <string name="rom_info_crc32_label">CRC32 / Hash</string>
+    <string name="rom_info_crc32_label">Soma CRC32</string>
     <string name="sgw_catalog_count_summary">Total: %1$d (Sega Saturn: %2$d, Traduções: %3$d)</string>
     <string name="v870_rom_info_clipboard_header">STORM SATURN - FICHA TÉCNICA DA ROM</string>
     <string name="notification_channel_app_updates">Atualizações do aplicativo</string>
@@ -415,7 +415,7 @@
     <string name="saturn_image_bezel_auto">Auto (por sistema)</string>
     <string name="saturn_image_bezel_import">Importar</string>
     <string name="saturn_image_bezel_tab_all">Todos</string>
-    <string name="saturn_image_bezel_tab_universal">Universal</string>
+    <string name="saturn_image_bezel_tab_universal">Universais</string>
     <string name="saturn_image_bezel_tab_custom">Proprios</string>
     <string name="saturn_image_bezel_imported_fmt">Moldura importada: %1$s</string>
     <string name="saturn_image_bezel_import_failed">Arquivo nao suportado (PNG, WebP ou .cfg)</string>

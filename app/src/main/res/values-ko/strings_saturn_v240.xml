@@ -48,7 +48,6 @@
     <string name="component_group_gameplay">기본 버튼</string>
     <string name="component_group_screens">콘솔 화면</string>
     <string name="component_group_stick">스틱 및 조작</string>
-    <string name="console_ds">Nintendo DS</string>
     <string name="cpu_clock_100">100% (기본 Saturn)</string>
     <string name="cpu_clock_200">200% (오버클럭)</string>
     <string name="cpu_clock_25">25% (배터리 절약)</string>

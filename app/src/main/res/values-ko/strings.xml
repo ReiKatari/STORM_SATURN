@@ -117,7 +117,6 @@
     <string name="clear">지우기</string>
     <string name="close">닫기</string>
     <string name="components_visibility_title">구성 요소 관리</string>
-    <string name="console_dsi">Sega Saturni</string>
     <string name="cpu_clock_125">125%</string>
     <string name="cpu_clock_150">150%</string>
     <string name="cpu_clock_50">50%</string>
@@ -948,26 +947,20 @@
     <string name="auto_skin_bezel_sub">세로 모드에서는 3D 콘솔 스킨, 가로 모드에서는 스튜디오 베젤로 자동 전환합니다</string>
     <string name="cheat_add_to_code">코드에 추가</string>
     <string-array name="fast_forward_speed_multiplier_options">
-        <item>무제한</item>
-        <item>1.5x</item>
-        <item>2x</item>
-        <item>3x</item>
-        <item>4x</item>
-        <item>8x</item>
+        <item>MAX</item>
+        <item>@string/speed_0_5x</item>
+        <item>@string/speed_1x</item>
+        <item>@string/speed_2x</item>
+        <item>@string/speed_3x</item>
+        <item>@string/speed_4x</item>
+        <item>@string/speed_5x</item>
+        <item>@string/speed_6x</item>
     </string-array>
     <string-array name="frame_limit_speed_multiplier_options">
         <item>1.0x</item>
         <item>0.75x</item>
         <item>0.5x</item>
         <item>0.25x</item>
-    </string-array>
-    <string-array name="dldi_sd_card_image_size_options">
-        <item>Auto</item>
-        <item>256 MB</item>
-        <item>512 MB</item>
-        <item>1 GB</item>
-        <item>2 GB</item>
-        <item>4 GB</item>
     </string-array>
     <string-array name="rom_icon_filtering_options">
         <item>없음 (픽셀화)</item>
@@ -983,8 +976,8 @@
     </string-array>
     <string-array name="game_runtime_console_type_options">
         <item>기본값</item>
-        <item>@string/console_ds</item>
-        <item>@string/console_dsi</item>
+        <item>Sega Saturn</item>
+        <item>Sega Saturni</item>
     </string-array>
     <string-array name="firmware_settings_language_options">
         <item>English</item>
@@ -1012,8 +1005,8 @@
         <item>아날로그 입력</item>
     </string-array>
     <string-array name="console_type_options">
-        <item>@string/console_ds</item>
-        <item>@string/console_dsi</item>
+        <item>Sega Saturn</item>
+        <item>Sega Saturni</item>
     </string-array>
     <string-array name="fps_counter_position_options">
         <item>숨김</item>
@@ -1238,4 +1231,23 @@
     <string name="storm_walkthrough_applied">치트 활성화됨</string>
     <string name="storm_walkthrough_open">열기</string>
     <string name="storm_walkthrough_opacity">투명도</string>
+
+    <string name="speed_0_5x">0.5X</string>
+    <string name="speed_1x">1X</string>
+    <string name="speed_2x">2X</string>
+    <string name="speed_3x">3X</string>
+    <string name="speed_4x">4X</string>
+    <string name="speed_5x">5X</string>
+    <string name="speed_6x">6X</string>
+    <string name="speed_max">최대</string>
+    <string name="rewind_speed_fmt">되감기 %s</string>
+    <string name="a11y_hotkey_menu">메뉴</string>
+    <string name="a11y_hotkey_save">빠른 저장</string>
+    <string name="a11y_hotkey_load">빠른 불러오기</string>
+    <string name="a11y_hotkey_ff">빨리 감기</string>
+    <string name="a11y_hotkey_rewind">되감기</string>
+    <string name="a11y_hotkey_screenshot">스크린샷</string>
+    <string name="a11y_hotkey_mode">조작 모드</string>
+    <string name="a11y_hotkey_swap">화면 전환</string>
+    <string name="pref_motion_gyro_mode_title">자이로스코프 모드</string>
 </resources>

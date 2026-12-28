@@ -100,6 +100,9 @@ public:
         latency_mode_ = std::clamp(latency_mode, 0, 4);
         underrun_guard_ = storm::audio::StormOboeUnderrunGuard{};
         callback_count_.store(0, std::memory_order_relaxed);
+        if (float_scratch_.size() < 16384u * 2u) {
+            float_scratch_.resize(16384u * 2u);
+        }
         return open_and_start_locked();
     }
 
@@ -113,6 +116,16 @@ public:
     }
 
     void check_health() {
+        const int32_t pending = pending_buf_frames_.exchange(0, std::memory_order_acq_rel);
+        if (pending > 0) {
+            std::lock_guard<std::mutex> lock(mu_);
+            if (stream_ && running_.load(std::memory_order_acquire) && !stopping_.load(std::memory_order_acquire)) {
+                const int32_t cap = stream_->getBufferCapacityInFrames();
+                if (cap > 0) {
+                    stream_->setBufferSizeInFrames(std::min(cap, pending));
+                }
+            }
+        }
         if (stopping_.load(std::memory_order_acquire) ||
             !running_.load(std::memory_order_acquire) ||
             paused_.load(std::memory_order_acquire) ||
@@ -182,10 +195,9 @@ public:
                 std::fill_n(fdst, numFrames * 2, 0.0f);
                 return oboe::DataCallbackResult::Continue;
             }
-            if (static_cast<int32_t>(float_scratch_.size()) < numFrames * 2) {
-                float_scratch_.resize(static_cast<size_t>(numFrames) * 2u);
-            }
-            const int got = ctx->audio.read_frames(float_scratch_.data(), numFrames);
+            const int max_frames = static_cast<int>(float_scratch_.size() / 2u);
+            const int active_frames = std::min(numFrames, max_frames);
+            const int got = (active_frames > 0) ? ctx->audio.read_frames(float_scratch_.data(), active_frames) : 0;
             constexpr float kScale = 1.0f / 32768.0f;
             for (int i = 0; i < got; ++i) {
                 if (output_gain_ < target_gain) {

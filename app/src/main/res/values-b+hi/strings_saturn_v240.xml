@@ -49,7 +49,6 @@
     <string name="component_group_gameplay">मुख्य बटन</string>
     <string name="component_group_screens">कंसोल स्क्रीन</string>
     <string name="component_group_stick">स्टिक और नियंत्रण</string>
-    <string name="console_ds">Nintendo DS</string>
     <string name="cpu_clock_100">100% (मूल Saturn)</string>
     <string name="cpu_clock_200">200% (ओवरक्लॉक)</string>
     <string name="cpu_clock_25">25% (बैटरी सेवर)</string>

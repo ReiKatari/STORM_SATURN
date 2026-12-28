@@ -107,4 +107,14 @@ class BackgroundsActivity : AppCompatActivity() {
         }
         setResult(Activity.RESULT_OK, intent)
     }
+
+    override fun onResume() {
+        super.onResume()
+        window.applyImmersiveFullscreen()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) window.applyImmersiveFullscreen()
+    }
 }

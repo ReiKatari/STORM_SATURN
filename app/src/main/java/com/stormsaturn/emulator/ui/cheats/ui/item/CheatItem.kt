@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stormsaturn.emulator.R
 import com.stormsaturn.emulator.domain.model.Cheat
+import com.stormsaturn.emulator.extensions.StormPopupImmersiveEffect
 import com.stormsaturn.emulator.ui.common.MelonPreviewSet
 import com.stormsaturn.emulator.ui.common.WatermelonSwitch
 import com.stormsaturn.emulator.ui.theme.StormTheme
@@ -137,6 +138,7 @@ fun CheatItem(
                 expanded = showCheatOptions,
                 onDismissRequest = { showCheatOptions = false },
             ) {
+                StormPopupImmersiveEffect()
                 DropdownMenuItem(
                     onClick = {
                         showCheatOptions = false

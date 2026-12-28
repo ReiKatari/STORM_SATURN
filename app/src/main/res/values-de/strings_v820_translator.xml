@@ -8,7 +8,7 @@
     <string name="translator_test_api_summary">Ausgewählte Engine, API-Schlüssel und Latenz prüfen</string>
     <string name="translator_test_api_dialog_title">Übersetzungs- und API-Test</string>
     <string name="translator_test_api_running">Testsatz wird gesendet...</string>
-    <string name="translator_test_api_engine_label">Engine</string>
+    <string name="translator_test_api_engine_label">Übersetzungs-Engine</string>
     <string name="translator_test_api_status_label">Status</string>
     <string name="translator_test_api_status_ok">OK</string>
     <string name="translator_test_api_status_error">Fehler</string>

@@ -68,6 +68,7 @@ object BezelRepository {
     const val BEZEL_ID_NONE = "none"
 
     private const val CATALOG_ASSET_PATH = "bezels/bezels_catalog.json"
+    private const val MANIFEST_ASSET_PATH = "bezels/bezel_manifest.json"
 
     private val LEGACY_BEZEL_STYLE_MAP = mapOf(
         "side_saturn_jp_hw" to "hardware_art",
@@ -155,35 +156,67 @@ object BezelRepository {
         return context.getString(R.string.saturn_image_bezel_auto)
     }
 
+    private fun loadManifestOverrides(context: Context): Map<String, JSONObject> {
+        return runCatching {
+            val raw = context.assets.open(MANIFEST_ASSET_PATH).bufferedReader().use { it.readText() }
+            val root = JSONObject(raw)
+            val arr = root.optJSONArray("bezels") ?: return@runCatching emptyMap()
+            val map = LinkedHashMap<String, JSONObject>(arr.length() * 2)
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val id = obj.optString("id").trim()
+                if (id.isNotEmpty()) map[id.lowercase()] = obj
+            }
+            map
+        }.getOrDefault(emptyMap())
+    }
+
     fun loadCatalog(context: Context): List<ImageBezelDef> {
         catalogCache?.let { return it }
+        val manifestMap = loadManifestOverrides(context)
         val parsed = runCatching {
             val raw = context.assets.open(CATALOG_ASSET_PATH).bufferedReader().use { it.readText() }
             val arr = JSONArray(raw)
             buildList(arr.length()) {
                 for (i in 0 until arr.length()) {
                     val obj = arr.optJSONObject(i) ?: continue
+                    val id = obj.optString("id")
+                    val variantStyle = obj.optString("variantStyle", "hardware_art")
+                    val mObj = manifestMap[id.lowercase()] ?: manifestMap[variantStyle.lowercase()]
+                    val canvasW = mObj?.optInt("width", obj.optInt("canvasW", 1600)) ?: obj.optInt("canvasW", 1600)
+                    val canvasH = mObj?.optInt("height", obj.optInt("canvasH", 900)) ?: obj.optInt("canvasH", 900)
+                    val pCanvasW = mObj?.optInt("portraitWidth", obj.optInt("portraitCanvasW", 720)) ?: obj.optInt("portraitCanvasW", 720)
+                    val pCanvasH = mObj?.optInt("portraitHeight", obj.optInt("portraitCanvasH", 1600)) ?: obj.optInt("portraitCanvasH", 1600)
+
+                    fun manifestCut(normKey: String, pxKey: String, size: Int, fallback: Int): Int {
+                        if (mObj != null) {
+                            if (mObj.has(normKey)) return (mObj.optDouble(normKey) * size).roundToInt()
+                            if (mObj.has(pxKey)) return mObj.optInt(pxKey, fallback)
+                        }
+                        return obj.optInt(pxKey, fallback)
+                    }
+
                     add(
                         ImageBezelDef(
-                            id = obj.optString("id"),
+                            id = id,
                             platform = obj.optString("platform", obj.optString("system", "saturn")).lowercase(),
                             system = obj.optString("system", "SATURN"),
-                            variantStyle = obj.optString("variantStyle", "hardware_art"),
-                            title = obj.optString("title", obj.optString("id")),
+                            variantStyle = variantStyle,
+                            title = obj.optString("title", id),
                             assetFile = obj.optString("assetFile"),
                             portraitAssetFile = obj.optString("portraitAssetFile", ""),
-                            portraitCutLeft = obj.optInt("portraitCutLeft", 0),
-                            portraitCutTop = obj.optInt("portraitCutTop", 0),
-                            portraitCutRight = obj.optInt("portraitCutRight", 0),
-                            portraitCutBottom = obj.optInt("portraitCutBottom", 0),
-                            portraitCanvasW = obj.optInt("portraitCanvasW", 720),
-                            portraitCanvasH = obj.optInt("portraitCanvasH", 1600),
-                            cutLeft = obj.optInt("cutLeft", 275),
-                            cutTop = obj.optInt("cutTop", 56),
-                            cutRight = obj.optInt("cutRight", 1325),
-                            cutBottom = obj.optInt("cutBottom", 844),
-                            canvasW = obj.optInt("canvasW", 1600),
-                            canvasH = obj.optInt("canvasH", 900),
+                            portraitCutLeft = manifestCut("portraitCutoutLeft", "portraitCutLeft", pCanvasW, obj.optInt("portraitCutLeft", 0)),
+                            portraitCutTop = manifestCut("portraitCutoutTop", "portraitCutTop", pCanvasH, obj.optInt("portraitCutTop", 0)),
+                            portraitCutRight = manifestCut("portraitCutoutRight", "portraitCutRight", pCanvasW, obj.optInt("portraitCutRight", 0)),
+                            portraitCutBottom = manifestCut("portraitCutoutBottom", "portraitCutBottom", pCanvasH, obj.optInt("portraitCutBottom", 0)),
+                            portraitCanvasW = pCanvasW,
+                            portraitCanvasH = pCanvasH,
+                            cutLeft = manifestCut("cutoutLeft", "cutLeft", canvasW, obj.optInt("cutLeft", 275)),
+                            cutTop = manifestCut("cutoutTop", "cutTop", canvasH, obj.optInt("cutTop", 56)),
+                            cutRight = manifestCut("cutoutRight", "cutRight", canvasW, obj.optInt("cutRight", 1325)),
+                            cutBottom = manifestCut("cutoutBottom", "cutBottom", canvasH, obj.optInt("cutBottom", 844)),
+                            canvasW = canvasW,
+                            canvasH = canvasH,
                             accentHex = obj.optString("accentHex", "#38BDF8"),
                             isCustom = false,
                         ),

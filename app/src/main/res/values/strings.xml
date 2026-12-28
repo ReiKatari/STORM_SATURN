@@ -23,8 +23,6 @@
     <string name="version_alpha">Alpha</string>
     <string name="version_beta">Beta</string>
     <string name="version_nightly">Nightly</string>
-    <string name="console_ds">Sega Saturn</string>
-    <string name="console_dsi">Sega Saturn</string>
     <string name="size_bytes">B</string>
     <string name="size_kb">KB</string>
     <string name="size_mb">MB</string>
@@ -483,26 +481,20 @@
         <item quantity="other">%d leaderboard entries</item>
     </plurals>
     <string-array name="fast_forward_speed_multiplier_options">
-        <item>Unlimited</item>
-        <item>1.5x</item>
-        <item>2x</item>
-        <item>3x</item>
-        <item>4x</item>
-        <item>8x</item>
+        <item>MAX</item>
+        <item>@string/speed_0_5x</item>
+        <item>@string/speed_1x</item>
+        <item>@string/speed_2x</item>
+        <item>@string/speed_3x</item>
+        <item>@string/speed_4x</item>
+        <item>@string/speed_5x</item>
+        <item>@string/speed_6x</item>
     </string-array>
     <string-array name="frame_limit_speed_multiplier_options">
         <item>1.0x</item>
         <item>0.75x</item>
         <item>0.5x</item>
         <item>0.25x</item>
-    </string-array>
-    <string-array name="dldi_sd_card_image_size_options">
-        <item>Auto</item>
-        <item>256 MB</item>
-        <item>512 MB</item>
-        <item>1 GB</item>
-        <item>2 GB</item>
-        <item>4 GB</item>
     </string-array>
     <string-array name="rom_icon_filtering_options">
         <item>None (Pixelated)</item>
@@ -518,8 +510,8 @@
     </string-array>
     <string-array name="game_runtime_console_type_options">
         <item>Default</item>
-        <item>@string/console_ds</item>
-        <item>@string/console_dsi</item>
+        <item>Sega Saturn</item>
+        <item>Sega Saturni</item>
     </string-array>
     <string-array name="firmware_settings_language_options">
         <item>English</item>
@@ -547,8 +539,8 @@
         <item>Analog Input</item>
     </string-array>
     <string-array name="console_type_options">
-        <item>@string/console_ds</item>
-        <item>@string/console_dsi</item>
+        <item>Sega Saturn</item>
+        <item>Sega Saturni</item>
     </string-array>
     <string-array name="fps_counter_position_options">
         <item>Hidden</item>
@@ -1043,4 +1035,23 @@
     <string name="storm_walkthrough_applied">Cheat enabled live</string>
     <string name="storm_walkthrough_open">Open</string>
     <string name="storm_walkthrough_opacity">Opacity</string>
+
+    <string name="speed_0_5x">0.5X</string>
+    <string name="speed_1x">1X</string>
+    <string name="speed_2x">2X</string>
+    <string name="speed_3x">3X</string>
+    <string name="speed_4x">4X</string>
+    <string name="speed_5x">5X</string>
+    <string name="speed_6x">6X</string>
+    <string name="speed_max">MAX</string>
+    <string name="rewind_speed_fmt">Rewind %s</string>
+    <string name="a11y_hotkey_menu">Menu</string>
+    <string name="a11y_hotkey_save">Quick Save</string>
+    <string name="a11y_hotkey_load">Quick Load</string>
+    <string name="a11y_hotkey_ff">Fast Forward</string>
+    <string name="a11y_hotkey_rewind">Rewind</string>
+    <string name="a11y_hotkey_screenshot">Screenshot</string>
+    <string name="a11y_hotkey_mode">Control Mode</string>
+    <string name="a11y_hotkey_swap">Swap Screens</string>
+    <string name="pref_motion_gyro_mode_title">Gyroscope mode</string>
 </resources>

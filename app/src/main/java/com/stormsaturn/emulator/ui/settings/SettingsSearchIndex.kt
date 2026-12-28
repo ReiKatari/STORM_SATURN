@@ -15,6 +15,8 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import android.view.WindowManager
+import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
 import com.stormsaturn.emulator.extensions.installImmersiveGuard
 import com.stormsaturn.emulator.impl.AdrenoVulkanDriverSupport
 import com.stormsaturn.emulator.impl.FreedrenoSettings
@@ -404,6 +406,18 @@ class SettingsSearchDialog(
 
     private fun dp(value: Int): Int = (value * density).toInt()
 
+    override fun show() {
+        val w = window
+        w?.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+        w?.applyImmersiveFullscreen()
+        super.show()
+        w?.apply {
+            applyImmersiveFullscreen()
+            clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+            decorView.post { applyImmersiveFullscreen() }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -515,6 +529,26 @@ class SettingsSearchDialog(
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(120))
         }
         root.addView(emptyView)
+
+        val backBtn = ImageView(context).apply {
+            setImageResource(R.drawable.ic_back)
+            imageTintList = ColorStateList.valueOf(textColorPrimary)
+            contentDescription = context.getString(R.string.close)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(cardBgColor)
+                setStroke(dp(1), strokeColor)
+            }
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                topMargin = dp(12)
+            }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { dismiss() }
+        }
+        root.addView(backBtn)
 
         setContentView(root)
 

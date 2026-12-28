@@ -173,23 +173,6 @@ fun DiscSwapperDialog(
                                 }
                             }
                         }
-                        Spacer(Modifier.width(6.dp))
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(colors.surface2)
-                                .border(1.dp, colors.line, RoundedCornerShape(8.dp))
-                                .clickable(onClick = onDismiss),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Close,
-                                contentDescription = stringResource(android.R.string.cancel),
-                                tint = colors.text2,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
                     }
 
                     Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))

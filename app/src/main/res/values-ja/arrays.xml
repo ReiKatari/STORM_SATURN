@@ -216,25 +216,19 @@
     </string-array>
     <string-array name="fast_forward_speed_multiplier_values">
         <item>-1</item>
-        <item>1.5</item>
+        <item>0.5</item>
+        <item>1</item>
         <item>2</item>
         <item>3</item>
         <item>4</item>
-        <item>8</item>
+        <item>5</item>
+        <item>6</item>
     </string-array>
     <string-array name="frame_limit_speed_multiplier_values">
         <item>1</item>
         <item>0.75</item>
         <item>0.5</item>
         <item>0.25</item>
-    </string-array>
-    <string-array name="dldi_sd_card_image_size_values">
-        <item>0</item>
-        <item>1</item>
-        <item>2</item>
-        <item>3</item>
-        <item>4</item>
-        <item>5</item>
     </string-array>
     <string-array name="save_state_location_values">
         <item>save_dir</item>
@@ -945,5 +939,9 @@
         <item>10</item>
         <item>11</item>
         <item>12</item>
+    </string-array>
+    <string-array name="pref_motion_gyro_mode_entries">
+        <item>タッチスクリーン照準 (シューティング)</item>
+        <item>十字キー / 3Dパッド傾き操作 (レース)</item>
     </string-array>
 </resources>

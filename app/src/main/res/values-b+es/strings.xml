@@ -17,8 +17,6 @@
     <string name="play">Jugar</string>
     <string name="ellipsis">…</string>
     <string name="version_alpha">Alfa</string>
-    <string name="console_ds">Sega Saturn</string>
-    <string name="console_dsi">Sega Saturn</string>
     <string name="size_bytes">B</string>
     <string name="size_kb">KB</string>
     <string name="size_mb">MB</string>
@@ -238,12 +236,14 @@
     <string name="leaderboard_submission_info">%1$s • Puesto %2$d de %3$d</string>
     <string name="leaderboard_best_score">Mejor marca personal: %1$s</string>
     <string-array name="fast_forward_speed_multiplier_options">
-        <item>Ilimitado</item>
-        <item>1,5x</item>
-        <item>2x</item>
-        <item>3x</item>
-        <item>4x</item>
-        <item>8x</item>
+        <item>MAX</item>
+        <item>@string/speed_0_5x</item>
+        <item>@string/speed_1x</item>
+        <item>@string/speed_2x</item>
+        <item>@string/speed_3x</item>
+        <item>@string/speed_4x</item>
+        <item>@string/speed_5x</item>
+        <item>@string/speed_6x</item>
     </string-array>
     <string-array name="frame_limit_speed_multiplier_options">
         <item>1,0x</item>
@@ -257,8 +257,8 @@
     </string-array>
     <string-array name="game_runtime_console_type_options">
         <item>Por defecto</item>
-        <item>@string/console_ds</item>
-        <item>@string/console_dsi</item>
+        <item>Sega Saturn</item>
+        <item>Sega Saturni</item>
     </string-array>
     <string-array name="firmware_settings_language_options">
         <item>Inglés</item>
@@ -275,8 +275,8 @@
         <item>Micrófono del dispositivo</item>
     </string-array>
     <string-array name="console_type_options">
-        <item>@string/console_ds</item>
-        <item>@string/console_dsi</item>
+        <item>Sega Saturn</item>
+        <item>Sega Saturni</item>
     </string-array>
     <string-array name="fps_counter_position_options">
         <item>Escondido</item>
@@ -388,7 +388,7 @@
     <string name="rom_sort_recent_chip">Recientes</string>
     <string name="rom_sort_most_played_chip">Más jugados</string>
     <string name="rom_games_count">%1$d juegos</string>
-    <string name="video_retroarch_shader_preset_title">Shader</string>
+    <string name="video_retroarch_shader_preset_title">Ajuste de Shader</string>
     <string name="video_retroarch_shader_parameters_title">Parámetros del preset</string>
     <string name="video_retroarch_shader_source_internal">Instalar en memoria interna (recomendado)</string>
     <string name="video_retroarch_shader_source_internal_description">Descarga los shaders oficiales de libretro (~53 MB). No requiere permisos de carpetas.</string>
@@ -448,8 +448,6 @@
     <string name="rom_ra_cover_enabled_summary">Muestra la insignia oficial del juego en RetroAchievements como portada de la ROM una vez abierto el juego con una sesión activa.</string>
     <string name="rom_filter_retro_achievements_empty">No se encontraron juegos con RetroAchievements</string>
     <string name="rom_config">Configuración de la ROM</string>
-    <string name="app_brand_watermelon">STORM</string>
-    <string name="app_brand_ds"> Saturn</string>
     <string name="dsiware_boot_mode_autoload">Carga automática del sistema</string>
     <string name="dsiware_boot_mode_direct">Arranque directo</string>
     <string name="video_vulkan_driver_manager_title">Vulkan Driver Hub</string>
@@ -528,7 +526,7 @@
     <string name="label_height">Alto</string>
     <string name="label_alpha">Opacidad</string>
     <string name="label_aspect_ratio">Relación de aspecto:</string>
-    <string name="aspect_ratio_4_3">4:3 (Original)</string>
+    <string name="aspect_ratio_4_3">4:3 (Formato original)</string>
     <string name="aspect_ratio_16_9">16:9 (Panorámico)</string>
     <string name="aspect_ratio_unrestricted">Sin restricción</string>
     <string name="above_other_screen">Encima de la otra pantalla</string>
@@ -616,7 +614,7 @@
     <string name="translator_enabled">Activar traductor automático</string>
     <string name="translator_enabled_summary">Reconoce y traduce los diálogos del juego en pantalla</string>
     <string name="translator_engine">Motor de traducción</string>
-    <string name="translator_engine_offline" formatted="false">Offline Hybrid (On-Device / No Internet Required)</string>
+    <string name="translator_engine_offline" formatted="false">Híbrido sin conexión (en el dispositivo / sin internet)</string>
     <string name="translator_engine_google">Google Translate (Free / Fast)</string>
     <string name="translator_engine_deepl">DeepL Neural API</string>
     <string name="translator_engine_custom_ai">Custom AI (Gemini / OpenAI / Claude)</string>
@@ -890,4 +888,23 @@
     <string name="storm_walkthrough_applied">Truco activado</string>
     <string name="storm_walkthrough_open">Abrir</string>
     <string name="storm_walkthrough_opacity">Opacidad</string>
+
+    <string name="speed_0_5x">0.5X</string>
+    <string name="speed_1x">1X</string>
+    <string name="speed_2x">2X</string>
+    <string name="speed_3x">3X</string>
+    <string name="speed_4x">4X</string>
+    <string name="speed_5x">5X</string>
+    <string name="speed_6x">6X</string>
+    <string name="speed_max">MÁX</string>
+    <string name="rewind_speed_fmt">Rebobinar %s</string>
+    <string name="a11y_hotkey_menu">Menú</string>
+    <string name="a11y_hotkey_save">Guardado rápido</string>
+    <string name="a11y_hotkey_load">Carga rápida</string>
+    <string name="a11y_hotkey_ff">Avance rápido</string>
+    <string name="a11y_hotkey_rewind">Rebobinar</string>
+    <string name="a11y_hotkey_screenshot">Captura de pantalla</string>
+    <string name="a11y_hotkey_mode">Modo de control</string>
+    <string name="a11y_hotkey_swap">Intercambiar pantallas</string>
+    <string name="pref_motion_gyro_mode_title">Modo de giroscopio</string>
 </resources>

@@ -19,8 +19,15 @@ import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.content.ContextCompat
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.fragment.app.commit
@@ -36,12 +43,14 @@ import com.stormsaturn.emulator.domain.model.RomIconFiltering
 import com.stormsaturn.emulator.domain.model.rom.Rom
 import com.stormsaturn.emulator.extensions.applyImmersiveFullscreen
 import com.stormsaturn.emulator.extensions.installImmersiveGuard
+import com.stormsaturn.emulator.ui.common.UnifiedBackButton
 import com.stormsaturn.emulator.ui.emulator.EmulatorActivity
 import com.stormsaturn.emulator.ui.romlist.NoRomSearchDirectoriesFragment
 import com.stormsaturn.emulator.ui.romlist.RomIcon
 import com.stormsaturn.emulator.ui.romlist.RomListFragment
 import com.stormsaturn.emulator.ui.romlist.RomListViewModel
 import com.stormsaturn.emulator.ui.romlist.composables.romDisplayName
+import com.stormsaturn.emulator.ui.theme.StormTheme
 
 @AndroidEntryPoint
 class ShortcutSetupActivity : AppCompatActivity() {
@@ -61,6 +70,20 @@ class ShortcutSetupActivity : AppCompatActivity() {
         setContentView(binding.root)
         setSupportActionBar(binding.toolbar)
 
+        binding.viewStatusBarBackground.isVisible = false
+        binding.backBarContainer.setContent {
+            StormTheme {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    UnifiedBackButton(onClick = { finish() })
+                }
+            }
+        }
+
         var defaultContentInsetLeft = -1
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, windowInsets ->
             val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -74,7 +97,7 @@ class ShortcutSetupActivity : AppCompatActivity() {
                 right = insets.right,
             )
             binding.viewStatusBarBackground.updateLayoutParams {
-                height = insets.top
+                height = 0
             }
             binding.layoutRoot.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                 leftMargin = insets.left

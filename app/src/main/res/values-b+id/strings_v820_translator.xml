@@ -9,7 +9,7 @@
     <string name="translator_test_api_dialog_title">Uji terjemahan dan API</string>
     <string name="translator_test_api_running">Mengirim frasa uji...</string>
     <string name="translator_test_api_engine_label">Mesin</string>
-    <string name="translator_test_api_status_label">Status</string>
+    <string name="translator_test_api_status_label">Status Koneksi</string>
     <string name="translator_test_api_status_ok">OK</string>
     <string name="translator_test_api_status_error">Galat</string>
     <string name="translator_test_api_latency_label">Latensi</string>

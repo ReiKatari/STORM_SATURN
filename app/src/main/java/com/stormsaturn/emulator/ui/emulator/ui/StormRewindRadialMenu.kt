@@ -73,12 +73,13 @@ val REWIND_RADIAL_SPEED_OPTIONS = listOf(
 )
 
 val FAST_FORWARD_RADIAL_SPEED_OPTIONS = listOf(
-    RadialSpeedOption(1.5f, "1.5x"),
+    RadialSpeedOption(0.5f, "0.5x"),
+    RadialSpeedOption(1.0f, "1x"),
     RadialSpeedOption(2.0f, "2x"),
     RadialSpeedOption(3.0f, "3x"),
     RadialSpeedOption(4.0f, "4x"),
+    RadialSpeedOption(5.0f, "5x"),
     RadialSpeedOption(6.0f, "6x"),
-    RadialSpeedOption(8.0f, "8x"),
     RadialSpeedOption(-1.0f, "MAX"),
 )
 
@@ -189,9 +190,9 @@ private fun StormSpeedRadialWheel(
 
             Spacer(Modifier.height(14.dp))
 
-            val wheelSize = 256.dp
-            val orbitRadiusDp = 88.dp
-            val nodeSize = 54.dp
+            val wheelSize = if (options.size > 8) 276.dp else 256.dp
+            val orbitRadiusDp = if (options.size > 8) 98.dp else 88.dp
+            val nodeSize = if (options.size > 8) 46.dp else 54.dp
             val density = LocalDensity.current
             val orbitRadiusPx = with(density) { orbitRadiusDp.toPx() }
             val nodeHalfPx = with(density) { (nodeSize / 2).toPx() }

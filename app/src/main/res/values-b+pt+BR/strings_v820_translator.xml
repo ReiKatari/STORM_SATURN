@@ -9,7 +9,7 @@
     <string name="translator_test_api_dialog_title">Teste de tradução e API</string>
     <string name="translator_test_api_running">Enviando frase de teste...</string>
     <string name="translator_test_api_engine_label">Mecanismo</string>
-    <string name="translator_test_api_status_label">Status</string>
+    <string name="translator_test_api_status_label">Estado da API</string>
     <string name="translator_test_api_status_ok">OK</string>
     <string name="translator_test_api_status_error">Erro</string>
     <string name="translator_test_api_latency_label">Latência</string>

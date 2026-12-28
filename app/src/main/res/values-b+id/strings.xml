@@ -21,8 +21,6 @@
     <string name="navigate_back">Kembali</string>
     <string name="version_alpha">Alfa</string>
     <string name="version_nightly">Tiap malam</string>
-    <string name="console_ds">Sega Saturn</string>
-    <string name="console_dsi">Sega Saturn</string>
     <string name="size_bytes">B</string>
     <string name="size_kb">KB</string>
     <string name="size_mb">MB</string>
@@ -248,12 +246,14 @@
         <item quantity="other">%d entri papan peringkat</item>
     </plurals>
     <string-array name="fast_forward_speed_multiplier_options">
-        <item>Tidak terbatas</item>
-        <item>1.5x</item>
-        <item>2x</item>
-        <item>3x</item>
-        <item>4x</item>
-        <item>8x</item>
+        <item>MAX</item>
+        <item>@string/speed_0_5x</item>
+        <item>@string/speed_1x</item>
+        <item>@string/speed_2x</item>
+        <item>@string/speed_3x</item>
+        <item>@string/speed_4x</item>
+        <item>@string/speed_5x</item>
+        <item>@string/speed_6x</item>
     </string-array>
     <string-array name="rom_icon_filtering_options">
         <item>Tidak ada (Berpiksel)</item>
@@ -261,8 +261,8 @@
     </string-array>
     <string-array name="game_runtime_console_type_options">
         <item>Bawaan</item>
-        <item>@string/console_ds</item>
-        <item>@string/console_dsi</item>
+        <item>Sega Saturn</item>
+        <item>Sega Saturni</item>
     </string-array>
     <string-array name="firmware_settings_language_options">
         <item>Inggris</item>
@@ -286,8 +286,8 @@
         <item>Masukan analog</item>
     </string-array>
     <string-array name="console_type_options">
-        <item>@string/console_ds</item>
-        <item>@string/console_dsi</item>
+        <item>Sega Saturn</item>
+        <item>Sega Saturni</item>
     </string-array>
     <string-array name="fps_counter_position_options">
         <item>Tersembunyi</item>
@@ -460,8 +460,6 @@
     <string name="pause_hint_navigate">Navigasi</string>
     <string name="pause_hint_accept">Pilih</string>
     <string name="pause_hint_back">Kembali</string>
-    <string name="app_brand_watermelon">STORM</string>
-    <string name="app_brand_ds"> Saturn</string>
     <string name="rom_sort_recent_chip">Terbaru</string>
     <string name="rom_sort_most_played_chip">Paling sering</string>
     <string name="rom_games_count">%1$d game</string>
@@ -606,7 +604,7 @@
     <string name="ra_submission_retry_background">Terus bermain sementara kami mencoba ulang di latar belakang</string>
     <string name="ra_submission_not_retrying">Tidak ada percobaan ulang lagi untuk upaya ini</string>
     <string name="leaderboard_best_score">Rekor pribadi: %1$s</string>
-    <string name="video_retroarch_shader_preset_title">Shader</string>
+    <string name="video_retroarch_shader_preset_title">Preset Shader</string>
     <string name="video_retroarch_shader_parameters_title">Parameter preset RetroArch</string>
     <string name="video_retroarch_shader_source_scan_retroarch">Cari di perangkat (RetroArch)</string>
     <string name="video_retroarch_shader_source_scan_retroarch_description">Cari otomatis shader RetroArch yang terpasang dan impor ke STORM SATURN.</string>
@@ -666,7 +664,7 @@
     <string name="translator_capture_failed">Gagal menangkap layar emulator</string>
     <string name="translator_no_text_found">Tidak ditemukan teks yang dapat dibaca di layar</string>
     <string name="translator_regions_title">Area terjemahan</string>
-    <string name="translator_add_region">+ Area</string>
+    <string name="translator_add_region">+ Tambah Area</string>
     <string name="translator_clear_regions">Hapus semua</string>
     <string name="translator_save_regions">Simpan</string>
     <string name="translator_close_regions">Tutup</string>
@@ -883,7 +881,7 @@
     <string name="storm_walkthrough_search">Cari bab, bos, cheat...</string>
     <string name="storm_walkthrough_loading">Memuat panduan dari STORM GAMES WORLD...</string>
     <string name="storm_walkthrough_retry">Coba lagi</string>
-    <string name="storm_walkthrough_tips">Tips</string>
+    <string name="storm_walkthrough_tips">Tips dan Trik</string>
     <string name="storm_walkthrough_load_chapter">Muat bab</string>
     <string name="storm_walkthrough_maps">Peta dan checkpoint</string>
     <string name="storm_walkthrough_weakness">Kelemahan</string>
@@ -895,4 +893,23 @@
     <string name="storm_walkthrough_applied">Cheat diaktifkan</string>
     <string name="storm_walkthrough_open">Buka</string>
     <string name="storm_walkthrough_opacity">Transparansi</string>
+
+    <string name="speed_0_5x">0.5X</string>
+    <string name="speed_1x">1X</string>
+    <string name="speed_2x">2X</string>
+    <string name="speed_3x">3X</string>
+    <string name="speed_4x">4X</string>
+    <string name="speed_5x">5X</string>
+    <string name="speed_6x">6X</string>
+    <string name="speed_max">MAKS</string>
+    <string name="rewind_speed_fmt">Putar balik %s</string>
+    <string name="a11y_hotkey_menu">Menu Jeda</string>
+    <string name="a11y_hotkey_save">Simpan Cepat</string>
+    <string name="a11y_hotkey_load">Muat Cepat</string>
+    <string name="a11y_hotkey_ff">Percepat</string>
+    <string name="a11y_hotkey_rewind">Putar Balik</string>
+    <string name="a11y_hotkey_screenshot">Tangkapan Layar</string>
+    <string name="a11y_hotkey_mode">Mode Kontrol</string>
+    <string name="a11y_hotkey_swap">Tukar Layar</string>
+    <string name="pref_motion_gyro_mode_title">Mode giroskop</string>
 </resources>

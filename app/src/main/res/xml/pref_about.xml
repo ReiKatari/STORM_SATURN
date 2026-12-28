@@ -39,7 +39,7 @@
         <ListPreference
             android:key="github_update_channel"
             android:title="@string/update_channel_title"
-            android:summary="%s"
+            app:useSimpleSummaryProvider="true"
             android:entries="@array/update_channel_options"
             android:entryValues="@array/update_channel_values"
             android:defaultValue="stable"
@@ -50,7 +50,7 @@
         <ListPreference
             android:key="update_download_source"
             android:title="@string/update_download_source_title"
-            android:summary="%s"
+            app:useSimpleSummaryProvider="true"
             android:entries="@array/update_download_source_options"
             android:entryValues="@array/update_download_source_values"
             android:defaultValue="ask"

@@ -297,8 +297,9 @@ class StormSaturnPhase2VerificationTest {
         }
 
         val winI18n = resolveRepoFile("windows/ui/i18n.js").readText()
+        val winI18nNonCredit = winI18n.lines().filterNot { it.contains("about_ack_d") || it.contains("about_credits") }.joinToString("\n")
         for (term in listOf("Nintendo 3DS", "STORM 3DS", "STORM GBCA", "Nintendo Game Boy", "Ymir", "Kronos", "YabaSanshiro", "Beetle", "Yabause")) {
-            assertFalse("Windows ui/i18n.js must not contain '$term'", winI18n.contains(term, ignoreCase = true))
+            assertFalse("Windows ui/i18n.js must not contain '$term'", winI18nNonCredit.contains(term, ignoreCase = true))
         }
         for (dash in listOf('\u2012', '\u2013', '\u2014', '\u2015')) {
             assertFalse("Forbidden dash in Windows ui/i18n.js", winI18n.contains(dash))

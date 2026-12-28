@@ -1,4 +1,5 @@
 package com.stormsaturn.emulator.ui.emulator
+import com.stormsaturn.emulator.impl.AdrenoVulkanDriverManager
 
 import androidx.compose.foundation.layout.navigationBarsPadding
 import android.app.Activity
@@ -233,13 +234,14 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 NativeSaturnCore.nativeSetRewindActive(h, false)
             }
             val muteFf = viewModel.fastForwardActive.value && settingsRepository.isMuteOnFastForwardEnabled()
-            NativeSaturnCore.nativeAudioPause(pauseMenuVisible || viewModel.isPaused.value || !soundEnabledState || muteFf || slowMotionActive)
+            NativeSaturnCore.nativeAudioPause(pauseMenuVisible || viewModel.isPaused.value || !soundEnabledState || muteFf)
         }
     }
     private val fastForwardMode: FastForwardMode
         get() = FastForwardMode.fromPreferenceValue(
             PreferenceManager.getDefaultSharedPreferences(this).getString("input_fast_forward_mode", FastForwardMode.TOGGLE.prefValue),
         )
+    private var periodicAutoSaveJob: kotlinx.coroutines.Job? = null
     private var ffHeldKeyActive: Boolean = false
     private var consoleSkinPrefListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
 
@@ -911,7 +913,9 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                     SaturnHotkeyDockOverlay(
                         saturnViewportRect = saturnViewportRect,
                         fastForwardActive = ffActiveCompose,
+                        fastForwardMultiplier = fastForwardMultiplierState,
                         rewindActive = rewindActiveState,
+                        rewindSpeedMultiplier = rewindSpeedMultiplierState,
                         isAnalog3dPad = analogActiveCompose || (padTypeP1State == SaturnPadType.CONTROL_PAD_3D),
                         discCount = discCountState,
                         inputAlpha = hotkeyDockOpacityState,
@@ -962,7 +966,7 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                                 settingsRepository.setFastForwardSpeedMultiplier(opt.multiplier)
                                 val h = nativeHandle
                                 if (h != 0L && viewModel.fastForwardActive.value) {
-                                    val nativeMult = if (opt.multiplier <= 0f) 8.0f else opt.multiplier
+                                    val nativeMult = if (opt.multiplier <= 0f) 16.0f else opt.multiplier
                                     runCatching { NativeSaturnCore.nativeSetFastForward(h, nativeMult) }
                                 }
                                 showFastForwardWheel = false
@@ -1597,10 +1601,20 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                 if (viewModel.getQuickSaveFile(rom, quickSlot).isFile) {
                     performQuickLoad(quickSlot)
                 }
+            } else if (
+                settingsRepository.isAutoLoadStateOnLaunchEnabled() &&
+                !viewModel.hardcoreActive.value &&
+                !(settingsRepository.isRetroAchievementsEnabled() && settingsRepository.isRetroAchievementsHardcoreEnabled())
+            ) {
+                val quickSlot = viewModel.activeQuickSlot.value.coerceIn(1, 11)
+                if (viewModel.getQuickSaveFile(rom, quickSlot).isFile) {
+                    performQuickLoad(quickSlot)
+                }
             }
             StormSaturnForegroundService.start(this@EmulatorActivity, rom.config.customName ?: rom.name)
             sessionStartMs = System.currentTimeMillis()
             startEmulationLoop()
+            startPeriodicAutoSaveLoop(rom)
 
             if (effectiveConfig.showBootScreen) {
                 showBootScreenState = true
@@ -1891,13 +1905,35 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     private fun applyFastForwardAndAudioState(handle: Long, ffActive: Boolean) {
         val ffMult = activeConfig?.fastForwardSpeedMultiplier ?: settingsRepository.getFastForwardSpeedMultiplier()
         val effectiveMult = if (ffActive) {
-            if (ffMult <= 0f) 8.0f else ffMult.coerceIn(1.5f, 16f)
+            if (ffMult <= 0f) 16.0f else ffMult.coerceIn(0.25f, 16f)
         } else {
             1.0f
         }
         NativeSaturnCore.nativeSetFastForward(handle, effectiveMult)
         val muteOnFf = ffActive && settingsRepository.isMuteOnFastForwardEnabled()
-        NativeSaturnCore.nativeAudioPause(pauseMenuVisible || viewModel.isPaused.value || !soundEnabledState || muteOnFf || slowMotionActive)
+        NativeSaturnCore.nativeAudioPause(pauseMenuVisible || viewModel.isPaused.value || !soundEnabledState || muteOnFf)
+    }
+
+    private fun startPeriodicAutoSaveLoop(rom: Rom) {
+        periodicAutoSaveJob?.cancel()
+        val intervalMinutes = settingsRepository.getPeriodicAutoSaveIntervalMinutes().coerceAtLeast(0)
+        if (intervalMinutes <= 0) return
+        val intervalMs = intervalMinutes * 60_000L
+        periodicAutoSaveJob = lifecycleScope.launch(Dispatchers.IO) {
+            while (running.get()) {
+                delay(intervalMs)
+                if (!running.get() || isDestroying) break
+                if (activityPaused || viewModel.isPaused.value || viewModel.hardcoreActive.value) continue
+                val h = nativeHandle
+                if (h == 0L) continue
+                val slot = viewModel.activeQuickSlot.value.coerceIn(1, 11)
+                val stateFile = viewModel.getQuickSaveFile(rom, slot)
+                val rc = runCatching { NativeSaturnCore.nativeSaveStateFile(h, stateFile.absolutePath) }.getOrDefault(-1)
+                if (rc == 0) {
+                    runCatching { captureScreenshotTo(h, viewModel.getQuickSaveThumbFile(rom, slot)) }
+                }
+            }
+        }
     }
 
     private fun toggleAnalogPadMode() {
@@ -2266,9 +2302,28 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
                             signalPresentFrame()
                             LockSupport.parkNanos(500_000L)
                             nextFrameDeadlineNs = System.nanoTime()
+                        } else if (ffMult < 0.98f) {
+                            val slowMult = ffMult.coerceIn(0.25f, 0.98f)
+                            NativeSaturnCore.nativeRunFrame(h)
+                            emulatedFramesInWindow.incrementAndGet()
+                            signalPresentFrame()
+                            nextFrameDeadlineNs += (periodNs.toDouble() / slowMult.toDouble()).toLong()
+                            val resetNs = paceToDeadline(nextFrameDeadlineNs, periodNs)
+                            if (resetNs != null) {
+                                nextFrameDeadlineNs = resetNs
+                            }
+                        } else if (ffMult <= 1.05f) {
+                            NativeSaturnCore.nativeRunFrame(h)
+                            emulatedFramesInWindow.incrementAndGet()
+                            signalPresentFrame()
+                            nextFrameDeadlineNs += periodNs
+                            val resetNs = paceToDeadline(nextFrameDeadlineNs, periodNs)
+                            if (resetNs != null) {
+                                nextFrameDeadlineNs = resetNs
+                            }
                         } else {
-                            val cappedMult = ffMult.coerceIn(1.5f, 8f)
-                            val batch = kotlin.math.ceil(cappedMult.toDouble()).toInt().coerceIn(2, 4)
+                            val cappedMult = ffMult.coerceIn(1.25f, 8f)
+                            val batch = kotlin.math.ceil(cappedMult.toDouble()).toInt().coerceIn(2, 6)
                             NativeSaturnCore.nativeRunFrames(h, batch, 1)
                             emulatedFramesInWindow.addAndGet(batch.toLong())
                             signalPresentFrame()
@@ -2400,10 +2455,11 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     }
 
     private fun resolveEffectiveCustomVulkanDriverPath(): String {
-        val driverCfg = settingsRepository.getVulkanDriverConfigurationForRom(
+        val rawDriverCfg = settingsRepository.getVulkanDriverConfigurationForRom(
             nativeLibraryDir = applicationInfo.nativeLibraryDir,
             customDriverName = activeRom?.config?.customVulkanDriverName,
         )
+        val driverCfg = AdrenoVulkanDriverManager(this, settingsRepository).resolveSafeDriverConfiguration(rawDriverCfg)
         if (driverCfg.mode == VulkanDriverMode.CUSTOM &&
             !driverCfg.customDriverDir.isNullOrBlank() &&
             !driverCfg.customDriverName.isNullOrBlank()
@@ -3369,6 +3425,8 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
     override fun onDestroy() {
         clearPhysicalControllerStates()
         isDestroying = true
+        periodicAutoSaveJob?.cancel()
+        periodicAutoSaveJob = null
         consoleSkinPrefListener?.let {
             PreferenceManager.getDefaultSharedPreferences(this).unregisterOnSharedPreferenceChangeListener(it)
             consoleSkinPrefListener = null
@@ -3378,12 +3436,10 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         running.set(false)
         val pThread = presentThread
         val thread = emuThread
-        LockSupport.unpark(pThread)
-        LockSupport.unpark(thread)
-        runCatching { pThread?.join(2500L) }
-        runCatching { thread?.join(2500L) }
         presentThread = null
         emuThread = null
+        LockSupport.unpark(pThread)
+        LockSupport.unpark(thread)
         activeRom?.let { rom ->
             if (sessionStartMs > 0L) {
                 viewModel.recordSessionPlayTime(rom, System.currentTimeMillis() - sessionStartMs)
@@ -3391,9 +3447,27 @@ class EmulatorActivity : AppCompatActivity(), EmulatorSurfaceView.Listener, Sens
         }
         viewModel.raBridge.stopSession()
         StormSaturnForegroundService.stop(this)
-        if (thread?.isAlive != true && pThread?.isAlive != true) {
-            releaseNativeResourcesIfNeeded()
+        if (!useVulkan && glesInitialized) {
+            glesInitialized = false
+            val latch = CountDownLatch(1)
+            binding.glSurfaceMain.queueEvent {
+                try {
+                    NativeSaturnCore.nativeGlesDestroy()
+                } finally {
+                    latch.countDown()
+                }
+            }
+            runCatching { latch.await(300L, TimeUnit.MILLISECONDS) }
         }
+        Thread({
+            LockSupport.unpark(pThread)
+            LockSupport.unpark(thread)
+            runCatching { pThread?.join(1500L) }
+            runCatching { thread?.join(1500L) }
+            if (pThread?.isAlive == true) pThread.interrupt()
+            if (thread?.isAlive == true) thread.interrupt()
+            runCatching { releaseNativeResourcesIfNeeded() }
+        }, "StormSaturnTeardown").start()
         super.onDestroy()
     }
 

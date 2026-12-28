@@ -23,7 +23,7 @@
     <string name="saturn_overclock_desc_fmt">%1$s - Skaliert das Taktbudget beider SH-2 gegenüber den nativen 28.6 MHz.</string>
     <string name="saturn_pause_sec_screen">BILDSCHIRM &amp; STEUERUNG</string>
     <string name="saturn_pause_sec_states">SPIELSTÄNDE &amp; ZEIT</string>
-    <string name="saturn_pause_sec_system">SYSTEM</string>
+    <string name="saturn_pause_sec_system">SYSTEM UND KONSOLE</string>
     <string name="saturn_pause_sec_tools">WERKZEUGE &amp; EINSTELLUNGEN</string>
     <string name="saturn_perf_desc_auto">Regelt Dual-SH-2-Takte und thermische Drosselung dynamisch für flüssige 60 FPS.</string>
     <string name="saturn_perf_desc_balanced">Stabile mittlere bis hohe Kern-Affinität mit ADPF-Pacing für konstante Framezeiten.</string>

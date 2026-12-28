@@ -1,5 +1,6 @@
 package com.stormsaturn.emulator.ui.layouteditor
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -74,6 +75,7 @@ import com.stormsaturn.emulator.domain.model.layout.LayoutComponent
 import com.stormsaturn.emulator.domain.model.layout.PositionedLayoutComponent
 import com.stormsaturn.emulator.ui.common.StormHintTrigger
 import com.stormsaturn.emulator.ui.common.StormModalDialog
+import com.stormsaturn.emulator.ui.common.UnifiedBackButton
 import com.stormsaturn.emulator.ui.common.views.ButtonThemeManager
 import com.stormsaturn.emulator.ui.emulator.skin.SaturnSkinOverlayView
 import com.stormsaturn.emulator.ui.emulator.ui.ConcaveCircleButton
@@ -193,6 +195,14 @@ fun StormComposeLayoutEditor(
             showExitConfirm = true
         } else {
             onExit()
+        }
+    }
+
+    BackHandler {
+        if (selectedComponent != null) {
+            selectedComponent = null
+        } else {
+            requestExit()
         }
     }
 
@@ -421,9 +431,6 @@ fun StormComposeLayoutEditor(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            IconButton(onClick = { requestExit() }, modifier = Modifier.size(38.dp)) {
-                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.close), tint = colors.text2)
-            }
             IconButton(
                 onClick = {
                     if (undoStack.isNotEmpty()) {
@@ -452,12 +459,12 @@ fun StormComposeLayoutEditor(
             ) {
                 Icon(
                     Icons.Filled.GridOn,
-                    contentDescription = null,
+                    contentDescription = stringResource(R.string.layout_snap_to_grid),
                     tint = if (snapToGrid) Color(0xFF00E5FF) else colors.text2,
                 )
             }
             IconButton(onClick = { showVisibilityDialog = true }, modifier = Modifier.size(38.dp)) {
-                Icon(Icons.Filled.Visibility, contentDescription = null, tint = colors.text)
+                Icon(Icons.Filled.Visibility, contentDescription = stringResource(R.string.toggle_visibility), tint = colors.text)
             }
             IconButton(
                 onClick = {
@@ -469,7 +476,7 @@ fun StormComposeLayoutEditor(
                 Icon(Icons.Filled.RestartAlt, contentDescription = stringResource(R.string.reset_default), tint = colors.text)
             }
             IconButton(onClick = { showMenuDialog = true }, modifier = Modifier.size(38.dp)) {
-                Icon(Icons.Filled.Menu, contentDescription = null, tint = colors.text)
+                Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.menu), tint = colors.text)
             }
             StormHintTrigger(
                 title = stringResource(R.string.layouts),
@@ -499,6 +506,17 @@ fun StormComposeLayoutEditor(
 
         // Bottom inspector bar when a component is selected
         val sel = selectedComponent?.let { c -> components.firstOrNull { it.component == c } }
+        if (sel == null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                UnifiedBackButton(onClick = { requestExit() })
+            }
+        }
         if (sel != null) {
             Column(
                 modifier = Modifier

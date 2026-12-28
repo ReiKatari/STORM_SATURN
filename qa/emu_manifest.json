@@ -52,10 +52,10 @@
     "internal_storage_storm_root_verified": true,
     "live_game_boot_verified": true
   },
-  "version": "2.4.18",
-  "version_code": 20418,
-  "artifact_path": "Files/STORM_SATURN_2.4.18.apk",
-  "verified_at_utc": "2026-12-27T20:27:55Z",
+  "version": "2.4.19",
+  "version_code": 20419,
+  "artifact_path": "Files/STORM_SATURN_2.4.19.apk",
+  "verified_at_utc": "2026-12-28T21:38:25Z",
   "measured_fps_win64": {
     "Sega Saturn": 54.9,
     "Hitachi Hi-Saturn": 55.4,
@@ -63,8 +63,8 @@
     "Sega ST-V (cotton2)": 55.4,
     "Sega ST-V (rsgun)": 45.1
   },
-  "notes": "EQ8 Ultra 333-rule Wave 2 release 2.4.18 (STORM SATURN): In-game SGW Walkthrough overlay (Windows & Android) with levels, bosses, secrets, 1-click cheats, mods & maps; guaranteed complete exit on [X] (E333, 1500ms watchdog, native WM_CLOSE verified); STORM CONNECT installer standard; STORM LIMITS UI (Laws 1-69, Law 66 About tab, 34 WOFF2 fonts).",
-  "previous_version": "2.4.17",
+  "notes": "EQ8 Ultra 333-rule Wave 3 release 2.4.19 (STORM SATURN): Canonical circular hotkey dock bar across all 18 Android & Windows apps; Virtual Boy single-screen 384:224 fix & authentic multi-platform 3D-skins/bezels/controls; full speeds 0.5X..6X/MAX, smooth rewind & glitch-free audio (WSOLA/Oboe/WASAPI); bottom-center UnifiedBackButton & hidden system bars; STORM HYPER VELVET 2.0.0 (Laws 1-76, Win11 Snap, live Drag-and-Drop); 797/797 STORM TEAM audit findings fixed & verified.",
+  "previous_version": "2.4.18",
   "platforms_verified": [
     {
       "platform": "Sega Saturn",
@@ -92,22 +92,22 @@
     }
   ],
   "status": "release",
-  "artifact_sha256": "eecdc53400f5f725d7521d46ade3534ccce06c53677db0e198e5738a0c79e482",
+  "artifact_sha256": "ff472c16ee583b0fde381860063a7f5e554ceb37a82a1172f0c141adea3734ac",
   "release_artifacts": {
     "android_apk": {
-      "path": "Files/STORM_SATURN_2.4.18.apk",
-      "sha256": "eecdc53400f5f725d7521d46ade3534ccce06c53677db0e198e5738a0c79e482",
-      "size_bytes": 69048035
+      "path": "Files/STORM_SATURN_2.4.19.apk",
+      "sha256": "ff472c16ee583b0fde381860063a7f5e554ceb37a82a1172f0c141adea3734ac",
+      "size_bytes": 69068908
     },
     "windows_setup": {
-      "path": "Files/STORM_SATURN_2.4.18_Setup.exe",
-      "sha256": "2631428f56508ced6d6f58095ddc918c606743e0c531312d64e9969e783653c7",
-      "size_bytes": 145385056
+      "path": "Files/STORM_SATURN_2.4.19_Setup.exe",
+      "sha256": "f21b68786e74055e6ca49cdb119195705b8efb75fddad58bf4f79fd9e32e8f80",
+      "size_bytes": 145483360
     },
     "windows_zip": {
-      "path": "Files/STORM_SATURN_2.4.18_Portable.zip",
-      "sha256": "086b6ff2453193210f08a9144ff7847e6fd3217c8865aa21905a53f4e23c87c5",
-      "size_bytes": 26843749
+      "path": "Files/STORM_SATURN_2.4.19_Portable.zip",
+      "sha256": "0c1af39e6c07ff42076bcbae771ab9efe1959a0a8fb07e2cf6a6f38ddebd8bcf",
+      "size_bytes": 26936984
     }
   }
 }
